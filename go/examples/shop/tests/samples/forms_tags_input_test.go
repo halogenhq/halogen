@@ -52,10 +52,10 @@ func TestARelatedTagsInputCreatesTheTagThatTheStoreLacks(t *testing.T) {
 
 	client.ActingAs(&owner).GetJSON("/admin/products/fields/tag_names/options?search=SAL").AssertOK().
 		AssertJSON([]map[string]any{{"value": "On sale", "label": "On sale"}})
-	client.ActingAs(&owner).PatchJSON(url, map[string]any{"tag_names": []string{"On sale", "Gift idea"}}).
+	client.ActingAs(&owner).WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"tag_names": []string{"On sale", "Gift idea"}}).
 		AssertRedirectContains("/admin/products")
 	held("Gift idea", "On sale")
-	client.ActingAs(&owner).PatchJSON(url, map[string]any{"tag_names": []string{"Gift idea"}}).
+	client.ActingAs(&owner).WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"tag_names": []string{"Gift idea"}}).
 		AssertRedirectContains("/admin/products")
 	held("Gift idea")
 }

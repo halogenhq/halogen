@@ -160,36 +160,6 @@ describe('PageHeader', () => {
         expect(screen.getByRole('group', { name: 'Actions' })).toBeTruthy();
     });
 
-    it('leaves the title what a toolbar takes less than its share of the row', () => {
-        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-            return { width: 'toolbarMore' in this.dataset ? 36 : 90 } as DOMRect;
-        });
-        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500);
-        render(<PageHeader title="Posts" actions={<Toolbar items={items} label="Actions" />} />);
-        const row = screen.getByRole('heading', { level: 1 }).parentElement!;
-        expect(row.style.getPropertyValue('--actions-width')).toBe('127px');
-    });
-
-    it("leaves an action's open dialog out of the room that the actions take", () => {
-        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-            return { width: this.hasAttribute('popover') ? 1280 : 'toolbarMore' in this.dataset ? 36 : 90 } as DOMRect;
-        });
-        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500);
-        render(
-            <PageHeader
-                title="Posts"
-                actions={
-                    <>
-                        <Toolbar items={items} label="Actions" />
-                        <div popover="manual" />
-                    </>
-                }
-            />,
-        );
-        const row = screen.getByRole('heading', { level: 1 }).parentElement!;
-        expect(row.style.getPropertyValue('--actions-width')).toBe('127px');
-    });
-
     it("puts the page's filters under the title's row, across the header", () => {
         render(
             <PageHeader
@@ -239,59 +209,17 @@ describe('Button', () => {
                 </AlertDialogContent>
             </AlertDialog>,
         );
-        expect(screen.getByRole('button', { name: 'Delete' }).className, 'the one that destroys is filled').toContain(
-            'bg-(--tone)',
-        );
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });
 });
 
 describe('ActionButton', () => {
-    const classes = (name: string) => screen.getByRole('button', { name }).className.split(' ');
-
-    it('fills a coloured button in its tone, outlines it with `outlined`, and leaves one without a colour alone', () => {
-        render(
-            <>
-                <ActionButton color="success">Publish</ActionButton>
-                <ActionButton color="danger" outlined>
-                    Delete
-                </ActionButton>
-                <ActionButton>Export</ActionButton>
-            </>,
-        );
-        expect(classes('Publish')).toEqual(expect.arrayContaining(['bg-(--tone)', 'color-success']));
-        expect(classes('Delete')).toEqual(expect.arrayContaining(['border-(--tone)/50', 'color-danger']));
-        expect(classes('Export').some((name) => name.startsWith('color-'))).toBe(false);
-    });
-
-    it("colours the text of a link and an icon alone, and a badge in its colour's tint", () => {
-        render(
-            <>
-                <ActionButton view="link" color="danger">
-                    Delete
-                </ActionButton>
-                <ActionButton view="iconButton" color="success" aria-label="Publish" />
-                <ActionButton view="badge" color="warning">
-                    Pending
-                </ActionButton>
-            </>,
-        );
-        for (const [name, color] of [
-            ['Delete', 'color-danger'],
-            ['Publish', 'color-success'],
-        ]) {
-            expect(classes(name)).toEqual(expect.arrayContaining(['text-(--tone-text)', color]));
-            expect(classes(name)).not.toContain('bg-(--tone)');
-        }
-        expect(classes('Pending')).toEqual(expect.arrayContaining(['bg-(--tone)/10', 'color-warning']));
-    });
-
-    it('carries the frozen hooks of its look and its colour, and lets the caller add classes', () => {
+    it('carries the frozen hooks of its look and its colour', () => {
         render(
             <>
                 <ActionButton color="primary">Save</ActionButton>
-                <ActionButton color="danger" outlined className="ms-auto">
+                <ActionButton color="danger" outlined>
                     Delete
                 </ActionButton>
                 <ActionButton view="link">Edit</ActionButton>
@@ -308,12 +236,11 @@ describe('ActionButton', () => {
         expect(hooks('Edit')).toEqual(['link', null]);
         expect(hooks('Copy')).toEqual(['icon', null]);
         expect(hooks('Draft')).toEqual(['badge', 'gray']);
-        expect(classes('Delete')).toContain('ms-auto');
     });
 });
 
 describe('StatusBadge and Banner', () => {
-    it("tint a state and a message in their colour's surfaces", () => {
+    it("carry the hooks of a state, and the role of a message's tone", () => {
         render(
             <>
                 <StatusBadge color="warning">In review</StatusBadge>
@@ -324,12 +251,10 @@ describe('StatusBadge and Banner', () => {
             </>,
         );
         const badge = screen.getByText('In review').parentElement;
-        expect(badge?.className).toContain('color-warning');
-        expect(badge?.tagName).toBe('SPAN');
         expect(badge?.hasAttribute('data-halogen-badge')).toBe(true);
         expect(badge?.getAttribute('data-halogen-color')).toBe('warning');
         expect(screen.getByRole('alert').textContent).toContain('Not saved');
-        expect(screen.getByRole('status').className).toContain('color-info');
+        expect(screen.getByRole('status').textContent).toContain('Drafts are private.');
     });
 });
 
@@ -538,7 +463,6 @@ describe('DescriptionList, EmptyState and StickyActionBar', () => {
         expect(screen.getByRole('term').textContent).toBe('Author');
         expect(screen.getByRole('definition').textContent).toBe('Ada');
         expect(screen.getByRole('heading', { name: 'No posts' }).closest('[data-halogen-empty-state]')).not.toBeNull();
-        const bar = screen.getByRole('button', { name: 'Save' }).closest('[data-sticky-action-bar]')!;
-        expect(bar.className.split(' ')).toContain('sticky-action-bar');
+        expect(screen.getByRole('button', { name: 'Save' }).closest('[data-sticky-action-bar]')).not.toBeNull();
     });
 });

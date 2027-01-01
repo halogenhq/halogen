@@ -54,7 +54,7 @@ class Meetup extends Model implements HasMedia
 
     public function registerMediaConversions(?Media $media = null): void
     {
-        $this->addMediaConversion('thumb')->width(320)->performOnCollections('photos');
+        $this->addMediaConversion('thumb')->performOnCollections('photos')->width(320);
     }
 }
 ```

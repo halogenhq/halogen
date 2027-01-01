@@ -18,7 +18,6 @@ use Docs\Tables\Tabs;
 use Docs\Tables\Tree;
 use Docs\Tables\Views;
 use Docs\Widgets\Placed;
-use Halogen\Table\Table;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Tests\ServesPanel;
@@ -40,7 +39,6 @@ it('lists what the preview of a whole resource shows', function (string $resourc
     /** @var class-string<Halogen\Resource<*>> $resource */
     servesList($resource);
     $table = decoded(get("/admin/{$url}")->assertOk()->inertiaProps('resource.table'));
-    /** @var array<string, mixed> $scene */
     $scene = data_get(decoded(json_decode((string) file_get_contents(scene($id)))), 'resource.table');
 
     expect(drawnAs($scene, array_diff_key($table, ['locales' => true])))->toEqual($scene);
@@ -57,7 +55,6 @@ it('lists what the preview of a whole resource shows', function (string $resourc
 ]);
 
 it('lets an admin alone reopen a delivered order', function (Role $role, bool $isMoved) {
-    /** @var array<string, Table> $samples */
     $samples = require dirname(__DIR__).'/docs/tables/board.php';
     ServesPanel::signIn($role);
     $order = Order::query()->where('status', OrderStatus::Delivered)->firstOrFail();

@@ -78,7 +78,9 @@ pub(crate) async fn mounted_record<D: Input + Sync>(
             }
         }
     }
-    let mut entries = form.entry_states(operation, &ErasedRecord::new("", &data), &attributes, access)?;
+    let mut entries = form
+        .entry_states(operation, &ErasedRecord::new("", &data), &attributes, access, true)
+        .await?;
     leave_item_passwords_out(form.fields(), &mut entries.values);
     let passwords = ItemPasswords::of(form.fields())?.map(|passwords| (passwords, attributes.clone()));
     let fields: Vec<&str> = form.fields().map(|field| field.name()).collect();

@@ -75,7 +75,6 @@ it('lists what keeps a page from its place, its form or its handlers', function 
         'Faulty\ReleasePage::submitAbility() asks for the ability [release], which no gate has.',
         'Faulty\ReleasePage::form(): FileEntry [cover] shows files of a private disk, whose links go to those who may view the record that holds them. A page has none.',
         'Faulty\ReleasePage::form(): TextInput [version] asks for the ability [see-version], which no gate has.',
-        "Faulty\ReleasePage::form(): a page's form keeps [version] for what version() answers. Name the field otherwise.",
         "Faulty\NotesPage::form(): only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.",
         'Faulty\NotesPage::form(): [notes] runs afterStateUpdated(), and the page saves nothing. Extend FormPage.',
         'Faulty\BoardPage::component() names [Halogen/Dashboard]. Give the name that the host registers its component under, outside `Halogen/`.',
@@ -226,6 +225,8 @@ it('lists what keeps an export and an import from their files', function () {
         '::import(): [total] is no field that the form writes, which an import writes through.',
         "::import(): [email] has a fallback(), which only a relationship's column takes.",
         "::import(): [packer.name] finds a record by its title, and the form's field offers none. Make it a Select::relationship().",
+        '::import(): [issue.title] relates through issue(), and ImportColumn::belongsToMany() takes a BelongsToMany.',
+        '::import(): csvEncoding() takes a legacy encoding of the WHATWG Encoding Standard by its name, such as `windows-1250` or `shift_jis`, and not [latin1].',
         '::import(): resolveRecord() finds records by [note], which the import has no column of.',
         '::import(): options() asks for [password], and a queue keeps neither a file nor a password.',
     ])

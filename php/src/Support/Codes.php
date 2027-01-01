@@ -28,13 +28,13 @@ final readonly class Codes
     /** @param list<string> $codes */
     public function only(array $codes): self
     {
-        return new self($this->kind, $codes, $this->preferred);
+        return new self($this->kind, array_values(array_unique($codes)), $this->preferred);
     }
 
     /** @param list<string> $codes */
     public function preferred(array $codes): self
     {
-        return new self($this->kind, $this->only, $codes);
+        return new self($this->kind, $this->only, array_values(array_unique($codes)));
     }
 
     public function offersAll(): bool
@@ -84,9 +84,7 @@ final readonly class Codes
 
         return [
             ...array_map(fn (string $code): string => "offers [{$code}], which isn't {$standard}.", array_values(array_filter($only, fn (string $code): bool => ! $isKnown($code)))),
-            ...array_map(fn (string $code): string => "offers [{$code}] twice.", self::repeated($only)),
             ...array_map(fn (string $code): string => "prefers [{$code}], which it doesn't offer.", array_values(array_diff($this->preferred, $this->offered()))),
-            ...array_map(fn (string $code): string => "prefers [{$code}] twice.", self::repeated($this->preferred)),
         ];
     }
 
@@ -104,15 +102,6 @@ final readonly class Codes
 
         return in_array($language, self::lists()['languages'], true)
             || in_array(substr($language, 1), explode(' ', self::lists()['longerLanguages'][$language[0]] ?? ''), true);
-    }
-
-    /**
-     * @param  list<string>  $codes
-     * @return list<string>
-     */
-    private static function repeated(array $codes): array
-    {
-        return array_keys(array_filter(array_count_values($codes), fn (int $count): bool => $count > 1));
     }
 
     /** The digits of the minor unit that ISO 4217 gives a currency. */
@@ -133,6 +122,22 @@ final readonly class Codes
         $decimals = substr($whole, $split).rtrim($parts[3] ?? '', '0');
 
         return $parts[1].substr($whole, 0, $split).($decimals === '' ? '' : ".{$decimals}")." {$currency}";
+    }
+
+    /** An amount as plain text in the currency's minor unit, as `1999` for 19.99 USD, or null for what is no exact amount of it. */
+    public static function inMinorUnits(string $amount, string $currency): ?string
+    {
+        if (preg_match('/^(-?)(\d+)(?:\.(\d+))?$/D', $amount, $parts) !== 1) {
+            return null;
+        }
+        $places = self::minorUnits($currency);
+        $decimals = rtrim($parts[3] ?? '', '0');
+        if (strlen($decimals) > $places) {
+            return null;
+        }
+        $value = ltrim($parts[2].str_pad($decimals, $places, '0'), '0');
+
+        return $value === '' ? '0' : $parts[1].$value;
     }
 
     /** The day that a locale's calendars start a week on, from 0 for Sunday: that of its region, or of its language's likely one. */

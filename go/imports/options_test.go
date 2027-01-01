@@ -4,9 +4,11 @@ import (
 	"encoding/json/jsontext"
 	"strings"
 	"testing"
+	"time"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 type reader struct {
@@ -57,8 +59,8 @@ func TestAnImportReadsTheOptionsThatTheUserChose(t *testing.T) {
 		t.Fatal(err)
 	}
 	with := importer.With(options)
-	if cell, _ := with.Columns[0].Value("mailto:ann@example.com"); string(cell) != `"ann@example.com"` {
-		t.Errorf("the email's cell reads %s", cell)
+	if cell, _, err := with.Columns[0].Value("mailto:ann@example.com", schema.Component{}, time.UTC); string(cell) != `"ann@example.com"` || err != nil {
+		t.Errorf("the email's cell reads %s, %v", cell, err)
 	}
 	if with.Fill["source"] != "Hanoi Rust" || with.Fill["send_confirmation"] != true {
 		t.Errorf("a new reader is filled with %v", with.Fill)

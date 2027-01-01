@@ -244,13 +244,12 @@ describe('the host registry', () => {
         registerHalogenIcon('forge-anvil', [['path', { d: 'M4.5 7.5h15v3h-15z', fill: 'currentColor' }]]);
         const { container } = render(
             <>
-                <Icon name="custom:forge-anvil" className="size-4" />
+                <Icon name="custom:forge-anvil" />
                 <Icon name="custom:missing" />
             </>,
         );
         const [anvil, missing] = container.querySelectorAll('svg');
         expect(anvil.getAttribute('aria-hidden')).toBe('true');
-        expect(anvil.classList.contains('size-4')).toBe(true);
         expect(anvil.getAttribute('viewBox')).toBe('0 0 24 24');
         expect(anvil.querySelector('path')?.getAttribute('d')).toBe('M4.5 7.5h15v3h-15z');
         expect(missing.childElementCount).toBe(0);

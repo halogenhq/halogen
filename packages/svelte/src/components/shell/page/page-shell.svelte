@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-    import { pageWidth, navigationPlace, watchSlowVisits, type SubNavigationItem } from '@halogenhq/core';
+    import { pageWidth, navigationPlace, watchSlowVisits, type SubNavigationItem, paletteKeys } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import { prepareAnnouncements } from '@ui-sdk/core';
     import { onMount, type Snippet } from 'svelte';
@@ -25,7 +25,7 @@
     import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
     import { RenderHook, useRenderHook } from '@/components/render-hook';
     import { AppSidebar } from '@/components/shell/app-sidebar';
-    import { AppSidebarHeader, paletteKeys } from '@/components/shell/app-sidebar-header';
+    import { AppSidebarHeader } from '@/components/shell/app-sidebar-header';
     import CommandPalette from '@/components/shell/command-palette/command-palette.svelte';
     import ShellSidebarProvider from '@/components/shell/shell-sidebar-provider.svelte';
     import Suspense from '@/components/suspense.svelte';

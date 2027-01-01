@@ -242,7 +242,7 @@ func TestEachBlockPicksItsLeadAmongTheRecordsOfItsOwnType(t *testing.T) {
 
 	// A save checks each block's type and key as one choice.
 	save := func(user *webtest.Client, sections ...rundownSection) *webtest.Response {
-		return user.WithoutRedirects().From(view+"/edit").PatchJSON(view, map[string]any{"sections": sections})
+		return user.WithoutRedirects().From(view+"/edit").WithHeader("If-Match", "*").PatchJSON(view, map[string]any{"sections": sections})
 	}
 	save(editor, picked("post", post.ID), picked("meetup", calledOff.ID)).
 		AssertUnprocessable().
@@ -300,7 +300,7 @@ func TestEachRelatedRecordPicksItsLeadAmongTheRecordsOfItsOwnType(t *testing.T) 
 		return map[string]any{"id": issue.ID, "number": issue.Number, "subject": issue.Subject, "lead_type": kind, "lead_id": key}
 	}
 	save := func(issues ...map[string]any) *webtest.Response {
-		return editor.WithoutRedirects().From(view+"/edit").PatchJSON(view, map[string]any{"issues": issues})
+		return editor.WithoutRedirects().From(view+"/edit").WithHeader("If-Match", "*").PatchJSON(view, map[string]any{"issues": issues})
 	}
 	save(issue(first, "post", post.ID), issue(second, "meetup", calledOff.ID)).AssertUnprocessable().AssertInvalid("issues.1.lead_id")
 

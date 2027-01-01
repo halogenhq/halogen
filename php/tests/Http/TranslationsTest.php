@@ -173,6 +173,21 @@ it('makes the HTML of a translation safe, and searches its own column in the lan
     expect(termsOf('locale=vi&search_columns[summary]='.urlencode('Dấu')))->toBe(['Dash'])->and(termsOf('locale=en&search_columns[summary]='.urlencode('Dấu')))->toBe([]);
 });
 
+it('shows the text of every language beside its field', function () {
+    $beside = new class extends TermResource
+    {
+        public function form(Columns $term): Form
+        {
+            return Form::make([Textarea::make($term->summary)->translatable(), TextEntry::make($term->summary)->markdown()]);
+        }
+    };
+    lexicon(resource: $beside::class);
+    $term = newTerm('Dash', ['en' => 'A *mark*', 'vi' => 'Dấu']);
+    $record = (array) data_get(wire(propsOf(get("/lexicon/terms/{$term->id}/edit"), 'ResourcesEditProps')), 'record');
+
+    expect($record['summary'])->toBe(['en' => 'A *mark*', 'vi' => 'Dấu'])->and($record)->not->toHaveKey('$html');
+});
+
 it('checks each language under its own name', function () {
     lexicon();
     $term = newTerm('Dash', ['en' => 'A mark']);

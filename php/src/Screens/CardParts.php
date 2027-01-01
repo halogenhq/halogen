@@ -102,7 +102,7 @@ final readonly class CardParts
         $html = array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->rendersHtml()));
         $chosen = self::isWhole($at) ? [] : self::chosenBy($at, $names);
         $rows = array_map(fn (ResourceRecord $row): ResourceRecord => self::isWhole($at)
-            ? new ResourceRecord(self::cut($row->attributes, $html), $row->title, $row->cells, $row->currencies, $row->locales, $row->maxValues, color: $row->color)
+            ? new ResourceRecord(self::cut($row->attributes, $html), $row->title, $row->cells, $row->currencies, locales: $row->locales, maxValues: $row->maxValues, color: $row->color)
             : new ResourceRecord(self::cut($row->attributes, $html), $row->title, self::named($row->cells, $chosen), locales: $row->locales), $list->rows());
         [$count] = $list->count();
         [$icons, $urls] = [self::isWhole($at) ? $list->iconNodes() : new Map, self::isWhole($at) || $table->declared->recordUrl === null ? $list->urlsOutsideTheList() : null];
@@ -245,7 +245,10 @@ final readonly class CardParts
 
     private static function moment(DateTimePickerSchema $picker): TextFormat
     {
-        return new TextFormat(format: $picker->withoutTime === true ? DateFormat::Date : DateFormat::DateTime, timezone: $picker->timezone);
+        // A day is the one that the moment behind it has in UTC, as its picker shows it.
+        return $picker->withoutTime === true
+            ? new TextFormat(format: DateFormat::Date, timezone: 'UTC')
+            : new TextFormat(format: DateFormat::DateTime, timezone: $picker->timezone);
     }
 
     /**

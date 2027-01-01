@@ -78,6 +78,40 @@ it('writes each field as its column holds it, and shows it to the browser again'
     ])->and(json_encode(data_get(editing($meetup), 'links'), JSON_UNESCAPED_SLASHES))->toBe('{"0":"https://a.example","1":""}');
 });
 
+it('keeps what is no text in the pairs that the record holds', function () {
+    $meetup = stored();
+    // In the order in which MySQL keeps the keys of an object.
+    $links = ['note' => 'a', 'open' => true, 'size' => ['w' => ' 1 ', 'unit' => ''], 'ratio' => 0.5, 'weight' => 250];
+    $sponsors = [['Zed', 3], ['Ada', 'gold']];
+    DB::table('meetups')->update(['links' => json_encode($links), 'sponsors' => json_encode($sponsors)]);
+    $held = fn (string $column) => expect(DB::table('meetups')->value($column))->json();
+
+    patchJson("/community/meetups/{$meetup->id}", ['noise' => 4, 'links' => $links, 'sponsors' => $sponsors])->assertRedirect();
+    $held('links')->toBe($links);
+    $held('sponsors')->toBe($sponsors);
+
+    // The browser writes every row as text once one changes.
+    $texts = ['note' => 'b', 'open' => 'false', 'ratio' => '0.5', 'weight' => '250'];
+    patchJson("/community/meetups/{$meetup->id}", ['links' => $texts, 'sponsors' => [['Ada', 'gold'], ['Zed', '3']]])->assertRedirect();
+    $held('links')->toBe(['note' => 'b', 'open' => 'false', 'ratio' => 0.5, 'weight' => 250]);
+    $held('sponsors')->toBe([['Ada', 'gold'], ['Zed', 3]]);
+
+    patchJson("/community/meetups/{$meetup->id}", ['links' => ['weight' => 260]])->assertOnlyJsonValidationErrors('links');
+    patchJson("/community/meetups/{$meetup->id}", ['links' => ['weight' => '0250']])->assertRedirect();
+    $held('links')->toBe(['weight' => '0250']);
+    DB::table('meetups')->update(['links' => json_encode($links)]);
+    patchJson("/community/meetups/{$meetup->id}", ['links' => ['floor' => 250]])->assertOnlyJsonValidationErrors('links');
+    patchJson("/community/meetups/{$meetup->id}", ['sponsors' => [['Zed', 4]]])->assertOnlyJsonValidationErrors('sponsors');
+});
+
+it('keeps what an object holds once its field keeps an order', function () {
+    $meetup = stored();
+    DB::table('meetups')->update(['sponsors' => '{"Zed": 3, "Ada": {"tier": 1}}']);
+
+    patchJson("/community/meetups/{$meetup->id}", ['sponsors' => [['Zed', 3], ['Ada', ['tier' => 1]]]])->assertValid()->assertRedirect();
+    expect(DB::table('meetups')->value('sponsors'))->json()->toBe([['Zed', 3], ['Ada', ['tier' => 1]]]);
+});
+
 it('writes an empty list, an empty object, null or the default for what a create leaves out', function () {
     config(['meetups.time_zone' => 'UTC']);
     $values = meetup();

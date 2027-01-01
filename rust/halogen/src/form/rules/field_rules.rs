@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::cmp::Ordering;
 use std::slice;
 use std::sync::Arc;
 
@@ -11,6 +12,7 @@ use super::messages::{Wording, key_of, word};
 use super::{RuleKind, attribute};
 use crate::codes::{self, CodeOptions};
 use crate::form::Operation;
+use crate::form::fields::date_range_picker::Moment;
 use crate::form::json_schema::{ULID, anchored, array_of, one_of, schema, type_of, typed};
 use crate::i18n::Label;
 use crate::schema::InputMode;
@@ -32,6 +34,7 @@ pub(crate) struct FieldRules {
     patterns: Vec<String>,
     input_mode: Option<InputMode>,
     number: bool,
+    day: bool,
     currency: Option<String>,
     minor_units: bool,
     options: Option<usize>,
@@ -64,6 +67,10 @@ impl FieldRules {
 
     pub(crate) fn is_required_on(&self, operation: Operation) -> bool {
         self.required_on.contains(&operation)
+    }
+
+    pub(crate) fn takes_any_length(&self) -> bool {
+        self.text && self.max_length.is_none()
     }
 
     pub(crate) fn max_length_hint(&self) -> Option<usize> {
@@ -99,6 +106,15 @@ impl FieldRules {
 
     pub(crate) fn set_number(&mut self) {
         self.number = true;
+    }
+
+    /// Whether the field shows the day alone of the moment that its column holds.
+    pub(crate) fn is_day(&self) -> bool {
+        self.day
+    }
+
+    pub(crate) fn set_day(&mut self) {
+        self.day = true;
     }
 
     pub(crate) fn currency_hint(&self) -> Option<&str> {
@@ -526,6 +542,17 @@ impl FieldRules {
                     let is_same = *kind == RuleKind::Same;
                     self.with_message(*kind, *key, Rule::custom(SameNumber { other, is_same }), wording)
                 }
+                (Some(kind), StoredRule::Compared(other, _))
+                    if self.is_day() || others.is_some_and(|others| others.days.contains(other)) =>
+                {
+                    let rule = ComparedDays {
+                        kind: *kind,
+                        other,
+                        is_day: self.is_day(),
+                        is_other_day: others.is_some_and(|others| others.days.contains(other)),
+                    };
+                    self.with_message(*kind, *key, Rule::custom(rule), wording)
+                }
                 (Some(kind), stored @ (StoredRule::Built(rule) | StoredRule::Compared(_, rule))) => {
                     match self.amount_message(*kind, *key, stored, wording, others) {
                         Some(message) => rule.clone().message(message),
@@ -552,6 +579,8 @@ pub(crate) struct Others<'a> {
     pub(crate) input: &'a Map<String, Value>,
     /// The names of those that hold a number.
     pub(crate) numbers: Vec<&'static str>,
+    /// The names of those that show the day alone of a moment.
+    pub(crate) days: Vec<&'static str>,
 }
 
 // A rule as the field built it, or one that a scope builds for each request, after the message in its locale.
@@ -640,6 +669,44 @@ fn decimal(value: &InputValue) -> Option<Decimal> {
     match value.as_number() {
         Some(number) => number.as_str().parse().ok(),
         None => value.as_str()?.trim().parse().ok(),
+    }
+}
+
+// The framework compares the moments, and a stored one may have a time behind its day.
+#[derive(Debug, Clone, Copy)]
+struct ComparedDays {
+    kind: RuleKind,
+    other: &'static str,
+    is_day: bool,
+    is_other_day: bool,
+}
+
+impl ValidationRule for ComparedDays {
+    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
+        let other = field.get(self.other);
+        if other.is_none() && self.kind == RuleKind::Different {
+            return Ok(());
+        }
+        let moment = |value: Option<&InputValue>| value?.as_str().and_then(Moment::of);
+        let order = moment(field.value)
+            .zip(moment(other))
+            .map(|(own, other)| own.compared(self.is_day).cmp(&other.compared(self.is_other_day)));
+        let is_same = || match order {
+            Some(order) => order.is_eq(),
+            None => field.value.filter(|value| !value.is_null()) == other.filter(|value| !value.is_null()),
+        };
+        let (passes, key, placeholder) = match self.kind {
+            RuleKind::Same => (is_same(), "validation.same", "other"),
+            RuleKind::Different => (!is_same(), "validation.different", "other"),
+            RuleKind::After => (order.is_some_and(Ordering::is_gt), "validation.after", "date"),
+            RuleKind::AfterOrEqual => (order.is_some_and(Ordering::is_ge), "validation.after_or_equal", "date"),
+            RuleKind::Before => (order.is_some_and(Ordering::is_lt), "validation.before", "date"),
+            _ => (order.is_some_and(Ordering::is_le), "validation.before_or_equal", "date"),
+        };
+        if passes {
+            return Ok(());
+        }
+        Err(field.reject(Message::new(word(key).await).with(placeholder, field.other_label(self.other))))
     }
 }
 

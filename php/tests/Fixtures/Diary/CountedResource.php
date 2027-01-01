@@ -24,7 +24,7 @@ class CountedResource extends Resource
 
     public function form(Columns $repair): Form
     {
-        return Form::make([TextInput::make($repair->input('version'))]);
+        return Form::make([TextInput::make($repair->position)]);
     }
 
     public function table(Columns $repair): Table

@@ -1,8 +1,8 @@
 <script lang="ts">
     import { sameJson, type FilterValue } from '@halogenhq/core';
+    import type { FormQueryFilter } from '@halogenhq/core/filters';
     import { untrack } from 'svelte';
     import type { FilterProps } from '@/components/filters/filter-select';
-    import type { FormQueryFilter } from './filter';
     import FilterForm from './filter-form.svelte';
 
     // A value that comes from elsewhere, as a chip that clears a field or Reset, starts the form again from it.

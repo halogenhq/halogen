@@ -35,6 +35,8 @@ final class CheckboxList extends Field implements ChoosesRecords
 
     private bool $isSearchable = false;
 
+    private ?int $optionsLimit = null;
+
     /**
      * Give it its `options()`.
      *
@@ -109,6 +111,14 @@ final class CheckboxList extends Field implements ChoosesRecords
         return $this;
     }
 
+    /** How many related records the list shows, the first by title, which are 50 unless set. */
+    public function optionsLimit(int $limit): static
+    {
+        $this->optionsLimit = $limit;
+
+        return $this;
+    }
+
     /** The column, or the relation's name. */
     public function name(): string
     {
@@ -122,12 +132,12 @@ final class CheckboxList extends Field implements ChoosesRecords
 
     public function relatedRecords(?string $type = null): ?OfferedRecords
     {
-        return $this->column instanceof RelatedColumn ? OfferedRecords::of($this->column) : null;
+        return $this->column instanceof RelatedColumn ? OfferedRecords::of($this->column, $this->optionsLimit === null ? new OptionSettings : new OptionSettings($this->optionsLimit)) : null;
     }
 
     public function link(): ?Link
     {
-        return $this->column instanceof RelatedColumn ? new Link($this->column->relation()) : null;
+        return $this->column instanceof RelatedColumn ? new Link($this->column->relation(), $this->maxItemsForProcessing) : null;
     }
 
     /** @internal */
@@ -169,18 +179,22 @@ final class CheckboxList extends Field implements ChoosesRecords
     /** @internal */
     public function problems(): array
     {
+        $limit = array_keys(array_filter([
+            'shows no related record, which `optionsLimit()` counts: start it with `CheckboxList::belongsToMany()`.' => $this->optionsLimit !== null && ! $this->column instanceof RelatedColumn,
+            'loads no options: give `optionsLimit()` one at least.' => $this->optionsLimit !== null && $this->optionsLimit < 1,
+        ]));
         if ($this->offersRecords()) {
             $isFixed = $this->options !== null || $this->optionGroups !== [] || $this->descriptions !== [] || $this->icons !== [] || $this->disabledOptions !== [] || $this->disabledOptionsUsing !== null;
 
             $offers = $this->related === null ? 'its relationship\'s records' : 'what its related value does';
 
-            return array_keys(array_filter([
+            return [...$limit, ...array_keys(array_filter([
                 "offers {$offers}: drop `options()`, `optionGroups()`, `descriptions()`, `icons()` and what disables one." => $isFixed,
                 "keeps a list: cast its related value to 'array'." => $this->related !== null && ! ModelCast::isJson($this->cast()),
-            ]));
+            ]))];
         }
 
-        return $this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]);
+        return [...$limit, ...$this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons])];
     }
 
     /** Whether the options come from the server for each reader, rather than from the field. */

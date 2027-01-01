@@ -25,7 +25,7 @@
         component: FileUpload;
         items: FileItemValue[];
         editing: Editing[];
-        pending: PendingUpload[];
+        pending: readonly PendingUpload[];
         layout: string;
         // The id of the list's instructions, while its files may move.
         instructions?: string;

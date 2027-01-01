@@ -46,6 +46,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/staff/3/edit",
                 "json": {

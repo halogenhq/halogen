@@ -33,12 +33,12 @@ function list(options: Partial<SelectionOptions> = {}) {
 
 describe('createSelection', () => {
     it('selects the records of a link in place of the others, on whatever page they are', () => {
-        const { selection, keys } = list({ versions: { '1': 3, '2': 5 } });
+        const { selection, keys } = list({ versions: { '1': '"v3"', '2': '"v5"' } });
         selection.selectAll();
-        selection.selectOnly(['2', '9'], { '2': '4' });
+        selection.selectOnly(['2', '9'], { '2': '"v4"' });
         expect(keys()).toEqual(['2', '9']);
         expect(selection.getSnapshot().allMatching).toBe(false);
-        expect(selection.versions()).toEqual({ '2': '4' });
+        expect(selection.versions()).toEqual({ '2': '"v4"' });
     });
 
     it('selects and deselects rows, and tells which of the page are', () => {
@@ -62,6 +62,26 @@ describe('createSelection', () => {
         expect(listener).toHaveBeenCalledTimes(4);
     });
 
+    it('leaves out a record that is gone, selected or deselected', () => {
+        const { selection, keys, show } = list();
+        selection.toggle('1', true);
+        selection.toggle('2', true);
+        const before = selection.getSnapshot();
+        selection.drop('3');
+        expect(selection.getSnapshot(), 'the same object until something changes').toBe(before);
+        selection.drop('1');
+        expect(keys()).toEqual(['2']);
+        selection.selectAll();
+        selection.toggle('3', false);
+        expect(selectionCount(selection.getSnapshot(), 40)).toBe(39);
+        selection.drop('3');
+        expect(selection.getSnapshot().except, 'the list shows its trash, so the record is still there').toEqual(['3']);
+        show({ rows: ['1', '2'] });
+        selection.drop('3');
+        expect(selection.getSnapshot().except).toEqual([]);
+        expect(selectionCount(selection.getSnapshot(), 39), 'every record that is left').toBe(39);
+    });
+
     it('selects the rows between the one toggled last and a shift-click, either way', () => {
         const { selection, keys } = list({ rows: ['1', '2', '3', '4', '5'] });
         const order = ['1', '2', '3', '4', '5'];
@@ -75,17 +95,17 @@ describe('createSelection', () => {
     });
 
     it('keeps the selection on another page, and the version that each selected row showed last', () => {
-        const { selection, keys, show } = list({ versions: { '1': 1, '2': 1 } });
+        const { selection, keys, show } = list({ versions: { '1': '"v1"', '2': '"v1"' } });
         selection.toggle('1', true);
         selection.toggle('3', true);
         const before = selection.getSnapshot();
-        show({ versions: { '1': 2, '2': 1 } });
+        show({ versions: { '1': '"v2"', '2': '"v1"' } });
         expect(selection.getSnapshot(), 'the same object until something changes').toBe(before);
-        show({ query: { ...query, page: 2 }, rows: ['4', '5'], versions: { '4': 7, '5': 7 } });
+        show({ query: { ...query, page: 2 }, rows: ['4', '5'], versions: { '4': '"v7"', '5': '"v7"' } });
         selection.toggle('4', true);
         expect(keys()).toEqual(['1', '3', '4']);
         expect(selection.getSnapshot().page).toBe('some');
-        expect(selection.versions()).toEqual({ '1': 2, '4': 7 });
+        expect(selection.versions()).toEqual({ '1': '"v2"', '4': '"v7"' });
     });
 
     it("shows every page's rows selected once every matching record is, but those deselected since", () => {

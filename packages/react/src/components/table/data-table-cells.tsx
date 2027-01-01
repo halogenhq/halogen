@@ -1,16 +1,8 @@
-import {
-    type ActionGroup,
-    type Alignment,
-    type Column,
-    type ResourceRecord,
-    isPanelUrl,
-    sameJson,
-} from '@halogenhq/core';
+import { type ActionGroup, type Alignment, type Column, type ResourceRecord, isPanelUrl } from '@halogenhq/core';
 import type { SelectedRecords } from '@halogenhq/core/action-items';
 import {
     cellUrl,
     isEditableColumn,
-    isRowClick,
     isWithoutClick,
     leadsToRecord,
     recordLinkColumn,
@@ -18,6 +10,7 @@ import {
     type RowTarget,
     type Selection,
     type RowState,
+    isShiftEvent,
 } from '@halogenhq/core/table';
 import { config, Link } from '@inertiajs/react';
 import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/checkbox';
@@ -40,10 +33,6 @@ const TITLE_ALIGNMENTS: Record<Alignment, string> = {
     end: 'ms-auto -me-1',
 };
 export const RowContext = createContext<RowState | null>(null);
-
-export function sameRow(a: RowState, b: RowState) {
-    return (Object.keys(b) as (keyof RowState)[]).every((name) => sameJson(a[name], b[name]));
-}
 
 type ColumnAction = { label: string; run: (trigger: HTMLElement) => void };
 
@@ -278,10 +267,6 @@ export function SelectRowCheckbox() {
     );
 }
 
-function isShiftEvent(event: Event | undefined) {
-    return event instanceof MouseEvent || event instanceof KeyboardEvent ? event.shiftKey : false;
-}
-
 // A cell grows to fit its content, so the content of a column of a fixed width, which includes the cell's padding, is cut
 // at that width.
 export function Fixed({ width, children }: { width: number | undefined; children: ReactNode }) {
@@ -312,13 +297,6 @@ function CellLink({ url, newTab, children }: { url: string; newTab: boolean; chi
             {children}
         </a>
     );
-}
-
-// The whole row is a pointer's target while assistive technology lists one link (Inclusive Components' redundant
-// click): the press prefetches, and the release follows an Inertia link, as Inertia's `prefetch="click"` does.
-export function forwardToRowLink(event: ReactMouseEvent<HTMLElement>) {
-    if (!isRowClick(event.currentTarget, event)) return;
-    event.currentTarget.querySelector('a[data-row-link]')?.dispatchEvent(new MouseEvent(event.type, event.nativeEvent));
 }
 
 type RowLinkProps = {

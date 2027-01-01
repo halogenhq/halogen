@@ -1,12 +1,13 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A writer corrects the reading time of their own draft in its row. The post form's rules hold the cell between one minute and ten hours, a colleague's post is out of the writer's reach, as every post is of a board member's hands, and a cleared cell leaves the post without a time of its own, which its edit page estimates again.",
+    "description": "A writer corrects the reading time of their own draft in its row. The post form's rules hold the cell between one minute and ten hours, text that is no number is refused, a colleague's post is out of the writer's reach, as every post is of a board member's hands, and a cleared cell leaves the post without a time of its own, which its edit page estimates again.",
     "persona": "author",
     "steps": [
         {
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5/columns/reading_time",
+                "headers": { "if-match": "*" },
                 "json": { "value": 12 },
                 "inertia": true,
                 "from": "/admin/forge/posts"
@@ -29,6 +30,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5/columns/reading_time",
+                "headers": { "if-match": "*" },
                 "json": { "value": 0 }
             },
             "response": {
@@ -40,7 +42,17 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5/columns/reading_time",
+                "headers": { "if-match": "*" },
                 "json": { "value": 601 }
+            },
+            "response": { "status": 422, "json": { "errors": { "reading_time": "$any" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5/columns/reading_time",
+                "headers": { "if-match": "*" },
+                "json": { "value": "12a" }
             },
             "response": { "status": 422, "json": { "errors": { "reading_time": "$any" }, "$etc": true } }
         },
@@ -76,6 +88,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5/columns/reading_time",
+                "headers": { "if-match": "*" },
                 "json": { "value": null },
                 "inertia": true,
                 "from": "/admin/forge/posts"

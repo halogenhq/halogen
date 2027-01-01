@@ -29,7 +29,6 @@ use function Pest\Laravel\get;
 // The samples of docs/ai-and-api/assistant.md and assistant-screens.md.
 
 beforeEach(function () {
-    /** @var array{providers: array<string, array<string, mixed>>} $sample */
     $sample = require dirname(__DIR__).'/docs/app/Integrations/Assistant/config/ai.php';
     config(['ai.providers' => [...config()->array('ai.providers'), ...$sample['providers']], 'ai.providers.anthropic.key' => 'a-key']);
     foreach ([AppServiceProvider::class, ScreenServiceProvider::class, PausedServiceProvider::class, Docs\Widgets\AppServiceProvider::class] as $provider) {

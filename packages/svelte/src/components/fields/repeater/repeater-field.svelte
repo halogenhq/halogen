@@ -9,17 +9,10 @@
 <script lang="ts">
     import { errorId, initialValues, shownFields, type FormValues } from '@halogenhq/core';
     import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
-    import { listAbilities } from '@halogenhq/core/list-fields';
+    import { listAbilities, itemsOf } from '@halogenhq/core/list-fields';
     import { untrack } from 'svelte';
     import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-    import {
-        AddButton,
-        ItemList,
-        itemsOf,
-        useItemKeys,
-        useListEdits,
-        type ListFieldProps,
-    } from '@/components/fields/item-list';
+    import { AddButton, ItemList, useItemKeys, useListEdits, type ListFieldProps } from '@/components/fields/item-list';
     import { SortableInstructions } from '@/components/fields/sortable';
     import { SharedTips } from '@/components/patterns/tip';
     import { FieldError, FieldSet } from '@/components/ui/field';
@@ -42,7 +35,7 @@
     let root = $state<HTMLElement>();
 
     const count = useFormSelector(store, (form) => itemsOf(form, component.name).length);
-    const keys = useItemKeys(() => count.current);
+    const keys = useItemKeys(store, () => component.name);
     const can = $derived(
         listAbilities(component, disabled, component.maxItems != null && count.current >= component.maxItems),
     );
@@ -50,7 +43,7 @@
         instructions,
         store,
         () => component,
-        keys,
+        () => keys.current,
         () => root,
     );
     const add = (index: number) =>

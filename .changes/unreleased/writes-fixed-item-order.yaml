@@ -1,0 +1,3 @@
+kind: Fixed
+body: A save of a repeater deletes the removed items before it writes the others, so that an item may take a unique value of one that the same save removes.
+time: 2026-12-31T18:50:00.000000+07:00

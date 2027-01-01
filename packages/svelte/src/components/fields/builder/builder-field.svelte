@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { errorId, initialValues, isObject, shownFields, type BuilderBlock, type FormValues } from '@halogenhq/core';
-    import { listAbilities } from '@halogenhq/core/list-fields';
+    import { errorId, initialValues, shownFields, type BuilderBlock, type FormValues } from '@halogenhq/core';
+    import { listAbilities, blockType, itemsOf } from '@halogenhq/core/list-fields';
     import PlusIcon from '@lucide/svelte/icons/plus';
     import { untrack } from 'svelte';
     import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -8,7 +8,6 @@
     import {
         AddButton,
         ItemList,
-        itemsOf,
         ListItem,
         useItemKeys,
         useListEdits,
@@ -33,9 +32,9 @@
     const instructions = $props.id();
     let root = $state<HTMLElement>();
 
-    const types = useFormSelector(store, (form) => itemsOf(form, component.name).map(typeOf));
+    const types = useFormSelector(store, (form) => itemsOf(form, component.name).map(blockType));
     const count = $derived(types.current.length);
-    const keys = useItemKeys(() => count);
+    const keys = useItemKeys(store, () => component.name);
     let editing = $state.raw<ReadonlySet<string>>(new Set());
     const blockAt = (index: number) => component.blocks.find(({ name }) => name === types.current[index]);
     const offered = (block: BuilderBlock) =>
@@ -48,7 +47,7 @@
         instructions,
         store,
         () => component,
-        keys,
+        () => keys.current,
         () => root,
     );
     const showForm = (key: string) => (editing = new Set([...editing, key]));
@@ -61,10 +60,6 @@
 
     function clone(index: number) {
         edit.insert(index + 1, structuredClone(itemsOf(store.getSnapshot(), component.name)[index] as Block));
-    }
-
-    function typeOf(item: unknown): string {
-        return isObject(item) ? String(item.type ?? '') : '';
     }
 
     const addLabel = $derived(component.addActionLabel ?? t('forms.fields.repeater.add', { label: component.label }));

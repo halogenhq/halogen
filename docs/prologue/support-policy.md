@@ -37,7 +37,7 @@ A panel works in these browsers, on a computer, a tablet or a phone:
 | Browser | Oldest version | Came out in | How it's tested |
 |---|---|---|---|
 | Chrome and Edge | 111 | March 2023 | The browser suite runs in the current Chromium, and 111 is tested by hand. |
-| Firefox | 128 | July 2024 | By hand, in version 128. |
+| Firefox | 128 | July 2024 | A part of the browser suite runs each night in the current Firefox, and 128 is tested by hand. |
 | Safari on macOS and iOS | 16.4 | March 2023 | A part of the browser suite runs each night in the current WebKit, the engine of Safari. Safari 16.4 itself isn't tested. |
 
 An older browser may draw a panel wrongly, or show an empty page.

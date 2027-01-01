@@ -3,7 +3,7 @@ import { RECORDS_CHANGED } from './broadcast-events';
 import type { PresenceMember, RecordsChanged, ResourceRecord } from './contract.gen';
 import type { FormStore } from './form-store';
 import type { FormValues } from './form-values';
-import { isWriting, subscribeToVisits, yieldToWrites } from './writes';
+import { isOutdated, isWriting, subscribeToVisits, yieldToWrites } from './writes';
 
 // The last write that another user made of the record.
 export type RecordChange = {
@@ -22,8 +22,8 @@ type LiveRecord = {
 };
 
 // A live record form (S-CA-01, S-CA-05, S-CA-06, D55): the edit page's `record` prop is live on the record's channel,
-// and each save that another browser makes reloads it alone, so that the user's projection and policy still run on the
-// server, and the form merges it field by field.
+// and each save that another browser makes reloads it with the states of the page's actions, whose versions follow the
+// record's, so that the user's projection and policy still run on the server, and the form merges it field by field.
 //
 // The form holds back the reload that Inertia would make, and reloads the record itself once no write is in flight, from
 // the values it has as the reload begins, so that the text typed while it runs stays. A write that overtakes the reload
@@ -32,7 +32,8 @@ type LiveRecord = {
 export function createLiveRecord(form: FormStore): LiveRecord {
     const listeners = new Set<() => void>();
     let change: RecordChange | null = null;
-    let stale = false;
+    // The page comes from the history as it was before a write of this tab.
+    let stale = isOutdated();
 
     const merge = () => {
         if (!stale || isWriting() || form.getSnapshot().processing) return;
@@ -40,7 +41,7 @@ export function createLiveRecord(form: FormStore): LiveRecord {
         let snapshot: FormValues = {};
         router.reload(
             yieldToWrites({
-                only: ['record'],
+                only: ['record', 'actionStates'],
                 onStart: () => {
                     snapshot = form.getSnapshot().values;
                 },
@@ -88,6 +89,7 @@ export function createLiveRecord(form: FormStore): LiveRecord {
                 subscribeToVisits(merge),
                 form.subscribe(merge),
             ];
+            merge();
             return () => stops.forEach((stop) => stop());
         },
     };

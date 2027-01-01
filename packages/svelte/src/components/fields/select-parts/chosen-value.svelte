@@ -1,8 +1,8 @@
 <script lang="ts">
+    import type { SelectChoice } from '@halogenhq/core/choices';
     import { SelectValue } from '@/components/ui/select';
-    import type { Choice } from './choice';
 
-    let { choice }: { choice: Choice } = $props();
+    let { choice }: { choice: SelectChoice } = $props();
 </script>
 
 <SelectValue class="min-w-0">

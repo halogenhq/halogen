@@ -217,27 +217,26 @@ func newCodeSelect[V any](field *V, kind schema.CodeKind) *Select {
 // offer these codes alone, as in Only("VN", "SG", "TH"), which a write must
 // be among. The list is then short enough to need no search, which
 // Searchable adds back. The panel fails to boot when the standard has no such
-// code, or when one is named twice.
+// code.
 func (s *Select) Only(code string, others ...string) *Select {
 	if s.codes == nil {
 		s.codeless = "Only"
 		return s
 	}
-	s.codes.Only = append([]string{code}, others...)
+	s.codes.Only = codes.Unique(append([]string{code}, others...))
 
 	return s
 }
 
 // Preferred makes a select of time zones, countries, currencies or languages
 // show these codes first, in this order, before the others in the order of
-// their names. The panel fails to boot when the select doesn't offer one, or
-// when one is named twice.
+// their names. The panel fails to boot when the select doesn't offer one.
 func (s *Select) Preferred(code string, others ...string) *Select {
 	if s.codes == nil {
 		s.codeless = "Preferred"
 		return s
 	}
-	s.codes.Preferred = append([]string{code}, others...)
+	s.codes.Preferred = codes.Unique(append([]string{code}, others...))
 
 	return s
 }
@@ -487,12 +486,7 @@ func NewBelongsToManySelect[R, V any](relation *[]R, title func(record *R) *V) *
 		if err != nil {
 			return linked{}, err
 		}
-		link, err := linkTo(relation, titleColumn, nil)(probe)
-		if err != nil {
-			return linked{}, err
-		}
-		link.records, err = bind.NewRecords(choices)
-		return link, err
+		return linkTo(probe, relation, choices)
 	}
 	s.column = func(probe *bind.Probe) (bind.Field, error) {
 		link, err := s.link(probe)
@@ -1010,7 +1004,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	input.CreateForm = createForm
 	input.IgnoresRecord = s.ignoreRecord
 	if s.link != nil {
-		input = link.input(input)
+		input = link.input(input, s.processing)
 		input.Link.Pivot = s.pivot
 		input.Holds = link.records.Holds
 		if s.tableSelect {

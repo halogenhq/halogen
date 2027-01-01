@@ -64,6 +64,27 @@ func MinorUnits(currency string) int {
 	return 2
 }
 
+var plainAmount = regexp.MustCompile(`^(-?)(\d+)(?:\.(\d+))?$`)
+
+// InMinorUnits returns amount, a plain number such as 19.99, in the minor
+// unit of currency, such as 1999, or false for what is no exact amount of it.
+func InMinorUnits(amount, currency string) (string, bool) {
+	parts := plainAmount.FindStringSubmatch(amount)
+	if parts == nil {
+		return "", false
+	}
+	places, decimals := MinorUnits(currency), strings.TrimRight(parts[3], "0")
+	if len(decimals) > places {
+		return "", false
+	}
+	value := strings.TrimLeft(parts[2]+decimals+strings.Repeat("0", places-len(decimals)), "0")
+	if value == "" {
+		return "0", true
+	}
+
+	return parts[1] + value, true
+}
+
 // Amount returns value, a number in the minor unit of currency, as the amount
 // with its currency, such as "19.99 USD" for 1999, or false for what isn't a
 // plain number.
@@ -113,6 +134,18 @@ func WeekStart(locale string) time.Weekday {
 	return time.Monday
 }
 
+// Unique returns codes in their order, each once.
+func Unique(codes []string) []string {
+	var unique []string
+	for _, code := range codes {
+		if !slices.Contains(unique, code) {
+			unique = append(unique, code)
+		}
+	}
+
+	return unique
+}
+
 // Options is the codes of a standard that a select offers: all of them, or
 // those that the host names.
 type Options struct {
@@ -150,11 +183,11 @@ func (o *Options) Accepted() []string {
 	return slices.Concat(o.Offered(), standard().TimeZoneLinks)
 }
 
-// Check fails when the select offers a code that its standard doesn't have or
-// one twice, or prefers one twice or one that it doesn't offer.
+// Check fails when the select offers a code that its standard doesn't have, or
+// prefers one that it doesn't offer.
 func (o *Options) Check() error {
 	accepted := (&Options{Kind: o.Kind}).Accepted()
-	for i, code := range o.Only {
+	for _, code := range o.Only {
 		known := slices.Contains(accepted, code)
 		if o.Kind == schema.CodeKindLanguage {
 			known = isLanguage(code)
@@ -162,16 +195,10 @@ func (o *Options) Check() error {
 		if !known {
 			return fmt.Errorf("offers %q, which isn't %s", code, o.standard())
 		}
-		if slices.Contains(o.Only[:i], code) {
-			return fmt.Errorf("offers %q twice", code)
-		}
 	}
-	for i, code := range o.Preferred {
+	for _, code := range o.Preferred {
 		if !slices.Contains(o.Offered(), code) {
 			return fmt.Errorf("prefers %q, which it doesn't offer", code)
-		}
-		if slices.Contains(o.Preferred[:i], code) {
-			return fmt.Errorf("prefers %q twice", code)
 		}
 	}
 

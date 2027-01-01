@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { SelectOption } from '@halogenhq/core';
+import type { SelectChoice } from '@halogenhq/core/choices';
 import { computed, type ComponentPublicInstance } from 'vue';
 import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
 import {
@@ -11,14 +12,13 @@ import {
     ComboboxSeparator,
 } from '@/components/ui/combobox';
 import { useTranslator } from '@/lib/i18n';
-import type { Choice } from './choice';
 import OptionContent from './option-content.vue';
 
 // A combobox's list, which the combobox filters as the user types or a relationship's search has filtered, says why it
 // shows no option, and under it how many of the server's records show, as the next page loads on scrolling. The default
 // slot ends the list, with the option that creates a record from what the user typed.
 const { choice, options } = defineProps<{
-    choice: Choice;
+    choice: SelectChoice;
     options: SelectOption[];
     isDisabled: (key: string) => boolean;
     anchor: HTMLElement | ComponentPublicInstance | null;

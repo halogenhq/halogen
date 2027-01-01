@@ -9,7 +9,7 @@ Halogen runs on Laravel Rust, Laravel Go and Laravel PHP, with React, Vue or Sve
 | [Upstream](upstream.md) | What waits on Laravel |
 | [Decisions](decisions.md) | The reasons, by D-number |
 
-The finished phases' specs, the research and the milestones up to 2026-12-22 are in the [roadmap at `e970c322bb`](https://github.com/halogenhq/halogen/tree/e970c322bb/roadmap).
+The research, the milestones and the specs of the phases that finished up to 2026-12-22 are in the [roadmap at `e970c322bb`](https://github.com/halogenhq/halogen/tree/e970c322bb/roadmap). The specs of those that finished up to 2027-01-01 are in the [roadmap at `c0daab4610`](https://github.com/halogenhq/halogen/tree/c0daab4610/roadmap).
 
 ## Order
 
@@ -26,9 +26,9 @@ Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-
 
 ### 1. Halogen 0.7.0
 
-The first release for Laravel PHP ([P78](phases/p78-php.md)) and the first with the Vue and Svelte renderers ([P71](phases/p71-vue-and-svelte-renderers.md)). It runs on Laravel Rust 0.5, Laravel Go 0.5 and Laravel PHP 13.47 or later, and waits for no Laravel release ([D98](decisions.md#d98-halogen-070-ships-on-laravel-05-with-php-vue-and-svelte)).
+The first release for Laravel PHP ([P78](https://github.com/halogenhq/halogen/blob/c0daab4610/roadmap/phases/p78-php.md)) and the first with the Vue and Svelte renderers ([P71](https://github.com/halogenhq/halogen/blob/c0daab4610/roadmap/phases/p71-vue-and-svelte-renderers.md)). It runs on Laravel Rust 0.5, Laravel Go 0.5 and Laravel PHP 13.47 or later, and waits for no Laravel release ([D98](decisions.md#d98-halogen-070-ships-on-laravel-05-with-php-vue-and-svelte)).
 
-It came out on 2026-12-26, and the eight official plugins' 0.3.0 on the same day, with the PHP half of each. Left: a green night of the browser suite under each renderer, against the three Forges.
+It came out on 2026-12-26, and the eight official plugins' 0.3.0 on the same day, with the PHP half of each. The browser suite passed under each renderer against the three Forges, in Chromium and WebKit, in the [night of 0.10.1](https://github.com/halogenhq/halogen/actions/runs/53023267784).
 
 ### 2. Halogen 0.8.0
 
@@ -46,7 +46,7 @@ It also has:
 - The assistant in a record's discussion, and Halogen's screens in an AI client.
 - The Feature flags and Maps plugins.
 
-The night compares Rust, Go, PHP and the contract with the last release, and reports each break ([P81](phases/p81-first-hour-and-trust.md)).
+A release's round compares Rust, Go, PHP and the contract with the last release, and reports each break ([P81](phases/p81-first-hour-and-trust.md)).
 
 ### 4. Halogen 0.10.0
 
@@ -56,7 +56,7 @@ The night compares Rust, Go, PHP and the contract with the last release, and rep
 
 0.11.0 is the port to Laravel Rust 1.0 and Laravel Go 1.0 ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.12). Laravel PHP stays at 13.
 
-Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756601594478629) for the stable release of Laravel Rust and Go. That is a target, and "stable" most likely means 1.0. Seven of the Rust plugins wait for Spatie's crates.
+Laravel Rust 1.0 and Laravel Go 1.0 are due on [January 7](https://laravel-news.com/community/laravel-rust-and-laravel-go-10-will-be-tagged-on-january-7th-20827). Seven of the Rust plugins wait for Spatie's crates.
 
 ### 6. Halogen 1.0
 
@@ -65,7 +65,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 - [P21](phases/p21-launch.md)'s audits, on Laravel 1.0.
 - `1.0.0-rc.1`, held for four weeks with no breaking change.
 - One application by somebody else in each language.
-- The night's comparison with the last release, which refuses a breaking change from `1.0.0-rc.1` on.
+- The round's comparison with the last release, which refuses a breaking change from `1.0.0-rc.1` on.
 - Support terms that one maintainer can keep.
 - P18 T18.6: the wire contract frozen.
 
@@ -102,7 +102,9 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 | 0.7.0 | 0.5, PHP 13.47 | Laravel PHP's first release, Vue and Svelte | 2026-12-26 |
 | 0.8.0 | 0.7, PHP 13.47 | The breaking changes of a review of every language | 2026-12-27 |
 | 0.9.0 | 0.7, PHP 13.47 | A dashboard for each user, tree tables and two plugins | 2026-12-29 |
+| 0.9.1 | 0.7, PHP 13.47 | Fixes of 0.10.0 for a panel that stays on 0.9 | 2026-12-31 |
 | 0.10.0 | 0.7, PHP 13.49 | Files over the HTTP API, and lists in the language of the page | 2026-12-31 |
+| 0.10.1 | 0.7, PHP 13.49 | Fixes of imports, saves and fields ([P83](https://github.com/halogenhq/halogen/blob/c0daab4610/roadmap/phases/p83-imports-and-saves.md)) | 2027-01-01 |
 | 0.11.0 | 1.0 | Step 5 | |
 | 1.0.0 | 1.x | Step 6 | |
 
@@ -113,9 +115,9 @@ The crates, the npm packages, the Go module, the Composer package and the offici
 The [release workflow](../.github/workflows/release.yml) has two stages, `prepare` and `publish`, which the maintainer dispatches from `main`. Both take the base, the branch that the release is cut from and merges into: `main`, or a minor's line for its patches, such as `release/0.6` for 0.6.1.
 
 1. **Raise Lucide** for a minor, in a pull request of its own: `lucide-static` and each renderer's Lucide package, at the newest release that is a week old, with the contract's icon names and each language's constants.
-2. **Gather the changelog** in the release's last pull request, and merge it: `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge`. The section takes that day's date. Merge nothing between this and `prepare`, since it would ship while its entry waits for the next release. A patch gathers its changelog on its line's branch. When those files reach `main`, delete the entries that they release and run `npx changie merge`, which also settles a conflict in `CHANGELOG.md`.
+2. **Gather the changelog** in the release's last pull request, and merge it: `npx changie batch X.Y.Z --allow-no-changes=false && npx changie merge`. The section takes that day's date. Merge nothing between this and `prepare`, since it would ship while its entry waits for the next release. For a minor, that pull request also raises the version that `docs/getting-started/installation.md` installs in Rust and in Go. A patch gathers its changelog on its line's branch. When those files reach `main`, delete the entries that they release and run `npx changie merge`, which also settles a conflict in `CHANGELOG.md`.
 3. **Build the copies** on the base, and wait for the commit: `gh workflow run build.yml -f branch=<base>`. The release refuses copies older than their sources.
-4. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml`, whose `ci` check a release waits for, and the release's own `copies`, `pack`, `module` and `composer` jobs. The night's report, WebKit and the links, holds nothing back.
+4. **Prepare:** `gh workflow run release.yml -f stage=prepare -f version=X.Y.Z -f base=<base>`. Craft checks the section, writes the version into the npm packages and the crates, and pushes `release/X.Y.Z`. The push starts `nightly.yml`, whose `ci` check a release waits for, and the release's own `copies`, `pack`, `module` and `composer` jobs. The night's report, WebKit, Firefox and the links, holds nothing back.
 5. **Publish** once they are green: `gh workflow run release.yml -f stage=publish -f version=X.Y.Z -f base=<base>`. The job waits for approval in the `release` environment, which admits `main` alone, and refuses a commit whose `ci`, `pack`, `module` or `composer` check hasn't passed.
 6. **Write the date** in [Order](#order) as `released YYYY-MM-DD` and in [Releases](#releases). The site's roadmap page reads both.
 7. **Update the site,** halogenhq/website: move its submodules to the release's line, `main` and the plugin directory's bundle, check each fact of `data/compare.ts` at its source and set `checkedOn`. The maintainer deploys it by hand.

@@ -1,20 +1,21 @@
 import {
     colorClass,
     failed,
+    ifMatch,
     resourceCacheTag,
     shownFields,
     type Action,
     type Component,
     type FormStore,
     type FormValues,
-    type UploadTarget,
     modalWidth,
     focusFirstEmpty,
     resetFailedParts,
     hasWizard,
 } from '@halogenhq/core';
 import { actionLabel, modalText, alignmentOf } from '@halogenhq/core/action-items';
-import { runBody, runUrl } from '@halogenhq/core/action-run';
+import { runBody, filledValues } from '@halogenhq/core/action-run';
+import { uploadTarget } from '@halogenhq/core/upload';
 import { usePage } from '@inertiajs/react';
 import {
     useEffect,
@@ -29,7 +30,6 @@ import {
 } from 'react';
 import { ActionModal, succeeded, type ModalProps } from '@/components/actions/action-modal';
 import { DescriptionSkeleton, ModalIcon, optimistically } from '@/components/actions/action-modal-header';
-import type { UploadOwner } from '@/components/actions/action-runner';
 import { FormSkeleton } from '@/components/actions/form-skeleton';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon } from '@/components/actions/builtin-actions';
@@ -238,7 +238,7 @@ function ActionForm(props: ActionFormProps) {
     const t = useTranslator();
     const components: Component[] = action.schema ?? NONE;
     const fill = loaded.modal?.fill;
-    const record = useMemo(() => (fill ? filled(components, fill) : undefined), [components, fill]);
+    const record = useMemo(() => (fill ? filledValues(components, fill) : undefined), [components, fill]);
     const store = useFormStore({
         components,
         operation: 'create',
@@ -398,8 +398,9 @@ function ActionForm(props: ActionFormProps) {
                     if (options.optimistic) return optimistically(props, t);
                     store.submit(
                         'post',
-                        runUrl(url, options.version),
+                        url,
                         {
+                            headers: ifMatch(options.version),
                             ...(options.only && { only: options.only }),
                             preserveScroll: true,
                             invalidateCacheTags: resourceCacheTag(slug),
@@ -477,20 +478,5 @@ function ActionForm(props: ActionFormProps) {
                 />
             )}
         </>
-    );
-}
-
-// What the modal's file fields upload for: the action of its owner, on the record that it runs on.
-function uploadTarget(owner: UploadOwner, action: string, key: string | undefined): UploadTarget {
-    if ('page' in owner) return { page: owner.page, action };
-    return { resource: owner.resource, action, ...(key !== undefined && { record: key }) };
-}
-
-function filled(components: Component[], fill: Record<string, unknown>): Record<string, unknown> {
-    return Object.fromEntries(
-        shownFields(components, 'create').map((field) => [
-            field.name,
-            field.name in fill ? fill[field.name] : field.default,
-        ]),
     );
 }

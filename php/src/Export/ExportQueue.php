@@ -57,16 +57,30 @@ final readonly class ExportQueue
         $users->batched($run->origin, $run->id, $batch->id);
     }
 
-    /** Adds one job for each part of the records, whose keys it takes along, while it reads the keys. */
+    /** Adds one job for each part of the records, whose keys it takes along. */
     public function plan(ExportRun $run, Batch $batch): void
     {
         $this->resume($run, function (Resource $resource) use ($run, $batch): void {
             // The batch holds the plan and the parts that an earlier try of it added.
             $added = max(0, $batch->totalJobs - 1);
-            $this->app->make(Exports::class)->keys($resource, $run->asked)
-                ->chunk(self::PART)
+            $files = $this->files($run);
+            // The list may change between two tries, so all of them read the keys of the first.
+            if ($files->disk()->missing($run->keys())) {
+                $parts = TransferFiles::temporary();
+                foreach ($this->app->make(Exports::class)->keys($resource, $run->asked)->chunk(self::PART) as $keys) {
+                    fwrite($parts, json_encode(array_values($keys->all()), JSON_THROW_ON_ERROR)."\n");
+                }
+                rewind($parts);
+                $files->put($run->keys(), $parts);
+            }
+            LazyCollection::make(fn (): Generator => self::lines($files, $run->keys()))
                 ->skip($added)
-                ->map(fn (LazyCollection $keys, int $at): WriteExportPart => new WriteExportPart($run, $at, array_values($keys->all())))
+                ->map(function (string $line, int $at) use ($run): WriteExportPart {
+                    /** @var list<int|string> $keys */
+                    $keys = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+
+                    return new WriteExportPart($run, $at, $keys);
+                })
                 ->chunk(self::PARTS)
                 ->each(function (LazyCollection $parts) use ($batch, &$added): void {
                     $batch->add($parts->all());
@@ -147,15 +161,23 @@ final readonly class ExportQueue
         $parts = $files->disk()->files($run->parts());
         sort($parts);
         foreach ($parts as $part) {
-            $lines = $files->read($part);
-            while (($line = fgets($lines)) !== false) {
+            foreach (self::lines($files, $part) as $line) {
                 /** @var list<array{string, bool}> $cells */
                 $cells = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
                 $written++;
                 yield array_map(fn (array $cell, bool $isProtected): Cell => new Cell($cell[0], $cell[1], $isProtected), $cells, $protected);
             }
-            fclose($lines);
         }
+    }
+
+    /** @return Generator<int, string> */
+    private static function lines(TransferFiles $files, string $path): Generator
+    {
+        $file = $files->read($path);
+        while (($line = fgets($file)) !== false) {
+            yield $line;
+        }
+        fclose($file);
     }
 
     /**

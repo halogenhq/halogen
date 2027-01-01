@@ -1,0 +1,84 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The file of an import's failed rows goes back in once it is corrected. It quotes the last name that a spreadsheet would run as a formula, which the import reads without the quote, and has one column of reasons, however often a row comes back.",
+    "persona": "admin",
+    "env": { "QUEUE_CONNECTION": "sync" },
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/imports",
+                "inertia": true,
+                "from": "/admin/forge/subscribers",
+                "form": { "mapping[email]": "Email", "mapping[first_name]": "First name", "mapping[last_name]": "Last name" },
+                "files": { "file": { "name": "failures.csv", "content": "Email,First name,Last name,Error\r\nzz-dash,Mai,'-,An old reason\r\n" } }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "queuedRuns": [
+                        { "notification": { "body": "0 rows imported. 1 row failed.", "actions": [{ "url": { "$capture": "failures" }, "$etc": true }], "$etc": true }, "$etc": true }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "{failures}" },
+            "response": {
+                "status": 200,
+                "body": "\ufeffEmail,First name,Last name,Error\r\nzz-dash,Mai,'-,The email field must be a valid email address.\r\n",
+                "php": {
+                    "replace": { "/body": "\ufeffEmail,\"First name\",\"Last name\",Error\r\nzz-dash,Mai,'-,\"The email field must be a valid email address.\"\r\n" },
+                    "note": "`fputcsv` quotes a cell that holds a space."
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/imports",
+                "inertia": true,
+                "from": "/admin/forge/subscribers",
+                "form": { "mapping[email]": "Email", "mapping[first_name]": "First name", "mapping[last_name]": "Last name" },
+                "files": {
+                    "file": {
+                        "name": "failures.csv",
+                        "content": "\ufeffEmail,First name,Last name,Error\r\nzz-dash@example.com,Mai,'-,The email field must be a valid email address.\r\n"
+                    }
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": { "search": "zz-dash@example.com", "filter[status]": "pending", "filter[confirmed_at]": "0" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [{ "id": { "$capture": "key" }, "$etc": true }], "$etc": true } }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers/{key}/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "email": "zz-dash@example.com", "last_name": "-", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

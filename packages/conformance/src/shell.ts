@@ -209,6 +209,13 @@ export function runShell({ mount }: ShellOptions): void {
                 expect(button.getAttribute('aria-expanded')).toBe('false');
             });
 
+            it('takes its shortcut from a keyboard without Latin letters', async () => {
+                await show();
+                const button = await toggle();
+                await press(document.body, 'и', { code: 'KeyB', ctrlKey: true });
+                expect(button.getAttribute('aria-expanded')).toBe('false');
+            });
+
             it("closes a phone's sheet as a visit starts, or from its Close, even where it never collapses", async () => {
                 onPhone();
                 await show({ sidebar: { collapsible: 'none' } });
@@ -717,7 +724,7 @@ export function runShell({ mount }: ShellOptions): void {
                 await settle();
                 return error.defaultPrevented;
             };
-            const UNSAVED = "The server couldn't be reached, so nothing was saved";
+            const UNSAVED = "The server didn't answer. Check whether it was saved before you try again.";
             const UNLOADED = "The page couldn't load. Check your connection and try again.";
 
             it('says that the browser is offline for as long as it is', async () => {

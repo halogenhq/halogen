@@ -137,6 +137,7 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `social login and no login page` | Keep the login page, which has the buttons. |
 | `can't poll more often` | Set an interval of at least one millisecond. |
 | `ActivityLogPage needs ActivityLog` | Turn on the activity log before its page. |
+| `ActivityLogExport needs ActivityLogPage` | Turn on the Activity page before its export. |
 | `ActivityLogRetention needs ActivityLog` | Turn on the activity log before you choose how long to keep it. |
 | `GlobalSearchDebounce must be` | Choose a delay between 0 and 5 seconds. |
 | `global search needs a key binding` | Give at least one shortcut, or turn off the search. |
@@ -152,7 +153,6 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 |---|---|
 | `disk` … `doesn't have` | Add the disk to your application, or choose one it has. |
 | `a public disk` | Choose a private disk. If anyone may download the files, call `AllowPublicFilesDisk`. |
-| `locale` … `has no messages` | Add the language with `Translations`. |
 | `translations name messages` | Remove or correct the keys that Halogen doesn't have. |
 | `isn't a time zone` | Use a name such as `Asia/Ho_Chi_Minh`. |
 | `isn't a BCP 47 language tag` | Use a dash, as in `vi-VN`. |
@@ -253,7 +253,6 @@ These messages are about saving related records in the same form:
 | `unique rule` … `needs a table` | Name the table and column to check, with `UniqueIn`. |
 | `record page` … `unique rule` | Do the same for a page of one record. |
 | `action's modal` … `unique rule` | Do the same for a field in a modal. |
-| `under the name of its field` … `version` | Rename the field. The page uses this name to notice other people's changes. |
 | `has no SubmitFunc` | Add the function that saves the page, or remove the version. |
 | `can't open a modal from` | Remove the option forms and the table of the select. A page and a filter can't open them. |
 | `can't open an option form` | Do the same for an action of a page, a dashboard or the user menu. |
@@ -336,7 +335,7 @@ One mistake has no message. If your panel has no home dashboard, it starts but s
 | `doesn't compile` … `missing closing ]` | Close the bracket, as in `Regex("^[A-Z]+$")`. |
 | `keeps its files' names in` | Add a hidden field for the column that you gave to `StoreFileNamesIn`. |
 | `RulesFunc checks` … `no field of its form writes` | Add the field to the form, or remove its rule. |
-| `has a field named version` | Rename the field. The form uses this name to [notice conflicts](../resources/editing-records.md#stale-saves). |
+| `the column that its Version names` | Remove the field from the form. Halogen [counts the saves](../resources/editing-records.md#counting-saves) in this column. |
 | `editor is collaborative, and the panel keeps no drafts` | Run `halogen:install --collaboration`, then add `CollaborationDrafts` to the panel. |
 | `the save button` … `sets nothing` | Give the [save button](../resources/drafts-and-publishing.md) a field with `Set`. |
 | `the save button` … `which the form has no field for` | Add the field to the form. If your team shouldn't see it, use `NewHidden`. |

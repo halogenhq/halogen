@@ -38,7 +38,7 @@ func Customers() *Resource[models.Customer] {
 		Form(func(c *models.Customer) *form.Form {
 			return form.New(
 				form.NewTextInput(&c.Name).Required().MaxLength(255),
-				form.NewTextInput(&c.Email).Email().Required().Unique(),
+				form.NewTextInput(&c.Email).Email().Required().Unique().MaxLength(255),
 				form.NewTextInput(&c.Phone).Tel().MaxLength(32),
 				form.NewTextInput(&c.Country).Required().MaxLength(100),
 				form.NewSlider(&c.Discount).

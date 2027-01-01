@@ -1,10 +1,10 @@
 import { navigationPlace } from '@halogenhq/core';
-import { useEffect } from 'react';
+import { shortcuts } from '@ui-sdk/react/shortcuts';
+import { useEffect, useRef } from 'react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { usePanel } from '@/lib/panel-context';
 
-// The keys that the registry binds to the docked sidebar, and `useSidebarShortcut` to the one over the page.
 export const SIDEBAR_KEYS = 'mod+b';
 
 // The registry's sidebar switches at its own `md` alone, and the panel's at its `sidebar.breakpoint`, so the shell
@@ -31,19 +31,23 @@ export function useShellSidebar() {
     };
 }
 
-// The registry's listener on the window toggles the docked sidebar from `md`, whatever used the key before. The shell
-// stops the key short of it over the page, which it opens itself, and where a text editor used the key, as for bold.
+// A modal pauses the page's shortcuts, and the sidebar over the page is one, so its shortcut belongs to it while it is
+// open.
+const layer = () => document.querySelector('[data-halogen-sidebar][data-mobile=true]') ?? document.body;
+
 export function useSidebarShortcut() {
-    const { overPage, openOverPage, setOpenOverPage } = useShellSidebar();
+    const shell = useShellSidebar();
+    // Not an effect event, since the sheet of the shortcuts asks `when` as it renders.
+    const latest = useRef(shell);
     useEffect(() => {
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== 'b' || !(event.metaKey || event.ctrlKey)) return;
-            if (event.defaultPrevented || overPage) event.stopPropagation();
-            if (event.defaultPrevented || !overPage) return;
-            event.preventDefault();
-            setOpenOverPage(!openOverPage);
-        };
-        document.addEventListener('keydown', onKeyDown);
-        return () => document.removeEventListener('keydown', onKeyDown);
-    }, [overPage, openOverPage, setOpenOverPage]);
+        latest.current = shell;
+    });
+    useEffect(
+        () =>
+            shortcuts.register(SIDEBAR_KEYS, () => latest.current.toggle(), {
+                layer,
+                when: () => latest.current.hasToggle,
+            }),
+        [],
+    );
 }

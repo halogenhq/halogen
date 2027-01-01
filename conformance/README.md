@@ -10,7 +10,7 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `contract` | The presence cases: each field that may be absent or `null`, in each state |
 | `vectors` | The [cases that every backend's logic answers the same](#vectors) |
 | `parity` | What builder parity allows. `known-missing.json` lists the corpus files that a language doesn't build, with the phase that will. `accepted.json` lists the differences kept on purpose, with their reason |
-| `http` | The HTTP cases by area, described by `case.schema.json`. Each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource. The Shops answer `home/`, the home of a panel without a dashboard, `smoke/`, which walks each of their resources, and `samples/`, the docs' samples that need a database |
+| `http` | The HTTP cases by area, described by `case.schema.json`. Each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource. The Shops answer `home/`, the home of a panel without a dashboard, `releases/`, a model with a column named `version` on a panel of the test's own, `smoke/`, which walks each of their resources, and `samples/`, the docs' samples that need a database |
 | `dev-mcp` | The development server: its tools with what each takes and answers (`server.json`), the calls that every Forge answers the same (`cases.json`), and the rule of the docs search with its cases (`search.json`) |
 | `previews` | The scenes of the docs' live previews, frozen. Each Shop builds them and compares. [A command](../.agents/skills/testing-halogen/references/samples-and-previews.md#change-a-scene) writes the builders' part, and a person reviews its diff |
 | `assistant` | The [assistant's data](#assistant) |
@@ -28,7 +28,12 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `user-agents.json` | The browser, the system and the kind of device that a user agent stands for |
 | `averages.json` | A decimal column's average |
 | `brand-icons.json` | The browser tab's icon of a panel that sets none, from its brand name |
+| `csv-cells.json` | The cells of a CSV file that a spreadsheet would run as a formula, as an export writes them and an import reads them back |
+| `activity-cells.json` | What the export of the activity log writes for the values of a change |
+| `list-cells.json` | The cell that an export writes for a list, and the items that an import reads from a cell |
+| `csv-encodings.json` | The encodings that `csvEncoding` takes, and the text that an import reads in a CSV file's bytes |
 | `csv-files.json` | What an import reads in a CSV file, and the files it refuses |
+| `imports.json` | The header that an import's column reads, and the value that a cell stands for by its form field |
 | `date-ranges.json` | The days that a named range stands for, in a time zone and a locale |
 | `stat-ranges.json` | The periods that a stat's range compares, in a time zone |
 | `trend-buckets.json` | The buckets of a trend and the records that each counts, in a time zone |

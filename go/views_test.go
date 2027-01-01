@@ -113,7 +113,7 @@ func TestEveryResponseCarriesThePolicyWithTheNonceOfItsTags(t *testing.T) {
 		if !ok || nonce == "" {
 			t.Fatalf("the policy has no nonce: %q", policy)
 		}
-		for _, tag := range []string{`<meta property="csp-nonce" nonce="` + nonce + `">`, `app.js?id=`, `nonce="` + nonce + `"></script>`} {
+		for _, tag := range []string{`<meta property="csp-nonce" nonce="` + nonce + `">`, `<script type="module" data-cfasync="false" src="`, `app.js?id=`, `nonce="` + nonce + `"></script>`} {
 			if !strings.Contains(response.Body, tag) {
 				t.Errorf("the page doesn't hold %s:\n%s", tag, response.Body)
 			}

@@ -31,6 +31,8 @@ jobs:
     outputs:
       # Every job where no paths decide.
       jobs: ${{ steps.paths.outputs.changes || '["copies", "frontend", "rust-lint", "rust-test", "go-lint", "go-test", "php-lint", "php-test", "docs"]' }}
+      # The languages whose advisories are read: all of them where no paths decide.
+      audits: ${{ steps.audits.outputs.changes || '["npm", "rust", "go", "php"]' }}
       renderers: ${{ steps.renderers.outputs.changes || '[]' }}
     steps:
       - if: env.ON_MAIN == 'true'
@@ -87,7 +89,7 @@ jobs:
               - 'rust/**'
             go-lint:
               - *workflow
-              - '.golangci.yml'
+              - '{.golangci.yml,.golangci-lint-version}'
               - 'go/**'
               - 'plugins/*/go/**'
             go-test:
@@ -116,6 +118,24 @@ jobs:
               - 'packages/*/package.json'
               - 'scripts/**'
               - 'package-lock.json'
+      # An advisory comes out on any day, so a change answers only for the dependencies that it changes. The night reads all
+      # of them, for a release too.
+      - id: audits
+        if: github.event_name == 'pull_request' || env.ON_MAIN == 'true'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          base: ${{ steps.green.outputs.sha }}
+          filters: |
+            npm:
+              - '**/package.json'
+              - 'package-lock.json'
+            rust:
+              - '{rust,plugins}/**/Cargo.{toml,lock}'
+              - 'rust/deny.toml'
+            go:
+              - '{go,plugins}/**/go.{mod,sum}'
+            php:
+              - '{php,plugins}/**/composer.{json,lock}'
       # The renderers that the browser suite draws the Rust Forge with. A filter has the name of its renderer, and React
       # stands for them all where the change is in none.
       - id: renderers
@@ -182,6 +202,8 @@ jobs:
       - run: npm ci
       - run: npm run copies
       - run: npm run check
+      - if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.audits), 'npm') }}
+        run: npm audit
       - if: ${{ !cancelled() }}
         run: npm run bundle:check --workspaces --if-present
       - if: ${{ !cancelled() }}
@@ -215,17 +237,6 @@ jobs:
           npx svelte-check --tsconfig ./tsconfig.svelte.json --fail-on-warnings
           node --input-type=module --eval "await import('@halogenhq/react'); await import('@halogenhq/vue')"
           npm run build
-          imports() {
-            for module in "${@:2}"; do
-              if ! grep -rqF "\"$module\"" "$1"; then
-                echo "::error::$1 doesn't import $module, which the panel's import map gives it."
-                exit 1
-              fi
-            done
-          }
-          imports dist/halogen-extensions @halogenhq/core/registry @halogenhq/react react/jsx-runtime
-          imports dist/vue/halogen-extensions @halogenhq/core/registry @halogenhq/vue vue
-          imports dist/svelte/halogen-extensions @halogenhq/core/registry @halogenhq/svelte svelte/internal/client
           if grep -rlF -e react.transitional.element -e __v_skip -e svelte.dev/e/ -e '"@ui-sdk/' dist/{,vue/,svelte/}halogen-extensions; then
             echo "::error::An extension bundles its framework or imports UI SDK, which the panel's import map leaves out."
             exit 1
@@ -264,11 +275,13 @@ jobs:
       - if: ${{ !cancelled() }}
         run: cargo machete . ../plugins
       - if: ${{ !cancelled() }}
-        run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres --locked
+        run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react -p halogen-vue -p halogen-svelte --features halogen/search,halogen/testing,laravel-rust/database-postgres --locked
         env:
           RUSTDOCFLAGS: -D warnings
       - if: ${{ !cancelled() }}
-        run: cargo deny check advisories licenses sources
+        run: cargo deny check licenses sources
+      - if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.audits), 'rust') }}
+        run: cargo deny check advisories
       - if: ${{ !cancelled() }}
         run: cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans
       # cargo-deny gives a plugin the features that The Forge turns on, its drivers' among them. Cargo resolves each alone.
@@ -367,21 +380,22 @@ jobs:
       - uses: ./.github/actions/use-copies
       - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
       - if: ${{ !cancelled() }}
-        uses: ./.github/actions/golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          module: go
+          version-file: .golangci-lint-version
+          install-only: true
+          # Only main saves, so pull requests' caches don't evict main's from the repository's quota.
+          skip-save-cache: ${{ github.ref != 'refs/heads/main' }}
+      # Shop has more than a hundred packages, which take longer than all the others. The night lints them.
       - if: ${{ !cancelled() }}
-        uses: ./.github/actions/golangci-lint
-        with:
-          module: go/examples/demo
-      - if: ${{ !cancelled() }}
-        uses: ./.github/actions/golangci-lint
-        with:
-          module: go/examples/demo/plugins/redirects
-      # The action leaves the linter on the path.
-      - if: ${{ !cancelled() }}
-        run: for module in plugins/*/go; do (cd "$module" && golangci-lint run ./...) || exit 1; done
-      - if: ${{ !cancelled() }}
+        run: |
+          status=0
+          for module in $MODULES; do
+            [ "$module" = go/examples/shop ] && continue
+            (cd "$module" && golangci-lint run ./...) || status=1
+          done
+          exit "$status"
+      - if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.audits), 'go') }}
         run: >-
           for module in $MODULES; do
           (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" govulncheck ./...) || exit 1;
@@ -450,11 +464,10 @@ jobs:
         working-directory: go/examples/shop
         env:
           DATABASE_URL: ${{ env.FORGE_URL }}
-      # Here rather than in go-lint, since the linter reads the build of more than a hundred packages that the tests leave.
-      - if: ${{ !cancelled() && matrix.name == 'Shop' && contains(fromJSON(needs.changes.outputs.jobs), 'go-lint') }}
-        uses: ./.github/actions/golangci-lint
-        with:
-          module: go/examples/shop
+      # Here rather than in go-lint, since it reads the build that the tests leave.
+      - if: ${{ !cancelled() && matrix.name == 'Shop' }}
+        run: go vet ./...
+        working-directory: go/examples/shop
 
   php-lint:
     needs: changes
@@ -474,25 +487,28 @@ jobs:
       - run: vendor/bin/pint --test
       - name: The package
         if: ${{ !cancelled() }}
-        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
+        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress
       # Each fault there names the error that it must give, and PHPStan refuses a name that nothing gives.
       - name: The faults
         if: ${{ !cancelled() }}
         run: vendor/bin/phpstan analyse --configuration=tests/Fixtures/Faults/phpstan.neon --no-progress
       - name: The Forge
         if: ${{ !cancelled() }}
-        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
+        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress
         working-directory: php/examples/demo
       - name: Shop
         if: ${{ !cancelled() }}
-        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
+        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress
         working-directory: php/examples/shop
       - name: The plugins
         if: ${{ !cancelled() }}
         run: |
           for manifest in composer.json */composer.json; do composer validate --strict "$manifest" || exit 1; done
-          vendor/bin/pint --test && vendor/bin/phpstan analyse --no-progress && composer audit
+          vendor/bin/pint --test && vendor/bin/phpstan analyse --no-progress
         working-directory: plugins
+      - name: The advisories
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.audits), 'php') }}
+        run: for directory in . examples/demo examples/shop ../plugins; do composer audit --working-dir "$directory" || exit 1; done
 
   php-test:
     needs: [changes, copies]

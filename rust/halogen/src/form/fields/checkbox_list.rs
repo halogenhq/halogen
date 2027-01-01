@@ -127,6 +127,13 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         list
     }
 
+    pub(super) fn options_mut(&mut self) -> &mut RecordOptions {
+        self.spec
+            .field
+            .relationship_mut()
+            .expect("a checkbox list of a related model's records has its relationship")
+    }
+
     fn with_field(mut field: Field) -> Self {
         field.set_json_schema(V::json_schema);
         field.set_default(Value::Array(Vec::new()));
@@ -688,7 +695,7 @@ mod tests {
             &form.spec,
             Operation::Edit,
             reader,
-            Write::new(WriteKind::Form, input, None),
+            Write::unversioned(WriteKind::Form, input),
             None,
             Rules::new(),
             &[],

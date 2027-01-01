@@ -39,7 +39,7 @@ func TestTheCommunityTeamAddsAMeetupsPhotosWhichItsPageAndTheListShow(t *testing
 		"record":   {itoa(rust.ID)},
 		"field":    {"photos"},
 	}.Encode(), nil, webtest.FakeImage("file", "crowd.png", 64, 48)))
-	moderator.PatchJSON(page, input("Rust Hanoi", map[string]any{"photos": []map[string]any{{"upload": crowd, "name": "The crowd"}}})).
+	moderator.WithHeader("If-Match", "*").PatchJSON(page, input("Rust Hanoi", map[string]any{"photos": []map[string]any{{"upload": crowd, "name": "The crowd"}}})).
 		AssertFound()
 
 	moderator.Get(page).AssertOK().AssertProp("record.photos.0.name", "The crowd")

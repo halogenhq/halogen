@@ -10,9 +10,10 @@ import {
     type VisitOptions,
     type PageProps,
 } from '@inertiajs/core';
-import type { ErrorResponse, Flash, ResourceRecord, ValidationErrorResponse } from './contract.gen';
+import type { ErrorResponse, Flash, RecordVersion, ResourceRecord, ValidationErrorResponse } from './contract.gen';
 import { keepIconNodes } from './icon-nodes';
 import { isObject } from './json';
+import { RECORD_PROPS } from './record-props';
 
 // The panel's reloads go out side by side, as the server saves the session for the user's own visits alone
 // (`visitOptions`). Only the visits keep an order. Inertia interrupts a visit when the next one starts, unless they are
@@ -28,6 +29,7 @@ interface Counts {
 let counts: Counts = { writes: 0, visits: 0 };
 const listeners = new Set<() => void>();
 let returning = false;
+let written = false;
 
 // A visit that started before `trackVisits` stopped and started again can't take the new count below zero.
 function track(of: Counts, change: Counts) {
@@ -68,6 +70,7 @@ export function trackVisits(): () => void {
     const visits = new Set<object>();
     const stops = [
         router.on('start', ({ detail: { visit } }) => {
+            if (visit.method !== 'get') written = true;
             visits.add(visit);
             trackVisit(session, visit, 1);
         }),
@@ -82,6 +85,7 @@ export function trackVisits(): () => void {
         stops.forEach((each) => each());
         visits.forEach((visit) => stoppedVisits.add(visit));
         stopTracking = undefined;
+        written = false;
         counts = { writes: 0, visits: 0 };
         listeners.forEach((listener) => listener());
     };
@@ -104,6 +108,7 @@ function followReturns(): () => void {
         const { pathname, search } = new URL(page.url, window.location.href);
         if (!returning || pathname !== window.location.pathname || search !== window.location.search) return;
         frame = requestAnimationFrame(() => (returning = false));
+        if (written) refresh(page);
     });
     return () => {
         cancelAnimationFrame(frame);
@@ -118,6 +123,41 @@ function followReturns(): () => void {
 /** @internal */
 export function isReturning(): boolean {
     return returning;
+}
+
+// Whether that page may show values from before a write of this tab, as the history keeps a page as it was left.
+/** @internal */
+export function isOutdated(): boolean {
+    return returning && written;
+}
+
+// A write that goes out as JSON rather than as a visit, such as one that the assistant makes.
+/** @internal */
+export function noteWrite(): void {
+    written = true;
+}
+
+// Reads again what the page shows, which Inertia drew from the history without a request. It names the props that the
+// page has loaded, as the others load once they show. These stay as they are:
+//
+// - The schemas, which the server sends once.
+// - An edit page's record, which its form merges (`createLiveRecord`).
+// - The values of lazy columns, which the list asks for by their records.
+// - What scrolled past its first page, as the reload brings one page and would lose the user's place. A list tells by its
+//   rows, since the reload of a single row clears its cursors.
+//
+// A page that the server leads to instead, as from the login page once the user is in, takes this one's place in the
+// history, so that the next step back goes on.
+function refresh({ component, props, onceProps = {}, scrollProps = {} }: Page) {
+    const kept = new Set(['lazyStates', ...Object.values(onceProps).map(({ prop }) => String(prop))]);
+    if (component === 'Halogen/Resources/Edit') kept.add('record');
+    for (const [prop, { previousPage }] of Object.entries(scrollProps)) {
+        const { data = [], per_page } = (props[prop] ?? {}) as { data?: unknown[]; per_page?: number };
+        const hasScrolled = per_page === undefined ? previousPage !== null : data.length > per_page;
+        if (hasScrolled) for (const name of prop === 'records' ? RECORD_PROPS : [prop]) kept.add(name);
+    }
+    const shown = Object.keys(props).filter((prop) => !kept.has(prop));
+    router.reload(yieldTo(isVisiting, { only: shown, reset: shown, preserveErrors: true, replace: true }));
 }
 
 export function isWriting(): boolean {
@@ -168,12 +208,16 @@ export function afterVisits(): Promise<void> {
 // The `options` of a reload of the page's props that its caller asks for again after a write, such as a poll: a write
 // that starts cancels it, as its answer could land after the write's page with what the server read before the write.
 export function yieldToWrites(options: ReloadOptions): ReloadOptions {
+    return yieldTo(isWriting, options);
+}
+
+function yieldTo(isBusy: () => boolean, options: ReloadOptions): ReloadOptions {
     let unsubscribe = () => {};
     return {
         ...options,
         onCancelToken: (token) => {
             unsubscribe = subscribeToVisits(() => {
-                if (isWriting()) token.cancel();
+                if (isBusy()) token.cancel();
             });
             options.onCancelToken?.(token);
         },
@@ -308,10 +352,17 @@ export function failed(page: Page): boolean {
     return (page.flash as Flash | undefined)?.toasts?.some((toast) => toast.status === 'danger') ?? false;
 }
 
+// Names the version of the record at a write's URL, or none for a resource that checks no versions.
+export function ifMatch(version: RecordVersion | undefined): Record<string, string> {
+    return version === undefined ? {} : { 'If-Match': version };
+}
+
 /** @internal */
 export type RecordWrite = {
     method: 'patch' | 'post';
     url: string;
+    // That of the record at `url`, read as `data` is.
+    version?: () => RecordVersion | undefined;
     // Read as the write starts, once the visits before it end.
     data: () => Record<string, string | string[] | number | null>;
     // The page's props with the write made, which go back when the server refuses it.

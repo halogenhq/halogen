@@ -8,6 +8,7 @@ use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordUpdated;
 use Halogen\Form\Form;
 use Halogen\Form\FormState;
+use Halogen\Form\KeyValue;
 use Halogen\Form\Repeater;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
@@ -22,6 +23,7 @@ use Halogen\Tests\Fixtures\Festival\Festival;
 use Halogen\Tests\Fixtures\Festival\FestivalResource;
 use Halogen\Tests\Fixtures\Festival\Slot;
 use Halogen\Tests\Fixtures\Festival\Speaker;
+use Halogen\Tests\Fixtures\Festival\Terms;
 use Halogen\Tests\Fixtures\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -146,6 +148,28 @@ describe('items in a column', function () {
         switchTo(user('admin', 'admin@example.com'));
         patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'contracts' => [['party' => 'Ada', 'fee' => 950]]])->assertRedirect();
         expect($festival->refresh()->contracts)->toEqual([['party' => 'Ada', 'fee' => 950]]);
+    });
+
+    it('keeps a number and its text apart in the pairs of two items', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->required(),
+                    Repeater::make($festival->contracts, Terms::class, fn (Columns $terms): array => [TextInput::make($terms->party), KeyValue::make($terms->details)]),
+                ]);
+            }
+        });
+        $contracts = [['party' => 'Ada', 'details' => ['fee' => 950, 'floor' => 2]], ['party' => 'Grace', 'details' => ['fee' => '950']]];
+        $festival = festival(['contracts' => $contracts]);
+
+        patchJson("/festival/festivals/{$festival->id}", ['title' => 'Autumn', 'contracts' => $contracts])->assertValid()->assertRedirect();
+        expect($festival->refresh()->contracts)->toBe($contracts);
+
+        $contracts[0]['details'] = ['fee' => '900', 'floor' => '2'];
+        patchJson("/festival/festivals/{$festival->id}", ['title' => 'Autumn', 'contracts' => $contracts])->assertValid()->assertRedirect();
+        expect(data_get($festival->refresh()->contracts, '0.details'))->toBe(['fee' => '900', 'floor' => 2]);
     });
 
     it('searches the select of an item that finds its options, of two on one column', function () {
@@ -314,6 +338,83 @@ describe('a live field of an item', function () {
         expect($change()->json('state'))->toEqual([...$set, 'slots.0.room' => 'Main']);
     });
 
+    it('adds items up to the most of their list and removes some, which takes along what the hooks set in them', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                $tidy = function (FormState $state) use ($festival): void {
+                    $state->removeItems($festival->slots, fn (FormState $line, Columns $slot): bool => $line->get($slot->title) === null);
+                    foreach (explode(',', (string) $state->get($festival->title)) as $title) {
+                        $isAdded = $state->addItem($festival->slots, function (FormState $line, Columns $slot) use ($title): void {
+                            $line->set($slot->title, trim($title))->setRequired($slot->room, true);
+                            $line->addItem($slot->cues, fn (FormState $inner, Columns $cue): FormState => $inner->setHidden($cue->name, $inner->get($cue->name) === 'Sound'));
+                        });
+                        if (! $isAdded) {
+                            break;
+                        }
+                    }
+                    $state->addItemIn($festival->contracts, Contract::class);
+                    $state->removeItemsIn($festival->contracts, Contract::class, fn (): bool => true);
+                    $state->set($festival->minutes, $state->items($festival->slots)->sum(fn (Slot $slot): int => $slot->minutes));
+                };
+
+                return Form::make([
+                    TextInput::make($festival->title)->afterStateUpdated($tidy),
+                    Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
+                        TextInput::make($slot->title)->afterStateUpdated(fn (FormState $state): FormState => $state->set($slot->minutes, 6)),
+                        TextInput::make($slot->minutes)->integer()->default(5),
+                        TextInput::make($slot->room)->visibleFor('assignRoom'),
+                        Repeater::hasMany($slot->cues, fn (Columns $cue): array => [TextInput::make($cue->name)->default('Sound')])->defaultItems(1),
+                    ])->maxItems(3)->afterStateUpdated($tidy),
+                    Repeater::make($festival->contracts, Contract::class, fn (Columns $contract): array => [TextInput::make($contract->party)])->disabled(),
+                    TextInput::make($festival->minutes)->readOnly(),
+                ]);
+            }
+        });
+        $state = ['title' => 'Doors, Encore, Late', 'slots' => [['title' => ''], ['title' => 'Talk', 'minutes' => 45]], 'contracts' => [['party' => 'Ada']]];
+        $change = fn (string $field, array $state) => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => $field, 'state' => $state])->assertOk();
+
+        expect($change('title', $state)->json())->toEqual([
+            'items' => ['slots' => [1, null, null], 'slots.1.cues' => [0, null], 'slots.2.cues' => [0, null]],
+            'state' => ['slots.1.title' => 'Doors', 'slots.2.title' => 'Encore', 'minutes' => 55],
+            'fields' => ['slots.1.cues.1.name' => ['hidden' => true], 'slots.2.cues.1.name' => ['hidden' => true]],
+        ]);
+        $state['title'] = 'Doors';
+        expect($change('slots.1.title', $state)->json())->toEqual([
+            'items' => ['slots' => [1, null], 'slots.1.cues' => [0, null]],
+            'state' => ['slots.0.minutes' => 6, 'slots.1.title' => 'Doors', 'minutes' => 11],
+            'fields' => ['slots.1.cues.1.name' => ['hidden' => true]],
+        ]);
+        expect($change('slots.0.title', $state)->json('state'))->toEqual(['slots.1.title' => 'Doors', 'minutes' => 50]);
+    });
+
+    it('sends a list whole that a hook sets whole and then adds to', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->afterStateUpdated(function (FormState $state) use ($festival): void {
+                        $state->set($festival->contracts, [new Contract('Ada', 40), new Contract('Grace', 50)]);
+                        $state->removeItemsIn($festival->contracts, Contract::class, fn (FormState $line, Columns $contract): bool => $line->get($contract->party) === 'Ada');
+                        $state->addItemIn($festival->contracts, Contract::class, fn (FormState $line, Columns $contract): FormState => $line->set($contract->party, 'Linus')->setDisabled($contract->fee, true));
+                    }),
+                    Repeater::make($festival->contracts, Contract::class, fn (Columns $contract): array => [
+                        TextInput::make($contract->party),
+                        TextInput::make($contract->fee)->integer()->default(60),
+                    ]),
+                ]);
+            }
+        });
+
+        postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'title', 'state' => ['title' => 'Midsummer', 'contracts' => [['party' => 'Niklaus']]]])
+            ->assertOk()->assertExactJson([
+                'state' => ['contracts' => [['party' => 'Grace', 'fee' => 50], ['party' => 'Linus', 'fee' => 60]]],
+                'fields' => ['contracts.1.fee' => ['disabled' => true]],
+            ]);
+    });
+
     it('refuses a class that the items of a column are not of', function () {
         app()->instance(FestivalResource::class, new class extends FestivalResource
         {
@@ -328,7 +429,7 @@ describe('a live field of an item', function () {
 
         withoutExceptionHandling();
         expect(fn () => postJson('/festival/festivals/form-state', ['action' => 'create', 'field' => 'title', 'state' => ['title' => 'A', 'speakers' => [['name' => 'Ada']]]]))
-            ->toThrow(LogicException::class, 'The items of [speakers] are of Speaker, and eachItemIn() names Contract.');
+            ->toThrow(LogicException::class, 'The items of [speakers] are of Speaker, not Contract.');
     });
 
     it('answers nothing of a field that the user may not see, in an item or beside it', function () {
@@ -441,7 +542,7 @@ describe('items of related records', function () {
 
         expect($festival->slots()->orderBy('position')->get(['title', 'minutes', 'position'])->toArray())->toBe([
             ['title' => 'The band', 'minutes' => 60, 'position' => 1], ['title' => 'Encore', 'minutes' => 10, 'position' => 2],
-        ])->and(FestivalResource::$log)->toBe(['saved The band', 'created Encore', 'deleting Doors', 'deleted Doors'])
+        ])->and(FestivalResource::$log)->toBe(['deleting Doors', 'deleted Doors', 'saved The band', 'created Encore'])
             ->and(Cue::query()->sole()->slot_id)->toBe($festival->slots()->where('title', 'Encore')->sole()->id);
     });
 
@@ -493,6 +594,33 @@ describe('items of related records', function () {
 
         patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $slot->id, 'title' => 'One'], ['id' => $slot->id, 'title' => 'Two']]])->assertRedirect();
         expect($festival->slots()->orderBy('position')->pluck('title')->all())->toBe(['One', 'Two'])->and($slot->refresh()->title)->toBe('One');
+    });
+
+    it('takes a value of an item that the same save deletes', function () {
+        app()->instance(FestivalResource::class, new class extends FestivalResource
+        {
+            public function form(Columns $festival): Form
+            {
+                return Form::make([
+                    TextInput::make($festival->title)->required(),
+                    Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
+                        TextInput::make($slot->title)->unique(),
+                        Repeater::hasMany($slot->cues, fn (Columns $cue): array => [TextInput::make($cue->name)->unique()]),
+                    ]),
+                ]);
+            }
+        });
+        $festival = festival();
+        [$doors, $finale] = [slot($festival), slot($festival, ['title' => 'Finale', 'position' => 2])];
+        $doors->cues()->create(['name' => 'Lights']);
+        $save = fn (array $slots) => patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => $slots]);
+
+        $save([['id' => $doors->id, 'title' => 'Doors'], ['id' => $finale->id, 'title' => 'Finale'], ['title' => 'Doors']])->assertJsonValidationErrors('slots.2.title');
+        $save([['id' => $finale->id, 'title' => 'Finale'], ['title' => 'Doors', 'cues' => [['name' => 'Lights']]]])->assertRedirect();
+
+        expect(Slot::query()->whereKey($doors->id)->exists())->toBeFalse()
+            ->and($festival->slots()->orderBy('id')->pluck('title')->all())->toBe(['Finale', 'Doors'])
+            ->and($festival->slots()->where('title', 'Doors')->sole()->cues()->pluck('name')->all())->toBe(['Lights']);
     });
 
     it('leaves one that the user does not list where it is', function () {
@@ -560,11 +688,11 @@ describe('items of related records', function () {
     it('refuses the save of a page that another change made stale', function () {
         $festival = festival();
         $slot = slot($festival);
-        $version = edited($festival)['version'] ?? null;
+        $version = edited($festival)['$version'] ?? null;
         expect($version)->toBeString();
         $slot->update(['title' => 'Moved']);
 
-        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'version' => $version, 'slots' => [['id' => $slot->id, 'title' => 'Mine']]]);
+        patchJson("/festival/festivals/{$festival->id}", ['title' => $festival->title, 'slots' => [['id' => $slot->id, 'title' => 'Mine']]], ['If-Match' => $version]);
         expect($slot->refresh()->title)->toBe('Moved');
     });
 

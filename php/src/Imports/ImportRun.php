@@ -19,7 +19,7 @@ final readonly class ImportRun
      * @param  class-string<\Halogen\Resource<Model>>  $resource  The one whose records it writes, for the events.
      * @param  list<string>  $header
      * @param  array<string, int>  $positions  Where each column is in a row, by name.
-     * @param  list<int>  $sensitive  The places of the cells that the file of the failed rows leaves out.
+     * @param  list<int>  $sensitive  The places of the columns that the file of the failed rows leaves out.
      * @param  int<1, max>  $chunkSize
      * @param  array<string, mixed>  $options
      */

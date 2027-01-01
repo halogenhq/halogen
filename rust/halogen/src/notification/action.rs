@@ -1,7 +1,7 @@
 use laravel::url::RouteParam;
 
-use crate::action::ActionOf;
 use crate::action::trigger::{Trigger, trigger_methods};
+use crate::action::{self, ActionOf};
 use crate::i18n::Label;
 use crate::resource::key_segment;
 use crate::schema::names;
@@ -9,7 +9,7 @@ use crate::{ModelResource, schema};
 
 /// An action under a notification's body: a link, such as "View" for the record that the
 /// notification is about, or the run of one of a resource's record actions on a record, such as
-/// "Approve" on the comment that a toast reports:
+/// "Submit for review" on the draft that a toast reports:
 ///
 /// ```ignore
 /// Notification::new("Export ready")
@@ -17,8 +17,8 @@ use crate::{ModelResource, schema};
 ///     .send_to_database(&user)
 ///     .await?;
 ///
-/// Notification::new("New comment on “Hello”")
-///     .actions([NotificationAction::new("Approve").run::<CommentResource, Approve>(&comment.id)?.close()])
+/// Notification::new("“Hello” is finished")
+///     .actions([NotificationAction::new("Submit for review").run::<PostResource, SubmitForReview>(&post.id)?.close()])
 ///     .send()?;
 /// ```
 ///
@@ -133,12 +133,19 @@ impl NotificationAction {
     ///
     /// # Errors
     ///
-    /// Fails when the panel of `R`'s users isn't registered, as the resource's URLs do.
+    /// Fails when the panel of `R`'s users isn't registered, as the resource's URLs do, and for an action that
+    /// [requires a version](crate::ActionDefinition::requires_version), since a notification names none.
     pub fn run<R, A>(mut self, key: &(impl RouteParam + ?Sized)) -> laravel::Result<Self>
     where
         R: ModelResource,
         A: ActionOf<R, Model = R::Model, User = R::User, Input = ()>,
     {
+        if action::requires_version::<R, A>() {
+            return Err(laravel::Error::msg(format!(
+                "a notification can't run the action `{}`, which requires the version of the record: link to the record's page",
+                A::NAME
+            )));
+        }
         let index = R::page_url(crate::ResourcePage::Index)?;
         self.run_url = Some(format!(
             "{index}/{}/actions/{}",

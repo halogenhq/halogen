@@ -1029,6 +1029,11 @@ type FormStatePatch struct {
 	Fields map[string]FieldPatch `json:"fields,omitzero"`
 	// IconNodes is the drawings of the icons that the fields' options name.
 	IconNodes IconNodes `json:"iconNodes,omitzero"`
+	// Items is the lists that the hook added items to or removed some from, by field, or by the path
+	// of an item's list: each names its items in order, by the place that an item had before, or nil
+	// for an added one, which starts at its fields' defaults. The paths here, in State and in Fields
+	// name an item by its place after.
+	Items map[string][]*int `json:"items,omitzero"`
 	// State is the values set, by field, as the fields submit them.
 	State map[string]jsontext.Value `json:"state,omitzero"`
 }
@@ -1090,6 +1095,10 @@ type ImportColumn struct {
 type Importer struct {
 	// Columns is the columns that the import writes, in the dialog's order.
 	Columns []ImportColumn `json:"columns"`
+	// CSVEncoding is the encoding of a CSV file that has no byte order mark and isn't UTF-8, by its
+	// name in the WHATWG Encoding Standard in small letters, such as `windows-1258`. Such a file is in
+	// `windows-1252` without it.
+	CSVEncoding *string `json:"csvEncoding,omitzero"`
 	// HeaderOffset is the rows above the header, such as a sheet's title, which the dialog skips as
 	// the import does before it reads the header's cells. Blank rows count for nothing.
 	HeaderOffset *int64 `json:"headerOffset,omitzero"`
@@ -1397,8 +1406,8 @@ type RecordActionState struct {
 	Tooltip *string `json:"tooltip,omitzero"`
 	// URL is the page that a URL action opens for the record.
 	URL *string `json:"url,omitzero"`
-	// Version is the record's version as the page or the row shows it, which the run of an action that
-	// requires one sends back as `?version=`: an integer, or text.
+	// Version is the record's version as the page or the row shows it, which the action's run sends in
+	// `If-Match`: for an action that requires one, and for the Delete of an Edit page.
 	Version *RecordVersion `json:"version,omitzero"`
 }
 

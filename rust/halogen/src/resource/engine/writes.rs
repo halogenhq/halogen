@@ -1,5 +1,5 @@
 use laravel::crypt::Encrypted;
-use laravel::db;
+use laravel::db::{self, Direction};
 use laravel::hash::PasswordHash;
 use laravel::model::Column;
 use laravel::validation::{InvalidInput, Rule};
@@ -13,10 +13,10 @@ use super::finders::{find, find_locked};
 use super::join_rows::JoinRowValue;
 use super::links::LinkFact;
 use super::model::ModelFacts;
+use super::query::ModelQuery;
 use super::related_values::{Copied, PrecedingWrite, RelatedFiles, RelatedValue, RelatedWrite, TakenValues, replicate};
-use super::source::RecordSource;
+use super::source::{ModelSource, RecordSource};
 use super::writer::Writer;
-use crate::action::version_text;
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
 use crate::form::input::FormInput;
 use crate::form::item_passwords::ItemPasswords;
@@ -26,12 +26,15 @@ use crate::form::translatable::Translating;
 use crate::form::{FieldAccess, ItemKeys, Operation, StoredFiles, fields_of_page, with_attribute, word};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, pinned};
-use crate::model_database::{is_null, transaction_on};
+use crate::model_database::{is_null, is_too_long, lost_race, transaction_on};
 use crate::resource::writes::{SaveTransactions, takes_files};
-use crate::resource::{BoxFuture, ErasedRecord, Preview, SavedRecord, Update, Write, WriteKind, version_token};
-use crate::table::{is_backwards, option_text};
+use crate::resource::{
+    BoxFuture, Conflict, ErasedRecord, Preview, SavedRecord, Update, Write, WriteKind, version_token,
+};
+use crate::table::{ReorderColumn, is_backwards, option_text};
 use crate::trace::Trace;
-use crate::{Notification, RecordAbility, schema};
+use crate::version::{ExpectedVersion, VersionMissing, etag};
+use crate::{Notification, RecordAbility, schema, tenancy};
 
 /// What the engine knows of a resource's writes, which `#[halogen::resource]` gathers once per
 /// resource.
@@ -47,7 +50,7 @@ pub struct WriteFacts {
     pub has_fill: bool,
     /// Whether the resource's `create_record` inserts its records.
     pub creates_itself: bool,
-    /// Whether an update checks the version that its input carries (D24).
+    /// Whether an update checks the version that it names (D24).
     pub version_check: bool,
     /// The column whose value is a record's version token: the resource's `version`, or else the
     /// model's `updated_at`.
@@ -128,7 +131,8 @@ impl<'f> EditForm<'f> {
                     None => self.version_of(record, &values)?,
                 };
                 if let Value::Object(values) = &mut values {
-                    values.insert("version".to_owned(), version);
+                    let tag = self.tag_of(record, &version)?;
+                    values.insert(schema::RECORD_VERSION.to_owned(), Value::String(tag));
                 }
             }
             if let Value::Object(values) = &mut values {
@@ -248,16 +252,34 @@ impl<'f> EditForm<'f> {
         self.version_of(record, &values).map(Some)
     }
 
-    /// The version token that an action's run compares with `sent`: the record's own, which a row
-    /// carries, or else the one that an API client read.
+    /// The entity tag of the record's own version, as a row's or a header's action receives it.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`current_version`](Self::current_version) does.
+    pub async fn version_tag(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
+        self.current_version(record)
+            .await?
+            .map(|version| self.tag_of(record, &version))
+            .transpose()
+    }
+
+    pub(crate) fn tag_of(&self, record: &ErasedRecord<'_>, version: &Value) -> laravel::Result<String> {
+        Ok(etag(&self.record.route_key_of(record)?, version))
+    }
+
+    /// The version token that an action's run compares with `expected`: the record's own, which a row
+    /// carries, or else the one that the edit page or an API client read.
     pub(crate) async fn version_beside(
         &self,
         record: &ErasedRecord<'_>,
-        sent: Option<&str>,
+        expected: &ExpectedVersion,
     ) -> laravel::Result<Option<Value>> {
         let own = self.current_version(record).await?;
-        match (&own, sent) {
-            (Some(version), Some(sent)) if self.pages_version_covers_more() && version_text(version) != sent => {
+        match &own {
+            Some(version)
+                if self.pages_version_covers_more() && expected.is_compared() && !expected.allows(version) =>
+            {
                 self.page_version(record).await
             }
             _ => Ok(own),
@@ -323,12 +345,12 @@ impl<'f> EditForm<'f> {
         self.hashes_unversioned() || self.hashes_related_values()
     }
 
-    // Whether `input`, a save at `version`, writes nothing that only the page's version covers and `version` is still
+    // Whether `input`, a save at `expected`, writes nothing that only the page's version covers and `expected` is still
     // `record`'s own, as an editable cell sends its row's and an undo the one that its run left.
     async fn is_own_version(
         &self,
         record: &ErasedRecord<'_>,
-        version: &Value,
+        expected: &ExpectedVersion,
         input: &Map<String, Value>,
     ) -> laravel::Result<bool> {
         let hashes_all = self.hashes_related_values();
@@ -336,7 +358,8 @@ impl<'f> EditForm<'f> {
             .related_values()
             .filter(|value| hashes_all || !value.moves_version())
             .any(|value| input.contains_key(value.name()));
-        Ok(!writes_more && self.current_version(record).await?.as_ref() == Some(version))
+        let own = self.current_version(record).await?;
+        Ok(!writes_more && own.is_some_and(|own| expected.allows(&own)))
     }
 
     // A has-many repeater's related records and a join row change without the record, whose version column stays as it
@@ -580,9 +603,12 @@ async fn store_or_preview(
     write.values.retain(|field, _| !related.is_locked(field));
     let item_keys = edit.item_keys(&write.values).unwrap_or_default();
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
-    let transactions = edit.transactions(declared, &write.kind).create(enabled) || previewed.is_some();
+    let transactions = edit.transactions(declared, &write.kind).create(enabled)
+        || previewed.is_some()
+        || is_in_transaction(engine.source())?;
     let mut files = StoredFiles::default();
     let related_files = RelatedFiles::of(engine.slug());
+    let again = write.clone();
     let created = transaction(engine.source(), transactions, async || {
         let validated = validate(engine, writer, declared, Operation::Create, None, write, &related_files);
         let mut form = trace.validate(validated).await?;
@@ -593,6 +619,14 @@ async fn store_or_preview(
         let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_create(&mut form) {
             mutate.await?;
+        }
+        if let Some(order) = order_of(engine).filter(|order| is_unset(&form, order.column)) {
+            let above = engine
+                .table()
+                .declared_tree()
+                .and_then(|parent| form.value(parent))
+                .cloned();
+            form.extend(last_place(engine, order, above.as_ref()).await?);
         }
         if let Some(hook) = save.before_create().filter(|_| previewed.is_none()) {
             hook.await?;
@@ -657,7 +691,14 @@ async fn store_or_preview(
     .await;
     related_files.settle_with(&mut files);
     files.settle(&created).await;
-    created
+    match created {
+        Err(error) if asks_again(engine.source(), &error)? => {
+            let files = RelatedFiles::of(engine.slug());
+            let again = validate(engine, writer, declared, Operation::Create, None, again, &files);
+            Err(refused(error, again).await)
+        }
+        created => created,
+    }
 }
 
 /// Updates the record whose route key is `key` from `write`, as [`store`] creates one.
@@ -710,31 +751,38 @@ async fn update_or_preview(
 ) -> laravel::Result<Update> {
     let edit = engine.edit_form();
     let mut write = write;
-    let version = if edit.writes.version_check {
-        write.values.remove("version");
-        // Validating isn't saving, so a save since the page opened is no conflict yet.
-        write.version.take().filter(|_| write.check.is_none())
+    // Validating isn't saving, so a save since the page opened is no conflict yet.
+    let expected = if edit.writes.version_check && write.check.is_none() {
+        write.version.clone()
     } else {
-        None
+        ExpectedVersion::Any
     };
     let trace = Trace::new(engine.slug(), write.kind.traced("update"));
     let replaceable = write.kind.is_replaceable() && previewed.is_none();
     let mut record = trace.query(find(engine, key)).await?;
     authorize_update(engine, &record, trace).await?;
+    if expected == ExpectedVersion::Missing {
+        authorize_cell(engine, &edit, &record, &write)?;
+        return Err(VersionMissing::error());
+    }
     let related = edit.related_access(writer, Some(&record)).await?;
     write.values.retain(|field, _| !related.is_locked(field));
     let item_keys = edit.item_keys(&write.values).unwrap_or_default();
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
     let transactions = edit
         .transactions(edit.form, &write.kind)
-        .update(enabled, version.is_some())
-        || previewed.is_some();
+        .update(enabled, expected.is_compared())
+        || previewed.is_some()
+        || is_in_transaction(engine.source())?;
     // An import's row has just found its record under the import's own lock.
     let reads_again = edit.writes.has_form_locked
-        || version.is_some()
+        || expected.is_compared()
         || transactions && !matches!(write.kind, WriteKind::Import) && engine.source().connection()?.is_some();
     let mut files = StoredFiles::default();
     let related_files = RelatedFiles::of(engine.slug());
+    // The tree's own move says where the record goes.
+    let takes_place = !matches!(write.kind, WriteKind::Cell(_));
+    let again = write.clone();
     let updated = transaction(engine.source(), transactions, async || {
         // Inside the write's transaction, the row stays locked until it ends, so that no other save comes between
         // the checks and the write. The locked row is authorized again, since a save that came first may have taken
@@ -743,29 +791,21 @@ async fn update_or_preview(
             record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
             authorize_update(engine, &record, trace).await?;
         }
+        authorize_cell(engine, &edit, &record, &write)?;
         let mut checked = None;
-        if let Some(version) = &version
-            && !edit.is_own_version(&record, version, &write.values).await?
-        {
+        if expected.is_compared() && !edit.is_own_version(&record, &expected, &write.values).await? {
             let theirs = edit.edit_values(&record, true).await?;
             if let Value::Object(theirs) = &theirs {
                 checked = edit.item_keys(theirs);
             }
-            if edit.own_version(&record).await?.is_some() || edit.version_of(&record, &theirs)? != *version {
+            if edit.own_version(&record).await?.is_some() || !expected.allows(&edit.version_of(&record, &theirs)?) {
                 return conflict(engine, writer, &record, theirs).await;
             }
         }
-        if let WriteKind::Cell(column) = &write.kind
-            && engine.table().is_cell_disabled(column, &record)
-        {
-            return Err(laravel::abort(403));
-        }
-        if let WriteKind::Cell(column) = &write.kind
-            && let Some(board) = engine.table().board.as_deref().filter(|board| board.column() == column)
-            && let Some(to) = write.values.get(column)
-        {
-            let from = edit.record.attribute(&record, column)?;
-            board.access(&record, from, to, engine.viewer().user())?.authorize()?;
+        if let Some((field, message)) = write.refusal.take() {
+            let mut errors = InvalidInput::new();
+            errors.add(&field, message);
+            return Err(errors.into());
         }
         if let WriteKind::Cell(column) = &write.kind
             && let Some((start, end)) = engine.table().calendar.and_then(|calendar| calendar.span_of(column))
@@ -811,9 +851,18 @@ async fn update_or_preview(
                 files.keep_held(holders);
             }
         }
+        form.keep_untouched(edit.form, &stored, &item_keys);
         let mut related_values = TakenValues::take(&edit, &mut form, &item_keys);
         if let Some(mutate) = save.mutate_before_save(&mut form, &record) {
             mutate.await?;
+        }
+        if takes_place
+            && let Some(order) = order_of(engine).filter(|order| is_unset(&form, order.column))
+            && let Some(parent) = engine.table().declared_tree()
+            && let Some(above) = form.value(parent).cloned()
+            && option_text(&above) != option_text(&edit.record.attribute(&record, parent)?)
+        {
+            form.extend(last_place(engine, order, Some(&above)).await?);
         }
         if let Some(hook) = save.before_save(&record).filter(|_| previewed.is_none()) {
             hook.await?;
@@ -830,7 +879,7 @@ async fn update_or_preview(
             checked: checked.as_ref(),
         };
         let related = related_values.write_preceding(preceding, &mut form).await?;
-        if let Saved::Stale(theirs) = trace.write(save.update(&mut record, form, version.as_ref())).await? {
+        if let Saved::Stale(theirs) = trace.write(save.update(&mut record, form, expected.read())).await? {
             // A store that found the record changed since `version` wrote nothing, so the files go with the save.
             std::mem::take(&mut files).discard().await;
             let values = edit.edit_values(&theirs, false).await?;
@@ -883,7 +932,147 @@ async fn update_or_preview(
     .await;
     related_files.settle_with(&mut files);
     files.settle(&updated).await;
-    updated
+    match updated {
+        Err(error) if asks_again(engine.source(), &error)? => {
+            let stored = edit.stored_values(&record).await?;
+            let (record, files) = (Some((&record, &stored)), RelatedFiles::of(engine.slug()));
+            let again = validate(engine, writer, edit.form, Operation::Edit, record, again, &files);
+            Err(refused(error, again).await)
+        }
+        updated => updated,
+    }
+}
+
+// Refuses the write of a cell that is disabled on `record`, and a move of a card that the board's rule does.
+fn authorize_cell(
+    engine: &dyn ResourceEngine,
+    edit: &EditForm<'_>,
+    record: &ErasedRecord<'_>,
+    write: &Write,
+) -> laravel::Result<()> {
+    let WriteKind::Cell(column) = &write.kind else {
+        return Ok(());
+    };
+    if engine.table().is_cell_disabled(column, record) {
+        return Err(laravel::abort(403));
+    }
+    if write.refusal.is_none()
+        && let Some(board) = engine.table().board.as_deref().filter(|board| board.column() == column)
+        && let Some(to) = write.values.get(column)
+    {
+        let from = edit.record.attribute(record, column)?;
+        board.access(record, from, to, engine.viewer().user())?.authorize()?;
+    }
+    Ok(())
+}
+
+// What the database refused of a write, in the catalog's words.
+fn refusal(error: &laravel::Error) -> Option<&'static str> {
+    if db::is_unique_violation(error) {
+        // The values may be of another tenant's record, which the user knows nothing of.
+        Some(match tenancy::current() {
+            Some(_) => "resources.refused",
+            None => "resources.taken",
+        })
+    } else {
+        is_too_long(error).then_some("resources.too_long")
+    }
+}
+
+// Whether the form's rules may name the field of what the database refused. MariaDB's error 1020 may be of a value that
+// another save took, or of the record itself. It ends the caller's transaction too, where no rule can run and an import
+// tries the row again.
+fn asks_again(source: &dyn RecordSource, error: &laravel::Error) -> laravel::Result<bool> {
+    Ok(refusal(error).is_some() || lost_race(error) && !is_in_transaction(source)?)
+}
+
+// The answer to a write that the database refused, once it has rolled back. The form's rules run `again`, since they name
+// the field of a value that another record took after they ran.
+async fn refused(error: laravel::Error, again: BoxFuture<'_, FormInput>) -> laravel::Error {
+    match again.await {
+        Err(invalid) => invalid,
+        Ok(_) => refused_as_a_whole(error).await,
+    }
+}
+
+// A `409` that says what the database refused, or `error` as it is otherwise.
+pub(super) async fn refused_as_a_whole(error: laravel::Error) -> laravel::Error {
+    match refusal(&error) {
+        Some(message) => laravel::abort_with(409, word(message).await),
+        None => error,
+    }
+}
+
+// A write in its caller's transaction runs in one of its own there, so that a write that the database refuses leaves the
+// caller's usable.
+fn is_in_transaction(source: &dyn RecordSource) -> laravel::Result<bool> {
+    Ok(source
+        .connection()?
+        .is_some_and(|connection| connection.in_transaction()))
+}
+
+// The column in which the user keeps the list's order, of a model's records.
+fn order_of(engine: &dyn ResourceEngine) -> Option<ReorderColumn> {
+    engine.edit_form().model.and(engine.table().reorder_column())
+}
+
+fn is_unset(form: &FormInput, column: &str) -> bool {
+    form.value(column).is_none_or(Value::is_null)
+}
+
+// The records of the list or, in a tree, those whose column `parent` holds the key `above`, or none at its root.
+pub(crate) fn beside(source: &ModelSource<'_>, parent: Option<&str>, above: &Value) -> ModelQuery {
+    let model = source.model();
+    let under = parent.map(|parent| {
+        let parent = model.column(parent);
+        match model.decode_key(above) {
+            Some(key) => parent.eq(key),
+            None => parent.is_null(),
+        }
+    });
+    source
+        .scoped()
+        .filter_some(model.deletion_time().map(|deleted_at| deleted_at.is_null()))
+        .filter_some(under)
+        .unordered()
+}
+
+// The position after every record of the list or, in a tree, after those under the parent whose key is `above`. The last
+// of a list that counts down has the lowest, and the others go up where that would be less than 1.
+async fn last_place(
+    engine: &dyn ResourceEngine,
+    order: ReorderColumn,
+    above: Option<&Value>,
+) -> laravel::Result<Map<String, Value>> {
+    let source = engine.query()?;
+    let model = source.model();
+    let beside = beside(source, engine.table().declared_tree(), above.unwrap_or(&Value::Null));
+    let (direction, next) = match order.direction.is_descending() {
+        true => (Direction::Asc, -1),
+        false => (Direction::Desc, 1),
+    };
+    let column = model.column(order.column);
+    let last = beside
+        .clone()
+        .filter(column.clone().is_not_null())
+        .order_by(column.order(direction))
+        .first(engine.slug())
+        .await?;
+    let place = match &last {
+        Some(last) => {
+            model
+                .record()
+                .attribute(last, order.column)?
+                .as_i64()
+                .unwrap_or_default()
+                + next
+        }
+        None => 1,
+    };
+    if place < 1 {
+        beside.move_up(order.column, 1 - place).await?;
+    }
+    Ok(Map::from_iter([(order.column.to_owned(), place.max(1).into())]))
 }
 
 // What ends a preview's transaction, which rolls back what it wrote.
@@ -954,7 +1143,7 @@ async fn conflict(
     engine.fill_form(record, &mut theirs).await?;
     let related = edit.related_access(writer, Some(record)).await?;
     related.unseen().leave_out_of(&mut theirs);
-    Ok(Update::Conflict(schema::Conflict { theirs, version }))
+    Ok(Update::Conflict(Conflict::new(theirs, version)))
 }
 
 // Fails unless the viewer may update `record`, whose form the resource's `form_locked` leaves open.

@@ -48,8 +48,9 @@ final class ImportColumn
      * @internal
      *
      * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  $column
+     * @param  bool  $isSeveral  Whether a cell holds the titles of several related records.
      */
-    private function __construct(public readonly ModelColumn|RelatedColumn $column) {}
+    private function __construct(public readonly ModelColumn|RelatedColumn $column, public readonly bool $isSeveral = false) {}
 
     /** @param ModelColumn<Model, mixed> $column */
     public static function make(ModelColumn $column): self
@@ -66,6 +67,17 @@ final class ImportColumn
     public static function relationship(RelatedColumn $title): self
     {
         return new self($title);
+    }
+
+    /**
+     * Links the related records whose titles a cell holds between separators, such as `$post->tags->name`, and no others.
+     * The form has a field of the relation, such as a `Select::belongsToMany()`.
+     *
+     * @param  RelatedColumn<*, mixed>  $title  Through a BelongsToMany.
+     */
+    public static function belongsToMany(RelatedColumn $title): self
+    {
+        return new self($title, isSeveral: true);
     }
 
     /** What the dialog calls it, and matches with the file's headers. Its field's label, unless set. */
@@ -98,7 +110,10 @@ final class ImportColumn
         return $this;
     }
 
-    /** Reads a cell as a list whose values stand between the separators. A column that the model casts to an array splits at commas. */
+    /**
+     * Reads a cell as a list whose values stand between the separators. A column that the model casts to an array and one
+     * of several related records split at commas. A value that holds the separator goes in quotes.
+     */
     public function separator(string $separator): self
     {
         $this->separator = $separator;
@@ -122,7 +137,7 @@ final class ImportColumn
         return $this;
     }
 
-    /** Keeps the cells out of the file of the rows that failed. */
+    /** Leaves the column out of the file of the rows that failed. */
     public function sensitive(): self
     {
         $this->isSensitive = true;

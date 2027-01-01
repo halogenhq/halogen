@@ -1,10 +1,9 @@
 <script lang="ts">
+    import { listData, isLocked } from '@halogenhq/core/choices';
     import { SelectClear } from '@ui-sdk/svelte/select';
     import {
         ChosenValue,
         ClearButton,
-        isLocked,
-        listData,
         SelectOptions,
         Trigger,
         type SingleProps,

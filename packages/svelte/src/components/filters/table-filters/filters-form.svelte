@@ -1,6 +1,12 @@
 <script lang="ts">
     import { sameJson, type Filter, type FilterForm, type FilterValue } from '@halogenhq/core';
-    import { changedFilters, filtersFormParts, shownFilters, type FilterLabels } from '@halogenhq/core/filters';
+    import {
+        changedFilters,
+        filtersFormParts,
+        shownFilters,
+        type FilterLabels,
+        isWritten,
+    } from '@halogenhq/core/filters';
     import { gridColumns } from '@halogenhq/core/grid';
     import { onDestroy, untrack } from 'svelte';
     import { GridLayout } from '@/components/fields/grid';
@@ -11,7 +17,7 @@
     import { useTranslator } from '@/lib/i18n';
     import FilterControl from './filter-control.svelte';
     import FiltersSection from './filters-section.svelte';
-    import { isWritten, type FiltersTable } from './props';
+    import type { FiltersTable } from './props';
 
     // How long, in milliseconds, a live list waits for the user to stop writing a rule or a form's field.
     const WRITING_DELAY = 500;

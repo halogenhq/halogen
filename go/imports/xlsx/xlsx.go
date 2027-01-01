@@ -64,7 +64,7 @@ func (Reader) ReadWorkbook(data []byte, limits imports.Limits) (rows [][]string,
 	if props, err := file.GetWorkbookProps(); err == nil && props.Date1904 != nil {
 		cells.date1904 = *props.Date1904
 	}
-	for i, row := range read {
+	for _, row := range read {
 		for column, raw := range row.cells {
 			if raw == "" {
 				continue
@@ -72,9 +72,6 @@ func (Reader) ReadWorkbook(data []byte, limits imports.Limits) (rows [][]string,
 			text, err := cells.text(row.formats[column], raw)
 			if err != nil {
 				return nil, err
-			}
-			if len(text) > limits.CellBytes {
-				return nil, &bind.ImportRefusal{Reason: "cell_too_long", Row: i + 1}
 			}
 			row.cells[column] = text
 		}
@@ -95,6 +92,8 @@ func readSheet(file *excelize.File, sheet string, limits imports.Limits) (read [
 		return nil, &bind.ImportRefusal{Reason: "unreadable"}
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
+	// Many cells may show one shared string, which the archive holds once.
+	left := limits.Unpacked
 	for number := 1; rows.Next(); number++ {
 		cells, err := rows.Columns()
 		if err != nil {
@@ -111,8 +110,8 @@ func readSheet(file *excelize.File, sheet string, limits imports.Limits) (read [
 			if kept == nil && len(read) >= limits.Rows {
 				return nil, &bind.ImportRefusal{Reason: "too_many_rows"}
 			}
-			if len(text) > limits.CellBytes {
-				return nil, &bind.ImportRefusal{Reason: "cell_too_long", Row: len(read) + 1}
+			if left -= int64(len(text)); left < 0 {
+				return nil, &bind.ImportRefusal{Reason: "too_large_unpacked"}
 			}
 			for len(kept) < column {
 				kept = append(kept, "")
@@ -178,11 +177,14 @@ func (c workbookCells) text(format cellFormat, raw string) (string, error) {
 			return date.Format(time.DateTime), nil
 		}
 	}
-	if number == math.Trunc(number) && math.Abs(number) < 1e15 {
+	if number == math.Trunc(number) {
 		return strconv.FormatFloat(number, 'f', 0, 64), nil
 	}
 
-	return strconv.FormatFloat(number, 'f', -1, 64), nil
+	// A formula's 59.97 is 59.970000000000006 in the file, and a spreadsheet shows 15 digits.
+	number, err = strconv.ParseFloat(strconv.FormatFloat(number, 'g', 15, 64), 64)
+
+	return strconv.FormatFloat(number, 'f', -1, 64), err
 }
 
 func (c workbookCells) isDate(style int) (bool, error) {

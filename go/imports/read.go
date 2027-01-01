@@ -4,15 +4,17 @@ import (
 	"bytes"
 	"math"
 
+	"golang.org/x/text/encoding"
+
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// Limits are what a file that an import reads holds at most: its rows,
-// a row's cells and a cell's bytes, and the bytes that a workbook's files
-// unpack to.
+// Limits are what a file that an import reads holds at most: its rows and a
+// row's cells, and the bytes that a workbook's files unpack to, which its
+// cells' text keeps to as well.
 type Limits struct {
-	Rows, Columns, CellBytes int
-	Unpacked                 int64
+	Rows, Columns int
+	Unpacked      int64
 }
 
 // WorkbookReader reads the first sheet of an Excel workbook into its rows of
@@ -26,7 +28,7 @@ type WorkbookReader interface {
 // An Excel workbook is a ZIP archive, so the file's bytes rather than its name tell it from a CSV file.
 var workbookSignature = []byte("PK\x03\x04")
 
-func read(data []byte, headerOffset int, limits bind.ImportLimits, maxBytes int64, workbooks bind.WorkbookReader) ([][]string, error) {
+func read(data []byte, legacy encoding.Encoding, headerOffset int, limits bind.ImportLimits, maxBytes int64, workbooks bind.WorkbookReader) ([][]string, error) {
 	if int64(len(data)) > maxBytes {
 		return nil, &bind.ImportRefusal{Reason: "too_large"}
 	}
@@ -34,7 +36,7 @@ func read(data []byte, headerOffset int, limits bind.ImportLimits, maxBytes int6
 	var err error
 	switch {
 	case !bytes.HasPrefix(data, workbookSignature):
-		rows, err = readCSV(data, headerOffset, limits)
+		rows, err = readCSV(data, legacy, headerOffset, limits)
 	case workbooks == nil:
 		return nil, &bind.ImportRefusal{Reason: "unreadable"}
 	default:

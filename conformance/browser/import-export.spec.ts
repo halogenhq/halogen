@@ -3,10 +3,11 @@
 // label and leaves the others to choose, then finds the post filed under its original URL and the notification that
 // says how the import went. They import a meetup's sign-up sheet into the mailing list, and ask its new reader to
 // confirm. The workbook of the subscribers selected for a sponsor's report is queued once its dialog confirms the
-// columns: a toast says that it is ready, and the notification links the admin to the file in a new tab. The report
-// as a CSV file downloads at once, with the addresses masked as its dialog asks. axe checks each dialog, the feed's in
-// light and dark mode. The server's queue is `sync`, so each batch runs during its request. The scenarios add one post
-// and one reader, each under a name unique to the run, and read notifications.
+// columns: a toast says that it is ready, and the notification links the admin to the file in a new tab. The report as
+// a CSV file downloads at once, with the addresses masked as its dialog asks. On a short phone the import's sheet keeps
+// its columns and its buttons in reach. axe checks each dialog, the feed's in light and dark mode. The server's queue
+// is `sync`, so each batch runs during its request. The scenarios add one post and one reader, each under a name unique
+// to the run, and read notifications.
 import { readFileSync } from 'node:fs';
 
 import type { Browser, Locator, Page } from '@playwright/test';
@@ -129,6 +130,32 @@ test("a sponsor's report masks the addresses of its readers", async ({ browser, 
         const [name, domain] = address.split('@');
         expect(report).toContain(`${name[0]}•••@${domain}`);
         expect(report, 'the report tells no address').not.toContain(address);
+    }
+    await page.context().close();
+});
+
+test("the import's sheet keeps its columns and its buttons in reach on a short phone", async ({ browser }) => {
+    const page = await newPage(browser);
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.goto('/admin/forge/posts');
+    const actions = page.getByRole('group', { name: 'Page actions' });
+    const more = actions.getByRole('button', { name: 'More', exact: true });
+    const button = actions.getByRole('button', { name: 'Import', exact: true });
+    await expect(button.or(more).first()).toBeVisible();
+    // The bar folds what it has no room for into its menu.
+    if (await more.isVisible()) {
+        await more.click();
+        await page.getByRole('menuitem', { name: 'Import', exact: true }).click();
+    } else await button.click();
+    const dialog = page.getByRole('dialog', { name: 'Import Posts' });
+    await choose(page, dialog, 'feed.csv', ['Headline;Original URL', 'Title;https://partner.example/phone']);
+    const columns = dialog.getByRole('combobox');
+    await expect(columns).toHaveCount(6);
+    const buttons = ['Cancel', 'Import'].map((name) => dialog.getByRole('button', { name, exact: true }));
+    for (const control of [...(await columns.all()), ...buttons]) {
+        // A trial scrolls to the control and checks that nothing covers it, without the click.
+        await control.click({ trial: true });
+        await expect(control).toBeInViewport({ ratio: 0.9 });
     }
     await page.context().close();
 });

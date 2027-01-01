@@ -508,12 +508,18 @@ fn entry_of(name: &str, field: &Value, value: &Value) -> Option<Component> {
             badge: true,
             ..TextEntry::default()
         },
+        // A day is the one that the moment behind it has in UTC, as its picker shows it.
+        _ if component_of(field) == Some("DateTimePicker") && field.get("withoutTime") == Some(&Value::Bool(true)) => {
+            TextEntry {
+                entry,
+                format: Some(DateFormat::DateOnly),
+                timezone: Some("UTC".to_owned()),
+                ..TextEntry::default()
+            }
+        }
         _ if component_of(field) == Some("DateTimePicker") => TextEntry {
             entry,
-            format: Some(match field.get("withoutTime") {
-                Some(Value::Bool(true)) => DateFormat::DateOnly,
-                _ => DateFormat::DateAndTime,
-            }),
+            format: Some(DateFormat::DateAndTime),
             timezone: field.get("timezone").and_then(Value::as_str).map(str::to_owned),
             ..TextEntry::default()
         },
@@ -628,6 +634,22 @@ mod tests {
         assert!(entry_of("meta", &field, &json!({ "a": 1 })).is_none());
         assert!(entry_of("meta", &field, &json!([{ "a": 1 }])).is_none());
         assert!(entry_of("meta", &field, &Value::Null).is_some());
+    }
+
+    #[test]
+    fn a_date_shows_the_day_that_its_picker_does() {
+        let zone = |field: Value| {
+            let entry = entry_of("sent_at", &field, &json!("2026-12-02T00:00:00Z")).unwrap();
+            serde_json::to_value(entry).unwrap()["timezone"].clone()
+        };
+        assert_eq!(
+            zone(json!({ "component": "DateTimePicker", "withoutTime": true })),
+            "UTC"
+        );
+        assert_eq!(
+            zone(json!({ "component": "DateTimePicker", "timezone": "Asia/Tokyo" })),
+            "Asia/Tokyo"
+        );
     }
 
     #[test]

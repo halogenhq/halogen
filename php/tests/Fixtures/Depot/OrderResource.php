@@ -15,6 +15,7 @@ use Halogen\Export\Exporter;
 use Halogen\Export\Format;
 use Halogen\Export\Xlsx;
 use Halogen\Form\DatePicker;
+use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\TagsInput;
@@ -26,9 +27,9 @@ use Halogen\Resource;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 /** @extends \Halogen\Resource<Order> */
 class OrderResource extends Resource
@@ -45,8 +46,10 @@ class OrderResource extends Resource
 
     public static int $maxBytes = 1_000_000;
 
-    /** The reader whose order the shop fails to write. */
+    /** The reader whose order meets a deadlock at each try. */
     public static ?string $fails = null;
+
+    public static bool $hidesPacker = false;
 
     public function tenantOwnershipRelationship(Columns $order): Relation
     {
@@ -71,6 +74,7 @@ class OrderResource extends Resource
             Toggle::make($order->is_gift),
             TagsInput::make($order->tags),
             TextInput::make($order->note)->nullable(),
+            DateTimePicker::make($order->paid_at),
         ]);
     }
 
@@ -109,15 +113,19 @@ class OrderResource extends Resource
 
     public function import(Columns $order): Importer
     {
+        $packer = ImportColumn::relationship($order->packer->name)->label('Packed by')->fallback('Nobody');
+
         return Importer::make([
             ImportColumn::make($order->reference)->requiredMapping()->guess('Order no.')->example('F-1'),
             ImportColumn::make($order->email)->requiredMapping()->example('ann@example.com'),
             ImportColumn::make($order->total)->castUsing(fn (string $total): string => str_replace(' ', '', $total)),
             ImportColumn::make($order->cost)->sensitive(),
-            ImportColumn::relationship($order->packer->name)->label('Packed by')->fallback('Nobody'),
+            self::$hidesPacker ? $packer->sensitive() : $packer,
             ImportColumn::make($order->sent_on),
             ImportColumn::make($order->tags),
             ImportColumn::make($order->note)->ignoreBlankState(),
+            ImportColumn::make($order->status)->ignoreBlankState(),
+            ImportColumn::make($order->paid_at),
         ])->resolveRecord($order->reference)->chunkSize(2)->maxRows(6)->maxBytes(self::$maxBytes)
             ->fillOnCreate($order->status, OrderStatus::Open)
             ->fillOnCreateUsing($order->is_gift, fn (ImportOptions $options) => $options->gifts)
@@ -127,7 +135,7 @@ class OrderResource extends Resource
     public function beforeCreate(Model $record): void
     {
         if (self::$fails !== null && $record->email === self::$fails) {
-            throw new RuntimeException('The depot is on fire.');
+            throw new DeadlockException('Two packers wait for each other.');
         }
     }
 }

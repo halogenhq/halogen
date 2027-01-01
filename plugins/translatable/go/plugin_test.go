@@ -253,7 +253,7 @@ func TestAnEditSetsOnlyTheChangedLocalesAndKeepsOneThatThePanelDoesntList(t *tes
 	url := "/admin/meetups/" + strconv.FormatInt(held.ID, 10)
 
 	events := eventtest.New(client, eventtest.Only(spatie.TranslationHasBeenSetEvent{}))
-	client.ActingAs(&ada).WithoutRedirects().PatchJSON(url, map[string]any{
+	client.ActingAs(&ada).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(url, map[string]any{
 		"title": map[string]any{"en": "Rust meetup", "vi": " "}, "city": "Hanoi",
 	}).AssertFound()
 	if got := stored(t, ctx); !reflect.DeepEqual(got, map[string]any{"en": "Rust meetup", "fr": "Rencontre Rust"}) {
@@ -264,7 +264,7 @@ func TestAnEditSetsOnlyTheChangedLocalesAndKeepsOneThatThePanelDoesntList(t *tes
 		t.Errorf("Spatie's event came for %v", locales)
 	}
 
-	client.ActingAs(&ada).WithoutRedirects().PatchJSON(url, map[string]any{
+	client.ActingAs(&ada).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(url, map[string]any{
 		"title": map[string]any{"en": "Rust meetup"}, "city": "Hanoi",
 	}).AssertFound()
 	if locales := setLocales(events); len(locales) != 2 {

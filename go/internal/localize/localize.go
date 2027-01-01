@@ -52,17 +52,18 @@ func IsAlphanumeric(c rune) bool {
 	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9'
 }
 
-// CheckTag fails when tag isn't a Unicode BCP 47 locale identifier, such as
-// vi or pt-BR, which Intl reads: a language, then a script, a region,
-// variants and extensions in their places, each after a -. Intl refuses any
-// other, such as vi_VN, en-US-US or en-a.
-func CheckTag(tag string) error {
+// Tag returns locale as the Unicode BCP 47 locale identifier that Intl
+// reads, from Laravel's spelling of it too, such as pt_BR: a language, then a
+// script, a region, variants and extensions in their places. It fails for any
+// other, such as en-US-US or en-a.
+func Tag(locale string) (string, error) {
+	tag := strings.ReplaceAll(locale, "_", "-")
 	parsed, err := language.Raw.Parse(tag)
 	if err != nil || !strings.EqualFold(parsed.String(), tag) || strings.HasPrefix(strings.ToLower(tag), "x-") {
-		return fmt.Errorf("%q isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\"", tag)
+		return "", fmt.Errorf("%q isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\"", locale)
 	}
 
-	return nil
+	return tag, nil
 }
 
 // CheckCurrency returns code, an ISO 4217 currency code such as VND, in

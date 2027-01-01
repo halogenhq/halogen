@@ -144,7 +144,7 @@ Where conventions disagree, this order wins: the language's own guidelines, its 
 | Inertia pages | PascalCase under `Halogen/`, for every segment | `Halogen/Resources/Index` |
 | Other frontend files | kebab-case files with named exports | `app-sidebar.tsx`, `AppSidebar` |
 | Environment variables | The `HALOGEN_` prefix | `HALOGEN_MCP_IDP_ISSUER` |
-| Markdown files | Lowercase kebab-case, except names such as `README`, `AGENTS` and `SKILL` | `phases/p78-php.md` |
+| Markdown files | Lowercase kebab-case, except names such as `README`, `AGENTS` and `SKILL` | `phases/p21-launch.md` |
 | Roadmap IDs, branches, tags | Uppercase IDs, lowercase branches, `vX.Y.Z` with `go/vX.Y.Z` | `P1`, `T1.2`, `v1.0.0` |
 
 Why: a name that a reader can guess needs no lookup.
@@ -330,9 +330,9 @@ Why: an exact count is correct, and cheap on most tables. Each engine keeps its 
 
 ### D24: Stale-write protection is on by default
 
-Every edit carries a version token: a `version` column, else `updated_at`, else a hash of the form's columns. `update` reads the row again under a lock, in the write's transaction. On a mismatch nothing is written, and the response redirects back with a typed `conflict` that holds only fields that the user may see. The form merges field by field. A resource can opt out.
+Every edit carries a version token: a `version` column, else `updated_at`, else a hash of the form's columns. The token goes beside whatever names the record: in `If-Match` when the URL does, beside `key` when the body does. The browser receives it as `record.$version`, an opaque entity tag, the same as the HTTP API's `ETag`. `update` reads the row again under a lock, in the write's transaction. A save without a token writes nothing and answers a 428, and `*` overwrites on purpose. On a mismatch nothing is written, and the response redirects back with a typed `conflict` that holds only fields that the user may see. The form merges field by field. A resource can opt out.
 
-Why: the last write would silently win. The answer is never a 409 or 423, since Inertia keeps 409 for versions and locations and opens its error modal for the others.
+Why: the last write would silently win. In the body, the token would share its names with the form's columns, and a form that forgets an optional token overwrites in silence. The answer to a mismatch is never a 409, 412 or 423, since Inertia keeps 409 for versions and locations and opens its error modal for the others.
 
 ### D25: Write events are a core contract
 
@@ -403,6 +403,21 @@ Each queued action, import and export has one toast:
 - **Closing the toast leaves the run going.** The bell's panel lists it with its Cancel, and a toast tells its end again.
 
 Why: a user who starts long work wants to go on, and to hear once how it went. A run that failed must never read as done.
+
+### D104: A hook adds and removes the items of a list as the user does
+
+A live field's hook adds an item at the end of a repeater, and removes the ones it names:
+
+- **The API** is beside what sets the fields of the items there. In Rust, `items_mut` gives a list with `add` and `retain`, as a `Vec` has. In Go, `AddItem` returns a pointer as `Items` does, and `RemoveItem` takes one. In PHP, `addItem` and `removeItems` take a closure as `eachItem` does, and `addItemIn` and `removeItemsIn` a column as `eachItemIn` does.
+- **The wire** names places, and holds no item whole. `items` of the patch has the list's path, and for each item its place before or `null` for an added one. The page starts that one at its fields' defaults, as its Add button does, and the paths of `state` and `fields` name the places after. A list that the hook sets whole goes whole.
+- **The items that stay** keep their keys, and with them the focus, the text that isn't saved, their errors and the uploads under way. An upload stops with its item.
+- **An edit wins over the answer.** If the user changed the list since, the answer leaves all of it alone.
+- **The page shows it without moving.** An added item is open, the focus stays where it was, and a status message says how many items came and went (WCAG 3.2.2 and 4.1.3). If the focus was in a removed item, it goes where a delete by the user takes it.
+- **The limits are the user's.** A full list takes no item, and one that the user can't change keeps its items. The save checks the least number of items and the policy of the related records. A list without its Add and Delete buttons takes both, since those methods remove the buttons alone.
+
+Inserting at a place, reordering, a builder's blocks and a join table's rows stay out until an application needs them.
+
+Why: Filament, React Hook Form and Phoenix LiveView give each item an identity of its own, so that a change around it loses nothing, and React-Admin starts an added item at its defaults. React Hook Form moves the focus to an item that the user's own click adds. One that comes with an answer from the server would take the focus from what the user is typing.
 
 ### D100: 0.8.0 takes the breaking changes that a review of every language found
 
@@ -681,8 +696,8 @@ Why: a workflow that is skipped leaves its required check pending. The browser s
 ### D97: CI is three workflows of tests, decided by paths
 
 - **`ci.yml`** has the jobs of a pull request, of a push to `main` and of a push to a line. Changed paths decide them, on `main` since its last green run. A line runs them all but the browser suite.
-- **`nightly.yml`** has what a release waits for, joined by a job that is named `ci` too, and a report that holds back no release: WebKit, the frameworks' `0.x`, the upgrade from the last release and the links on the web.
-- **An ordinary night leaves out** what the pushes to `main` ran and what a second renderer or language can't show. A release and a run by hand with `full` run everything.
+- **`nightly.yml`** has what a release waits for, joined by a job that is named `ci` too, and a report that holds back no release: WebKit, Firefox, the frameworks' `0.x`, the upgrade from the last release and the links on the web.
+- **An ordinary night leaves out** what the pushes to `main` ran, what a second renderer or language can't show and the report of breaking changes. A release and a run by hand with `full` run everything.
 - **`browser.yml`** is the suite that both call. A pull request runs it in Chromium against the Rust Forge, with the renderers that its paths pick.
 - **A pull request runs on PostgreSQL.** The night has the other engines.
 - **No bench in CI.** The benchmarks are in the Forges.
@@ -701,6 +716,7 @@ CI fails on what breaks a user or a contract: a request, a behaviour, a type, a 
 
 - **Accessibility** is axe's WCAG 2.2 AA run, and what axe can't measure, such as a phone's targets of 44 px.
 - **The docs test** checks page parity, `meta.json`, front matter, includes and the links between pages.
+- **An advisory** fails a pull request, and a push to `main`, only when it changes that language's manifests or lock files. Each night and each release read every advisory.
 - **The dependency check** proves that core and the conformance package need no UI framework.
 - **A query count** holds that a page's queries don't grow with its rows. A policy's calls once per record stay exact.
 - **A gate that still tells something is a report,** such as the bench and the links on the web.

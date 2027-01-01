@@ -241,7 +241,7 @@ final readonly class ResourceController
 
     public function store(Request $request, RecordSave $save): Response
     {
-        $record = $this->writer->create($this->resource, $this->form->validate($request->all(), $this->resource, $save->record, button: $save->button));
+        $record = $this->writer->create($this->resource, fn (): array => $this->form->validate($request->request->all(), $this->resource, $save->record, button: $save->button));
         $this->saved->created($this->resource, $record);
         if ($this->resource->isSimple()) {
             // The list's modal sent it, and creates another itself.
@@ -298,9 +298,9 @@ final readonly class ResourceController
     {
         try {
             $edit = $this->resource->isSimple() ? ActionGroup::within($this->resource->resolveTable()->recordActions, EditAction::class)[0] ?? null : null;
-            $saved = $this->writer->update($this->resource, $save->updated(), $request->all(), write: $edit?->write, isWhole: RecordForm::isWhole($request), button: $save->button);
+            $saved = $this->writer->update($this->resource, $save->updated(), $request->request->all(), fn (): ?string => $save->version, write: $edit?->write, isWhole: RecordForm::isWhole($request), button: $save->button);
         } catch (StaleRecord $stale) {
-            Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
+            $stale->flash();
 
             return $this->back($this->url('edit', $save->record));
         }
@@ -400,7 +400,7 @@ final readonly class ResourceController
     {
         $header = $this->actions->ofHeader($this->resource, $page);
         $actions = [...$header->all(), ...$others];
-        $states = $this->states->of($this->resource, $actions, $record);
+        $states = $this->states->of($this->resource, $actions, $record, isEditing: $page === Page::Edit);
         $badges = $this->states->badges($actions, $states);
 
         $schema = $this->actionSchema->header($this->resource, $header, $states);

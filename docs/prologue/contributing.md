@@ -65,7 +65,7 @@ If you changed the icons, also run `go generate ./schema` in `go/` and `composer
 
 ## Checking your change
 
-You only need to run the checks for the parts that you changed. On your pull request, CI runs the jobs for the areas that your change affects. The other databases, the other versions of Laravel and WebKit run each night on `main`.
+You only need to run the checks for the parts that you changed. On your pull request, CI runs the jobs for the areas that your change affects. The other databases, the other versions of Laravel, WebKit and Firefox run each night on `main`.
 
 ### Checking the frontend
 
@@ -104,21 +104,27 @@ cargo clippy -p halogen --all-targets -- -D warnings
 cargo test -p halogen --test parity
 ```
 
-The test `parity` compares the builders with the shared corpus. For the types of the JSON, run `cargo test -p halogen-schema --test contract`. CI also builds the documentation of the crates, and runs `cargo machete` and `cargo deny check` for the dependencies.
+The test `parity` compares the builders with the shared corpus. For the types of the JSON, run `cargo test -p halogen-schema --test contract`. CI also builds the documentation of the crates, and runs `cargo machete` and `cargo deny check` for the dependencies. It reads their advisories if you change one.
 
 ### Checking Go
 
-Run these commands in `go/`, with the package that you changed. The tools have a fixed version in `tools/go.mod`:
+The linter is the binary of [golangci-lint](https://golangci-lint.run/docs/welcome/install/local/), at the version in `.golangci-lint-version`. Install it from `go/`:
+
+```sh
+curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b "$(go env GOPATH)/bin" "$(cat ../.golangci-lint-version)"
+```
+
+Then run these commands there, with the package that you changed:
 
 ```sh
 gofmt -l ./form
-go tool -modfile=tools/go.mod golangci-lint run ./form/...
+golangci-lint run ./form/...
 go tool -modfile=tools/go.mod govulncheck ./form/...
 go test ./form/...
 go mod tidy -diff
 ```
 
-Shop, The Forge and the Redirects plugin are modules of their own, so run the commands in their folders. For Shop and The Forge, the file is `../../tools/go.mod`. For the plugin, it is `../../../../tools/go.mod`. Don't commit a `go.work` file.
+Shop, The Forge and the Redirects plugin are modules of their own, so run the commands in their folders. The path of `govulncheck` is then `../../tools/go.mod` for Shop and The Forge, and `../../../../tools/go.mod` for the plugin. The linter takes minutes on Shop, so CI runs it there at night. Don't commit a `go.work` file.
 
 The tests of the applications write to a database, so give them one that you use for nothing else.
 
@@ -133,7 +139,7 @@ vendor/bin/phpstan analyse
 vendor/bin/pest tests/ParityTest.php
 ```
 
-`ParityTest` compares the builders with the shared corpus, and `tests/Contract` checks the types of the JSON. To run the whole suite of the package in several processes, use `vendor/bin/testbench package:test --parallel`. CI also runs `composer validate --strict` and `composer audit`.
+`ParityTest` compares the builders with the shared corpus, and `tests/Contract` checks the types of the JSON. To run the whole suite of the package in several processes, use `vendor/bin/testbench package:test --parallel`. CI also runs `composer validate --strict`, and `composer audit` if you change a dependency.
 
 Shop and The Forge are applications of their own, in `php/examples`. Run `composer install` and the same commands in their folders. Their whole suites run in several processes with `vendor/bin/pest --parallel` in The Forge and `php artisan test --parallel` in Shop.
 

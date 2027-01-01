@@ -29,7 +29,6 @@ function followed(string $path, string $prop): array
 {
     config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb' => ['driver' => 'reverb', 'key' => 'forge-key', 'secret' => 'forge-secret', 'app_id' => 'forge', 'options' => ['host' => 'ws.theforge.test', 'port' => 443]]]);
     preg_match('/<script data-page="app" type="application\/json">(.*?)<\/script>/s', (string) get($path)->assertOk()->getContent(), $found);
-    /** @var list<array{channel: array{name: string}, events: list<string>}> $listeners */
     $listeners = data_get(json_decode($found[1] ?? '', true), ['liveProps', $prop, 'listeners'], []);
 
     return array_column(array_map(fn (array $listener): array => [$listener['channel']['name'], $listener['events']], $listeners), 1, 0);
@@ -54,7 +53,7 @@ it('shows a writer whose panel is open in their language that their post is out'
     actAs(Role::Editor);
     $post = Post::query()->whereBelongsTo(persona(Role::Contributor))->where('published', false)->firstOrFail();
     Event::fake([NotificationBroadcast::class, RecordsChanged::class]);
-    postJson("/admin/forge/posts/{$post->id}/actions/publish?version={$post->lock_version}")->assertRedirect();
+    postJson("/admin/forge/posts/{$post->id}/actions/publish")->assertRedirect();
 
     TestCase::assertNotificationBroadcast(persona(Role::Contributor), trans('Published', locale: 'vi'));
     TestCase::assertRecordBroadcast(PostResource::class, $post);

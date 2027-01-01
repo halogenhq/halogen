@@ -7,6 +7,7 @@ import {
     type UseFormSubmitOptions,
     type VisitOptions,
 } from '@inertiajs/core';
+import { announce } from '@ui-sdk/core';
 import { createValidator, toSimpleValidationErrors, type ValidationConfig, type Validator } from 'laravel-precognition';
 import { entriesAsText, entriesBesideFields, shownFields, type FormField, isBuiltin } from './components';
 import { inLocale as valuesInLocale, type FieldState } from './expr';
@@ -21,7 +22,7 @@ import {
     valueAt,
     type FieldConflict,
 } from './form-merge';
-import { mergePatches, movedPaths, resolveForm, stepPatch, withStateValue } from './form-patches';
+import { mergePatches, movedPaths, resolveForm, stepPatch, withItemsFrom, withStateValue } from './form-patches';
 import { inLocaleOf, isTranslatable, startingLocale, translatableNames, withLocaleValue } from './form-locales';
 import {
     changeFieldAt,
@@ -30,6 +31,7 @@ import {
     type FieldSuggestion,
     type FormSnapshot,
     type FormStore,
+    type HeldUpload,
     type SaveFailure,
 } from './form-store';
 import {
@@ -45,14 +47,18 @@ import {
 import type { Translator } from './i18n';
 import { isObject, sameItems, sameJson, sameValues } from './json';
 import { keepLast } from './keep-last';
+import { itemKeys as keysOf } from './list-fields';
 import { confirmFirst, type ConfirmedAction } from './password-confirmation';
 import { withParameter } from './record-navigation';
-import { rememberDraft, restoreDraft } from './remember';
+import { recordKey } from './record';
+import { formDraftKey, passDraft, rememberDraft, restoreDraft } from './remember';
 import { offeredButtons, withButtonValues } from './save-buttons';
 import { endSession } from './session-ended';
+import type { PendingUpload } from './upload';
 import {
     errorMessage,
     failed,
+    ifMatch,
     isConfirmationRequired,
     isUnauthenticated,
     isVisiting,
@@ -63,7 +69,6 @@ import {
 } from './writes';
 import type {
     Component,
-    Conflict,
     EditSuggestion,
     FieldPatch,
     Flash,
@@ -74,6 +79,8 @@ import type {
     Notification,
     Operation,
     RecordActionState,
+    RecordVersion,
+    Resource,
     ResourceRecord,
     SaveButton,
 } from './contract.gen';
@@ -99,7 +106,7 @@ export type ActionsEndpoint = LiveEndpoint & { states: Record<string, RecordActi
 export type FormSessionOptions = {
     components: Component[];
     operation: Operation;
-    record?: Record<string, unknown>;
+    record?: ResourceRecord;
     // The page for which the server rendered the entries' states that `record` holds. The entries of a form without one
     // show Markdown and HTML as text.
     entryStatesOn?: Operation;
@@ -150,13 +157,13 @@ type Submission = {
 
 // A form over Inertia's core router and `http`, as Inertia's adapters build their form helpers: an edit sends back the
 // version of the record it started from, and when another save changed the record since, the server writes nothing and
-// flashes a `conflict` (D24), which the form merges, saving again when no field conflicts.
+// flashes a `conflict`, which the form merges, saving again when no field conflicts.
 /** @internal */
 export function createFormSession(initial: FormSessionOptions): FormSession {
     let options = initial;
     const shown = keepLast(shownFields);
-    const drawn = keepLast((components: Component[], page?: Operation) =>
-        page ? entriesBesideFields(components, page) : entriesAsText(components),
+    const drawn = keepLast((components: Component[], page?: Operation, ...rendered: string[]) =>
+        page ? entriesBesideFields(components, page, rendered) : entriesAsText(components),
     );
     const fieldsOf = () => shown(options.components, options.operation);
 
@@ -171,7 +178,14 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let pageErrors = options.errors;
     let patches: Record<string, FieldPatch> = {};
     let processing = false;
-    let uploads = 0;
+    // What rich text and a host's fields upload, whose own code writes the token.
+    let tracked = 0;
+    // A file field's, by path.
+    let uploads: Record<string, PendingUpload[]> = {};
+    let uploadKeys = 0;
+    // The keys of the lists whose items came, went or moved, by path.
+    let itemKeys: Record<string, string[]> = {};
+    let addedItems = 0;
     let validating = false;
     let runningAction: string | null = null;
     let conflicts: FieldConflict[] = [];
@@ -180,12 +194,14 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // edited the field since.
     let suggestions: Record<string, FieldSuggestion> = {};
     let suggestedOver: Record<string, unknown> = {};
-    let version = options.record?.version as Conflict['version'] | undefined;
+    let version = options.record?.$version;
     // The version of another user's save, which the form takes once the user has chosen.
-    let savedVersion: Conflict['version'] | undefined;
+    let savedVersion: RecordVersion | undefined;
     // The live fields whose changes go once no write runs, and the one whose change waits for the user to stop typing
     // or to leave it.
     let changed: string[] = [];
+    // Those whose change failed, which the next save asks for again before it goes.
+    let unanswered: string[] = [];
     let waiting: { name: string; timer?: ReturnType<typeof setTimeout> } | null = null;
     // The live requests in flight, all of one field, and the latest, the only one whose answer applies. Another field's
     // change goes after them, with the state that they set.
@@ -221,9 +237,12 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     let stopFollowing: (() => void) | undefined;
     let leaving = new AbortController();
     let revision = 0;
+    // While an edit of a list writes it, so that nobody hears of its items before their list has them.
+    let isMoving = false;
 
     const publish = () => {
         revision++;
+        if (isMoving) return;
         for (const listener of listeners) listener();
     };
 
@@ -234,7 +253,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     // A session nobody follows sends nothing, as a form that left the page.
     const pump = () => {
-        if (listeners.size === 0) return;
+        if (listeners.size === 0 || isMoving) return;
         followEdits();
         if (!isWriting()) sendChange();
         if (
@@ -274,8 +293,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const { draftKey, record } = options;
         if (draftKey === undefined || listeners.size === 0) return;
         const unsaved = !processing && !sameValues(values, defaults);
-        if (!unsaved && !restoreDraft(draftKey, record?.version)) return;
-        rememberDraft(draftKey, fieldsOf(), unsaved ? values : null, record?.version);
+        if (!unsaved && !restoreDraft(draftKey, record?.$version)) return;
+        rememberDraft(draftKey, fieldsOf(), unsaved ? values : null, record?.$version);
     };
 
     const flushDraft = () => {
@@ -384,23 +403,59 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     // The values the server set, by field or by an item's field's path, apply but to the fields the user edited after
-    // the `sent`th edit, as does a list whose items they edited, which an item's field writes.
+    // the `sent`th edit, as does a list whose items they edited, which an item's field writes. Such a list keeps its items
+    // too, and takes nothing of what the patch says by their new places.
     const applyPatch = (patch: FormStatePatch, sent: number) => {
         const since = moves.filter(({ edit }) => edit > sent);
-        const follow = <T>(entries: Record<string, T>) =>
-            since.reduce((moved, { list, from }) => movedPaths(moved, list, from), entries);
-        const set = Object.entries(follow(patch.state ?? {})).filter(
-            ([path]) => (edits.last.get(path.split('.')[0]) ?? 0) <= sent,
-        );
+        const isEdited = (field: string) => (edits.last.get(field) ?? 0) > sent;
+        const kept = placeItems(patch.items ?? {}, isEdited);
+        const follow = <T>(entries: Record<string, T> = {}) => {
+            const applied = Object.entries(entries).filter(([path]) => !kept.has(path.split('.')[0]));
+            return since.reduce((moved, { list, from }) => movedPaths(moved, list, from), Object.fromEntries(applied));
+        };
         const fields = fieldsOf();
-        if (set.length > 0) {
-            values = set.reduce(
-                (current, [path, value]) => withStateValue(fields, current, path, value) ?? current,
-                values,
-            );
+        for (const [path, value] of Object.entries(follow(patch.state))) {
+            if (!isEdited(path.split('.')[0])) values = withStateValue(fields, values, path, value) ?? values;
         }
-        patches = mergePatches(patches, follow(patch.fields ?? {}));
+        patches = mergePatches(patches, follow(patch.fields));
         emit();
+    };
+
+    // Puts the items of each list where the server says, the outer lists first, whose paths name the others. Answers the
+    // fields whose lists the user edited since.
+    const placeItems = (items: NonNullable<FormStatePatch['items']>, isEdited: (field: string) => boolean) => {
+        const { operation, t } = options;
+        const kept = new Set<string>();
+        const said: string[] = [];
+        const depth = (path: string) => path.split('.').length;
+        for (const list of Object.keys(items).sort((a, b) => depth(a) - depth(b))) {
+            const field = list.split('.')[0];
+            const from = items[list];
+            const placed = isEdited(field) ? undefined : withItemsFrom(fieldsOf(), values, list, from, operation);
+            if (!placed) {
+                kept.add(field);
+                continue;
+            }
+            const added = from.filter((place) => place === null).length;
+            const removed = itemsAt(list) + added - from.length;
+            followItems(
+                list,
+                from.map((place) => place ?? -1),
+            );
+            values = placed.values;
+            if (added > 0) said.push(t('forms.fields.repeater.items_added', { count: added, label: placed.label }));
+            if (removed > 0) {
+                said.push(t('forms.fields.repeater.items_removed', { count: removed, label: placed.label }));
+            }
+        }
+        // The focus stays where the user works, so a screen reader hears of the items (WCAG 2.2 SC 4.1.3).
+        announce(said.join('. '));
+        return kept;
+    };
+
+    const itemsAt = (list: string) => {
+        const items = valueAt(values, list);
+        return Array.isArray(items) ? items.length : 0;
     };
 
     const tellRefusal = (refusal: unknown) =>
@@ -431,7 +486,16 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 if (request === latest) applyPatch(patch, sent);
             })
             .catch((failure: unknown) => {
-                if (request === latest) tellFailure(failure);
+                if (request !== latest) return;
+                tellFailure(failure);
+                unanswered = [...unanswered, name];
+                if (!resubmit) return;
+                // The save that waited would send the values that the answer replaces.
+                last = resubmit;
+                resubmit = null;
+                autosaved = null;
+                failedSave = navigator.onLine ? 'refused' : 'offline';
+                publish();
             })
             .finally(() => {
                 asking--;
@@ -440,6 +504,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     };
 
     const queueChange = (name: string) => {
+        unanswered = unanswered.filter((field) => field !== name);
         changed = [...changed.filter((field) => field !== name), name];
     };
 
@@ -469,13 +534,42 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const flushState = (name: string) => void flush(name);
 
-    const moveItems = (list: string, from: number[]) => {
-        patches = movedPaths(patches, list, from);
+    const moveItems: FormStore['moveItems'] = (list, from, write) => {
+        followItems(list, from);
+        isMoving = true;
+        try {
+            write();
+        } finally {
+            isMoving = false;
+        }
+        emit();
+    };
+
+    // What the form holds by an item's path goes where the item does, or goes with it.
+    const followItems = (list: string, from: number[]) => {
+        const follow = <T>(entries: Record<string, T>) => movedPaths(entries, list, from);
+        const followNames = (names: string[]) =>
+            Object.keys(follow(Object.fromEntries(names.map((name) => [name, 0]))));
+        const keys = keysOf({ values: { [list]: valueAt(values, list) as FormDataConvertible }, itemKeys }, list);
+        itemKeys = { ...follow(itemKeys), [list]: from.map((place) => keys[place] ?? `item-${++addedItems}`) };
+        patches = follow(patches);
+        suggestions = follow(suggestions);
+        suggestedOver = follow(suggestedOver);
+        changed = followNames(changed);
+        unanswered = followNames(unanswered);
+        if (waiting) {
+            const [name] = followNames([waiting.name]);
+            if (name === undefined) clearTimeout(waiting.timer);
+            waiting = name === undefined ? null : { ...waiting, name };
+        }
         // With no request in flight, no answer reads the moves before this one.
         const idle = changed.length === 0 && asking === 0 && !runningAction && !validating && saving === null;
         moves = [...(idle ? [] : moves), { edit: ++edits.count, list, from }];
-        changeErrors((all) => movedPaths(all, list, from));
-        emit();
+        changeErrors(follow);
+        const before = Object.values(uploads).flat();
+        uploads = follow(uploads);
+        const kept = new Set(Object.values(uploads).flat());
+        for (const upload of before) if (!kept.has(upload)) upload.controller.abort();
     };
 
     const setValue = (name: string, given: FormDataConvertible) => writeValue(name, given, locale);
@@ -654,12 +748,27 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             const kept = only
                 ? keepEdits({ fields, base, mine, latest: values, saved: landed, values: saved, only, moves: since })
                 : keepLater({ fields, mine, latest: values, saved, moves: since });
-            version = landed.version as Conflict['version'] | undefined;
+            version = landed.$version;
             recordConflicts = [];
             startFrom(saved, kept);
             emit();
         }
         return true;
+    };
+
+    // What the user typed after a create was sent goes on, unsaved, in the edit page that the create opens, as the draft
+    // that its form starts from, but for the fields that the page locks.
+    const passLater = ({ component, props }: Page, mine: FormValues, sent: number) => {
+        const { resource, record } = props as { resource?: Resource; record?: ResourceRecord };
+        if (component !== 'Halogen/Resources/Edit' || !resource || !record) return undefined;
+        if (options.operation !== 'create' || options.draftKey !== formDraftKey(resource.slug)) return undefined;
+        const fields = shownFields(resource.form.components, 'edit');
+        const saved = initialValues(fields, record);
+        const since = moves.filter(({ edit }) => edit > sent);
+        const open = resource.form.locked ? [] : fields.filter((field) => !isLocked(field, 'edit'));
+        const later = keepLater({ fields: open, mine, latest: values, saved, moves: since });
+        if (sameValues(later, saved)) return undefined;
+        return passDraft(formDraftKey(resource.slug, recordKey(resource, record)), fields, later, record.$version);
     };
 
     // A form in no modal gives up the question as it leaves the page.
@@ -672,11 +781,14 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const send = (submission: Submission) => {
         const { method, url, options: visit, wrap, only, button } = submission;
-        if (uploads > 0) return;
+        if (isUploading()) return;
+        for (const name of unanswered) queueChange(name);
         // A live change that waits or waits for its answer goes first, as the save sends the values it sets, and so do a
         // validation, whose errors would land over the save's, a form action, and a visit in flight (`isVisiting`).
         if (flush() || changed.length > 0 || asking > 0 || validating || runningAction !== null || isVisiting()) {
             resubmit = submission;
+            failedSave = null;
+            emit();
             return;
         }
         if (options.runs && !submission.confirmed) {
@@ -691,16 +803,22 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         if (!only) clearTimeout(autosaveTimer);
         last = submission;
         failedSave = null;
+        const leaves = navigator.onLine;
         autosaved = submission.isAutosave ? 'saving' : null;
         const mine = values;
         const sent = edits.count;
         saving = sent;
         const all = button ? savedWith(button) : resolved().values;
         const chosen = only ? Object.fromEntries(Object.entries(all).filter(([name]) => only.includes(name))) : all;
-        const submitted = version === undefined ? chosen : { ...chosen, version };
         defaultsSet = false;
+        let endPass: ((hasShown: boolean) => void) | undefined;
         const callbacks: VisitOptions = {
             ...visit,
+            headers: { ...visit?.headers, ...ifMatch(version) },
+            onBeforeUpdate: (page) => {
+                endPass = passLater(page, mine, sent);
+                return visit?.onBeforeUpdate?.(page);
+            },
             onStart: (pending) => {
                 processing = true;
                 keepDraft();
@@ -708,6 +826,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 return visit?.onStart?.(pending);
             },
             onSuccess: async (page, details) => {
+                endPass?.(true);
+                endPass = undefined;
                 pressed = null;
                 replaceErrors({});
                 const settled = settle(page, submission, mine, sent);
@@ -733,10 +853,11 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             },
             onNetworkError: (error) => {
                 autosaved = null;
-                failedSave = navigator.onLine ? 'unreachable' : 'offline';
+                failedSave = leaves ? 'unreachable' : 'offline';
                 return visit?.onNetworkError?.(error);
             },
             onFinish: (active) => {
+                endPass?.(false);
                 processing = false;
                 saving = null;
                 keepDraft();
@@ -744,7 +865,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 return visit?.onFinish?.(active);
             },
         };
-        router[method](url, (wrap ? wrap(submitted) : submitted) as RequestPayload, callbacks);
+        router[method](url, (wrap ? wrap(chosen) : chosen) as RequestPayload, callbacks);
     };
 
     const precognition = (): Validator => {
@@ -839,6 +960,12 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         if (failedSave !== null && last) send(last);
     };
 
+    // The server may have run a save whose answer was lost, and only an edit's version tells it from its repeat.
+    const resume = () => {
+        const isRepeatable = options.operation === 'edit' && version !== undefined;
+        if (failedSave === 'offline' || (failedSave === 'unreachable' && isRepeatable)) retry();
+    };
+
     const saveAlone = (only: string[]) => {
         const { endpoint, operation } = options;
         if (!endpoint || operation !== 'edit') return;
@@ -858,7 +985,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const isUnsaved = Object.keys(values).some(
             (name) => !autosave.except?.has(name) && !sameJson(values[name], defaults[name]),
         );
-        if (uploads > 0 || conflicts.length > 0 || !isUnsaved) return;
+        if (isUploading() || conflicts.length > 0 || !isUnsaved) return;
         send({
             method: 'patch',
             url: withParameter(endpoint.url, '_autosave=1'),
@@ -867,14 +994,53 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         });
     };
 
+    const isUploading = () => tracked > 0 || Object.values(uploads).some((files) => files.some(({ error }) => !error));
+
+    const placeOf = (key: number) =>
+        Object.keys(uploads).find((path) => uploads[path].some((file) => file.key === key));
+
+    const holdUpload = (path: string, { name, controller }: Pick<PendingUpload, 'name' | 'controller'>): HeldUpload => {
+        const key = ++uploadKeys;
+        uploads = { ...uploads, [path]: [...(uploads[path] ?? []), { key, name, progress: 0, controller }] };
+        emit();
+        return {
+            update: (change) => {
+                const at = placeOf(key);
+                if (at === undefined) return;
+                const files = uploads[at].map((file) => (file.key === key ? { ...file, ...change } : file));
+                uploads = { ...uploads, [at]: files };
+                emit();
+            },
+            finish: (change) => {
+                const at = placeOf(key);
+                if (at === undefined) return;
+                removeUpload(at, key);
+                changeFieldAt(store, at, change(valueAt(values, at)));
+                emit();
+            },
+        };
+    };
+
+    const removeUpload = (path: string, key: number) => {
+        uploads = { ...uploads, [path]: uploads[path].filter((file) => file.key !== key) };
+    };
+
+    const dropUpload = (key: number) => {
+        const at = placeOf(key);
+        if (at === undefined) return;
+        uploads[at].find((file) => file.key === key)?.controller.abort();
+        removeUpload(at, key);
+        emit();
+    };
+
     const trackUpload = () => {
-        uploads++;
+        tracked++;
         emit();
         let ended = false;
         return () => {
             if (ended) return;
             ended = true;
-            uploads--;
+            tracked--;
             emit();
         };
     };
@@ -892,7 +1058,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         emit();
     };
 
-    const mergeRecord = (record: Record<string, unknown>, snapshot: FormValues) => {
+    const mergeRecord = (record: ResourceRecord, snapshot: FormValues) => {
         if (!options.endpoint || options.operation !== 'edit') return;
         const merge = mergeSaved({
             fields: fieldsOf(),
@@ -901,7 +1067,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             latest: values,
             theirs: record,
         });
-        const next = record.version as Conflict['version'] | undefined;
+        const next = record.$version;
         if (merge.conflicts.length === 0) {
             version = next;
         } else {
@@ -985,7 +1151,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const { components, operation, record, entryStatesOn, endpoint, t } = options;
         const { states, unsettled, values: submitted } = displayed();
         return {
-            components: drawn(components, entryStatesOn),
+            components: drawn(components, entryStatesOn, ...Object.keys(record?.$html ?? {})),
             operation,
             record,
             siblings: [],
@@ -1007,7 +1173,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             isDirty: !sameValues(values, defaults),
             isEditing: !!endpoint && operation === 'edit',
             processing,
-            uploading: uploads > 0,
+            uploads,
+            itemKeys,
+            uploading: isUploading(),
             validating,
             autosave: autosaved,
             failure: failedSave,
@@ -1106,12 +1274,15 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         submit,
         saveWith,
         retry,
+        resume,
         saveAlone,
         updateState,
         flushState,
         moveItems,
         validate,
         validateField,
+        holdUpload,
+        dropUpload,
         trackUpload,
         actionState,
         runAction,

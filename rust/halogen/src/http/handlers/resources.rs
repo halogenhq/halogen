@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::iter;
 use std::sync::Arc;
 
+use laravel::http::HeaderMap;
 use laravel::inertia::{self, Page, Prop, Props, props};
 use laravel::prelude::*;
 use serde::Serialize;
@@ -35,6 +36,7 @@ use crate::resource_url::bracketed;
 use crate::schema::{self, IconNodes, Operation, PageComponent, Status};
 use crate::table::LazyStates;
 use crate::tenancy::Segments;
+use crate::version::{ExpectedVersion, VersionMissing, tags};
 use crate::widgets::{Location, WidgetPage, resource_props};
 use crate::{Notification, Panel, PanelId, PanelUser, RedirectPage, Resource, ResourcePage};
 
@@ -191,7 +193,7 @@ pub(super) async fn list<U: PanelUser>(
             recordVersions => if read_only {
                 inertia::null()
             } else {
-                row_prop(|page| json(&page.record_versions))
+                row_prop(|page| json(&tags(&page.record_versions)))
             },
             recordIconNodes => row_prop(|page| json(&page.record_icon_nodes)),
             groups => row_prop(|page| json(&page.groups)),
@@ -821,7 +823,9 @@ async fn store_record<U: PanelUser>(
         .ok_or_else(|| laravel::abort(404))?
         .store(
             user,
-            Write::sent(WriteKind::Form, input, check.clone()).by(query.button.clone()),
+            Write::unversioned(WriteKind::Form, input)
+                .asking(check.clone())
+                .by(query.button.clone()),
             &related,
         )
         .await;
@@ -1287,10 +1291,12 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     Query(query): Query<UpdateQuery>,
+    headers: HeaderMap,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = panel.resource_at(&user, &slug).await?;
-    update_record(&panel, &user, &*resource, &key, query, input).await
+    let version = ExpectedVersion::of_request(&headers, &key);
+    update_record(&panel, &user, &*resource, &key, query, (input, version)).await
 }
 
 async fn update_record<U: PanelUser>(
@@ -1299,7 +1305,7 @@ async fn update_record<U: PanelUser>(
     resource: &dyn Resource<U>,
     key: &str,
     query: UpdateQuery,
-    input: Map<String, Value>,
+    (input, version): (Map<String, Value>, ExpectedVersion),
 ) -> laravel::Result<Response> {
     if !resource.authorization().has_edit_page() {
         return Err(laravel::abort(404));
@@ -1318,7 +1324,9 @@ async fn update_record<U: PanelUser>(
         .update(
             user,
             key,
-            Write::sent(kind, input, check.clone()).by(query.button.clone()),
+            Write::new(kind, input, version)
+                .asking(check.clone())
+                .by(query.button.clone()),
             &related,
         )
         .await;
@@ -1335,7 +1343,7 @@ async fn update_record<U: PanelUser>(
         Ok(Update::Conflict(mut conflict)) => {
             let access = resource.schema().field_access(user).await?;
             access.unseen().leave_out_of(&mut conflict.theirs);
-            inertia::flash("conflict", conflict)?;
+            inertia::flash("conflict", conflict.flashed(key))?;
             return Ok(Redirect::back().into_response());
         }
         Err(error) => Err(error),
@@ -1390,6 +1398,7 @@ pub(super) fn respond_with<U: PanelUser, T>(
             return Ok(to(value).into_response());
         }
         Err(error) if error.status() == StatusCode::UNPROCESSABLE_ENTITY => return Err(error),
+        Err(error) if error.is::<VersionMissing>() => return Err(error),
         // The account gates send it to the confirm page.
         Err(error) if error.status() == StatusCode::LOCKED && confirmation::is_required() => return Err(error),
         Err(error) => error,

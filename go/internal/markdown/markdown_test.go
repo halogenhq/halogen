@@ -9,8 +9,8 @@ import (
 
 func TestMarkdownRendersOnTheServerAndLosesWhatIsUnsafe(t *testing.T) {
 	for source, want := range map[string]string{
-		"Use **https**, as in [the guide](https://example.com/guide).": `Use <strong>https</strong>, as in <a href="https://example.com/guide" rel="noopener noreferrer nofollow">the guide</a>.`,
-		"Read [the style guide](https://theforge.test/style).":         `Read <a href="https://theforge.test/style" rel="noopener noreferrer nofollow">the style guide</a>.`,
+		"Use **https**, as in [the guide](https://example.com/guide).": `Use <strong>https</strong>, as in <a href="https://example.com/guide" rel="noopener noreferrer">the guide</a>.`,
+		"Read [the style guide](https://theforge.test/style).":         `Read <a href="https://theforge.test/style" rel="noopener noreferrer">the style guide</a>.`,
 		"Starts with `https://`":                                       "Starts with <code>https://</code>",
 		"Set on **import**":                                            "Set on <strong>import</strong>",
 		"One.\n\nTwo.":                                                 "<p>One.</p>\n<p>Two.</p>",
@@ -35,7 +35,7 @@ func TestADocumentKeepsItsParagraphsAndTables(t *testing.T) {
 	html := markdown.Document("**Rust 2027** moves to *Friday*. [Calendar](/admin/calendar)\n\n| Day | Room |\n|---|---|\n| Fri | A |")
 	for _, want := range []string{
 		"<p><strong>Rust 2027</strong> moves to <em>Friday</em>.",
-		`<a href="/admin/calendar" rel="noopener noreferrer nofollow">Calendar</a>`,
+		`<a href="/admin/calendar" rel="noopener noreferrer">Calendar</a>`,
 		"<table>",
 		"<td>Fri</td>",
 	} {

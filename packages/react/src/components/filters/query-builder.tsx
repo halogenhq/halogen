@@ -15,6 +15,8 @@ import {
     type Group,
     type OrGroups,
     type Rule,
+    replaceItem,
+    itemKey,
 } from '@halogenhq/core/query-builder';
 import { XIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -26,26 +28,6 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { useTranslator } from '@/lib/i18n';
 
 const INPUT_TYPES = { text: 'text', number: 'number', date: 'date', month: 'month', year: 'number' } as const;
-
-// An edit carries the key from the item that it replaces, so that a control keeps its place and its focus as the items
-// before it come and go.
-const keys = new WeakMap<object, string>();
-let lastKey = 0;
-
-function keyOf(item: object) {
-    let key = keys.get(item);
-    if (key === undefined) {
-        key = String((lastKey += 1));
-        keys.set(item, key);
-    }
-    return key;
-}
-
-// Takes over the key of `previous`.
-function replacing<T extends object>(previous: object, next: T): T {
-    keys.set(next, keyOf(previous));
-    return next;
-}
 
 type Context = {
     builder: QueryBuilderProps;
@@ -108,10 +90,10 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
     const full = !canAddRule(builder, context.root);
     const list = useRef<HTMLDivElement>(null);
     const addRule = useRef<HTMLButtonElement>(null);
-    const change = (next: Group) => onChange(replacing(group, next));
+    const change = (next: Group) => onChange(replaceItem(group, next));
     const add = (item: Rule | OrGroups) => changeAndFocus(() => change([...group, item]), list.current, group.length);
     const replace = (index: number, item: Rule | OrGroups | null) => {
-        if (item) return change(group.map((current, at) => (at === index ? replacing(current, item) : current)));
+        if (item) return change(group.map((current, at) => (at === index ? replaceItem(current, item) : current)));
         const rest = group.filter((_, at) => at !== index);
         changeAndFocus(() => change(rest), list.current, index, addRule.current);
     };
@@ -122,7 +104,7 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
             {group.map((item, index) =>
                 isOr(item) ? (
                     <OrEditor
-                        key={keyOf(item)}
+                        key={itemKey(item)}
                         groups={item}
                         depth={depth}
                         context={context}
@@ -130,7 +112,7 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
                     />
                 ) : (
                     <RuleEditor
-                        key={keyOf(item)}
+                        key={itemKey(item)}
                         rule={item}
                         constraints={builder.constraints}
                         onChange={(next) => replace(index, next)}
@@ -181,7 +163,7 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
     const list = useRef<HTMLDivElement>(null);
     const addAlternative = useRef<HTMLButtonElement>(null);
     const replace = (index: number, group: Group) =>
-        onChange({ or: groups.or.map((current, at) => (at === index ? replacing(current, group) : current)) });
+        onChange({ or: groups.or.map((current, at) => (at === index ? replaceItem(current, group) : current)) });
     const remove = (index: number) => {
         const rest = groups.or.filter((_, at) => at !== index);
         if (rest.length === 0) return onChange(null);
@@ -192,7 +174,7 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
     return (
         <div ref={list} data-query-item="" className="flex flex-col gap-2 rounded-md border p-2">
             {groups.or.map((group, index) => (
-                <div key={keyOf(group)} data-query-item="" className="flex flex-col gap-2">
+                <div key={itemKey(group)} data-query-item="" className="flex flex-col gap-2">
                     {index > 0 && (
                         <span className="text-xs font-medium text-muted-foreground uppercase">
                             {t('table.filters.query_builder.or')}

@@ -40,7 +40,7 @@ macro_rules! field {
             /// [`required`](Self::required) requires one in the panel's first content locale alone.
             /// The panel fails to boot when one isn't a content locale of the panel.
             pub fn required_locales<L: Into<String>>(mut self, locales: impl IntoIterator<Item = L>) -> Self {
-                self.spec.field.set_required_locales(locales.into_iter().map(Into::into).collect());
+                self.spec.field.set_required_locales(locales.into_iter().map(|locale| locale.into().replace('_', "-")).collect());
                 self.required()
             }
 

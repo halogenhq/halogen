@@ -11,11 +11,12 @@ import {
     isPlainDate,
     type PlainColumn,
     type RowState,
+    sameRow,
 } from '@halogenhq/core/table';
 import { memo, use, type ReactNode } from 'react';
 import { Tip } from '@/components/patterns/tip';
 import { CardBox, cardCell, CardImage, DescriptionCell } from '@/components/table/data-table-cards';
-import { RowsContext, sameRow, SelectRowCheckbox } from '@/components/table/data-table-cells';
+import { RowsContext, SelectRowCheckbox } from '@/components/table/data-table-cells';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 
@@ -157,10 +158,10 @@ function Fact({ column, record, labelled }: { column: Column; record: ResourceRe
             className={cn(
                 'flex max-w-full min-w-0 gap-1',
                 // A day of the panel's own format is short, so the days of a column line up at its end, where one moves for the
-                // checkbox.
+                // checkbox, into the room before it.
                 day &&
                     !labelled &&
-                    'ms-auto text-muted-foreground transition-transform duration-100 pointer-fine:group-focus-within/card:-translate-x-6 pointer-fine:group-hover/card:-translate-x-6 pointer-fine:group-data-selecting/board:-translate-x-6 pointer-fine:group-focus-within/card:rtl:translate-x-6 pointer-fine:group-hover/card:rtl:translate-x-6 pointer-fine:group-data-selecting/board:rtl:translate-x-6',
+                    'ms-auto ps-4 text-muted-foreground transition-transform duration-100 pointer-fine:group-focus-within/card:-translate-x-6 pointer-fine:group-hover/card:-translate-x-6 pointer-fine:group-data-selecting/board:-translate-x-6 pointer-fine:group-focus-within/card:rtl:translate-x-6 pointer-fine:group-hover/card:rtl:translate-x-6 pointer-fine:group-data-selecting/board:rtl:translate-x-6',
                 WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
             )}
         >

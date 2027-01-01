@@ -48,7 +48,7 @@ type StaffInput struct {
 // A staff member who still writes posts stays until they're handed over,
 // and a bulk delete skips them.
 // Its Top writers lens is for the newsroom's meeting, where the editors
-// thank the quarter's busiest writers.
+// thank the busiest writers of the last 90 days.
 // posts is the posts resource, whose pages a published post's toasts open.
 func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 	return panels.NewResource[models.User]().
@@ -100,7 +100,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		FormWithExtra(func(u *models.User, in *StaffInput) *form.Form {
 			return staffForm(u, in,
 				form.NewTextInput(&u.Name).Required().MaxLength(255),
-				form.NewTextInput(&u.Email).Email().Required().Unique().LiveValidation(),
+				form.NewTextInput(&u.Email).Email().Required().MaxLength(255).Unique().LiveValidation(),
 				// Most new staff write; only admins decide otherwise. A role
 				// changes later through the record's own action, which asks the
 				// admin to confirm it's them.
@@ -177,7 +177,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		RecordSubNavigation(panels.NewSubNavigation[models.User]().View().Edit().Page(ContactDetails()).Page(accessPage()))
 }
 
-// The quarter's writers, from the most posts that readers got down.
+// The writers of the last 90 days, from the most posts that readers got down.
 func topWriters() *halogen.Lens[models.User, models.User] {
 	return panels.NewLens[models.User]("top-writers").
 		Label("Top writers").
@@ -192,21 +192,21 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 					DefaultURL("/avatars/default.svg"),
 				table.NewTextColumn(&u.Name).Searchable(),
 				table.NewTextColumn(&u.Role).Badge().EnumLabels(roles...),
-				table.NewCountTextColumn(&u.PostsThisQuarter).Label("Posts this quarter").Numeric(0),
-				table.NewSumTextColumn(&u.PostsThisQuarter, func(p *models.Post) **int64 { return &p.Fee }).Label("Fees this quarter").Money("VND").
+				table.NewCountTextColumn(&u.RecentPosts).Label("Posts in 90 days").Numeric(0),
+				table.NewSumTextColumn(&u.RecentPosts, func(p *models.Post) **int64 { return &p.Fee }).Label("Fees in 90 days").Money("VND").
 					VisibleFor(policies.ViewFee),
 			).
 				DefaultSortBy(table.NewNamedSort("output", table.SortDirectionDesc).
 					OrderFunc(func(query *model.Builder[models.User], direction table.SortDirection) *model.Builder[models.User] {
 						if direction == table.SortDirectionDesc {
-							return query.OrderByCountDesc("posts_this_quarter")
+							return query.OrderByCountDesc("recent_posts")
 						}
-						return query.OrderByCount("posts_this_quarter")
+						return query.OrderByCount("recent_posts")
 					})).
-				EmptyStateHeading("No posts this quarter yet")
+				EmptyStateHeading("No posts in the last 90 days")
 		}).
 		Scope(func(query *model.Builder[models.User]) *model.Builder[models.User] {
-			return query.Has("posts_this_quarter")
+			return query.Has("recent_posts")
 		})
 }
 

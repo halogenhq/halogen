@@ -169,7 +169,7 @@ export function runActivity({ mount }: ActivityOptions): void {
             };
 
             it('one field, of those that the viewer may restore', async () => {
-                answers(() => ({ changes: back, version: 4 }));
+                answers(() => ({ changes: back, version: '"v4"' }));
                 const dialog = await open('Restore Excerpt');
                 expect(screen.queryByRole('button', { name: 'Restore Tags' })).toBeNull();
                 expect(requests.map(({ url, params }) => [url, params])).toEqual([[restoreUrl, { field: 'excerpt' }]]);
@@ -182,20 +182,20 @@ export function runActivity({ mount }: ActivityOptions): void {
             });
 
             it('the earlier values that the user keeps chosen, at the version that the preview read', async () => {
-                answers(() => ({ changes: back, version: 4 }));
+                answers(() => ({ changes: back, version: '"v4"' }));
                 const dialog = await open();
                 const earlier = dialog.getAllByRole('radio', { name: 'Restore earlier' });
                 expect(earlier.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['true', 'true']);
                 await scene.audit();
                 await click(dialog.getAllByRole('radio', { name: 'Keep current' })[1]);
                 await click(dialog.getByRole('button', { name: 'Restore' }));
-                expect(visits.map(({ method, path, data }) => [method, path, data])).toEqual([
-                    ['post', restoreUrl, { fields: ['title'], version: 4 }],
+                expect(visits.map(({ method, path, data, options }) => [method, path, data, options.headers])).toEqual([
+                    ['post', restoreUrl, { fields: ['title'] }, { 'If-Match': '"v4"' }],
                 ]);
             });
 
             it('no field that the server refuses, and says why under it', async () => {
-                answers(() => ({ changes: back, version: 4 }));
+                answers(() => ({ changes: back, version: '"v4"' }));
                 const dialog = await open();
                 await click(dialog.getByRole('button', { name: 'Restore' }));
                 await visits[0].options.onError?.({ title: "You can't change Title" });
@@ -229,6 +229,34 @@ export function runActivity({ mount }: ActivityOptions): void {
             await get('button', 'Show less of Rust in production');
             await get('button', 'Show more of Settings saved');
             await scene.audit();
+        });
+
+        it('exports the log as its page filters it, when the page has an exporter', async () => {
+            const query = { sort: [], filters: { event: ['updated'] }, searchColumns: {}, page: 2, perPage: 25 };
+            const records = { data: [], current_page: 2, per_page: 25, from: null, to: null };
+            const show = (exporter?: object) => {
+                const table = { ...posts.table, columns: posts.table.columns.slice(0, 1), exporter };
+                const resource = { ...posts, slug: 'activity', table } as unknown as Resource;
+                const props = { resource, records, recordUrls: {}, query, can: {} };
+                const url = '/admin/activity?filter[event][]=updated&page=2';
+                return scene.show({}, { component: 'Halogen/Activity/Index', url, props });
+            };
+            await show();
+            await settle();
+            expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
+
+            const columns = ['Time', 'User'].map((label) => ({ name: label.toLowerCase(), label, selected: true }));
+            await show({ columns, formats: ['csv'] });
+            await click(await get('button', 'Export'));
+            const dialog = within(await get('dialog', /^Export/));
+            await click(dialog.getByRole('checkbox', { name: 'User' }));
+            await scene.audit();
+            await click(dialog.getByRole('button', { name: 'Export' }));
+            const [{ path, data }] = scene.visits.filter((visit) => visit.method === 'post');
+            expect([path, data]).toEqual([
+                '/admin/activity/exports',
+                { query: 'filter%5Bevent%5D%5B%5D=updated', columns: ['time'], format: 'csv' },
+            ]);
         });
     });
 }

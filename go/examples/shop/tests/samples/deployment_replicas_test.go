@@ -55,20 +55,20 @@ func TestASaveShowsToItsSessionWhileTheReplicaLags(t *testing.T) {
 			const edit = "/admin/customers/1/edit"
 			team := client.ActingAs(&user)
 			before := team.Get(edit).AssertOK()
-			name, version := before.Prop[string]("record.name"), before.Prop[string]("record.version")
-			team.From(edit).PatchJSON("/admin/customers/1", map[string]string{
-				"name": "Ada Lovelace", "email": "ada@example.com", "country": "GB", "version": version,
+			name, version := before.Prop[string]("record.name"), before.Prop[string]("record.$version")
+			team.From(edit).WithHeader("If-Match", version).PatchJSON("/admin/customers/1", map[string]string{
+				"name": "Ada Lovelace", "email": "ada@example.com", "country": "GB",
 			}).AssertRedirect(edit)
 
 			client.Travel(test.window - time.Millisecond)
 			after := team.Get(edit).AssertOK().AssertProp("record.name", "Ada Lovelace")
-			if after.Prop[string]("record.version") == version {
+			if after.Prop[string]("record.$version") == version {
 				t.Error("the page holds the version of before the save")
 			}
 			client.NewBrowser().ActingAs(&user).Get(edit).AssertOK().AssertProp("record.name", name)
 
 			client.Travel(time.Millisecond)
-			team.Get(edit).AssertOK().AssertProp("record.name", name).AssertProp("record.version", version)
+			team.Get(edit).AssertOK().AssertProp("record.name", name).AssertProp("record.$version", version)
 		})
 	}
 }

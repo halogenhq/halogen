@@ -35,6 +35,11 @@ export function isPanelUrl(url: string, panelPath: string): boolean {
     );
 }
 
+// Whether a click on a link asks the browser for a tab, a window or a download, which a visit would take from it.
+export function isBrowserClick(event: Event): boolean {
+    return event instanceof MouseEvent && (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey);
+}
+
 // The path and the query of `url`, without the origin that the application's own URL builds.
 export function pathOf(url: string): string {
     const target = resolveUrl(url);
@@ -52,4 +57,12 @@ export function restoreAddress(url: string): void {
     isBooted = true;
     const { href, hash } = window.location;
     if (pathOf(url) !== pathOf(href)) window.history.replaceState(window.history.state, '', pathOf(url) + hash);
+}
+
+// As a visit's request names it, without the hash.
+/** @internal */
+export function requestUrl(url: URL | string): string {
+    const parsed = new URL(url, window.location.href);
+    parsed.hash = '';
+    return parsed.href;
 }

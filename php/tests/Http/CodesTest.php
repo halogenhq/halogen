@@ -6,6 +6,8 @@ use Halogen\Declarations;
 use Halogen\Eloquent\Column;
 use Halogen\Form\Select;
 use Halogen\InvalidDeclarations;
+use Halogen\Schema\CodeKind;
+use Halogen\Support\Codes;
 use Halogen\Tests\CommunityTestCase;
 use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Fixtures\Admin\PlaceResource;
@@ -77,4 +79,10 @@ it('takes the codes that a select offers', function (array $case) {
     foreach ($vectors['cases'] as $case) {
         yield $case['name'] => [$case];
     }
+});
+
+it('shows a code that is named twice once', function () {
+    $source = new Codes(CodeKind::Country)->only(['VN', 'SG', 'VN'])->preferred(['SG', 'SG'])->source();
+
+    expect($source->codes)->toBe(['VN', 'SG'])->and($source->preferred)->toBe(['SG']);
 });

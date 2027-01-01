@@ -1,10 +1,12 @@
 use std::cmp::Ordering;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
+use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, Weekday, civil};
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 
-use super::date_time_picker::{Date, DateTimePicker, DateTimePickerSpec};
+use super::date_time_picker::{BoundZone, Date, DateTimePicker, DateTimePickerSpec};
 use crate::form::word;
 use crate::form::{
     Expression, Field, FieldAccess, FormComponent, FormComponentSpec, FormValue, Operation, RuleKind, hide_within,
@@ -88,7 +90,10 @@ where
             S::WITHOUT_TIME == E::WITHOUT_TIME && S::WITHOUT_TIMEZONE == E::WITHOUT_TIMEZONE,
             "the `{first}` and `{last}` columns of a range hold different kinds of dates"
         );
-        let rule = EndsFromStart { start: first };
+        let rule = EndsFromStart {
+            start: first,
+            zone: Arc::clone(&end.zone),
+        };
         end.field.rules_mut().add(RuleKind::AfterOrEqual, Rule::custom(rule));
         let mut range = DateRangePickerSpec {
             label: None,
@@ -336,15 +341,14 @@ impl FormComponentSpec for DateRangePickerSpec {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Moment {
+pub(in crate::form) enum Moment {
     Instant(Timestamp),
     WallTime(civil::DateTime),
     Day(civil::Date),
 }
 
 impl Moment {
-    fn of(value: Option<&InputValue>) -> Option<Self> {
-        let text = value?.as_str()?;
+    pub(in crate::form) fn of(text: &str) -> Option<Self> {
         text.parse()
             .map(Self::Instant)
             .or_else(|_| text.parse().map(Self::WallTime))
@@ -360,21 +364,42 @@ impl Moment {
             _ => None,
         }
     }
+
+    /// What a rule compares: the midnight of the day that a picker without a time shows, or else the moment, in UTC.
+    pub(in crate::form) fn compared(self, is_day: bool) -> civil::DateTime {
+        let at = match self {
+            Self::Instant(at) => at.to_zoned_datetime(TimeZone::UTC).datetime(),
+            Self::WallTime(at) => at,
+            Self::Day(day) => day.to_datetime(civil::Time::midnight()),
+        };
+        if is_day {
+            at.date().to_datetime(civil::Time::midnight())
+        } else {
+            at
+        }
+    }
 }
 
 // An end or a start that is no date is left for its own field to reject, so that a start that isn't one names only the
 // start.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct EndsFromStart {
     start: &'static str,
+    zone: Arc<BoundZone>,
 }
 
 impl ValidationRule for EndsFromStart {
     async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let (Some(end), Some(start)) = (Moment::of(field.value), Moment::of(field.get(self.start))) else {
+        let moment = |value: Option<&InputValue>| value?.as_str().and_then(Moment::of);
+        let (Some(end), Some(start)) = (moment(field.value), moment(field.get(self.start))) else {
             return Ok(());
         };
-        match end.compare(start) {
+        let order = if self.zone.is_date_only() {
+            Some(end.compared(true).cmp(&start.compared(true)))
+        } else {
+            end.compare(start)
+        };
+        match order {
             Some(Ordering::Less) => Err(field.reject(
                 Message::new(word("validation.after_or_equal").await).with("date", field.other_label(self.start)),
             )),
@@ -476,6 +501,23 @@ mod tests {
         assert_eq!(
             errors(&form, json!({ "published_at": start, "published_until": null })),
             ["The published until field is required when published at is present."]
+        );
+    }
+
+    #[test]
+    fn a_range_without_a_time_compares_its_days_whatever_the_time_behind_either() {
+        let form = Form::<Post>::new()
+            .components((DateRangePicker::new(Post::PUBLISHED_AT, Post::PUBLISHED_UNTIL).without_time(),));
+        // The user picks the end alone, and the form writes it as its midnight.
+        let picked = |day: &str| {
+            let input = json!({ "published_at": "2026-12-06T10:00:00Z", "published_until": day });
+            let Value::Object(input) = input else { unreachable!() };
+            Value::Object(form.spec.dehydrate(Operation::Edit, input, None).unwrap())
+        };
+        assert_eq!(errors(&form, picked("2026-12-06")), Vec::<String>::new());
+        assert_eq!(
+            errors(&form, picked("2026-12-05")),
+            ["The published until field must be a date after or equal to published at."]
         );
     }
 

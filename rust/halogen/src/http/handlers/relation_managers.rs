@@ -4,13 +4,14 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use laravel::http::HeaderMap;
 use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, ValidRequest};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::action_runs::{ModalQuery, sent_version};
+use super::action_runs::ModalQuery;
 use super::bulk_action_runs::{BulkActionRun, bulk_response, queued_response, refuses_all, selected_up_to};
 use super::field_options::options;
 use super::resources::{respond, respond_with};
@@ -27,6 +28,7 @@ use crate::relation_manager::{
     ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_for, bind_on, is_write, prop_name,
     scoped_query, without_writes,
 };
+use crate::resource::asked_text;
 use crate::resource::decisions::ReadRecord;
 use crate::resource::engine::managers::{BoundRelation, LINKED};
 use crate::resource::pages::{list_query, offer_related, summarizes};
@@ -38,6 +40,7 @@ use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
 use crate::tenancy::{FiveSegments, Segments};
+use crate::version::{ExpectedVersion, VersionMissing, tags};
 use crate::{ActionResult, Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
 
@@ -156,7 +159,7 @@ pub(super) struct ManagerPage {
     record_urls: BTreeMap<String, Option<String>>,
     bulk_actions: BTreeMap<String, Vec<String>>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    record_versions: BTreeMap<String, Value>,
+    record_versions: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     groups: Option<Vec<RecordGroup>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -252,7 +255,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         record_icon_nodes,
         record_urls,
         bulk_actions,
-        record_versions,
+        record_versions: tags(&record_versions),
         groups,
         summaries: all_summaries.map(|all| TableSummaries {
             page: page_summaries,
@@ -288,7 +291,9 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         .ok_or_else(|| laravel::abort(404))?
         .store(
             &user,
-            Write::sent(WriteKind::Form, input, check.clone()).by(query.button),
+            Write::unversioned(WriteKind::Form, input)
+                .asking(check.clone())
+                .by(query.button),
             &related,
         )
         .await;
@@ -392,8 +397,10 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, relation, related_key))): Params<Segments<(String, String, String, String)>>,
     Query(query): Query<SaveQuery>,
+    headers: HeaderMap,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
+    let version = ExpectedVersion::of_request(&headers, &related_key);
     let manager = bind_for(
         &panel,
         &user,
@@ -411,7 +418,9 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         .update(
             &user,
             &related_key,
-            Write::sent(WriteKind::Form, input, check.clone()).by(query.button),
+            Write::new(WriteKind::Form, input, version)
+                .asking(check.clone())
+                .by(query.button),
             &related,
         )
         .await;
@@ -423,7 +432,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         Ok(Update::Conflict(mut conflict)) => {
             let access = manager.schema().field_access(&user).await?;
             access.unseen().leave_out_of(&mut conflict.theirs);
-            inertia::flash("conflict", conflict)?;
+            inertia::flash("conflict", conflict.flashed(&related_key))?;
             return Ok(Redirect::back().into_response());
         }
         Err(error) => Err(error),
@@ -444,12 +453,17 @@ pub(crate) mod actions {
         let input: Map<String, Value> = request.json()?;
         let manager = bind_for(&panel, &user, &slug, (&key, &relation), &action).await?;
         let related = panel.related_resources(&*manager);
-        let version = sent_version(&request);
         let input = RunInput::sent(input, Precognition::current());
         let checks = input.is_check();
+        // Validating isn't running, so a save since the page opened is no conflict yet.
+        let version = if checks {
+            ExpectedVersion::Any
+        } else {
+            ExpectedVersion::of_request(request.headers(), &related_key)
+        };
         let ran = manager
             .actions()
-            .run_action(&user, &related_key, &action, input, version.as_deref(), &related)
+            .run_action(&user, &related_key, &action, input, &version, &related)
             .await;
         if checks {
             return precognition::respond(ran);
@@ -528,6 +542,7 @@ pub(crate) mod actions {
 
 fn shows_as_toast(error: &laravel::Error) -> bool {
     error.status().is_client_error()
+        && !error.is::<VersionMissing>()
         && ![
             StatusCode::FORBIDDEN,
             StatusCode::NOT_FOUND,
@@ -575,6 +590,10 @@ pub(crate) mod bulk_actions {
         let selection = run.selection()?;
         if refuses_all(&panel, &selection, &definition)? {
             return Ok(Redirect::back().into_response());
+        }
+        if run.misses_versions(&*manager, &definition) {
+            manager.actions().check_bulk_action(&user, &action, &[]).await?;
+            return Err(VersionMissing::error());
         }
         let query = request.uri().query().unwrap_or_default();
         let max = if definition.queued {
@@ -727,7 +746,7 @@ pub(crate) mod form_states {
 fn query_value(request: &Request, name: &str) -> Option<String> {
     form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
         .find(|(key, _)| key == name)
-        .map(|(_, value)| value.trim().to_owned())
+        .map(|(_, value)| asked_text(&value))
         .filter(|value| !value.is_empty())
 }
 

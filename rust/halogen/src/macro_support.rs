@@ -22,7 +22,7 @@ pub use crate::activity_log::runs::{REORDER, dispatch_as, dispatch_unlogged};
 pub use crate::activity_log::store::key_text;
 pub use crate::activity_log::timeline::opened_pages;
 pub use crate::console::default_order::default_order;
-pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection, relation_keys};
+pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection, relation_keys, text_limit};
 pub use crate::dashboard_layouts::store::placed_widgets;
 #[cfg(feature = "dev-mcp")]
 pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods};
@@ -120,6 +120,7 @@ pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::spec::TableSpec;
 pub use crate::tenancy::ownership::{ModelOwner, TenantType, owner_of, register_owner, tenant_owning, tenant_problems};
 pub use crate::trace::Trace;
+pub use crate::version::ExpectedVersion;
 
 use std::pin::Pin;
 use std::sync::Arc;

@@ -823,16 +823,19 @@ fn the_submitted_values_are_what_the_edit_form_sends_with_the_records_version() 
         "published": true,
         "audience": "team",
         "canonical_url": "https://a.test",
-        "version": "7",
+        "version": "1.2",
+        "$version": "\"WzEsN10\"",
     });
     let edit = posts(page_of(
         "Halogen/Resources/Edit",
         json!({ "resource": post_form(), "record": record }),
     ));
     // The disabled switch, the picker that it hides, the read-only reviewer and the entry send nothing.
+    let mut submitted = edit.submitted();
+    assert_eq!(submitted.take_version().as_deref(), Some("\"WzEsN10\""));
     assert_eq!(
-        Value::Object(edit.submitted().into_values()),
-        json!({ "title": "Hi", "audience": "team", "team": "", "version": "7" })
+        Value::Object(submitted.into_values()),
+        json!({ "title": "Hi", "audience": "team", "team": "" })
     );
 }
 

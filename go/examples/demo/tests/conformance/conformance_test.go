@@ -26,7 +26,8 @@ var cases = filepath.Join("..", "..", "..", "..", "..", "conformance", "http")
 func TestTheForgeAnswersEveryCase(t *testing.T) {
 	all := conformance.ReadHTTPCases(t, cases)
 	forge := slices.DeleteFunc(all.Names(), func(name string) bool {
-		return strings.HasPrefix(name, "home/") || strings.HasPrefix(name, "smoke/") || strings.HasPrefix(name, "samples/")
+		area, _, _ := strings.Cut(name, "/")
+		return slices.Contains([]string{"home", "releases", "smoke", "samples"}, area)
 	})
 	missing := conformance.ReadKnownMissing(t, "known-missing.json")
 	all.RunEach(t, forge, missing, func(t *testing.T, env map[string]string) (*laraveltest.Client, conformance.ActAs) {

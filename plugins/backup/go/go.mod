@@ -1,6 +1,6 @@
 module github.com/halogenhq/halogen-backup/go
 
-go 1.27
+go 1.27.5
 
 require (
 	github.com/spatie/laravel-backup-go v0.1.5

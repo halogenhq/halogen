@@ -1,0 +1,70 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The modal of an action starts from a release's version and saves another. The run writes the value that the modal sends, and the version that it was opened at goes beside it: a run that has the field alone names no version.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/releases/releases/1/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "version": "1.0", "$etc": true },
+                    "actionStates": { "tag": { "version": { "$capture": "read" }, "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/releases/releases/1/actions/tag", "json": { "version": "2.0" } },
+            "response": {
+                "status": 428,
+                "json": { "message": "This page is out of date, so nothing was changed. Reload it and try again." }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/releases/releases/1/actions/tag",
+                "headers": { "if-match": "{read}" },
+                "inertia": true,
+                "from": "/releases/releases/1/edit",
+                "json": { "version": "2.0" }
+            },
+            "response": { "status": 302, "redirect": "/releases/releases/1/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/releases/releases/1/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "version": "2.0", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/releases/releases/1/actions/tag",
+                "headers": { "if-match": "{read}" },
+                "inertia": true,
+                "from": "/releases/releases/1/edit",
+                "json": { "version": "3.0" }
+            },
+            "response": { "status": 302, "redirect": "/releases/releases/1/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/releases/releases/1/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "flash": {
+                    "toasts": [
+                        { "status": "danger", "title": "The release has changed. Reload and try again.", "$etc": true }
+                    ],
+                    "$etc": true
+                },
+                "props": { "record": { "version": "2.0", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

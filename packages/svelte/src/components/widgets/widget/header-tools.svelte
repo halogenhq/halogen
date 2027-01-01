@@ -6,10 +6,9 @@
 </script>
 
 <script lang="ts">
-    import type { Chart, Widget } from '@halogenhq/core';
+    import { widgetProp, type Chart, type Widget } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import Suspense from '@/components/suspense.svelte';
-    import { widgetProp } from './widget-prop';
 
     // The chart's legend and controls come with its data.
     let {

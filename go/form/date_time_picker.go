@@ -213,34 +213,26 @@ func (d *DateTimePicker) BeforeDate(date RelativeDate) *DateTimePicker {
 //
 //	form.NewDateTimePicker(&e.EndsAt).After(&e.StartsAt)
 func (d *DateTimePicker) After[V Moment](other *V) *DateTimePicker {
-	return d.datedWith(other, rule.After)
+	return d.datedWith(other, RuleKindAfter, rule.After, func(order int) bool { return order > 0 })
 }
 
 // AfterOrEqual requires a moment after or equal to other's field's.
 func (d *DateTimePicker) AfterOrEqual[V Moment](other *V) *DateTimePicker {
-	return d.datedWith(other, rule.AfterOrEqual)
+	return d.datedWith(other, RuleKindAfterOrEqual, rule.AfterOrEqual, func(order int) bool { return order >= 0 })
 }
 
 // Before requires a moment before other's field's.
 func (d *DateTimePicker) Before[V Moment](other *V) *DateTimePicker {
-	return d.datedWith(other, rule.Before)
+	return d.datedWith(other, RuleKindBefore, rule.Before, func(order int) bool { return order < 0 })
 }
 
 // BeforeOrEqual requires a moment before or equal to other's field's.
 func (d *DateTimePicker) BeforeOrEqual[V Moment](other *V) *DateTimePicker {
-	return d.datedWith(other, rule.BeforeOrEqual)
+	return d.datedWith(other, RuleKindBeforeOrEqual, rule.BeforeOrEqual, func(order int) bool { return order <= 0 })
 }
 
-func (d *DateTimePicker) datedWith(other any, compare func(other any) rule.Check) *DateTimePicker {
-	d.columnRules = append(d.columnRules, func(probe *bind.Probe) (validation.Rule, error) {
-		column, err := probe.Resolve(other)
-		if err != nil {
-			return nil, err
-		}
-		return compare(other).ResolveField(func(any) string { return column.Column }), nil
-	})
-
-	return d
+func (d *DateTimePicker) datedWith(other any, kind RuleKind, compare func(other any) rule.Check, passes func(order int) bool) *DateTimePicker {
+	return d.comparedTo(other, kind, compare(other), passes)
 }
 
 // Default sets the value the create page starts with, a value of the
@@ -353,6 +345,9 @@ func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input
 		picker.FirstDayOfWeek = new(int(*d.firstDay))
 	}
 	input := resolved.input
+	if input.Day = d.withoutTime && !calendar; input.Day {
+		input.Clean = d.midnight
+	}
 	if d.wallTime {
 		input.Wire = reflect.TypeFor[string]()
 		if isNullable(column.Type) {
@@ -364,6 +359,20 @@ func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input
 	component, err := schema.ComponentOf(schema.BuiltinComponent{DateTimePicker: picker})
 
 	return component, []bind.Input{input}, err
+}
+
+// The browser sends a picked day alone, and its column holds a moment.
+func (d *DateTimePicker) midnight(_ context.Context, value any) any {
+	text, _ := value.(string)
+	day, err := date.Parse(text)
+	switch {
+	case err != nil:
+		return value
+	case d.wallTime:
+		return day.In(time.UTC).Format(wallLayouts[0])
+	default:
+		return day.In(time.UTC).Format(time.RFC3339)
+	}
 }
 
 func dehydrateWallTime(wire, column reflect.Value) error {

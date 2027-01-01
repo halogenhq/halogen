@@ -681,7 +681,6 @@ struct Modal {
     width: Option<Width>,
     preload: bool,
     pick_from_table: bool,
-    allow_duplicates: bool,
     search_columns: Vec<&'static str>,
     scope: Option<RecordOptions>,
     write: Option<Arc<dyn Any + Send + Sync>>,
@@ -695,7 +694,6 @@ impl fmt::Debug for Modal {
             .field("width", &self.width)
             .field("preload", &self.preload)
             .field("pick_from_table", &self.pick_from_table)
-            .field("allow_duplicates", &self.allow_duplicates)
             .field("search_columns", &self.search_columns)
             .field("scope", &self.scope.is_some())
             .field("has_replaced_write", &self.write.is_some())
@@ -774,13 +772,6 @@ impl<N> ManagerModal<N> {
         self
     }
 
-    /// Offers the records the owner has already, whose join row an attach then adds again: for a
-    /// join table without a unique index on the two keys, whose rows record each time.
-    pub fn allow_duplicates(mut self) -> Self {
-        self.modal.allow_duplicates = true;
-        self
-    }
-
     pub(crate) fn replace_write(mut self, write: Arc<dyn Any + Send + Sync>) -> Self {
         self.modal.write = Some(write);
         self
@@ -810,11 +801,6 @@ impl HeaderAction {
     /// Whether [`CreateAction::create_with`] replaces the action's write.
     pub fn has_replaced_write(&self) -> bool {
         self.modal.write.is_some()
-    }
-
-    /// Whether the action's picker offers the records the owner has already.
-    pub fn allows_duplicates(&self) -> bool {
-        self.modal.allow_duplicates
     }
 
     /// Whether the action's picker opens the related resource's table.
@@ -978,9 +964,8 @@ impl<M: ModelResource> HeaderActions<M> {
     ///
     /// # Panics
     ///
-    /// When the header has it already, when the modal of `CreateAction` sets what to pick, which only
-    /// `AttachAction` and `AssociateAction` pick, and when the modal of an action other than
-    /// `AttachAction` allows duplicates, which only a join table holds.
+    /// When the header has it already, and when the modal of `CreateAction` sets what to pick, which only
+    /// `AttachAction` and `AssociateAction` pick.
     pub fn add_with<A: ManagerHeaderAction>(
         self,
         configure: impl FnOnce(ManagerModal<M::Model>) -> ManagerModal<M::Model>,
@@ -990,24 +975,15 @@ impl<M: ModelResource> HeaderActions<M> {
             modal: Modal::default(),
             model: PhantomData,
         });
-        let picks = modal.preload
-            || modal.pick_from_table
-            || modal.allow_duplicates
-            || !modal.search_columns.is_empty()
-            || modal.scope.is_some();
+        let picks = modal.preload || modal.pick_from_table || !modal.search_columns.is_empty() || modal.scope.is_some();
         assert!(
             !picks || action != ManagerAction::Create,
             "the action `create` picks no records, so its modal has no `preload`, `pick_from_table`, \
-             `search_columns`, `scope`, `query_with` or `allow_duplicates`"
+             `search_columns`, `scope` or `query_with`"
         );
         assert!(
             modal.write.is_none() || action == ManagerAction::Create,
             "the action `{}` creates nothing, so it takes no `create_with`: only `CreateAction` does",
-            action.name()
-        );
-        assert!(
-            !modal.allow_duplicates || action == ManagerAction::Attach,
-            "the action `{}` sets a foreign key, which holds one owner, so it can't allow duplicates",
             action.name()
         );
         self.push(action, modal)
@@ -1374,7 +1350,6 @@ mod tests {
         let options = attach.record_options("name", Some("rust"));
         assert_eq!(options.search_columns(), ["handle", "name"]);
         assert_eq!((options.title(), options.search()), ("name", Some("rust")));
-        assert!(!attach.allows_duplicates());
         let transfers = HeaderActions::<Tags>::new().add_import().add_export();
         let names: Vec<_> = transfers
             .iter()
@@ -1406,14 +1381,6 @@ mod tests {
         use crate::action::CreateAction;
 
         HeaderActions::<Tags>::new().add_with::<CreateAction>(ManagerModal::preload);
-    }
-
-    #[test]
-    #[should_panic(expected = "the action `associate` sets a foreign key")]
-    fn only_an_attach_allows_duplicates() {
-        use crate::action::AssociateAction;
-
-        HeaderActions::<Tags>::new().add_with::<AssociateAction>(ManagerModal::allow_duplicates);
     }
 
     #[test]

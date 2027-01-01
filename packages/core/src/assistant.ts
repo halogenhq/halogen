@@ -14,6 +14,7 @@ import type {
     ConversationMessageWrite,
     Flash,
     MessageStatus,
+    Proposal,
     ToolCallRecord,
     ToolUndo,
     UndoneCall,
@@ -25,7 +26,7 @@ import { keepIconNodes } from './icon-nodes';
 import { isObject } from './json';
 import { RECORD_PROPS } from './record-props';
 import { endSession } from './session-ended';
-import { afterWrites, errorMessage, isUnauthenticated, requestJson } from './writes';
+import { afterWrites, errorMessage, isUnauthenticated, noteWrite, requestJson } from './writes';
 
 export { blocksOf, showsProgress } from './assistant-blocks';
 export {
@@ -49,6 +50,7 @@ const WRITES = new Set(['create-record', 'update-record', 'delete-record', 'run-
 // start again from its first page in place of the old, in a reload of their own: Inertia reloads only the props that a
 // reload resets.
 function showWrites(resources: Set<string | null>) {
+    noteWrite();
     const invalidateCacheTags = [...resources].flatMap((slug) => (slug === null ? [] : [resourceCacheTag(slug)]));
     void afterWrites().then(() =>
         router.reload({
@@ -386,4 +388,10 @@ export function createConversation(initial: ConversationOptions): ConversationSe
         },
         follow,
     };
+}
+
+// Whether its summary already names its one record, as `Publish “Rust in production”`.
+/** @internal */
+export function namesItsRecord(proposal: Proposal): boolean {
+    return proposal.records.length === 1 && (proposal.count ?? 1) === 1;
 }

@@ -17,7 +17,15 @@
 </script>
 
 <script lang="ts">
-    import { isBlankText, sameJson, type FieldProps, type KeyValue } from '@halogenhq/core';
+    import {
+        errorId,
+        holdsNested,
+        isBlankText,
+        keyFaults,
+        sameJson,
+        type FieldProps,
+        type KeyValue,
+    } from '@halogenhq/core';
     import PlusIcon from '@lucide/svelte/icons/plus';
     import { untrack } from 'svelte';
     import { SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
@@ -29,7 +37,7 @@
 
     // The value holds the rows that have a key, a key once with its last row's value, as an object, or as a list in the
     // rows' order where the field is `reorderable`. A row being typed keeps its place while its key is empty or repeats
-    // another.
+    // another, which it says. Pairs that hold a list or an object can't change.
     let { id, component, value, error, disabled, onChange, onBlur, ariaDescribedBy }: FieldProps<KeyValue> = $props();
     const t = useTranslator();
     const instructions = $props.id();
@@ -37,7 +45,8 @@
     const keyLabel = $derived(component.keyLabel ?? t('forms.fields.key_value.key'));
     const valueLabel = $derived(component.valueLabel ?? t('forms.fields.key_value.value'));
     const ordered = $derived(!!component.reorderable);
-    const locked = $derived(disabled || !!component.readOnly);
+    const readOnly = $derived(!!component.readOnly || holdsNested(value));
+    const locked = $derived(disabled || readOnly);
     const sortable = $derived(ordered && !locked);
     const buttons = $derived(sortable && !component.withoutReorderingButtons);
 
@@ -49,7 +58,8 @@
 
     // As the user edits them, until a value that they don't write, such as a reset one, replaces them.
     let held = $state.raw(untrack(() => toRows(value)));
-    const rows = $derived(sameJson(toValue(held), value ?? (ordered ? [] : {})) ? held : toRows(value));
+    const rows = $derived(sameJson(toValue(held), keyValueOf(keyValuePairs(value), ordered)) ? held : toRows(value));
+    const faults = $derived(locked ? [] : keyFaults(rows.map((row) => [row.key, row.value])));
     const ids = $derived(rows.map((row) => String(row.id)));
 
     function write(next: Row[]) {
@@ -97,7 +107,10 @@
             {valueLabel}
             {component}
             id={index === 0 ? id : undefined}
-            keyLocked={!!component.readOnly || (!!component.withoutEditingKeys && !!row.stored)}
+            keyLocked={readOnly || (!!component.withoutEditingKeys && !!row.stored)}
+            valueLocked={readOnly || !!component.withoutEditingValues}
+            fault={faults[index]}
+            faultId={errorId(`${id}-row-${row.id}`)}
             deletable={!locked && !component.withoutDeleting}
             {buttons}
             {handle}

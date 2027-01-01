@@ -23,6 +23,7 @@ final class ProductResource extends Imports\ProductResource
             ImportColumn::relationship($product->category->name)
                 ->label('Category')
                 ->fallback('Uncategorized'),
+            ImportColumn::belongsToMany($product->tags->name),
         ]);
     }
     // #endregion resources/importing/relationship
@@ -32,15 +33,13 @@ final class ProductResource extends Imports\ProductResource
         return Form::make([
             TextInput::make($product->name)->required()->maxLength(255),
             Select::relationship($product->category->name)->required(),
+            Select::belongsToMany($product->tags->name),
         ]);
     }
 
     #[\Override]
     public function mutateBeforeCreate(array $attributes): array
     {
-        $name = $attributes['name'];
-        assert(is_string($name));
-
-        return [...$attributes, 'slug' => Str::slug($name), 'sku' => Str::upper(Str::random(8)), 'price' => '0.00'];
+        return [...$attributes, 'slug' => Str::slug($attributes['name']), 'sku' => Str::upper(Str::random(8)), 'price' => '0.00'];
     }
 }

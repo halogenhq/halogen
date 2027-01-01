@@ -1,7 +1,7 @@
 /** @module @internal */
 
 // `@halogenhq/core/activity`: what an entry of a record's activity says.
-import type { ActivityChange, ActivityEntry, ResourceRecord } from './contract.gen';
+import type { Action, ActivityChange, ActivityEntry, ResourceRecord } from './contract.gen';
 import type { Translator } from './i18n';
 
 export { changeOptionLabel, changeParts, type ChangeParts, heldItems, type ItemChange } from './activity-items';
@@ -33,6 +33,12 @@ export function withEntryTitles<T extends { data: ResourceRecord[] }>(entries: T
     const data = entries.data.map((entry) => ({ ...entry, $title: String(entry.record ?? entry.label) }));
     return { ...entries, data };
 }
+
+// The button that exports the log, which the page has when its table has an exporter.
+export const EXPORT_ACTIONS: Action[] = [
+    { name: 'export', label: 'Export', requiresConfirmation: false, resourceAction: true },
+];
+export const EXPORT_STATES = { export: {} };
 
 // In characters. A longer value shows behind a toggle.
 const LONG_TEXT = 120;

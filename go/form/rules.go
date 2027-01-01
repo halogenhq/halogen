@@ -324,25 +324,75 @@ func isNumber(t reflect.Type) bool {
 
 // Same requires the value of other's field.
 func (f *field[Self]) Same[V any](other *V) Self {
-	return f.comparedTo(other, rule.Same(other))
+	return f.comparedTo(other, RuleKindSame, rule.Same(other), func(order int) bool { return order == 0 })
 }
 
 // Different requires a value other than other's field's, which a blank
 // other field leaves free.
 func (f *field[Self]) Different[V any](other *V) Self {
-	return f.comparedTo(other, rule.Different(other))
+	return f.comparedTo(other, RuleKindDifferent, rule.Different(other), func(order int) bool { return order != 0 })
 }
 
-func (f *field[Self]) comparedTo(other any, compare rule.Check) Self {
+func (f *field[Self]) comparedTo(other any, kind RuleKind, compare rule.Check, passes func(order int) bool) Self {
 	f.columnRules = append(f.columnRules, func(probe *bind.Probe) (validation.Rule, error) {
 		column, err := probe.Resolve(other)
 		if err != nil {
 			return nil, err
 		}
-		return compare.ResolveField(func(any) string { return column.Column }), nil
+		return besideRule{kind: kind, other: column.Column, rule: compare.ResolveField(func(any) string { return column.Column }), passes: passes}, nil
 	})
 
 	return f.self
+}
+
+// besideRule is the framework's rule over another field, or over the days of
+// moments where either field shows its day alone: a stored moment may have a
+// time behind its day.
+type besideRule struct {
+	kind           RuleKind
+	other          string
+	rule           validation.Rule
+	passes         func(order int) bool
+	isDay, isOther bool
+}
+
+// Validate fails with the framework's rule, or with its name for two days.
+func (r besideRule) Validate(ctx context.Context, field validation.Field) error {
+	other := field.Other(r.other)
+	own, isMoment := comparedMoment(field.Value, r.isDay)
+	beside, isBeside := comparedMoment(other.Value, r.isOther)
+	if !r.isDay && !r.isOther || !isMoment || !isBeside {
+		return r.rule.Validate(ctx, field)
+	}
+	if r.passes(own.Compare(beside)) {
+		return nil
+	}
+
+	return &validation.Failure{Rule: string(r.kind), Replace: map[string]string{"date": other.Label(), "other": other.Label()}}
+}
+
+// Implicit reports whether the framework's rule runs on an empty value.
+func (r besideRule) Implicit() bool {
+	implicit, ok := r.rule.(interface{ Implicit() bool })
+
+	return ok && implicit.Implicit()
+}
+
+// tellDays tells each rule over another field of inputs which of the two
+// shows its day alone.
+func tellDays(inputs []bind.Input) {
+	days := map[string]bool{}
+	for _, input := range inputs {
+		days[input.Field.Column] = days[input.Field.Column] || input.Day
+	}
+	for i, input := range inputs {
+		for at, rule := range input.Rules {
+			if beside, ok := rule.(besideRule); ok {
+				beside.isDay, beside.isOther = input.Day, days[beside.other]
+				inputs[i].Rules[at] = beside
+			}
+		}
+	}
 }
 
 func (f *field[Self]) ruleOver(other any, name string, value any, fails func(field, other validation.Field) bool) Self {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\Declarations;
 use Halogen\Http\AssetModules;
 use Halogen\Http\Bundle;
+use Halogen\Http\EntityTag;
 use Halogen\InvalidDeclarations;
 use Halogen\Panel;
 use Halogen\Panels;
@@ -12,6 +13,7 @@ use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Session;
@@ -29,6 +31,14 @@ function version(string $panel = 'admin'): string
     $definition = app(Panels::class)->get($panel);
 
     return (new Bundle($definition))->version().(new AssetModules($definition))->version();
+}
+
+/** A record's version as the browser gets it. */
+function etag(Model|int|string $record, int|string $version): string
+{
+    $key = $record instanceof Model ? $record->getRouteKey() : $record;
+
+    return EntityTag::of(is_scalar($key) ? (string) $key : '', $version);
 }
 
 /** @param TestResponse<Response> $response */

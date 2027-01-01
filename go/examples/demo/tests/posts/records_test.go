@@ -84,7 +84,7 @@ func TestAWritersScriptFilesAPostAndNeverSavesOverAnotherSave(t *testing.T) {
 	}
 
 	// Without a version, the save goes through whatever came before it.
-	if _, err := posts.Update(ctx, filed.Key, schema.RecordVersion{}, map[string]any{"title": "Pin"}); err != nil {
+	if _, err := posts.Update(ctx, filed.Key, schema.StoredVersion{}, map[string]any{"title": "Pin"}); err != nil {
 		t.Fatal(err)
 	}
 	if read, err = posts.Read(ctx, filed.Key); err != nil || read.Title != "Pin" {
@@ -145,8 +145,8 @@ func TestEachRefusalSaysWhyAndWritesNothing(t *testing.T) {
 	ctx, posts := postsOf(t, client, author)
 
 	for _, err := range []error{
-		posts.CheckDelete(ctx, key, schema.RecordVersion{}),
-		posts.Delete(ctx, key, schema.RecordVersion{}),
+		posts.CheckDelete(ctx, key, schema.StoredVersion{}),
+		posts.Delete(ctx, key, schema.StoredVersion{}),
 	} {
 		if denial, ok := errors.AsType[*auth.Denial](err); !ok || denial.Message != "Unpublish the post before deleting it" {
 			t.Errorf("a delete of a published post answers %v", err)

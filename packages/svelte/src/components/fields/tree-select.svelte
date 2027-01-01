@@ -1,15 +1,10 @@
 <script module lang="ts">
     import type { SelectOption } from '@halogenhq/core';
-    import type { TreeItemData } from '@ui-sdk/svelte/tree';
-
-    function branches(items: TreeItemData[]): string[] {
-        return items.flatMap((item) => (item.children ? [item.value, ...branches(item.children)] : []));
-    }
 </script>
 
 <script lang="ts">
     import { fieldUrl, type FieldProps, type TreeSelect } from '@halogenhq/core';
-    import { nestOptions, optionAncestors, toKey } from '@halogenhq/core/choices';
+    import { nestOptions, optionAncestors, toKey, branchValues } from '@halogenhq/core/choices';
     import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
     import { Tree } from '@ui-sdk/svelte/tree';
     import { ClearButton } from '@/components/fields/select-parts';
@@ -103,7 +98,7 @@
                     aria-label={component.label}
                     {items}
                     bind:value={() => chosen, choose}
-                    defaultExpanded={component.expanded ? branches(items) : optionAncestors(options, chosen)}
+                    defaultExpanded={component.expanded ? branchValues(items) : optionAncestors(options, chosen)}
                     expandOnPress={false}
                 >
                     <TreeOptions {items} />

@@ -106,7 +106,6 @@ PHPStan also refuses a field that doesn't suit the type of its column, such as a
 | Message | What to do |
 |---|---|
 | `a public disk, where anyone reads them` | Choose a private disk. If anyone may download the files, call `allowPublicFilesDisk`. |
-| `has no messages: translate Halogen's` | [Add the language](../panels/languages.md#translations) with `translations`. |
 | `name messages that Halogen doesn't have` | Remove or correct these keys. |
 | `leave out its own language` | Add the panel's `locale` to its `locales`. |
 | `is no language tag` | Use a dash, as in `vi-VN`. |
@@ -217,6 +216,7 @@ A field or a table that shows records of another model needs a resource for that
 | `takes` … `and the column holds` | Choose a field for this type, or give the model a cast. A `Toggle` needs a boolean, for example. |
 | `has no column` | If the message ends with `Did you mean`, check the spelling. Otherwise run your migrations, or correct the name. |
 | `two fields write` | Keep one of the two, or show each on another page with `visibleOn`. |
+| `a field writes` … `which counts the saves` | Remove the field from the form. Halogen [counts the saves](../resources/editing-records.md#counting-saves) in this column. |
 | `so the form never settles` | Two fields wait for each other, such as when each is visible only while the other is filled. Remove one of the [conditions](../forms/conditional-fields.md). |
 | `has a rule that reads` | Add the field that the rule compares with. |
 | `which the form has no field of` | A select depends on another field. Add that field to the form. |

@@ -208,7 +208,7 @@ func TestAnAnswerThatIsStoppedLeavesNothing(t *testing.T) {
 	answer := answerIn(t, minh, post)
 	path := pageOf(post) + "/discussion/" + answer.ID
 	tests.AsUser(client, &writer).DeleteJSON(path).AssertForbidden()
-	minh.PatchJSON(path, map[string]any{"body": "I say so."}).AssertForbidden()
+	minh.WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"body": "I say so."}).AssertForbidden()
 	minh.DeleteJSON(path).AssertNoContent()
 
 	// The job finds nobody who waits, and asks no provider.
@@ -226,7 +226,7 @@ func TestAnAnswerIsDeletedAsAMessageIs(t *testing.T) {
 	minh := fake.On(tests.AsUser(client, &reviewer))
 	ask(minh, post).AssertCreated()
 	path := pageOf(post) + "/discussion/" + answerIn(t, minh, post).ID
-	minh.PatchJSON(path, map[string]any{"body": "I say so."}).AssertForbidden()
+	minh.WithHeader("If-Match", "*").PatchJSON(path, map[string]any{"body": "I say so."}).AssertForbidden()
 	minh.DeleteJSON(path).AssertNoContent()
 	if answer := answerIn(t, minh, post); answer == nil || answer.Deleted == nil || answer.Body != nil {
 		t.Errorf("the deleted answer reads %+v", answer)

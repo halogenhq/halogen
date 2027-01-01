@@ -60,7 +60,7 @@ func HTML(source string) string {
 }
 
 // Sanitize returns html with only what the rich editor's default allow-list
-// keeps, each link with rel="noopener noreferrer nofollow".
+// keeps, each link with rel="noopener noreferrer".
 func Sanitize(html string) string {
 	return richtext.SanitizeHTML(html, nil)
 }

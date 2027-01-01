@@ -7,9 +7,10 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
-                "json": { "title": "TypeScript 6 in practise!!", "version": 0 }
+                "json": { "title": "TypeScript 6 in practise!!" }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
         },
@@ -40,7 +41,7 @@
             "response": { "status": 403 }
         },
         {
-            "request": { "method": "POST", "path": "{restore}", "persona": "moderator", "json": { "fields": ["title"], "version": 1 } },
+            "request": { "method": "POST", "path": "{restore}", "persona": "moderator", "json": { "fields": ["title"] } },
             "response": { "status": 403 }
         },
         {
@@ -48,7 +49,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "props": { "record": { "id": 5, "title": "TypeScript 6 in practise!!", "version": 1, "$etc": true }, "$etc": true }
+                "props": { "record": { "id": 5, "title": "TypeScript 6 in practise!!", "$etc": true }, "$etc": true }
             }
         }
     ]

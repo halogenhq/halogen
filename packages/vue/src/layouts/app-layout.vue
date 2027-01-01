@@ -16,6 +16,7 @@ import {
     type BreadcrumbItem,
     type SubNavigationItem,
     type Width,
+    paletteKeys,
 } from '@halogenhq/core';
 import { Head, usePage } from '@inertiajs/vue3';
 import { prepareAnnouncements } from '@ui-sdk/core';
@@ -31,7 +32,7 @@ import { PageActionsBar, PageActionsRegion, providePageDock } from '@/components
 import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
 import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { AppSidebar } from '@/components/shell/app-sidebar';
-import { AppSidebarHeader, paletteKeys } from '@/components/shell/app-sidebar-header';
+import { AppSidebarHeader } from '@/components/shell/app-sidebar-header';
 import { CommandPalette } from '@/components/shell/command-palette';
 import MobileSidebar from '@/components/shell/page/mobile-sidebar.vue';
 import PageActions from '@/components/shell/page/page-actions.vue';

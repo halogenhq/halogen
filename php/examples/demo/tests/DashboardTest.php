@@ -39,13 +39,13 @@ it('opens on the figures that each role may read', function () {
         ->assertWidgetVisible(AudienceOverview::class)->assertWidgetVisible(WriterFees::class)->assertWidgetVisible(NewSubscribers::class);
     Post::query()->update(['published' => false]);
     Post::query()->whereBelongsTo(title())->oldest('id')->firstOrFail()->forceFill(['published' => true, 'published_at' => now(), 'fee' => 1_500_000])->save();
-    expect(array_column((array) $this->panel(tenant: title())->widgetData(WriterFees::class)['stats'], 'value'))->toBe([1_500_000, 1_500_000]);
+    expect(array_column($this->panel(tenant: title())->widgetData(WriterFees::class)['stats'], 'value'))->toBe([1_500_000, 1_500_000]);
 
     actingAs(persona(Role::Contributor));
     $home = $this->panel(tenant: title());
     $home->get()->assertWidgetHidden(WriterFees::class)->assertWidgetHidden(NewSubscribers::class)->assertWidgetVisible(PendingComments::class);
     expect($home->widgetData(AudienceOverview::class)['stats'])->toHaveCount(2)
-        ->and((array) data_get($home->get()->prop('dashboard'), 'filters.components.*.name'))->not()->toContain('category_id');
+        ->and(data_get($home->get()->prop('dashboard'), 'filters.components.*.name'))->not()->toContain('category_id');
 });
 
 it('counts the posts by section, and by the subsections of one', function () {
@@ -55,8 +55,8 @@ it('counts the posts by section, and by the subsections of one', function () {
     $section = Category::query()->whereBelongsTo(title())->whereNull('parent_id')->oldest('id')->firstOrFail();
     $published = Post::query()->whereBelongsTo(title())->where('published', true);
 
-    expect(array_sum((array) data_get($home->widgetData(PostsByCategory::class), 'datasets.0.data')))->toBe($published->count())
-        ->and(array_sum((array) data_get($home->widgetData(PostsByCategory::class, "?filters[category_id]={$section->id}"), 'datasets.0.data')))->toBe($published->clone()->where('category_id', $section->id)->count())
+    expect(array_sum(data_get($home->widgetData(PostsByCategory::class), 'datasets.0.data')))->toBe($published->count())
+        ->and(array_sum(data_get($home->widgetData(PostsByCategory::class, "?filters[category_id]={$section->id}"), 'datasets.0.data')))->toBe($published->clone()->where('category_id', $section->id)->count())
         ->and(data_get($home->widgetData(NewSubscribers::class, '?filters[from]=2026-12-01&filters[to]=2026-12-07'), 'datasets.0.data'))->toHaveCount(7);
 });
 
@@ -107,7 +107,7 @@ it('draws charts above the posts and the subscribers', function () {
     /** @var TestCase $this */
     actingAs($editor = persona(Role::Editor));
     $panel = $this->panel(tenant: title());
-    $total = fn (string $path): int|float => array_sum(Arr::flatten((array) data_get($panel->widgetData(PostsPerWeek::class, $path), 'datasets.*.data')));
+    $total = fn (string $path): int|float => array_sum(Arr::flatten(data_get($panel->widgetData(PostsPerWeek::class, $path), 'datasets.*.data')));
     $mine = Post::query()->whereBelongsTo($editor)->whereBelongsTo(title())->where('published', true)->where('published_at', '>', now('Asia/Ho_Chi_Minh')->startOfWeek()->subWeeks(7)->utc())->count();
 
     expect($total('posts?filter[mine]=true'))->toBe($mine)->and($total('posts'))->toBeGreaterThan($mine)

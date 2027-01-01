@@ -36,7 +36,9 @@ final readonly class WorkbookRows
         if (app(OpenSpout::class)->problem() !== null) {
             throw RefusedFile::because('unreadable');
         }
-        self::unpack($path, $maxBytes * self::UNPACKED);
+        $max = $maxBytes * self::UNPACKED;
+        self::unpack($path, $max);
+        $size = 0;
         $reader = new Reader;
         try {
             $reader->open($path);
@@ -48,6 +50,11 @@ final readonly class WorkbookRows
                     }
                     if (count($cells) > $maxColumns) {
                         throw RefusedFile::because('too_many_columns', ['max' => $maxColumns]);
+                    }
+                    // Many cells may show one shared string, which the archive holds once.
+                    $size += array_sum(array_map(strlen(...), $cells));
+                    if ($size > $max) {
+                        throw self::tooLarge($max);
                     }
                     yield $cells;
                 }
@@ -78,11 +85,16 @@ final readonly class WorkbookRows
                 }
                 $size += strlen($read);
                 if ($size > $max) {
-                    throw RefusedFile::because('too_large_unpacked', ['max' => max(1, $max >> 20)]);
+                    throw self::tooLarge($max);
                 }
             }
         }
         $archive->close();
+    }
+
+    private static function tooLarge(int $max): ValidationException
+    {
+        return RefusedFile::because('too_large_unpacked', ['max' => max(1, $max >> 20)]);
     }
 
     private static function text(Cell $cell): string
@@ -99,6 +111,8 @@ final readonly class WorkbookRows
             $value instanceof DateInterval => $value->format('%H:%I:%S'),
             // A sheet holds a phone number or a code of digits as a float.
             is_float($value) && floor($value) === $value && abs($value) < 1e15 => number_format($value, 0, '', ''),
+            // A formula's 59.97 is 59.970000000000006 in the file, and a spreadsheet shows 15 digits.
+            is_float($value) => sprintf('%.15H', $value),
             is_scalar($value) => (string) $value,
             default => '',
         };

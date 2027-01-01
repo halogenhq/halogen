@@ -11,13 +11,13 @@ use halogen::macro_support::ResourceCapabilities;
 use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
 use halogen::{ErasedRecord, Status};
-use laravel::event;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::civil;
+use laravel::{db, event};
 use serde_json::{Value, json};
 
-use crate::support::{forge, staff};
+use crate::support::{forge, staff, version_tag};
 use crate::{input, meetup};
 
 /// A meetup with its agenda's `slots`, by title and minutes, each starting at half past six.
@@ -162,6 +162,38 @@ async fn an_update_keeps_creates_changes_reorders_and_deletes_the_records(app: A
         .await
         .assert_redirect();
     assert_eq!(agenda(&saved).await?.len(), 4);
+    Ok(())
+}
+
+#[laravel::test]
+#[cfg_attr(
+    feature = "mysql",
+    ignore = "MySQL commits as it alters a table, and the save's transaction then fails"
+)]
+async fn a_new_item_takes_the_title_of_one_that_the_same_save_deletes(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    db::default_connection()?
+        .schema()
+        .alter("agenda_items", |table| {
+            table.unique(["meetup_id", "title"]);
+        })
+        .await?;
+    let saved = programme("Rust Hanoi", &[("Doors open", Some(15)), ("Talks", Some(90))]).await?;
+    let talks = key_of(&saved, "Talks").await?;
+    app.halogen()
+        .tenant(&forge)
+        .update_raw::<MeetupResource>(
+            saved.id,
+            with_agenda(
+                "Rust Hanoi",
+                json!([slot(None, "Doors open", 30), slot(Some(talks), "Talks", 90)]),
+            ),
+        )
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect_contains("/edit");
+    assert_eq!(agenda(&saved).await?, ordered(&[("Doors open", 30), ("Talks", 90)]));
     Ok(())
 }
 
@@ -381,7 +413,7 @@ async fn the_records_that_a_save_writes_are_in_its_changes(app: Application) -> 
 }
 
 /// The version of the meetup that the edit page shows.
-async fn version_on_edit(app: &Application, meetup: &Meetup) -> laravel::Result<Value> {
+async fn version_on_edit(app: &Application, meetup: &Meetup) -> laravel::Result<String> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let page = app
@@ -392,24 +424,25 @@ async fn version_on_edit(app: &Application, meetup: &Meetup) -> laravel::Result<
         .await
         .assert_halogen();
     Ok(page
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the edit page's record has a version"))
 }
 
 /// A save from the edit page opened at `version`, which changes the doors' slot, keeps the talks'
 /// as it was opened, and leaves any other slot out.
-async fn stale_save(app: &Application, meetup: &Meetup, version: &Value, (doors, talks): (i64, i64)) -> TestResponse {
+async fn stale_save(app: &Application, meetup: &Meetup, version: &str, (doors, talks): (i64, i64)) -> TestResponse {
     let forge = forge().await.expect("The Forge");
     let editor = staff(Role::Editor).await.expect("an editor");
     let edit = format!("/admin/forge/meetups/{}/edit", meetup.id);
-    let mut body = with_agenda(
+    let body = with_agenda(
         "Rust Hanoi",
         json!([slot(Some(doors), "Doors open", 30), slot(Some(talks), "Talks", 90)]),
     );
-    body["version"] = version.clone();
     app.halogen()
         .tenant(&forge)
+        .versions([(meetup.id, version)])
         .update_raw::<MeetupResource>(meetup.id, body)
         .acting_as_past_challenge(&editor)
         .from(&edit)
@@ -442,7 +475,7 @@ async fn a_save_conflicts_with_a_record_that_changed_since_the_page_opened(app: 
     stale_save(&app, &saved, &opened, keys)
         .await
         .assert_halogen()
-        .flash("conflict.version", &current)
+        .flash("conflict.version", current.as_str())
         .flash("conflict.theirs.agenda_items.1.minutes", 120)
         .missing_flash("toasts");
     assert_eq!(
@@ -504,12 +537,13 @@ async fn a_save_conflicts_with_a_record_added_or_deleted_since_the_page_opened(
 }
 
 /// The meetup's own version, which a row of the list carries for its cells and an undoable run keeps.
-async fn version_in_list(meetup: &Meetup) -> laravel::Result<Value> {
+async fn version_in_list(meetup: &Meetup) -> laravel::Result<String> {
     let meetup = Meetup::find_or_fail(meetup.id).await?;
     let resource = MeetupResource::new();
     let record = ErasedRecord::new("meetups", &meetup);
     let version = resource.reads().record_version(&record).await?;
-    Ok(version.expect("a meetup's saves check its version"))
+    let version = version.expect("a meetup's saves check its version");
+    Ok(version_tag(meetup.id, version))
 }
 
 /// Moves the doors' slot by a quarter of an hour, which leaves the meetup as it was.
@@ -528,9 +562,10 @@ async fn a_save_that_writes_no_slot_holds_at_the_version_of_the_meetup_s_row(app
     let editor = staff(Role::Editor).await?;
     let saved = programme("Rust Hanoi", &[("Doors open", Some(15))]).await?;
     let row = version_in_list(&saved).await?;
-    let save = async |body: Value| {
+    let save = async |body: Value, version: String| {
         app.halogen()
             .tenant(&forge)
+            .versions([(saved.id, version)])
             .update_raw::<MeetupResource>(saved.id, body)
             .acting_as_past_challenge(&editor)
             .from(&format!("/admin/forge/meetups/{}/edit", saved.id))
@@ -540,7 +575,7 @@ async fn a_save_that_writes_no_slot_holds_at_the_version_of_the_meetup_s_row(app
 
     // A cell writes its own column, so a slot that moved since is no conflict.
     move_doors(&saved).await?;
-    save(input("Rust Hanoi at night", json!({ "version": row })))
+    save(input("Rust Hanoi at night", json!({})), row)
         .await
         .assert_halogen()
         .assert_notified(Status::Success, "Meetup saved");
@@ -548,9 +583,7 @@ async fn a_save_that_writes_no_slot_holds_at_the_version_of_the_meetup_s_row(app
     assert_eq!(agenda(&renamed).await?, ordered(&[("Doors open", 15)]));
 
     // The row doesn't know the agenda, so its version never overwrites one.
-    let mut body = with_agenda("Rust Hanoi", json!([]));
-    body["version"] = version_in_list(&renamed).await?;
-    save(body)
+    save(with_agenda("Rust Hanoi", json!([])), version_in_list(&renamed).await?)
         .await
         .assert_halogen()
         .flash("conflict.theirs.agenda_items.0.title", "Doors open");
@@ -562,7 +595,7 @@ async fn a_save_that_writes_no_slot_holds_at_the_version_of_the_meetup_s_row(app
 async fn an_action_runs_at_the_version_of_the_meetup_s_row_or_of_its_page(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let delete = async |meetup: &Meetup, version: Value| {
+    let delete = async |meetup: &Meetup, version: String| {
         app.halogen()
             .tenant(&forge)
             .versions([(meetup.id, version)])
@@ -581,7 +614,8 @@ async fn an_action_runs_at_the_version_of_the_meetup_s_row_or_of_its_page(app: A
     let read = MeetupResource::new()
         .reads()
         .page_version(&ErasedRecord::new("meetups", &stored))
-        .await?;
+        .await?
+        .map(|version| version_tag(saved.id, version));
     assert_eq!(read.as_ref(), Some(&opened), "the API reads the edit page's version");
     move_doors(&saved).await?;
     delete(&saved, opened)

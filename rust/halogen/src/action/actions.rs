@@ -449,7 +449,7 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         user: &U,
         record: &ErasedRecord<'_>,
         name: &str,
-        version: Option<&Value>,
+        version: Option<&str>,
     ) -> laravel::Result<Option<schema::EntryAction>> {
         if let Some(action) = self.record_less().find(|action| action.name() == name) {
             return Ok(Some(schema::EntryAction {
@@ -462,7 +462,7 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         };
         let mut state = action.record_state(user, record, None).await?;
         if let Some(state) = state.as_mut().filter(|_| action.requires_version) {
-            state.version = version.cloned();
+            state.version = version.map(str::to_owned);
         }
         Ok(Some(schema::EntryAction {
             action: action.schema_with(&action.access(user).await?),
@@ -478,12 +478,12 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         self.actions().any(RecordAction::requires_version)
     }
 
-    /// Adds `version`, the record's version as the page shows it, to the `states` of the actions
+    /// Adds `version`, the entity tag of the record's version, to the `states` of the actions
     /// that require it, which [`states`](Self::states) gave, so that their runs send it back.
-    pub fn set_version(&self, states: &mut BTreeMap<String, schema::RecordActionState>, version: &Value) {
+    pub fn set_version(&self, states: &mut BTreeMap<String, schema::RecordActionState>, version: &str) {
         for action in self.actions().filter(|action| action.requires_version) {
             if let Some(state) = states.get_mut(action.name()) {
-                state.version = Some(version.clone());
+                state.version = Some(version.to_owned());
             }
         }
     }

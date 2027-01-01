@@ -1,7 +1,5 @@
 import type { FilterForm, FiltersLayout, FilterValue, Table } from '@halogenhq/core';
-import { isBuiltinFilter, type FilterLabels, type FilterOf } from '@halogenhq/core/filters';
-import type { Filter } from '@halogenhq/core';
-import type { FormQueryFilter } from '@/components/filters/form-filter/filter';
+import type { FilterLabels } from '@halogenhq/core/filters';
 
 export type FiltersTable = Pick<
     Table,
@@ -26,13 +24,3 @@ export type FiltersProps = {
     onApply: (values: Record<string, FilterValue>) => void;
     onReset: () => void;
 };
-
-export function hasForm(filter: FilterOf<'QueryFilter'>): filter is FormQueryFilter {
-    return filter.form !== undefined;
-}
-
-// A live list waits for the user to stop writing a rule or a form's field.
-export function isWritten(filter: Filter) {
-    if (!isBuiltinFilter(filter)) return false;
-    return filter.component === 'QueryBuilder' || (filter.component === 'QueryFilter' && hasForm(filter));
-}

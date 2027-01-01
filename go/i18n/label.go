@@ -15,7 +15,7 @@ import (
 // as well, which reads the same way:
 //
 //	// lang/vi.json: {"Starts": "Bắt đầu", "Comment by :author": "Bình luận của :author"}
-//	table.NewDateColumn(&m.StartsAt).Label("Starts")
+//	table.NewTextColumn(&m.StartsAt).Label("Starts")
 //	action.NewStep(i18n.LabelWith("Comment by :author", "author", comment.AuthorName))
 //
 // Text without a translation reads as written.

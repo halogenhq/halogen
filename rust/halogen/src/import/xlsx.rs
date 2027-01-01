@@ -16,6 +16,8 @@ pub(crate) fn read(bytes: &[u8], caps: Caps, unpacked: u64) -> Result<Vec<Vec<St
         .worksheet_cells_reader(&sheet)
         .map_err(|_| Refused::Unreadable)?;
     let mut sheet_rows: Vec<(u32, Vec<String>)> = Vec::new();
+    // Many cells may show one shared string, which the archive holds once.
+    let mut left = unpacked;
     while let Some(cell) = cells.next_cell().map_err(|_| Refused::Unreadable)? {
         let text = text(cell.get_value());
         if text.trim().is_empty() {
@@ -28,7 +30,7 @@ pub(crate) fn read(bytes: &[u8], caps: Caps, unpacked: u64) -> Result<Vec<Vec<St
             caps.check_row(sheet_rows.len())?;
             sheet_rows.push((row, Vec::new()));
         }
-        caps.check_cell(&text, sheet_rows.len() - 1)?;
+        left = left.checked_sub(text.len() as u64).ok_or(Refused::TooLargeUnpacked)?;
         let (_, cells) = sheet_rows.last_mut().expect("a row was pushed");
         cells.resize(column, String::new());
         cells.push(text);
@@ -55,8 +57,9 @@ fn text(value: &DataRef<'_>) -> String {
         DataRef::String(text) | DataRef::DateTimeIso(text) | DataRef::DurationIso(text) => text.clone(),
         DataRef::SharedString(text) => (*text).to_owned(),
         DataRef::Int(number) => number.to_string(),
-        DataRef::Float(number) if number.fract() == 0.0 && number.abs() < 1e15 => format!("{number:.0}"),
-        DataRef::Float(number) => number.to_string(),
+        DataRef::Float(number) if number.fract() == 0.0 => format!("{number:.0}"),
+        // A formula's 59.97 is 59.970000000000006 in the file, and a spreadsheet shows 15 digits.
+        DataRef::Float(number) => format!("{number:.14e}").parse().unwrap_or(*number).to_string(),
         DataRef::Bool(value) => value.to_string(),
         DataRef::DateTime(date) => {
             let (year, month, day, hour, minute, second, _) = date.to_ymd_hms_milli();
@@ -94,32 +97,25 @@ mod tests {
                 .write_datetime_with_format(2, 2, &date, &Format::new().set_num_format("dd/mm/yyyy"))
                 .unwrap();
             sheet.write_number(3, 1, 2.5).unwrap();
+            sheet.write_number(3, 2, 59.970000000000006).unwrap();
         });
         assert_eq!(
             read(&bytes, Caps::NONE, u64::MAX).unwrap(),
             [
                 vec!["Email", "", "Signed up"],
                 vec!["ann@example.com", "42", "2026-12-07"],
-                vec!["", "2.5"]
+                vec!["", "2.5", "59.97"]
             ]
         );
     }
 
     #[test]
     fn a_sheet_is_refused_at_the_first_cap_that_it_reaches() {
-        let caps = Caps {
-            rows: 1,
-            columns: 2,
-            cell_bytes: 4,
-        };
+        let caps = Caps { rows: 1, columns: 2 };
         let wide = workbook(|sheet| {
             sheet.write_string(0, 2, "C").unwrap();
         });
         assert_eq!(read(&wide, caps, u64::MAX), Err(Refused::TooManyColumns));
-        let long = workbook(|sheet| {
-            sheet.write_string(0, 0, "Email").unwrap();
-        });
-        assert_eq!(read(&long, caps, u64::MAX), Err(Refused::CellTooLong(1)));
         let tall = workbook(|sheet| {
             sheet.write_string(0, 0, "A").unwrap();
             sheet.write_string(1, 0, "B").unwrap();
@@ -139,5 +135,17 @@ mod tests {
         assert!(bytes.len() < 64 << 10, "the workbook packs {} bytes", bytes.len());
         assert_eq!(read(&bytes, Caps::NONE, 128 << 10), Err(Refused::TooLargeUnpacked));
         assert_eq!(read(&bytes, Caps::NONE, u64::MAX).map(|rows| rows.len()), Ok(8));
+    }
+
+    #[test]
+    fn the_text_of_every_cell_counts_as_unpacked() {
+        let text = "a".repeat(32_000);
+        let bytes = workbook(|sheet| {
+            for row in 0..8 {
+                sheet.write_string(row, 0, &text).unwrap();
+            }
+        });
+        assert_eq!(read(&bytes, Caps::NONE, 128 << 10), Err(Refused::TooLargeUnpacked));
+        assert_eq!(read(&bytes, Caps::NONE, 512 << 10).map(|rows| rows.len()), Ok(8));
     }
 }

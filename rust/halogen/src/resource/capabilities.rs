@@ -55,6 +55,7 @@ use crate::schema::{self, Icon, Operation};
 use crate::table::columns::image_column::ListedImages;
 use crate::table::spec::TableSpec;
 use crate::tenancy::TenantOwnership;
+use crate::version::ExpectedVersion;
 use crate::widgets::WidgetConfiguration;
 
 /// A resource of a panel: what `#[halogen::resource]` declares over a model or over the records of a
@@ -876,9 +877,10 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         Ok(Map::new())
     }
 
-    /// The key of the first record of `user`'s query scope whose column `column` holds `value`, which
-    /// an import's relationship column writes. None when no record matches, when `value` isn't one the
-    /// column holds, and when the model has no column `column`.
+    /// The key of the record of `user`'s query scope whose column `column` holds `value`, which an
+    /// import's relationship column writes. None when no record matches, when `value` isn't one the
+    /// column holds, and when the model has no column `column`. Several matches are an error, and the
+    /// row fails.
     fn find_key<'a>(&'a self, user: &'a U, column: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {
         let _ = (user, column, value);
         Box::pin(async { Ok(None) })
@@ -1046,9 +1048,9 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
         Box::pin(async { Err(laravel::abort_with(500, "the resource saves no form but its own")) })
     }
 
-    /// Updates the record from `write`. When it carries the `version` that the edit page's
+    /// Updates the record from `write`. When it names the version that the edit page's
     /// record had, and the record's version has changed since, another save overtook it: nothing is
-    /// written, and the result is the [`Update::Conflict`] to merge (D24).
+    /// written, and the result is the [`Update::Conflict`] to merge (D24). One that names none is a `428`.
     ///
     /// A relationship select whose column is in `related`, with the related model's resource, may
     /// only choose a record of that resource's query scope for the user, whether or not the user
@@ -1434,14 +1436,15 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
     /// as a change of owner, can't leave it to a user who may no longer run it. For an
     /// action that [requires the version](crate::action::ActionDefinition::requires_version),
     /// `version` is the record's version as the page or the row showed it: a record whose version
-    /// differs is a `409` before the action runs, and a run without one isn't checked.
+    /// differs is a `409` before the action runs, and a run that names none a `428`. Any other action
+    /// checks the version that its run names, as a delete does.
     fn run_action<'a>(
         &'a self,
         user: &'a U,
         key: &'a str,
         action: &'a str,
         input: RunInput,
-        version: Option<&'a str>,
+        version: &'a ExpectedVersion,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, ActionResult>;
 
@@ -1514,13 +1517,13 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
     /// keys outside the query scope and records that the action doesn't allow are rejected, and
     /// records whose run fails failed, rather than failing the run. For an action that requires
     /// versions, `versions` holds the rows' versions as the list showed them, by route key, and a
-    /// record whose version differs is rejected as changed since the user selected it.
+    /// record whose version differs or is missing is rejected as changed since the user selected it.
     fn run_bulk_action<'a>(
         &'a self,
         user: &'a U,
         action: &'a str,
         keys: &'a [String],
-        versions: BTreeMap<String, String>,
+        versions: BTreeMap<String, ExpectedVersion>,
         input: RunInput,
     ) -> BoxFuture<'a, BulkOutcome>;
 

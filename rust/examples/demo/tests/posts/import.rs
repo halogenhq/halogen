@@ -3,19 +3,23 @@
 //! form or the policy refuses comes back in a file of failed rows.
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use app::admin::resources::PostResource;
-use app::models::{Category, Post, PostTagPolicy, Role, Tag, User};
+use app::models::{Category, Post, PostPolicy, PostTagPolicy, Role, Stage, Tag, User};
 use halogen::events::{ImportEnd, ImportEnded, ImportStarted};
-use halogen::form::{Form, TextInput};
+use halogen::export::ExportAction;
+use halogen::form::{DateTimePicker, Form, Select, TextInput, Toggle};
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::table::{Table, TextColumn};
+use halogen::table::{IconColumn, Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{ImportMapping, ImportOutcome, assert_security_event};
 use halogen::{Notification, Status};
+use laravel::db::DatabaseError;
 use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
 use laravel::{event, notification, task};
 
 use crate::support::{forge, staff};
@@ -40,13 +44,68 @@ impl halogen::ResourceHooks for SheetTagResource {
             .resolve_record(Tag::handle)
             .update_only()
     }
+
+    async fn before_save(tag: &Tag, _: &(), _: &User) -> laravel::Result<()> {
+        match tag.name.as_str() {
+            "Closed" => Err(laravel::Error::msg("the archive is closed")),
+            "Busy" if !WAITED.swap(true, Ordering::Relaxed) => Err(DatabaseError::PoolTimedOut.into()),
+            _ => Ok(()),
+        }
+    }
 }
+
+// Posts as an accountant's sheet has them, with fees in cents, which the magazine's dong have none of.
+#[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "sheet-posts")]
+impl halogen::ResourceHooks for SheetPostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            TextInput::new(Post::slug).required(),
+            Select::new(Post::stage).enum_options(),
+            TextInput::new(Post::fee).money("USD").minor_units(),
+            DateTimePicker::new(Post::published_at),
+            Toggle::new(Post::featured),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((
+            TextColumn::new(Post::slug),
+            TextColumn::new(Post::stage).enum_labels(),
+            TextColumn::new(Post::fee).money("USD").minor_units(),
+            TextColumn::new(Post::published_at).date_time(),
+            IconColumn::new(Post::featured).boolean(),
+        ))
+    }
+
+    fn export(action: ExportAction<Post>) -> ExportAction<Post> {
+        action
+    }
+
+    fn import(action: ImportAction<Post>) -> ImportAction<Post> {
+        action
+            .columns([
+                ImportColumn::new(Post::slug),
+                ImportColumn::new(Post::stage),
+                ImportColumn::new(Post::fee).guess(["Fee (USD)"]),
+                ImportColumn::new(Post::published_at),
+                ImportColumn::new(Post::featured),
+            ])
+            .resolve_record(Post::slug)
+            .update_only()
+    }
+}
+
+static WAITED: AtomicBool = AtomicBool::new(false);
 
 fn with_sheet_tags() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
             *providers = Providers::default();
-            providers.add(app::admin::panel().resource::<SheetTagResource>());
+            providers.add(
+                app::admin::panel()
+                    .resource::<SheetTagResource>()
+                    .resource::<SheetPostResource>(),
+            );
             providers.add(app::write::panel());
         })
         .create()
@@ -75,6 +134,119 @@ async fn a_row_whose_key_is_an_empty_text_names_no_record(app: Application) -> l
 
     assert_ne!(imported, ImportOutcome::Imported);
     assert_eq!(Tag::find_or_fail(blank.id).await?.name, "Untitled");
+    Ok(())
+}
+
+#[laravel::test(app = with_sheet_tags)]
+async fn a_row_that_the_database_or_the_application_refuses_fails_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    for (name, handle) in [
+        ("Taken", "taken"),
+        ("Wasm", "wasm"),
+        ("Closed", "closed"),
+        ("Zig", "zig"),
+        ("Busy", "busy"),
+    ] {
+        create!(Tag {
+            publication: &forge,
+            name,
+            handle
+        })
+        .await?;
+    }
+    let notifications = notification::fake();
+    // The table refuses the name in use, and a pool that times out once has the queue try the last row again.
+    let sheet = "Name,Handle\r\nTaken,wasm\r\nOpen,closed\r\nZiggy,zig\r\nIdle,busy\r\n";
+    app.halogen()
+        .tenant(&forge)
+        .import::<SheetTagResource>(sheet, ImportMapping::new())
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+
+    let names = Tag::query().order_by(Tag::handle.asc()).pluck(Tag::name).await?;
+    assert_eq!(names, ["Idle", "Closed", "Taken", "Wasm", "Ziggy"]);
+    let url = Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        *url.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        notification.body.as_deref() == Some("2 rows imported. 2 rows failed.")
+    });
+    let url = url.into_inner().unwrap();
+    let file = app.get(url.as_str()).acting_as_past_challenge(&editor).await;
+    assert_eq!(
+        file.assert_ok().text().trim_start_matches('\u{feff}'),
+        "Name,Handle,Error\r\nTaken,wasm,These values can't be saved\r\n\
+         Open,closed,Something went wrong with this row\r\n"
+    );
+    Ok(())
+}
+
+#[laravel::test(app = with_sheet_tags)]
+async fn each_kind_of_cell_comes_back_as_the_value_that_it_went_out_from(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let published_at: Timestamp = "2026-12-07T09:05:00Z".parse().unwrap();
+    let post = create!(Post::factory() {
+        title: "Ledger",
+        stage: Stage::Ready,
+        fee: 1999,
+        published_at,
+        featured: true
+    })
+    .recycle(&forge)
+    .await?;
+    let written = async || -> laravel::Result<_> {
+        let post = Post::find_or_fail(post.id).await?;
+        Ok((post.stage, post.fee, post.published_at, post.featured))
+    };
+    let import = async |sheet: String| {
+        app.halogen()
+            .tenant(&forge)
+            .import::<SheetPostResource>(&sheet, ImportMapping::new())
+            .acting_as_past_challenge(&editor)
+            .await
+            .assert_redirect();
+    };
+
+    let rows = app
+        .halogen()
+        .tenant(&forge)
+        .export_rows::<SheetPostResource>(&editor)
+        .await?;
+    assert_eq!(
+        rows[1],
+        ["ledger", "Ready", "19.99", "2026-12-07T09:05:00+00:00", "true"]
+    );
+    import("Slug,Stage,Fee,Published at,Featured\r\nledger,draft,,,No\r\n".to_owned()).await;
+    assert_eq!(written().await?, (Stage::Draft, None, None, false));
+    import(format!("{}\r\n{}\r\n", rows[0].join(","), rows[1].join(","))).await;
+    assert_eq!(written().await?, (Stage::Ready, Some(1999), Some(published_at), true));
+
+    // As a person writes them, on Hanoi time.
+    import("Slug,Stage,Fee,Published at,Featured\r\nledger,DRAFT,20.5,2026-12-08 16:05,off\r\n".to_owned()).await;
+    let published_at: Timestamp = "2026-12-08T09:05:00Z".parse().unwrap();
+    assert_eq!(written().await?, (Stage::Draft, Some(2050), Some(published_at), false));
+    let row = [
+        ("Slug", "ledger"),
+        ("Fee", "20.505"),
+        ("Published at", "2026-12-09 16:05"),
+    ];
+    let import = async |cells: &[(&str, &str)]| {
+        app.halogen()
+            .tenant(&forge)
+            .import_row::<SheetPostResource>(&editor, cells.iter().copied(), ImportMapping::new())
+            .await
+    };
+    assert_eq!(
+        import(&row).await?,
+        ImportOutcome::Failed("\"20.505\" in the Fee column isn't an amount in USD".into())
+    );
+    assert_eq!(import(&[row[0], row[2]]).await?, ImportOutcome::Imported);
+    assert_eq!(
+        written().await?.2,
+        Some("2026-12-09T09:05:00Z".parse::<Timestamp>().unwrap())
+    );
     Ok(())
 }
 
@@ -193,6 +365,32 @@ async fn a_partners_section_that_the_magazine_lacks_files_the_article_under_news
         (None, None),
         "a blank section stays blank"
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_row_whose_original_url_two_posts_have_updates_neither(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let url = "https://partner.example/twice";
+    for _ in 0..2 {
+        create!(Post::factory() { title: "Filed twice", canonical_url: url })
+            .recycle(&forge)
+            .await?;
+    }
+
+    let imported = app
+        .halogen()
+        .tenant(&forge)
+        .import_row::<PostResource>(
+            &editor,
+            [("Title", "Renamed"), ("Original URL", url)],
+            ImportMapping::new(),
+        )
+        .await?;
+
+    assert_eq!(imported, ImportOutcome::Failed("Several records match this row".into()));
+    assert!(syndicated(url).await?.iter().all(|post| post.title == "Filed twice"));
     Ok(())
 }
 

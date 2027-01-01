@@ -1,15 +1,11 @@
 <script module lang="ts">
-    import type { ColumnSpan, Component, EntryComponent, EntryStates } from '@halogenhq/core';
+    import type { ColumnSpan, Component, EntryStates } from '@halogenhq/core';
     import { gridColumns } from '@halogenhq/core/grid';
 
     const ONE = gridColumns({});
 
     // A formatted text without a label reads as the card's own, between rules that part it from the entries around it.
     const ARTICLE = 'not-first:border-t not-first:pt-5 not-last:border-b not-last:pb-5';
-
-    function isArticle(component: EntryComponent) {
-        return component.component === 'TextEntry' && !!component.hiddenLabel && !!component.html;
-    }
 </script>
 
 <script lang="ts">
@@ -26,6 +22,7 @@
     } from '@halogenhq/core';
     import { fallbackLocale } from '@halogenhq/core/content-locales';
     import { gridItem, type PerSize } from '@halogenhq/core/grid';
+    import { isArticle } from '@halogenhq/core/value-look';
     import { EntryView } from '@/components/entries/entry';
     import { GridLayout } from '@/components/fields/grid';
     import CustomLayoutView from '@/components/layouts/custom-layout.svelte';
@@ -56,7 +53,12 @@
     {#if isCustomEntry(component)}
         {@const { className, style } = gridItem(columns, component, fallback)}
         <div class={cn('min-w-0', className)} style={styleOf(style)}>
-            <EntryView {component} value={context.values[component.name]} url={context.urls[component.name]} />
+            <EntryView
+                {component}
+                value={context.values[component.name]}
+                url={context.urls[component.name]}
+                idPrefix={context.idPrefix}
+            />
         </div>
     {:else if isCustomLayout(component)}
         {@const { className, style } = gridItem(columns, component, fallback)}
@@ -87,14 +89,27 @@
                 fallback={fallbackLocale(context.values, component.name)}
                 suffixAction={context.suffixAction}
                 nested={context.nested}
+                idPrefix={context.idPrefix}
             >
-                {#snippet schema(held: Component[], inner: PerSize<number>, states: EntryStates, fits?: boolean)}
+                {#snippet schema(
+                    held: Component[],
+                    inner: PerSize<number>,
+                    states: EntryStates,
+                    item: number,
+                    fits?: boolean,
+                )}
                     <GridLayout columns={inner} {fits}>
                         <InfolistItems
                             components={held}
                             columns={inner}
                             fallback={1}
-                            context={{ ...context, values: states.values, urls: states.urls, suffixAction: undefined }}
+                            context={{
+                                ...context,
+                                values: states.values,
+                                urls: states.urls,
+                                idPrefix: `${context.idPrefix ?? ''}${component.name}.${item}.`,
+                                suffixAction: undefined,
+                            }}
                         />
                     </GridLayout>
                 {/snippet}

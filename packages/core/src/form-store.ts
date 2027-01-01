@@ -1,10 +1,11 @@
 import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core';
-import { isCustomField, type FormField } from './components';
+import { isCustomField, isRelatedRecord, type FormField } from './components';
 import type { FieldState } from './expr';
 import { validatesOnBlur } from './field-text';
 import { inLocaleOf, isTranslatable, withLocaleValue } from './form-locales';
 import type { FieldConflict } from './form-merge';
 import { initialValue, isLocked, transformState, type FormValues } from './form-values';
+import type { PendingUpload } from './upload';
 import type {
     Component,
     EditSuggestion,
@@ -13,13 +14,15 @@ import type {
     FormLocales,
     Operation,
     RecordActionState,
+    ResourceRecord,
     SaveButton,
 } from './contract.gen';
 
 export type AutosaveStatus = 'saving' | 'saved';
 
-// Why a save didn't reach the record: the browser is offline, the server didn't answer, or it refused the save, whose
-// reason a toast words. The errors of a save that the server found invalid are the form's `errors`.
+// Why the form isn't saved: the browser was offline, so the save never left. The server didn't answer, and may have
+// saved it. Or it was refused, whose reason a toast words. The errors of a save that the server found invalid are the
+// form's `errors`.
 export type SaveFailure = 'offline' | 'unreachable' | 'refused';
 
 // What a form shows, or an item of one of its list fields or a related record, whose names are then its own.
@@ -27,7 +30,7 @@ export type FormSnapshot = {
     components: Component[];
     operation: Operation;
     // What the entries show: the record, a modal's fill or the item.
-    record?: Record<string, unknown>;
+    record?: ResourceRecord;
     // An item's alone: the values of the list's others, of the same type of block.
     siblings: Record<string, unknown>[];
     // The form that the item is in.
@@ -39,6 +42,11 @@ export type FormSnapshot = {
     states: ReadonlyMap<string, FieldState>;
     // What the live fields' hooks changed, by field, or by an item's field's path, as `sections.2.data.title`.
     patches: Record<string, FieldPatch>;
+    // What each list whose items came, went or moved draws them under, by field, or by the path of an item's list
+    // (`itemKeys`).
+    itemKeys: Readonly<Record<string, string[]>>;
+    // The files on their way to the file fields, and those that failed, by field, or by an item's field's path.
+    uploads: Readonly<Record<string, readonly PendingUpload[]>>;
     // What the form would send, which the conditions of a layout or a callout read, with what an item's read of the forms
     // around it by those names, as `../title`.
     submitted: FormValues;
@@ -73,6 +81,13 @@ export type FormSnapshot = {
 
 // A value that the assistant suggests for a field, which the field shows until the user accepts or dismisses it.
 export type FieldSuggestion = { value: FormDataConvertible; label: string };
+
+// An upload that the form holds, whose field may be at another path by now, or gone with its item.
+export type HeldUpload = {
+    update: (change: Pick<PendingUpload, 'progress'> | Required<Pick<PendingUpload, 'error'>>) => void;
+    // Writes what `change` makes of the field's value, as the user would.
+    finish: (change: (value: unknown) => FormDataConvertible) => void;
+};
 
 export type FieldSnapshot = {
     value: FormDataConvertible | undefined;
@@ -117,17 +132,24 @@ export type FormStore = {
     saveWith: (button: SaveButton, options?: UseFormSubmitOptions) => void;
     // Sends the save that failed again, with the form's latest values, and those of the button that sent it.
     retry: () => void;
+    // The same as the browser is back online, for a save that the server can't have run, or whose version it checks.
+    resume: () => void;
     // Saves the fields `only` of an edit page, and keeps the changes to the others, unsaved.
     saveAlone: (only: string[]) => void;
     // Sends the form to the live field's hook, at once, once its value has been still for `wait` milliseconds, or with
     // `Infinity` as `flushState` asks.
     updateState: (name: string, wait?: number) => void;
     flushState: (name: string) => void;
-    // The list's item at each index `i` was at `from[i]`, or is new at `-1`.
-    moveItems: (list: string, from: number[]) => void;
+    // In the form of an item, as the user leaves one of its fields or changes its lists.
+    leaveItem?: () => void;
+    // The list's item at each index `i` was at `from[i]`, or is new at `-1`, once `write` has written the list.
+    moveItems: (list: string, from: number[], write: () => void) => void;
     // Runs `onValid` once the server finds no error in the fields, or at once in a form that saves nowhere.
     validate: (only: string[], onValid: () => void) => void;
     validateField: (name: string) => void;
+    // Holds a file that the file field uploads, which follows its item as it moves, and stops with it.
+    holdUpload: (name: string, file: Pick<PendingUpload, 'name' | 'controller'>) => HeldUpload;
+    dropUpload: (key: number) => void;
     // Counts an upload as pending until the returned function ends it.
     trackUpload: () => () => void;
     // `undefined` when the page doesn't show the action.
@@ -137,7 +159,7 @@ export type FormStore = {
     resolveConflicts: (theirs: string[]) => void;
     dismissConflicts: () => void;
     // Merges the record as another user saved it, from `snapshot`, the values as the reload began.
-    mergeRecord: (record: Record<string, unknown>, snapshot: FormValues) => void;
+    mergeRecord: (record: ResourceRecord, snapshot: FormValues) => void;
     // As `resolveConflicts`, without saving.
     resolveRecordConflicts: (theirs: string[]) => void;
     // Shows the assistant's values beside the fields that the user may fill, until the user accepts or dismisses them.
@@ -238,8 +260,14 @@ function isSearchedFrom(field: FormField, name: string): field is Extract<FormFi
     );
 }
 
-export function leaveField(store: FormStore, field: FormField, operation: Operation) {
+// Sends the change that waited for the user to be done with `field`, or with the lists around it.
+export function flushField(store: FormStore, field: FormField) {
     if (field.live?.onBlur) store.flushState(field.name);
+    store.leaveItem?.();
+}
+
+export function leaveField(store: FormStore, field: FormField, operation: Operation) {
+    flushField(store, field);
     if (validatesOnBlur(field, operation)) store.validateField(field.name);
 }
 
@@ -256,6 +284,10 @@ export function changeFieldAt(store: FormStore, path: string, value: FormDataCon
     // `title.vi` is a translatable field's value in one locale, which the field takes in its map whichever locale shows.
     if (isTranslatable(field)) {
         changeField(store, field, withLocaleValue(values[name], index, value));
+        return;
+    }
+    if (isRelatedRecord(field)) {
+        changeFieldAt(store.related(name), [index, ...rest].join('.'), value);
         return;
     }
     // A block's fields are under its `data`, which its item's form holds as its own.

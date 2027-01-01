@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MessageKey } from './i18n';
 import type { RecordGroup, Table } from './contract.gen';
-import { groupId, groupParam, groupRows, groupTitle, joinGroups } from './table-group';
+import { groupId, groupParam, groupRows, groupTitle, joinGroups, levelUnder } from './table-group';
 
 const t = (key: MessageKey) => key;
 
@@ -59,4 +59,8 @@ describe('table groups', () => {
         ).toEqual([day('2026-12-07', 0, 2), day('2026-12-06', 2, 11), group('x', 13, 1)]);
         expect(joinGroups(null)).toBeNull();
     });
+});
+
+it("puts a group's heading a level under the list's, down to the last", () => {
+    expect([levelUnder('h2'), levelUnder('h5'), levelUnder('h6')]).toEqual(['h3', 'h6', 'h6']);
 });

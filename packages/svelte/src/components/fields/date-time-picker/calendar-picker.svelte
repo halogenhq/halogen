@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { DateTimePicker } from '@halogenhq/core';
+    import { calendarProps } from '@halogenhq/core/date-time';
     import CalendarIcon from '@lucide/svelte/icons/calendar';
     import { DatePicker, DatePickerContent, DatePickerTrigger } from '@ui-sdk/svelte/date-picker';
     import { InsideLabel } from '@/components/fields/field-label';
@@ -9,7 +10,7 @@
     import { useFormattingLocale } from '@/lib/format';
     import { useTranslator } from '@/lib/i18n';
     import DateInput from './date-input.svelte';
-    import { calendarProps, INPUT_WIDTH, inputWidth, POPUP } from './parts.svelte';
+    import { INPUT_WIDTH, inputWidth, POPUP } from './parts.svelte';
 
     let {
         component,

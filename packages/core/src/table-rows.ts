@@ -15,6 +15,7 @@ import type {
     ResourceRecord,
     RecordActionState,
 } from './contract.gen';
+import { sameJson } from './json';
 import { cellState, recordKey, rowTarget, type EmbeddedRows, type RowTarget } from './record';
 import { isEditableColumn } from './table-columns';
 import { isSafeUrl, pathOf } from './url';
@@ -175,6 +176,16 @@ export function isRowClick(row: HTMLElement, { type, target }: { type: string; t
     return type === 'mousedown' || document.getSelection()?.isCollapsed !== false;
 }
 
+// The whole row is a pointer's target while assistive technology lists one link (Inclusive Components' redundant
+// click): the press prefetches, and the release follows an Inertia link, as Inertia's `prefetch="click"` does.
+export function forwardToRowLink(row: HTMLElement, event: MouseEvent): void {
+    const link = isRowClick(row, event) ? row.querySelector<HTMLAnchorElement>('a[data-row-link]') : null;
+    if (!link) return;
+    // Firefox opens no tab for the click of a script.
+    if (event.type === 'click' && (event.metaKey || event.ctrlKey)) window.open(link.href, '_blank', 'noopener');
+    else link.dispatchEvent(new MouseEvent(event.type, event));
+}
+
 // A row's own colour, or every other row's of a striped table. A `pinned` cell draws it over its own opaque surface, as
 // does a row that moves.
 export function rowTint(
@@ -213,3 +224,12 @@ export type RowState = {
     // Where the row stands in a table that shows as a tree.
     tree: TreePlace | null;
 };
+
+export function sameRow(a: RowState, b: RowState): boolean {
+    return (Object.keys(b) as (keyof RowState)[]).every((name) => sameJson(a[name], b[name]));
+}
+
+// Whether a click or a key checks a row with Shift held, which selects every row up to it.
+export function isShiftEvent(event: Event | undefined): boolean {
+    return event instanceof MouseEvent || event instanceof KeyboardEvent ? event.shiftKey : false;
+}

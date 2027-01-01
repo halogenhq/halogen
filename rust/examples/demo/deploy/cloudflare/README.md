@@ -36,20 +36,14 @@ Claude, Claude Code and VS Code connect to the panel's MCP server at `https://de
 
 ## Deploying
 
-`.github/workflows/deploy.yml` deploys the latest commit of `main` once a day, at 20:00 UTC, since a deploy puts the visitors' data back to the seed. To deploy at once, run it from the Actions tab.
+`.github/workflows/deploy.yml` deploys the latest commit of `main` once a day, since a deploy puts the visitors' data back to the seed. To deploy at once, run it from the Actions tab.
 
 The workflow:
 
-1. Runs `npm run copies` for the renderers' bundles and the demo's theme, then builds `halogen-demo` in release mode with the `sqlite` feature, on GitHub's x86-64 Ubuntu 26.04 runner. The image is based on `ubuntu:26.04` too, since the binary needs the C library it was linked against.
-2. Runs `container/prepare.sh` with the binary's path. It gathers the image's contents in `container/app`: the binary, the container's scripts, and what git tracks of The Forge's `lang`, `public`, `resources` and `storage`. It follows their links to `examples/forge`, so the image holds the files themselves and the theme from step 1.
-3. Builds the image, starts it and runs `halogen:doctor --strict` in it. The deploy stops, and the live demo keeps its version, if:
-   - the login page, the theme or the icon doesn't answer
-   - the doctor has a finding, which the log names
-   - the image lacks the system's CA certificates, which the assistant's HTTP client needs
-
-   The workflow notes the bundle's URL, `app.js?id=…`, from the login page.
-4. Runs `npx cf deploy` here. It builds the image with the runner's Docker, pushes the layers that Cloudflare's registry lacks, and deploys the Worker with its secrets, `APP_KEY` and `GROQ_API_KEY`. Each version has the commit as its tag.
-5. Requests the live login page every ten seconds, until it answers with the commit in `X-Forge-Version` and the bundle's URL from step 3. The requests also prompt the Durable Object to replace the container. After ten minutes the run fails and names what the demo serves.
+1. Runs `npm run copies` for the renderers' bundles and the demo's theme, then builds `halogen-demo` on GitHub's x86-64 Ubuntu 26.04 runner. The image is based on `ubuntu:26.04` too, since the binary needs the C library it was linked against.
+2. Builds the image from `container/Dockerfile`, with the repository as its context, and starts it. The deploy stops, and the live demo keeps its version, if `/up` doesn't answer.
+3. Runs `npx cf deploy` here. It pushes the layers that Cloudflare's registry lacks, and deploys the Worker with its secrets, `APP_KEY` and `GROQ_API_KEY`. Each version has the commit as its tag.
+4. Requests the live demo until it answers with the commit in `X-Forge-Version`, which also prompts the Durable Object to replace the container.
 
 ### Settings
 

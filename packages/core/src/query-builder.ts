@@ -181,3 +181,23 @@ const RELATIONSHIP_OPERATORS: Record<string, MessageKey> = {
 export function operatorWords(constraint: QueryConstraint): Record<string, MessageKey> {
     return constraint.kind === 'relationship' ? { ...OPERATORS, ...RELATIONSHIP_OPERATORS } : OPERATORS;
 }
+
+// An edit carries the key from the item that it replaces, so that a control keeps its place and its focus as the items
+// before it come and go.
+const keys = new WeakMap<object, string>();
+let lastKey = 0;
+
+export function itemKey(item: object): string {
+    let key = keys.get(item);
+    if (key === undefined) {
+        key = String((lastKey += 1));
+        keys.set(item, key);
+    }
+    return key;
+}
+
+// `next`, which takes over the key of `previous`.
+export function replaceItem<T extends object>(previous: object, next: T): T {
+    keys.set(next, itemKey(previous));
+    return next;
+}

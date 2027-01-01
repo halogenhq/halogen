@@ -17,6 +17,7 @@ import {
     type ListAbilities,
     CELL_ALIGNMENTS,
     type ListEdits,
+    itemsOf,
 } from '@halogenhq/core/list-fields';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -28,7 +29,6 @@ import {
     ExtraActions,
     ItemActions,
     ItemList,
-    itemsOf,
     type ListFieldProps,
     ListItem,
     useItem,
@@ -56,9 +56,9 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
     const t = useTranslator();
     const instructions = useId();
     const count = useFormSelector(store, (form) => itemsOf(form, name).length);
-    const [keys, setKeys, initial] = useItemKeys(count);
+    const [keys, initial] = useItemKeys(store, name);
     const can = listAbilities(component, disabled, maxItems != null && count >= maxItems);
-    const [edit, root] = useListEdits<FormValues>(store, component, keys, setKeys);
+    const [edit, root] = useListEdits<FormValues>(store, component, keys);
     const itemAt = (index: number) => store.item(name, index).getSnapshot().values;
     const add = (index: number) => edit.insert(index, initialValues(shownFields(component.children, operation)));
     const list = {

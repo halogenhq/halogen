@@ -22,10 +22,13 @@ use crate::{HasRelation, ModelColumn};
 /// }
 /// ```
 ///
-/// Only the form's columns are written, so a value set for a column without a field goes nowhere.
+/// Only the form's columns are written, with the one that the list is reordered by. A value set for another column goes
+/// nowhere.
 #[derive(PartialEq)]
 pub struct FormData<M> {
     values: Map<String, Value>,
+    // What a test's request sends in `If-Match`.
+    version: Option<String>,
     model: PhantomData<fn() -> M>,
 }
 
@@ -38,12 +41,18 @@ impl<M> FormData<M> {
     pub(crate) fn from_values(values: Map<String, Value>) -> Self {
         Self {
             values,
+            version: None,
             model: PhantomData,
         }
     }
 
     pub(crate) fn into_values(self) -> Map<String, Value> {
         self.values
+    }
+
+    /// The version that the save is over, taken out of the data.
+    pub(crate) fn take_version(&mut self) -> Option<String> {
+        self.version.take()
     }
 
     /// The value of `column`, as its field writes it: `None` when there is none, or when it isn't
@@ -129,10 +138,10 @@ impl<M> FormData<M> {
         self
     }
 
-    /// Sends the record's version that the edit page opened with, its `record.version`, so that the
-    /// update writes nothing when another save overtook it.
-    pub fn version(mut self, version: Value) -> Self {
-        self.values.insert("version".to_owned(), version);
+    /// Sends the record's version that the edit page opened with, its `record.$version`, in `If-Match`, so that the
+    /// update writes nothing when another save overtook it. Without one, a test's update is over any version.
+    pub fn version(mut self, version: impl Into<String>) -> Self {
+        self.version = Some(version.into());
         self
     }
 }
@@ -214,6 +223,7 @@ impl<M> Clone for FormData<M> {
     fn clone(&self) -> Self {
         Self {
             values: self.values.clone(),
+            version: self.version.clone(),
             model: PhantomData,
         }
     }
@@ -221,7 +231,10 @@ impl<M> Clone for FormData<M> {
 
 impl<M> Debug for FormData<M> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("FormData").field(&self.values).finish()
+        f.debug_struct("FormData")
+            .field("values", &self.values)
+            .field("version", &self.version)
+            .finish()
     }
 }
 
@@ -235,7 +248,7 @@ mod tests {
 
     #[test]
     fn values_are_sent_as_the_form_sends_them() {
-        let input = FormData::<Post>::new()
+        let mut input = FormData::<Post>::new()
             .set(Post::TITLE, "Hello")
             .set(Post::BODY, None)
             .set(Post::VIEWS, 3)
@@ -245,7 +258,8 @@ mod tests {
             .set(Post::STARTS_AT, civil::time(18, 30, 0, 0))
             .set(Post::TAGS, vec!["rust".to_owned()])
             .set_relationship(Post::tags, [1, 2])
-            .version(json!(3));
+            .version("\"WzMsMV0\"");
+        assert_eq!(input.take_version().as_deref(), Some("\"WzMsMV0\""));
         assert_eq!(
             Value::Object(input.into_values()),
             json!({
@@ -257,7 +271,6 @@ mod tests {
                 "expires_on": "2026-12-31",
                 "starts_at": "18:30:00",
                 "tags": ["1", "2"],
-                "version": 3,
             })
         );
     }

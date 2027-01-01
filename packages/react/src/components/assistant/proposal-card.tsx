@@ -1,6 +1,7 @@
 import type { ActivityChange, ApprovalsWrite, Component, Proposal, ToolMessagePart } from '@halogenhq/core';
 import { colorClass } from '@halogenhq/core';
 import { changeOptionLabel, changeParts, valueText } from '@halogenhq/core/activity';
+import { namesItsRecord } from '@halogenhq/core/assistant';
 import { Link } from '@inertiajs/react';
 import { useId, useState } from 'react';
 import { PartsOfChange } from '@/components/activity/activity-changes';
@@ -108,11 +109,6 @@ export function ProposalCard({
             </Card>
         </section>
     );
-}
-
-// Whether its summary already names its one record, as `Publish “Rust in production”`.
-export function namesItsRecord(proposal: Proposal): boolean {
-    return proposal.records.length === 1 && (proposal.count ?? 1) === 1;
 }
 
 // A proposal's records, each with the first line that tells it apart, and how many more the approval writes. The one

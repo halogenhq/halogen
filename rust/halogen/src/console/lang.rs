@@ -17,7 +17,7 @@ pub(super) async fn lang(
     locale: String,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    if let Some(problem) = i18n::tag_problem(&locale.replace('_', "-")) {
+    if let Err(problem) = i18n::tag_of(&locale) {
         console.error(problem);
         return Ok(1);
     }

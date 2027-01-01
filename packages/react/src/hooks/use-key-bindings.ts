@@ -1,19 +1,5 @@
-import {
-    builtinName,
-    isPanelUrl,
-    isSafeUrl,
-    pathOf,
-    removeStorage,
-    SINGLE_KEYS,
-    writeJson,
-    type Action,
-    type RecordActionState,
-    type KeyBinding,
-    readSingleKeys,
-    availableKeys,
-} from '@halogenhq/core';
-import { actionLabel } from '@halogenhq/core/action-items';
-import { router } from '@inertiajs/react';
+import { availableKeys, readSingleKeys, subscribeToSingleKeys, type Action, type KeyBinding } from '@halogenhq/core';
+import { actionKeyBinding, focusedRow, type ActionRun } from '@halogenhq/core/action-items';
 import { shortcuts } from '@ui-sdk/react/shortcuts';
 import { useEffect, useId, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { useTranslator } from '@/lib/i18n';
@@ -76,19 +62,6 @@ export function useRegisteredKeyBindings(): KeyBinding[] {
     );
 }
 
-// Each once, though two of a page's lists may declare the same action.
-export function pageKeyBindings(bindings: KeyBinding[]) {
-    const seen = new Set<string>();
-    return bindings.filter((binding) => !binding.isPanel && !seen.has(binding.id) && seen.add(binding.id));
-}
-
-export type ActionRun = {
-    // By the action's name. One without a state isn't shown.
-    states: Record<string, RecordActionState>;
-    run: (action: Action, trigger: HTMLElement | null) => void;
-    running: string | undefined;
-};
-
 export function useActionKeyBindings(actions: Action[], shown: ActionRun) {
     const bindingOf = useActionBinding(() => shown);
     useKeyBindings(actions.filter((action) => shown.states[action.name] && action.keyBindings).map(bindingOf));
@@ -102,68 +75,20 @@ export function useRowKeyBindings(
     runOn: (key: string) => ActionRun | null,
 ) {
     const bindingOf = useActionBinding(() => {
-        const row = document.activeElement?.closest<HTMLElement>('[data-record-row]');
-        return row && row.closest('[data-halogen-table]') === list.current ? runOn(row.dataset.recordRow!) : null;
+        const key = focusedRow(list.current);
+        return key === undefined ? null : runOn(key);
     });
     useKeyBindings(
         actions.filter((action) => action.keyBindings).map((action) => ({ ...bindingOf(action), onRow: true })),
     );
 }
 
-// An action runs as its trigger would, opening its modal first or following its URL.
 function useActionBinding(shown: () => ActionRun | null) {
     const panel = usePanel();
     const t = useTranslator();
-    return (action: Action): KeyBinding => ({
-        id: action.name,
-        label: actionLabel(action, t),
-        keys: action.keyBindings ?? '',
-        isEnabled: () => {
-            const on = shown();
-            const state = on?.states[action.name];
-            return !!state && !state.disabled && on?.running !== action.name;
-        },
-        run: () => {
-            const on = shown();
-            const url = on?.states[action.name]?.url;
-            if (url && !action.inModal) follow(action, url, panel.path);
-            else on?.run(action, focused());
-        },
-    });
+    return (action: Action) => actionKeyBinding(action, shown, () => panel.path, t);
 }
 
-// As the action's trigger would, as a link.
-function follow(action: Action, url: string, panelPath: string) {
-    if (!isSafeUrl(url)) return;
-    if (action.openUrlInNewTab) window.open(url, '_blank', 'noopener,noreferrer');
-    else if (builtinName(action) || isPanelUrl(url, panelPath)) router.visit(pathOf(url));
-    else window.location.assign(url);
-}
-
-// The focus returns to it once a modal that a shortcut opened closes.
-function focused() {
-    return document.activeElement instanceof HTMLElement ? document.activeElement : null;
-}
-
-// A user who speaks to the page or types by mistake turns the single-key shortcuts off (WCAG 2.1.4). It is a preference
-// of the browser's user, as the theme is, which a logout keeps.
-const preferenceListeners = new Set<() => void>();
-
-function subscribeSingleKeys(listener: () => void) {
-    preferenceListeners.add(listener);
-    window.addEventListener('storage', listener);
-    return () => {
-        preferenceListeners.delete(listener);
-        window.removeEventListener('storage', listener);
-    };
-}
-
-export function useSingleKeyShortcuts(): [boolean, (enabled: boolean) => void] {
-    const enabled = useSyncExternalStore(subscribeSingleKeys, readSingleKeys, () => true);
-    const set = (enabled: boolean) => {
-        if (enabled) removeStorage(SINGLE_KEYS);
-        else writeJson(SINGLE_KEYS, 'off', 'text');
-        for (const listener of preferenceListeners) listener();
-    };
-    return [enabled, set];
+export function useSingleKeyShortcuts(): boolean {
+    return useSyncExternalStore(subscribeToSingleKeys, readSingleKeys, () => true);
 }

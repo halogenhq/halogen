@@ -29,6 +29,7 @@ import {
     server,
     settle,
     stage,
+    tabTo,
     type,
 } from './harness';
 import { posts, records, row } from './posts';
@@ -362,7 +363,7 @@ export function runActions({ mount }: ActionsOptions): void {
             });
 
             it('names the record as it asks, and sends the version that the row showed', async () => {
-                await onRow([{ ...review, requiresVersion: true }], { publish: { version: 3 } });
+                await onRow([{ ...review, requiresVersion: true }], { publish: { version: '"v3"' } });
                 await push('Publish');
                 const dialog = within(await get('alertdialog', 'Publish “Rust in production”'));
                 const submit = dialog.getByRole('button', { name: 'Publish' });
@@ -370,7 +371,7 @@ export function runActions({ mount }: ActionsOptions): void {
                 expect(visits).toEqual([]);
                 await click(submit);
                 expect(ran()).toEqual(['/admin/posts/1/actions/publish']);
-                expect(runs()[0].query.get('version')).toBe('3');
+                expect(runs()[0].options.headers).toEqual({ 'If-Match': '"v3"' });
             });
 
             it('starts on Cancel as it asks to delete the record, by its title and in its own words', async () => {
@@ -488,6 +489,69 @@ export function runActions({ mount }: ActionsOptions): void {
                 await type(await dialog.findByLabelText(/^Reason/), 'On leave');
                 await click(dialog.getByRole('button', { name: 'Cancel' }));
                 await get('alertdialog', 'Discard your changes?');
+            });
+
+            it('shows an icon beside the heading of a confirmation that sets one, and none for its trigger alone', async () => {
+                const icons = async (more: Partial<Action>) => {
+                    await scene.clear();
+                    await onRow([{ ...review, icon: 'send', modalHeading: 'Publish it?', ...more }], { publish: {} });
+                    await push('Publish');
+                    const heading = within(await get('alertdialog', 'Publish it?')).getByRole('heading');
+                    await settle();
+                    return heading.parentElement!.querySelectorAll('svg').length;
+                };
+                expect([await icons({}), await icons({ modalIcon: 'send' })]).toEqual([0, 1]);
+            });
+
+            it("starts a modal's buttons with Cancel, ends them with its own, and folds into More what has no room", async () => {
+                const preview: Action = { name: 'preview', label: 'Preview', requiresConfirmation: false };
+                const buttons = async () => {
+                    await scene.clear();
+                    // A phone draws a card in place of the row.
+                    await index(
+                        { recordActions: [{ ...handOver, extraFooterActions: [preview] }] },
+                        { recordActions: { '1': { 'hand-over': {} } } },
+                        [],
+                        records.slice(0, 1),
+                    );
+                    await push('Change author');
+                    const dialog = within(await get('dialog', 'Hand the post over'));
+                    return dialog.getAllByRole('button').filter((button) => !button.closest('[data-overflow]'));
+                };
+                const names = (shown: HTMLElement[]) =>
+                    shown
+                        .map((button) => button.getAttribute('aria-label') ?? said(button))
+                        .filter((name) => name !== 'Close');
+                // Room for two buttons and More.
+                vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(160);
+                vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+                    this: HTMLElement,
+                ) {
+                    return { width: this.hasAttribute('data-toolbar-more') ? 30 : 60 } as DOMRect;
+                });
+                expect(names(await buttons())).toEqual(['Cancel', 'More', 'Hand over']);
+                // The page behind has a More of its own.
+                await click(within(await get('dialog')).getByRole('button', { name: 'More' }));
+                expect(await items()).toEqual(['Preview']);
+                vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+                expect(names(await buttons()), 'a sheet stacks them').toEqual(['Cancel', 'Preview', 'Hand over']);
+            });
+
+            it('runs from the joined buttons of a group, which open no menu', async () => {
+                await onRow([{ group: [archive, feature], buttonGroup: true }], { archive: {}, feature: {} });
+                const group = (await get('button', 'Feature')).closest<HTMLElement>('[role="group"]')!;
+                await click(within(group).getByRole('button', { name: 'Archive' }));
+                expect(ran()).toEqual(['/admin/posts/1/actions/archive']);
+                expect(screen.queryByRole('menu')).toBeNull();
+                await scene.audit();
+            });
+
+            it('is named by its label where its icon stands alone, which its tooltip says', async () => {
+                await onRow([{ ...archive, view: 'iconButton', icon: 'archive' }], { archive: {} });
+                const trigger = await get('button', 'Archive');
+                expect(said(trigger)).toBe('');
+                await tabTo(trigger);
+                expect(said(await get('tooltip'))).toBe('Archive');
             });
 
             it("shows the footer actions as the record's modal gives them", async () => {
@@ -656,7 +720,7 @@ export function runActions({ mount }: ActionsOptions): void {
                 });
 
                 it('asks before it runs one without a modal, with the version that the link carries', async () => {
-                    address('/admin/posts?page=2&action=archive&record=12&version=3');
+                    address('/admin/posts?page=2&action=archive&record=12&version=%22v3%22');
                     await index({ recordActions: [archive] });
                     const dialog = within(await get('alertdialog'));
                     expect(vi.mocked(router.replace).mock.calls.map(([page]) => page)).toContainEqual(
@@ -665,7 +729,7 @@ export function runActions({ mount }: ActionsOptions): void {
                     expect(runs()).toEqual([]);
                     await click(dialog.getByRole('button', { name: 'Archive' }));
                     expect(ran()).toEqual(['/admin/posts/12/actions/archive']);
-                    expect(runs()[0].query.get('version')).toBe('3');
+                    expect(runs()[0].options.headers).toEqual({ 'If-Match': '"v3"' });
                 });
 
                 it('is left alone where the link is for another part of the page', async () => {
@@ -1278,10 +1342,10 @@ export function runActions({ mount }: ActionsOptions): void {
             });
 
             it("sends the versions of the rows, which every match can't", async () => {
-                await bulk({ requiresVersion: true }, { recordVersions: { '1': 3 } });
+                await bulk({ requiresVersion: true }, { recordVersions: { '1': '"v3"' } });
                 await select('Rust in production', 'Zero-cost futures');
                 await click((await bar()).getByRole('button', { name: 'Publish selected' }));
-                expect(runs()[0].data).toEqual({ keys: ['1', '3'], versions: { '1': 3 }, input: {} });
+                expect(runs()[0].data).toEqual({ keys: ['1', '3'], versions: { '1': '"v3"' }, input: {} });
                 await scene.clear();
                 await bulk({ requiresVersion: true });
                 await every();
@@ -1307,14 +1371,14 @@ export function runActions({ mount }: ActionsOptions): void {
             });
 
             it("opens on the records that the page's address names, and selects them", async () => {
-                address('/admin/posts?tab=draft&action=publish&records[]=1&records[]=7&versions[1]=3');
+                address('/admin/posts?tab=draft&action=publish&records[]=1&records[]=7&versions[1]=%22v3%22');
                 await bulk({ requiresVersion: true });
                 const dialog = within(await get('alertdialog', 'Publish selected (2 posts)'));
                 await find({ text: '2 selected' });
                 expect(runs()).toEqual([]);
                 await click(dialog.getByRole('button', { name: 'Publish selected' }));
                 expect(runs().map(({ path, data }) => [path, data])).toEqual([
-                    ['/admin/posts/bulk-actions/publish', { keys: ['1', '7'], versions: { '1': '3' }, input: {} }],
+                    ['/admin/posts/bulk-actions/publish', { keys: ['1', '7'], versions: { '1': '"v3"' }, input: {} }],
                 ]);
             });
         });

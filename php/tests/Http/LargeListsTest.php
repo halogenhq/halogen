@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Doctor\Finding;
 use Halogen\Doctor\OrderIndexes;
 use Halogen\Doctor\TableInspection;
 use Halogen\Eloquent\Columns;
@@ -530,4 +531,16 @@ it('refuses what a large or a short list can\'t do', function () {
         expect(tableProblems(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->notes)->searchable()])->searchMode(SearchMode::FullText)))->toHaveCount(1)
             ->and(tableProblems(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->notes)->searchable()])->searchMode(SearchMode::FullText)->searchVector($repair->title)))->toBe([]);
     }
+});
+
+it('wants a limit on a text field over a column that has one', function () {
+    Schema::dropColumns('repairs', ['code', 'title']);
+    Schema::table('repairs', function (Blueprint $table) {
+        $table->rawColumn('code', 'varchar(40)')->nullable();
+        $table->rawColumn('title', 'varchar(20)')->nullable();
+    });
+    $limits = array_filter((new TableInspection(new RepairResource, null))->findings(), fn (Finding $finding): bool => str_contains($finding->text, 'holds'));
+
+    // The title's field has a `maxLength()`.
+    expect(array_column($limits, 'text'))->toBe(['[repairs.code] holds 40 characters, but its field has no `maxLength()`, so a save with a longer text fails.']);
 });

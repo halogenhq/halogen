@@ -66,7 +66,9 @@ async fn the_root_view_links_the_renderers_files(app: Application) {
         html.find(versioned(&html, "app.js")).unwrap(),
     );
     assert!(fonts < stylesheet && stylesheet < script, "{html}");
-    assert!(html.contains(r#"<script type="module" src="http://localhost/vendor/halogen-fixture/app.js?id="#));
+    assert!(html.contains(
+        r#"<script type="module" data-cfasync="false" src="http://localhost/vendor/halogen-fixture/app.js?id="#
+    ));
     // The safe areas' insets are 0 on iOS unless the page covers the whole screen.
     assert!(
         html.contains(r#"<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">"#)
@@ -88,7 +90,9 @@ async fn the_root_view_preloads_the_first_pages_chunks_before_the_script(app: Ap
     };
     // The entry's import, then the login page's chunk and its import that the entry doesn't share.
     let (shell, page, form) = (preload("shell.js"), preload("Auth-Login.js"), preload("form.js"));
-    let script = html.find(r#"<script type="module" src="#).expect("the script");
+    let script = html
+        .find(r#"<script type="module" data-cfasync="false" src="#)
+        .expect("the script");
     assert!(shell < page && page < form && form < script, "{html}");
     assert_eq!(html.matches("assets/shell.js").count(), 1, "{html}");
     // The messages come first, at the hash that the browser keeps them under.
@@ -176,7 +180,9 @@ async fn the_root_view_prefetches_the_panels_other_pages(app: Application) {
 #[laravel::test(app = create)]
 async fn the_import_map_has_halogens_specifiers_and_the_renderers_alone(app: Application) {
     let html = app.get("/admin/login").await.assert_ok().text();
-    let start = html.find(r#"<script type="importmap""#).expect("an import map");
+    let start = html
+        .find(r#"<script type="importmap" data-cfasync="false""#)
+        .expect("an import map");
     let map = &html[start + html[start..].find('>').unwrap() + 1..];
     let map: Map<String, Value> = serde_json::from_str(&map[..map.find("</script>").unwrap()]).unwrap();
     let imports = map["imports"].as_object().expect("the imports");
@@ -214,7 +220,9 @@ async fn the_import_map_has_halogens_specifiers_and_the_renderers_alone(app: App
 #[laravel::test(app = create)]
 async fn an_embedded_modules_chunks_load_at_their_hashes_from_its_manifest(app: Application) {
     let html = app.get("/admin/login").await.assert_ok().text();
-    let start = html.find(r#"<script type="importmap""#).expect("an import map");
+    let start = html
+        .find(r#"<script type="importmap" data-cfasync="false""#)
+        .expect("an import map");
     let map = &html[start + html[start..].find('>').unwrap() + 1..];
     let map: Map<String, Value> = serde_json::from_str(&map[..map.find("</script>").unwrap()]).unwrap();
     let imports = map["imports"].as_object().expect("the imports");

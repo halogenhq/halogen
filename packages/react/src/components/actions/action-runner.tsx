@@ -1,5 +1,6 @@
 import type { Action, ActionItem } from '@halogenhq/core';
 import { createActionRun, type RunOptions } from '@halogenhq/core/action-run';
+import type { UploadOwner } from '@halogenhq/core/upload';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { startAction } from '@/components/actions/action-chunks';
 import { ActionModal } from '@/components/actions/action-modal';
@@ -8,9 +9,6 @@ import { useActionLink } from '@/hooks/use-action-link';
 import { useSnapshot } from '@/hooks/use-snapshot';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-
-// Who owns the actions whose modals' file fields upload: a resource, by its slug, or a schema page, by its path.
-export type UploadOwner = { resource: string } | { page: string };
 
 // Runs the actions of a page's records, and holds the one modal that they open.
 export type ActionRunner = {

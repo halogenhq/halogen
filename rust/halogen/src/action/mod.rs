@@ -141,7 +141,6 @@ pub use self::panel::PanelAction;
 pub(crate) use self::panel_wide::{AddedAction, Placement, PreparedBulk};
 pub use self::panel_wide::{PanelBulkAction, PanelRecordAction, PanelResourceAction};
 pub use self::queued::{IN_REQUEST_BUDGET, MAX_QUEUED_RECORDS, QueuedActions, QueuedKind, QueuedRun};
-pub(crate) use self::record::version_text;
 pub use self::record::{ActionState, RecordAction};
 pub use self::record_less::{RecordLessAction, ResourceAction};
 pub use self::restore::{RestoreAction, RestoreBulkAction};
@@ -206,6 +205,10 @@ impl<U: Send + Sync + 'static> Footer<U> {
             },
         }
     }
+}
+
+pub(crate) fn requires_version<R, A: ActionOf<R>>() -> bool {
+    A::definition(ActionDefinition::new()).spec.requires_version
 }
 
 /// The name of an action on the wire: its type's name in kebab case, such as `publish-selected`

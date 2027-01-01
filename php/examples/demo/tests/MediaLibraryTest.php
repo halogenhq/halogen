@@ -97,11 +97,12 @@ it('renames an image from its edit page', function () {
     /** @var TestCase $this */
     actingAs(persona(Role::Editor));
     $library = forge($this)->resource(MediaResource::class);
-    $edit = $library->edit('hanoi-meetup-room.jpg');
+    $version = $library->edit('hanoi-meetup-room.jpg')->prop('record.$version');
+    assert(is_string($version));
     get('/admin/forge/media/hanoi-meetup-room.jpg')->assertNotFound();
     get('/admin/forge/media/create')->assertNotFound();
 
-    $library->update('hanoi-meetup-room.jpg', ['name' => 'hanoi-meetup-hall.jpg', 'version' => $edit->prop('record.version')])->assertRedirect('/admin/forge/media/hanoi-meetup-hall.jpg/edit');
+    $library->update('hanoi-meetup-room.jpg', ['name' => 'hanoi-meetup-hall.jpg'], $version)->assertRedirect('/admin/forge/media/hanoi-meetup-hall.jpg/edit');
     Storage::disk('local')->assertMissing('posts/hanoi-meetup-room.jpg')->assertExists('posts/hanoi-meetup-hall.jpg');
     $library->update('hanoi-meetup-hall.jpg', ['name' => 'hanoi-meetup-crowd.jpg'])->assertInvalid('name');
 
@@ -109,19 +110,20 @@ it('renames an image from its edit page', function () {
     actingAs(persona(Role::Admin));
     $log = get('/admin/forge/activity?filter[resource][]=media')->assertOk()->inertiaProps();
     expect(data_get($log, 'records.data.*.record_key'))->toBe(['hanoi-meetup-hall.jpg', 'hanoi-meetup-blurred.jpg'])
-        ->and(array_values((array) data_get($log, 'recordUrls')))->toBe([null, null]);
+        ->and(array_values(data_get($log, 'recordUrls')))->toBe([null, null]);
 });
 
 it('refuses a rename from a page that a replaced image overtook', function () {
     /** @var TestCase $this */
     actingAs(persona(Role::Editor));
     $library = forge($this)->resource(MediaResource::class);
-    $version = $library->edit('hanoi-meetup-room.jpg')->prop('record.version');
+    $opened = (new MediaStore)->version(renamed('hanoi-meetup-room.jpg', 'hanoi-meetup-hall.jpg'));
+    $version = $library->edit('hanoi-meetup-room.jpg')->prop('record.$version');
     Storage::disk('local')->put('posts/hanoi-meetup-room.jpg', 'a larger photo of the room');
 
-    $library->update('hanoi-meetup-room.jpg', ['name' => 'hanoi-meetup-hall.jpg', 'version' => $version])->assertSessionHas('inertia.flash_data.conflict.theirs.name', 'hanoi-meetup-room.jpg');
+    $library->update('hanoi-meetup-room.jpg', ['name' => 'hanoi-meetup-hall.jpg'], $version)->assertSessionHas('inertia.flash_data.conflict.theirs.name', 'hanoi-meetup-room.jpg');
     Storage::disk('local')->assertExists('posts/hanoi-meetup-room.jpg')->assertMissing('posts/hanoi-meetup-hall.jpg');
-    expect(fn () => (new MediaStore)->update('hanoi-meetup-room.jpg', renamed('hanoi-meetup-room.jpg', 'hanoi-meetup-hall.jpg'), is_string($version) ? $version : ''))->toThrow(StaleSave::class);
+    expect(fn () => (new MediaStore)->update('hanoi-meetup-room.jpg', renamed('hanoi-meetup-room.jpg', 'hanoi-meetup-hall.jpg'), $opened))->toThrow(StaleSave::class);
 });
 
 it('deletes an image that no article shows, and logs that it is gone', function () {
@@ -139,7 +141,7 @@ it('deletes an image that no article shows, and logs that it is gone', function 
     actingAs(persona(Role::Admin));
     $log = get('/admin/forge/activity?filter[resource][]=media&filter[event][]=deleted')->assertOk()->inertiaProps();
     expect(data_get($log, 'records.data.*.record_key'))->toBe(['hanoi-meetup-room.jpg', 'hanoi-meetup-blurred.jpg'])
-        ->and(array_values((array) data_get($log, 'recordUrls')))->toBe([null, null]);
+        ->and(array_values(data_get($log, 'recordUrls')))->toBe([null, null]);
 });
 
 it('orders the images of one size by their name across the pages, and weighs one page', function () {

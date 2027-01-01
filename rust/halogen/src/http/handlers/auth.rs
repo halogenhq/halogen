@@ -167,7 +167,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     request.load_input().await?;
     let credentials = request.parse::<Credentials>();
     let input: Map<String, Value> = request.parse()?;
-    let write = Write::sent(WriteKind::Form, input, Precognition::current());
+    let write = Write::unversioned(WriteKind::Form, input).asking(Precognition::current());
     let (data, values) = validate(&login_form::<P>(&panel), write).await?;
     let credentials = credentials?;
     let remember = panel.auth.remembers(credentials.remember);

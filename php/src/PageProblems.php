@@ -280,9 +280,6 @@ final readonly class PageProblems
             if (! $isSaved && $field instanceof FileUpload) {
                 $this->check->problems[] = "{$at}: [{$field->name()}] uploads a file, and the page saves nothing. Extend FormPage.";
             }
-            if ($isSaved && $field->name() === 'version') {
-                $this->check->problems[] = "{$at}: a page's form keeps [version] for what version() answers. Name the field otherwise.";
-            }
         }
         array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($data, $form->fields, isMounted: (new ReflectionMethod($page, 'mount'))->class !== Page::class)));
     }

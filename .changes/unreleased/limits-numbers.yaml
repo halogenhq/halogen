@@ -1,0 +1,3 @@
+kind: Changed
+body: "**Laravel Rust and Laravel Go:** `rate_limit` and `write_rate_limit` of the HTTP API, the MCP server and the assistant take a number of calls a minute, such as `rate_limit(300)`."
+time: 2027-01-01T13:01:00+07:00

@@ -82,6 +82,16 @@ pub struct DatabaseColumn {
     pub name: String,
     /// Whether the column allows `NULL`.
     pub nullable: bool,
+    /// How many characters the column holds, for a text column with a limit.
+    pub max_length: Option<u64>,
+}
+
+/// The limit of a text column from its type as the database names it, such as 255 for `varchar(255)`.
+pub fn text_limit(type_name: &str) -> Option<u64> {
+    let (name, length) = type_name.split_once('(')?;
+    name.contains("char")
+        .then(|| length.strip_suffix(')')?.parse().ok())
+        .flatten()
 }
 
 /// An index of a table, as the database reports it.
@@ -185,6 +195,11 @@ impl Inspection {
                 ))),
                 _ => {}
             }
+            if let Some(limit) = stored.max_length.filter(|_| field.takes_any_length()) {
+                findings.push(Finding::Advice(format!(
+                    "`{name}.{column}` holds {limit} characters, but its field has no `max_length()`, so a save with a longer text fails."
+                )));
+            }
             // A composite unique index, such as one on `(user_id, slug)`, allows the same value twice,
             // so only an index on the column alone, or with the tenant's column that a tenant-owned
             // resource's check adds, enforces a `.unique()`. A `unique_in` checks another table's column.
@@ -201,7 +216,7 @@ impl Inspection {
             }
         }
         if !self.is_projected {
-            findings.push(Finding::Advice(
+            findings.push(Finding::Choice(
                 "`without_projection` sends the pages whole records, every column a user may not see included."
                     .to_owned(),
             ));
@@ -294,12 +309,14 @@ pub(crate) enum Finding {
     Blocker(String),
     /// The panel serves with it, such as a missing unique index.
     Advice(String),
+    /// What the application's code states on purpose, such as `without_projection`. It counts as no problem.
+    Choice(String),
 }
 
 impl Finding {
     fn text(&self) -> &str {
         match self {
-            Self::Blocker(text) | Self::Advice(text) => text,
+            Self::Blocker(text) | Self::Advice(text) | Self::Choice(text) => text,
         }
     }
 }
@@ -410,17 +427,17 @@ impl Report {
     }
 
     fn count(&self) -> usize {
-        self.panel.len()
+        self.resources
+            .iter()
+            .flat_map(|resource| &resource.findings)
+            .chain(&self.panel)
+            .filter(|finding| !matches!(finding, Finding::Choice(_)))
+            .count()
             + self
                 .plugins
                 .iter()
                 .flat_map(|plugin| &plugin.advisories)
                 .map(Vec::len)
-                .sum::<usize>()
-            + self
-                .resources
-                .iter()
-                .map(|resource| resource.findings.len())
                 .sum::<usize>()
     }
 }
@@ -605,18 +622,18 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
     let mut findings = Vec::new();
     let is_development = matches!(config.app.env, Environment::Local | Environment::Testing);
     if panel.access.admits_any_user && !is_development {
-        findings.push(Finding::Advice(
+        findings.push(Finding::Choice(
             "The panel lets in every signed-in user (`any_user`): give it a policy method such as `AdminPolicy::view_panel`."
                 .to_owned()));
     }
     if !panel.auth.encrypt_history {
-        findings.push(Finding::Advice(
+        findings.push(Finding::Choice(
             "`without_history_encryption` lets a browser's history restore the pages a user saw after they log out."
                 .to_owned(),
         ));
     }
     if panel.files.allows_public_disk {
-        findings.push(Finding::Advice(
+        findings.push(Finding::Choice(
             "`allow_public_files_disk` lets anyone with a link download the uploads, exports and failed import rows."
                 .to_owned(),
         ));
@@ -638,6 +655,8 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
                 .to_owned(),
         ));
     }
+    let wordless = panel.localization.translator.wordless(&panel.localization.locale);
+    findings.extend(wordless.into_iter().map(Finding::Advice));
     if config.inertia.ssr
         && panel
             .server_rendering()
@@ -1116,6 +1135,7 @@ mod tests {
         let column = |name: &str, nullable| DatabaseColumn {
             name: name.to_owned(),
             nullable,
+            max_length: None,
         };
         let index = |columns: &[&str], unique| DatabaseIndex {
             columns: columns.iter().map(|column| (*column).to_owned()).collect(),
@@ -1183,6 +1203,37 @@ mod tests {
     fn a_table_that_matches_its_resource_has_no_problems() {
         let fields = fields_of(TextInput::new(Post::TITLE));
         assert_eq!(findings(&inspection(), fields), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_text_field_over_a_column_with_a_limit_wants_one_too() {
+        let mut posts = inspection();
+        posts.columns[2].max_length = text_limit("character varying(255)");
+        assert_eq!(
+            findings(&posts, fields_of(TextInput::new(Post::TITLE))),
+            [
+                "`posts.title` holds 255 characters, but its field has no `max_length()`, so a save with a longer text fails."
+            ]
+        );
+        for title in [
+            TextInput::new(Post::TITLE).max_length(255),
+            TextInput::new(Post::TITLE).disabled(),
+        ] {
+            assert_eq!(findings(&posts, fields_of(title)), Vec::<String>::new());
+        }
+    }
+
+    #[test]
+    fn a_type_tells_a_text_columns_limit() {
+        for (type_name, limit) in [
+            ("varchar(255)", Some(255)),
+            ("character(2)", Some(2)),
+            ("character varying", None),
+            ("text", None),
+            ("numeric(8,2)", None),
+        ] {
+            assert_eq!(text_limit(type_name), limit, "{type_name}");
+        }
     }
 
     #[test]
@@ -1276,6 +1327,7 @@ mod tests {
         posts.columns.push(DatabaseColumn {
             name: "headline".to_owned(),
             nullable: true,
+            max_length: None,
         });
         let sorted = Table::<Post>::new().columns([TextColumn::new(Post::HEADLINE).translatable().sortable()]);
         assert_eq!(sorts(&posts, sorted), Vec::<String>::new());
@@ -1500,6 +1552,22 @@ mod tests {
         const ID: &'static str = "doctor-marks";
         const DRAWINGS: &'static str = r#"{"doctor-marks-anvil": [["path", {"d": "M4 9h16l-4 6H8z"}]]}"#;
         const ICONS: &'static [(crate::schema::IconAlias, crate::schema::Icon)] = &[];
+    }
+
+    #[test]
+    fn a_choice_that_the_code_states_counts_as_no_problem() {
+        let choice = || Finding::Choice("stated".to_owned());
+        let report = Report {
+            panel: vec![choice(), Finding::Advice("unsafe".to_owned())],
+            resources: vec![ResourceReport {
+                slug: "posts".to_owned(),
+                policy: Vec::new(),
+                findings: vec![choice(), Finding::Blocker("missing".to_owned())],
+                growth: Vec::new(),
+            }],
+            ..Report::default()
+        };
+        assert_eq!(report.count(), 2);
     }
 
     #[test]

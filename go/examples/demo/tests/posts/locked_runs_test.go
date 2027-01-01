@@ -130,14 +130,14 @@ func TestAWriteIsAuthorizedOnThePostAsItIsStored(t *testing.T) {
 	client.Find[models.Post](5)
 
 	pitch()
-	editor.From("/pitches/forge/posts/5/edit").PatchJSON("/pitches/forge/posts/5", map[string]any{"title": "Overwritten"})
+	editor.From("/pitches/forge/posts/5/edit").WithHeader("If-Match", "*").PatchJSON("/pitches/forge/posts/5", map[string]any{"title": "Overwritten"})
 	if post := client.Find[models.Post](5); post.Title == "Overwritten" {
 		t.Error("a save wrote a post that another editor commissioned")
 	}
 
 	pitch()
 	retitled := "/pitches/forge/posts/5/retitle"
-	editor.From(retitled).PatchJSON(retitled, map[string]any{"title": "Overwritten"})
+	editor.From(retitled).WithHeader("If-Match", "*").PatchJSON(retitled, map[string]any{"title": "Overwritten"})
 	if post := client.Find[models.Post](5); post.Title == "Overwritten" {
 		t.Error("a record page's save wrote a post that another editor commissioned")
 	}

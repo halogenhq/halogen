@@ -5707,6 +5707,17 @@
                     "$ref": "./icons.schema.json#/$defs/IconNodes",
                     "description": "The drawings of the icons that the fields' options name."
                 },
+                "items": {
+                    "additionalProperties": {
+                        "items": {
+                            "minimum": 0,
+                            "type": ["integer", "null"]
+                        },
+                        "type": "array"
+                    },
+                    "description": "The lists that the hook added items to or removed some from, by field, or by the path of an\nitem's list. Each names its items in order, by the place that an item had in the state that the\nbrowser sent, or `null` for an added one. That one starts at its fields' defaults, as an item\nthat the user adds does. The paths here, in `state` and in `fields` name an item by the place it\nhas after the change.",
+                    "type": "object"
+                },
                 "state": {
                     "additionalProperties": true,
                     "description": "The values set, by field, or by the path of an item's field, as the fields submit them.",
@@ -6502,6 +6513,10 @@
                     },
                     "type": "array"
                 },
+                "csvEncoding": {
+                    "description": "The encoding of a CSV file that has no byte order mark and isn't UTF-8, by its name in the\nWHATWG Encoding Standard in small letters, such as `windows-1258`. Such a file is in\n`windows-1252` without it.",
+                    "type": "string"
+                },
                 "headerOffset": {
                     "description": "The rows above the header, such as a sheet's title, which the dialog skips as the import does\nbefore it reads the header's cells. Blank rows count for nothing.",
                     "minimum": 0,
@@ -6606,7 +6621,7 @@
             ]
         },
         "KeyValue": {
-            "description": "An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings, or as a\nlist of `[key, value]` pairs in their order where the field is `reorderable`.",
+            "description": "An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings, or as a\nlist of `[key, value]` pairs in their order where the field is `reorderable`. A value of another kind\nis one that the record held already, which goes back as it came or as its text.",
             "type": "object",
             "allOf": [
                 {
@@ -7315,7 +7330,7 @@
                         "object",
                         "null"
                     ],
-                    "description": "The record that the form edits, by field, without the fields that the user may not see, or\nnone for a create."
+                    "description": "The record that the form edits, by field, without the fields that the user may not see, and its version as `$version`, or\nnone for a create."
                 },
                 "recordKey": {
                     "description": "The route key of the record that the form edits, which its file fields upload for, or none\nfor a create.",
@@ -7902,7 +7917,7 @@
             ]
         },
         "QueryOperator": {
-            "description": "An operator of a query builder's constraint. Each has its inverse too, `{operator}.inverse`,\nwhich keeps the records that the operator doesn't.",
+            "description": "An operator of a query builder's constraint. Each has its inverse too, `{operator}.inverse`,\nwhich keeps the records that the operator doesn't. A record without a value is one of them for the\ninverse of `contains`, `starts_with`, `ends_with`, `equals` and `is`, and not for the others'.",
             "oneOf": [
                 {
                     "const": "contains",
@@ -8074,7 +8089,7 @@
                 },
                 "version": {
                     "$ref": "./records.schema.json#/$defs/RecordVersion",
-                    "description": "The record's version as the page or the row shows it, which the run of an action that\nrequires one sends back as `?version=`: an integer, or text."
+                    "description": "The record's version as the page or the row shows it, which the action's run sends in `If-Match`: for an action that requires one, and for the Delete of an Edit page."
                 }
             },
             "type": "object",
@@ -10343,7 +10358,7 @@
                     "description": "What a click on a row does: it opens the row's URL without one."
                 },
                 "reorderable": {
-                    "description": "Whether the user may put the records in order, which the list sends to\n`POST {panel}/{resource}/reorderings` as `keys`, the route keys of every record in their new order, and\n`key`, that of the one that the user moved. In a `tree` it sends that one alone, as `key`, `parent`, null\nfor the top, and `before`, the sibling that it goes before, null for the last place, beside the record's\n`version` when the page has it.",
+                    "description": "Whether the user may put the records in order, which the list sends to\n`POST {panel}/{resource}/reorderings` as `keys`, the route keys of every record in their new order, and\n`key`, that of the one that the user moved. In a `tree` it sends that one alone, as `key`, `parent`, null\nfor the top, and `before`, the sibling that it goes before, null for the last place, beside the record's\n`version`, which a move to another parent needs.",
                     "type": "boolean"
                 },
                 "searchDebounce": {

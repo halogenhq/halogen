@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { SelectOption } from '@halogenhq/core';
+    import type { SelectChoice } from '@halogenhq/core/choices';
     import type { Snippet } from 'svelte';
     import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
     import {
@@ -11,7 +12,6 @@
         ComboboxSeparator,
     } from '@/components/ui/combobox';
     import { useTranslator } from '@/lib/i18n';
-    import type { Choice } from './choice';
     import OptionContent from './option-content.svelte';
 
     // A combobox's list, which the combobox filters as the user types or a relationship's search has filtered, says why
@@ -26,7 +26,7 @@
         total,
         children: last,
     }: {
-        choice: Choice;
+        choice: SelectChoice;
         options: SelectOption[];
         isDisabled: (key: string) => boolean;
         anchor: HTMLElement | null;

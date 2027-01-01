@@ -195,8 +195,8 @@ mod tests {
         let text = Text::markdown("Use **https**, as in [the guide](https://example.com/guide).");
         assert_eq!(
             text.html().unwrap(),
-            "Use <strong>https</strong>, as in <a href=\"https://example.com/guide\" rel=\"noopener noreferrer \
-             nofollow\">the guide</a>."
+            "Use <strong>https</strong>, as in <a href=\"https://example.com/guide\" rel=\"noopener noreferrer\">\
+             the guide</a>."
         );
         assert_eq!(text.plain_text(), None);
         let hostile = Text::markdown("[x](javascript:alert(1)) <script>alert(1)</script><img src=x onerror=alert(1)>");

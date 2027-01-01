@@ -130,7 +130,7 @@ func TestAFormatRefusesAValueThatItCantShow(t *testing.T) {
 		"no words":         {func(f *Formatter[*cell]) { f.Words(-1) }, text, "the cell's Words needs at least 1 word, got -1"},
 		"no items":         {func(f *Formatter[*cell]) { f.LimitList(0) }, reflect.TypeFor[[]string](), "the cell's LimitList needs at least 1 item, got 0"},
 		"a currency":       {func(f *Formatter[*cell]) { f.Money("dollars") }, text, `the cell's currency: "dollars" isn't an ISO 4217 currency code`},
-		"a locale":         {func(f *Formatter[*cell]) { f.Locale("vi_VN") }, text, `the cell's locale: "vi_VN" isn't a BCP 47 language tag`},
+		"a locale":         {func(f *Formatter[*cell]) { f.Locale("en_US_US") }, text, `the cell's locale: "en_US_US" isn't a BCP 47 language tag`},
 		"a date of text":   {func(f *Formatter[*cell]) { f.Date() }, text, "the cell, whose type is string, shows a date, which only a time.Time or a date.Date column holds"},
 		"a date style of text": {
 			func(f *Formatter[*cell]) { f.DateTimeTooltip() }, text, "the cell's date styles and tooltips are a date's",

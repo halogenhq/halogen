@@ -207,6 +207,14 @@ pub fn lost_race(error: &laravel::Error) -> bool {
             .is_some_and(|server| server.mysql_errno == Some(1020))
 }
 
+/// Whether a write failed with `error` because a text is past its column's length or a number past its range.
+pub(crate) fn is_too_long(error: &laravel::Error) -> bool {
+    error
+        .downcast_ref::<DatabaseError>()
+        .and_then(DatabaseError::as_server_error)
+        .is_some_and(|server| matches!(server.code.as_deref(), Some("22001" | "22003")))
+}
+
 /// Runs `write` in a transaction on `M`'s connection when `enabled`, so that the queries of the
 /// model's hooks and of the resource's hooks join it, and an error rolls all of them back.
 pub async fn transaction<M: Model, T>(

@@ -1,29 +1,14 @@
 <script module lang="ts">
-    import { shownFields, type Component, type UploadTarget, hasWizard } from '@halogenhq/core';
-    import type { UploadOwner } from '@/components/actions/action-runner';
+    import { type Component, hasWizard } from '@halogenhq/core';
 
     const NONE: Component[] = [];
-
-    // What the modal's file fields upload for: the action of its owner, on the record that it runs on.
-    function uploadTarget(owner: UploadOwner, action: string, key: string | undefined): UploadTarget {
-        if ('page' in owner) return { page: owner.page, action };
-        return { resource: owner.resource, action, ...(key !== undefined && { record: key }) };
-    }
-
-    function filled(components: Component[], fill: Record<string, unknown>): Record<string, unknown> {
-        return Object.fromEntries(
-            shownFields(components, 'create').map((field) => [
-                field.name,
-                field.name in fill ? fill[field.name] : field.default,
-            ]),
-        );
-    }
 </script>
 
 <script lang="ts">
     import {
         colorClass,
         failed,
+        ifMatch,
         resetFailedParts,
         resourceCacheTag,
         type Action,
@@ -31,7 +16,8 @@
         type FormValues,
     } from '@halogenhq/core';
     import { actionLabel, alignmentOf } from '@halogenhq/core/action-items';
-    import { runBody, runUrl } from '@halogenhq/core/action-run';
+    import { runBody, filledValues } from '@halogenhq/core/action-run';
+    import { uploadTarget } from '@halogenhq/core/upload';
     import { onMount, setContext, type Component as SvelteComponent, type Snippet } from 'svelte';
     import { ActionModal, type ModalProps } from '@/components/actions/action-modal';
     import { optimistically } from '@/components/actions/action-modal-header';
@@ -95,7 +81,7 @@
     const components = $derived(action.schema ?? NONE);
     const record = $derived.by(() => {
         const fill = loaded.modal?.fill;
-        return fill ? filled(components, fill) : undefined;
+        return fill ? filledValues(components, fill) : undefined;
     });
     const store = useFormStore(() => ({
         components,
@@ -145,8 +131,9 @@
         if (options.optimistic) return optimistically({ action, url, slug, options, loaded }, onDone, t);
         store.submit(
             'post',
-            runUrl(url, options.version),
+            url,
             {
+                headers: ifMatch(options.version),
                 ...(options.only && { only: options.only }),
                 preserveScroll: true,
                 invalidateCacheTags: resourceCacheTag(slug),

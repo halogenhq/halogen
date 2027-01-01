@@ -8,6 +8,7 @@ use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\ActivityLog\ActivityProblems;
 use Halogen\Events\ActionRan;
 use Halogen\Events\BulkActionRan;
+use Halogen\Imports\CsvRows;
 use Halogen\Panel;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Ledger\License;
@@ -175,7 +176,7 @@ it('logs what an action reported beyond the record\'s columns, under its label',
         ]);
 
     $restore = "/ledger/posts/{$one->id}/activity/".logged()[0]->id.'/restore';
-    postJson($restore, ['fields' => ['licence_key'], 'version' => getJson($restore)->assertOk()->json('version')])->assertUnprocessable();
+    postJson($restore, ['fields' => ['licence_key']])->assertUnprocessable();
     expect(data_get(getJson($restore)->json(), 'changes.*.new'))->toBe(['Rust in production']);
     expect(fn () => (new License)->handle($one))->toThrow(LogicException::class, 'nothing runs on one record here');
 });
@@ -292,7 +293,7 @@ it('opens the Activity page for its ability alone, on the records that the user 
     expect(data_get($props, 'resource.slug'))->toBe('activity')
         ->and(data_get($props, 'resource.table.filters.*.name'))->toBe(['user_id', 'resource', 'event', 'logins', 'created_at'])
         ->and(data_get($props, 'resource.table.filters.0.options'))->toBe([$grace->id => 'Grace Hopper'])
-        ->and(array_keys((array) data_get($props, 'resource.table.filters.1.options')))->toBe(['posts', 'staff', 'settings'])
+        ->and(array_keys((array) data_get($props, 'resource.table.filters.1.options')))->toBe(['posts', 'staff', 'settings', 'activity'])
         ->and(data_get(activity(['filter' => ['user_id' => [(string) $grace->id], 'resource' => ['posts']]]), 'records.data.0.actor'))->toBe('Grace Hopper')
         ->and(data_get(activity(['filter' => ['resource' => ['staff']]]), 'records.data'))->toBe([])
         // A resource that the page doesn't offer is no filter.
@@ -315,9 +316,9 @@ it('restores what the user may still write, over the version that they saw', fun
         ->and(getJson("{$url}?field=fee")->json('changes.*.field'))->toBe(['fee'])
         ->and($post->refresh()->title)->toBe('Rubbish');
 
-    from("/ledger/posts/{$post->id}")->post($url, ['fields' => ['title'], 'version' => 'stale'])->assertRedirect("/ledger/posts/{$post->id}");
+    from("/ledger/posts/{$post->id}")->post($url, ['fields' => ['title']], ['If-Match' => etag($post, 'stale')])->assertRedirect("/ledger/posts/{$post->id}");
     expect($post->refresh()->title)->toBe('Rubbish');
-    from("/ledger/posts/{$post->id}")->post($url, ['fields' => ['title'], 'version' => $preview->json('version')])->assertRedirect("/ledger/posts/{$post->id}");
+    from("/ledger/posts/{$post->id}")->post($url, ['fields' => ['title']], ['If-Match' => $preview->json('version')])->assertRedirect("/ledger/posts/{$post->id}");
     expect($post->refresh()->only('title', 'fee'))->toBe(['title' => 'Rust in production', 'fee' => '1.00']);
 
     [$restored, , $source] = entriesOf("posts/{$post->id}");
@@ -349,6 +350,83 @@ it('refuses a restore of what the log kept no value of, and of another\'s entry'
     postJson("/ledger/posts/{$post->id}/activity/{$entry}/restore", ['fields' => ['title']])->assertForbidden();
 });
 
+/**
+ * @param  array<string, mixed>  $asked
+ * @return list<list<string|null>> The rows of the file that the Activity page exports, its headers first.
+ */
+function exportedActivity(array $asked): array
+{
+    $file = (string) post('/ledger/activity/exports', $asked, ['X-Inertia' => 'true'])->assertStatus(409)->headers->get('X-Inertia-Location');
+    $answer = get($file)->assertOk()->assertDownload('activity.csv');
+
+    return iterator_to_array(CsvRows::of($answer->streamedContent(), 0, PHP_INT_MAX), false);
+}
+
+it('exports the entries that the page shows to those whom the panel lets', function () {
+    Gate::define('see-stock', fn (User $user): bool => true);
+    $ada = user('admin', name: 'Ada');
+    $post = article(['fee' => 90]);
+    actingAs($ada);
+    patch("/ledger/posts/{$post->id}", ['title' => '=1+1', 'fee' => '120', 'status' => 'in_review', 'published_at' => null])->assertSessionHasNoErrors();
+    patch("/ledger/staff/{$ada->id}", ['name' => 'Ada Lovelace', 'password' => 'another-password'])->assertSessionHasNoErrors();
+    $time = logged()[0]->created_at->format('Y-m-d\TH:i:sp');
+
+    expect(data_get(activity(), 'resource.table.exporter.columns.*.name'))->toBe(['time', 'actor', 'event', 'resource', 'record', 'record_key', 'field', 'before', 'after']);
+    $of = ['User', 'Event', 'Resource', 'Record', 'Record ID', 'Field', 'Before', 'After'];
+    expect(exportedActivity(['query' => 'filter%5Bresource%5D%5B%5D=posts']))->toBe([
+        ['Time', ...$of],
+        [$time, 'Ada Lovelace', 'Updated', 'Posts', '=1+1 (120.00)', (string) $post->id, 'Title', 'Rust in production', '=1+1'],
+        [$time, 'Ada Lovelace', 'Updated', 'Posts', '=1+1 (120.00)', (string) $post->id, 'Status', 'Draft', 'In review'],
+        [$time, 'Ada Lovelace', 'Updated', 'Posts', '=1+1 (120.00)', (string) $post->id, 'Fee', '90.00', '120.00'],
+    ]);
+    expect(array_slice(exportedActivity(['query' => 'filter%5Bresource%5D%5B%5D=staff', 'columns' => ['field', 'before', 'after']]), 1))->toBe([
+        ['Name', 'Ada', 'Ada Lovelace'], ['Password', '', 'changed'],
+    ]);
+    // Without the columns of a change, an entry has one row.
+    expect(exportedActivity(['query' => 'filter%5Bresource%5D%5B%5D=posts', 'columns' => ['event']]))->toBe([['Event'], ['Updated']]);
+
+    $downloads = activity(['filter' => ['resource' => ['activity']]]);
+    expect(data_get($downloads, 'records.data.*.event'))->toBe(array_fill(0, 3, 'export_downloaded'))
+        ->and(data_get($downloads, 'records.data.0.entry.changes.0.new'))->toBe('activity.csv');
+
+    // The owner doesn't see the fee, which the title tells of too.
+    Session::invalidate();
+    actingAs(user('owner', 'owner@example.com'));
+    expect(array_slice(exportedActivity(['query' => 'filter%5Bresource%5D%5B%5D=posts', 'columns' => ['record', 'field']]), 1))->toBe([[(string) $post->id, 'Title'], [(string) $post->id, 'Status']]);
+});
+
+it('exports every page of the log', function () {
+    $post = article();
+    foreach (range(1, 130) as $_) {
+        app(ActivityLog::class)->record('counted', PostResource::class, $post, panel: 'ledger');
+    }
+    actingAs(user('admin'));
+    expect(data_get(activity(), 'records.data'))->toHaveCount(25)
+        ->and(exportedActivity(['query' => 'filter%5Bresource%5D%5B%5D=posts&page=2&per_page=50', 'columns' => ['event']]))->toHaveCount(131);
+});
+
+it('keeps the export of the log from whom the panel does', function () {
+    $file = function (): string {
+        actingAs(user('admin'));
+
+        return (string) post('/ledger/activity/exports', [], ['X-Inertia' => 'true'])->headers->get('X-Inertia-Location');
+    };
+    $link = $file();
+    get(str_replace('signature=', 'signature=0', $link))->assertForbidden();
+    Session::invalidate();
+    Gate::define('see-stock', fn (User $user): bool => true);
+    actingAs(user('editor', 'editor@example.com'));
+    expect(data_get(activity(), 'resource.table'))->not->toHaveKey('exporter');
+    postJson('/ledger/activity/exports')->assertForbidden();
+    get($link)->assertForbidden();
+
+    // The page's own ability comes first.
+    Session::invalidate();
+    Gate::define('see-stock', fn (User $user): bool => false);
+    actingAs(user('owner', 'owner@example.com'));
+    postJson('/ledger/activity/exports')->assertForbidden();
+});
+
 it('prunes the entries past the panel\'s retention', function () {
     $post = article();
     app(ActivityLog::class)->record('old', PostResource::class, $post, panel: 'ledger');
@@ -366,7 +444,9 @@ it('names what keeps the log from working', function () {
     $restorable = [PostResource::class => new PostResource];
     expect($problems->declared($panel->definition(), $restorable))->toHaveCount(1)
         ->and($problems->declared($panel->activityLog()->activityLogPageFor('nobody')->definition(), []))->toBe(['activityLogPageFor(): no gate has the ability [nobody].'])
-        ->and(fn () => Panel::make('bare')->renderer(PlainRenderer::class)->accessFor('open-admin')->activityLogPageFor('see-stock')->definition())->toThrow(LogicException::class);
+        ->and(fn () => Panel::make('bare')->renderer(PlainRenderer::class)->accessFor('open-admin')->activityLogPageFor('see-stock')->definition())->toThrow(LogicException::class)
+        ->and($problems->declared($panel->activityLogPageFor('see-stock')->activityLogExportFor('nobody')->definition(), []))->toBe(['activityLogExportFor(): no gate has the ability [nobody].'])
+        ->and(fn () => Panel::make('bare')->renderer(PlainRenderer::class)->accessFor('open-admin')->activityLog()->activityLogExportFor('see-stock')->definition())->toThrow(LogicException::class, 'call activityLogPageFor()');
     Schema::dropColumns('halogen_activity_log', 'record_title');
     expect($problems->migrated($panel->definition())[0])->toContain('has no column [record_title]');
     Schema::drop('halogen_activity_log');

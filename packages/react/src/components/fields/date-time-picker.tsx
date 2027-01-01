@@ -1,4 +1,4 @@
-import { type DateTimePicker, type FieldProps, type TimePicker } from '@halogenhq/core';
+import type { DateTimePicker, FieldProps, TimePicker } from '@halogenhq/core';
 import {
     MIDNIGHT,
     nativeText,
@@ -9,6 +9,7 @@ import {
     withSeconds,
     zoneNote,
     type Parts,
+    calendarProps,
 } from '@halogenhq/core/date-time';
 import {
     DatePicker,
@@ -104,7 +105,7 @@ export function usePickerParts(
     }
 
     const change = (next: Parts) => {
-        const written = wireOf(next, component, zone);
+        const written = wireOf(next, component, zone, shown);
         setParts(
             next.date !== null && next.time === null && !component.withoutTime ? { ...next, time: MIDNIGHT } : next,
         );
@@ -200,17 +201,6 @@ export function DateInput({ 'aria-describedby': describedBy, ...props }: Compone
             )}
         />
     );
-}
-
-export function calendarProps(component: DateTimePicker, zone: string) {
-    return {
-        min: component.minDate ?? undefined,
-        max: component.maxDate ?? undefined,
-        unavailable: component.disabledDates?.length ? component.disabledDates : undefined,
-        weekStartsOn: component.firstDayOfWeek ?? undefined,
-        closeOnSelect: true,
-        timeZone: component.withoutTime || component.withoutTimezone ? undefined : zone,
-    };
 }
 
 // The date's input is as wide as its container lets it, up to the field's `inputWidth`, which fits a date at 14 px. On a

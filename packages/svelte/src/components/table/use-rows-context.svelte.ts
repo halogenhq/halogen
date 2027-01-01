@@ -15,9 +15,11 @@ import {
     rowSlots,
     type SelectedRecords,
     type RecordRunOptions,
+    menusOf,
 } from '@halogenhq/core/action-items';
 import { actionsOf, actionUrl } from '@halogenhq/core/action-run';
 import {
+    forwardToRowLink,
     isRowClick,
     ROW_PROPS,
     rowTint,
@@ -25,11 +27,11 @@ import {
     type Selection,
     type RowState,
     type RecordNesting,
+    sameRow,
 } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/svelte-table';
-import { menusOf } from '@/components/actions/action-group-menu';
 import type { RunnerState } from '@/components/actions/action-runner';
-import { forwardToRowLink, sameRow, type RowsContext } from '@/components/table/data-table-cells';
+import type { RowsContext } from '@/components/table/data-table-cells';
 import type { DataTableSlots, ListProps } from '@/components/table/data-table-props';
 import type { RowExpansion } from '@/components/table/use-row-expansion.svelte';
 import { useTranslator } from '@/lib/i18n';
@@ -172,6 +174,7 @@ export function useRowsContext(
         list: options.carried,
         runner: { run: (...args) => runnerFor(record).run(...args), running },
         selected: given,
+        selection,
         tableProp: props.embedded?.prop,
     });
     // Those that any row shows.
@@ -277,7 +280,8 @@ export function useRowsContext(
             rowTint(record, index, { striped: options.resource.table.striped === true, surface }),
         click: (event, row) => {
             const { recordClick } = options.rules;
-            if (recordClick === 'page' && row.opens === null) return forwardToRowLink(event);
+            if (recordClick === 'page' && row.opens === null)
+                return forwardToRowLink(event.currentTarget as HTMLElement, event);
             if (event.type !== 'click' || !isRowClick(event.currentTarget as HTMLElement, event) || !row.clicks) return;
             if (row.opens !== null) columnAction(row, row.opens)?.run(event.currentTarget as HTMLElement);
             else if (recordClick === 'select') selection.toggleRow(row.key);

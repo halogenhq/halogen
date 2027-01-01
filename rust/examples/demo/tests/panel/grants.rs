@@ -76,6 +76,7 @@ async fn the_panel_lists_its_own_abilities_first(_app: Application) -> laravel::
     for name in [
         "AdminPolicy::view_panel",
         "AdminPolicy::view_activity",
+        "AdminPolicy::export_activity",
         "PostPolicy::create",
         "AdminPolicy::view_analytics",
         "AdminPolicy::view_style_guide",

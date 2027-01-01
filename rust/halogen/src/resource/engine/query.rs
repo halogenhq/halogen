@@ -1,7 +1,7 @@
 use std::any::{Any, type_name};
 use std::fmt;
 
-use laravel::db::{self, Builder, Condition, Expr, Order, Source};
+use laravel::db::{self, Builder, Condition, Expr, Order, Source, Values};
 use laravel::model::Model;
 use laravel::pagination::{CursorPaginator, Paginator, SimplePaginator};
 
@@ -42,6 +42,8 @@ trait RecordQuery: Send + Sync {
     fn into_source(self: Box<Self>, alias: &str) -> Source;
 
     fn count(&self) -> BoxFuture<'static, u64>;
+
+    fn move_up(&self, column: &str, by: i64) -> BoxFuture<'static, u64>;
 
     fn get(&self) -> BoxFuture<'static, Records>;
 
@@ -98,6 +100,10 @@ impl<M: Model> RecordQuery for Builder<M> {
 
     fn count(&self) -> BoxFuture<'static, u64> {
         Box::pin(Self::count(self))
+    }
+
+    fn move_up(&self, column: &str, by: i64) -> BoxFuture<'static, u64> {
+        Box::pin(self.update_values(Values::new().set(column, db::col(column) + by)))
     }
 
     fn get(&self) -> BoxFuture<'static, Records> {
@@ -217,6 +223,11 @@ impl ModelQuery {
 
     pub(crate) fn count(&self) -> BoxFuture<'static, u64> {
         self.0.count()
+    }
+
+    /// Adds `by` to `column` in every record of the query.
+    pub(crate) fn move_up(&self, column: &str, by: i64) -> BoxFuture<'static, u64> {
+        self.0.move_up(column, by)
     }
 
     pub(crate) fn get(&self) -> BoxFuture<'static, Records> {

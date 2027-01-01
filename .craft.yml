@@ -50,6 +50,8 @@ targets:
     access: public
     workspaces: true
     includeWorkspaces: /^@halogenhq\//
+    # A patch of an older line takes the tag `old`, since npm refuses it as `latest`.
+    checkPackageName: '@halogenhq/core'
   - name: github
     id: product
     tagPrefix: v

@@ -1,13 +1,9 @@
-import { sameJson, type ActionGroup, type Infolist, type ResourceRecord } from '@halogenhq/core';
+import type { ActionGroup, Infolist, ResourceRecord } from '@halogenhq/core';
 import type { RowSlots } from '@halogenhq/core/action-items';
-import { isRowClick, type CellEdit, type Selection, type RowState } from '@halogenhq/core/table';
+import type { CellEdit, Selection, RowState } from '@halogenhq/core/table';
 import { inject, type Component, type InjectionKey } from 'vue';
 import type { RecordRunProps } from '@/components/actions/record-actions';
 export const ROW: InjectionKey<() => RowState> = Symbol('row');
-
-export function sameRow(a: RowState, b: RowState) {
-    return (Object.keys(b) as (keyof RowState)[]).every((name) => sameJson(a[name], b[name]));
-}
 
 type ColumnAction = { label: string; run: (trigger: HTMLElement) => void };
 
@@ -62,11 +58,3 @@ export const ROW_MOVES: InjectionKey<Component<{ row: RowState }>> = Symbol('row
 
 export const useRows = () => inject(ROWS)!;
 export const useRow = () => inject(ROW)!;
-
-// The whole row is a pointer's target while assistive technology lists one link (Inclusive Components' redundant
-// click): the press prefetches, and the release follows an Inertia link, as Inertia's `prefetch="click"` does.
-export function forwardToRowLink(event: MouseEvent) {
-    const row = event.currentTarget as HTMLElement;
-    if (!isRowClick(row, event)) return;
-    row.querySelector('a[data-row-link]')?.dispatchEvent(new MouseEvent(event.type, event));
-}

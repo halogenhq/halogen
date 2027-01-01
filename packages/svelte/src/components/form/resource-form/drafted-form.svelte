@@ -226,7 +226,7 @@
     }
 
     function discardDraft() {
-        rememberDraft(draftKey, fields.current, null, record?.version);
+        rememberDraft(draftKey, fields.current, null, record?.$version);
         onDiscard();
     }
 

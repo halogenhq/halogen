@@ -3,7 +3,7 @@
 //! A resource that has `fn import(action: ImportAction<Subscriber>) -> ImportAction<Subscriber>`
 //! offers an Import button above its list. Its dialog maps the file's columns to the import's. The
 //! panel reads the file during the request, and refuses it at the first of its caps that it reaches,
-//! of bytes, rows, columns and a cell's bytes, before it reads the rest. It keeps the rows on its files
+//! of bytes, rows and columns, before it reads the rest. It keeps the rows on its files
 //! disk, or the import's [`file_disk`](ImportAction::file_disk), in a file for each
 //! [`chunk_size`](ImportAction::chunk_size) rows, and starts the import's workflow (see
 //! [`DurableImport`]): queue batches of a job for each chunk, then a notification that tells the user
@@ -24,13 +24,14 @@
 //! `#[halogen::resource]` generates the workflow, its jobs and its callback for each resource in the
 //! host crate, as it does a queued export's (see [`QueuedExport`](crate::export::QueuedExport)).
 
+mod cell;
 mod column;
 pub(crate) mod csv;
+mod sensitive;
 pub(crate) mod workflow;
 #[cfg(feature = "xlsx")]
 mod xlsx;
 
-use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -41,6 +42,8 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub use crate::list_cell::split_list;
+pub(crate) use cell::Cells;
 use column::Column;
 pub use column::ImportColumn;
 use laravel::workflow::RunId;
@@ -52,11 +55,12 @@ use crate::broadcast::gathered;
 use crate::dialog_options::{FromOptions, Options, OptionsForm};
 use crate::events::ImportEnd;
 use crate::export::{self, file_path, owner, work_directory};
-use crate::form::{Field, FormComponent, FormSpec, FormValue, IntoComponents, disk, translatable};
+use crate::form::{Field, FieldAccess, FormComponent, FormSpec, FormValue, IntoComponents, disk, translatable};
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
 use crate::resource::ResourceAbility;
+use crate::resource::engine::finders::{RecordNotLocked, SeveralRecords};
 use crate::schema::{self, BuiltinActionName, Status};
 use crate::workplace::Workplace;
 use crate::{ModelColumn, Notification, NotificationAction, PanelUser, Resource};
@@ -76,9 +80,6 @@ pub const MAX_UNPACKED_RATIO: u64 = 10;
 /// The most columns a row of a file may hold.
 pub(crate) const MAX_COLUMNS: usize = 200;
 
-/// The most bytes a cell of a file may hold: 32 KiB.
-pub(crate) const MAX_CELL_BYTES: usize = 32 << 10;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refused {
     Unreadable,
@@ -88,21 +89,18 @@ pub(crate) enum Refused {
     Empty,
     TooManyRows,
     TooManyColumns,
-    CellTooLong(usize),
 }
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Caps {
     pub(crate) rows: usize,
     pub(crate) columns: usize,
-    pub(crate) cell_bytes: usize,
 }
 
 impl Caps {
     pub(crate) const NONE: Self = Self {
         rows: usize::MAX,
         columns: usize::MAX,
-        cell_bytes: usize::MAX,
     };
 
     pub(crate) fn check_row(self, read: usize) -> Result<(), Refused> {
@@ -116,14 +114,6 @@ impl Caps {
     pub(crate) fn check_columns(self, count: usize) -> Result<(), Refused> {
         if count > self.columns {
             Err(Refused::TooManyColumns)
-        } else {
-            Ok(())
-        }
-    }
-
-    pub(crate) fn check_cell(self, cell: &str, read: usize) -> Result<(), Refused> {
-        if cell.len() > self.cell_bytes {
-            Err(Refused::CellTooLong(read + 1))
         } else {
             Ok(())
         }
@@ -162,8 +152,9 @@ impl std::error::Error for CheckImportError {}
 /// [`resolve_record`](Self::resolve_record), each row creates a record.
 ///
 /// The file is CSV, its cells separated by the commas, semicolons, tabs or bars that its header holds
-/// most, in UTF-8, UTF-16 or Windows-1252, or the first sheet of an Excel workbook (`.xlsx`) with the
-/// `xlsx` feature, which is on by default.
+/// most, or the first sheet of an Excel workbook (`.xlsx`) with the `xlsx` feature, which is on by
+/// default. A CSV file is in UTF-8, in UTF-16, or else in Windows-1252 or its
+/// [`csv_encoding`](Self::csv_encoding).
 pub struct ImportAction<M> {
     importer: Importer,
     model: PhantomData<fn() -> M>,
@@ -182,6 +173,7 @@ pub struct Importer {
     max_rows: u64,
     max_bytes: u64,
     header_offset: usize,
+    csv_encoding: Option<String>,
     chunk_size: u64,
     resolve: Option<&'static str>,
     is_update_only: bool,
@@ -212,6 +204,7 @@ impl<M: 'static> ImportAction<M> {
                 max_rows: MAX_ROWS,
                 max_bytes: MAX_BYTES,
                 header_offset: 0,
+                csv_encoding: None,
                 chunk_size: CHUNK_SIZE,
                 resolve: None,
                 is_update_only: false,
@@ -264,6 +257,14 @@ impl<M: 'static> ImportAction<M> {
     /// Blank rows don't count.
     pub fn header_offset(mut self, rows: usize) -> Self {
         self.importer.header_offset = rows;
+        self
+    }
+
+    /// Sets the encoding of a CSV file that isn't UTF-8 or UTF-16, by its name in the WHATWG Encoding
+    /// Standard, as `"windows-1258"`. By default, such a file is in Windows-1252, as Excel saves one on
+    /// a Western European Windows. The panel fails to boot for another name.
+    pub fn csv_encoding(mut self, name: impl Into<String>) -> Self {
+        self.importer.csv_encoding = Some(name.into().to_ascii_lowercase());
         self
     }
 
@@ -391,6 +392,14 @@ impl Importer {
                 "the import has no columns: add them with `columns`".into(),
             ));
         }
+        if let Some(name) = self.csv_encoding.as_deref()
+            && csv::encoding(name).is_none()
+        {
+            return Err(CheckImportError(format!(
+                "the import reads CSV files in `{name}`, which is no legacy encoding of the WHATWG Encoding Standard: \
+                 give `csv_encoding` a name such as `windows-1250` or `shift_jis`"
+            )));
+        }
         let names = self.columns.iter().map(|column| (column.name, false));
         let fills = self.fills.keys().map(|name| (name.as_str(), true));
         let option_fills = self.option_fills.iter().map(|fill| (fill.name, true));
@@ -439,6 +448,19 @@ impl Importer {
         {
             return Err(CheckImportError(format!(
                 "the import column `{}` has a fallback, which only a relationship column takes",
+                column.name
+            )));
+        }
+        if let Some(column) = self.columns.iter().find(|column| {
+            column.is_list
+                && column.related.is_some()
+                && !form
+                    .fields()
+                    .any(|field| field.name() == column.name && field.relationship().is_some())
+        }) {
+            return Err(CheckImportError(format!(
+                "the import links the records of `{}`, which the form's field doesn't choose: make it a \
+                 `Select::belongs_to_many` or a `CheckboxList::belongs_to_many`",
                 column.name
             )));
         }
@@ -496,6 +518,7 @@ impl Importer {
             columns,
             max_rows: self.max_rows,
             header_offset: self.header_offset as u64,
+            csv_encoding: self.csv_encoding.clone(),
             options: self.options_form().map(|options| options.form().to_schema().components),
         }
     }
@@ -548,14 +571,16 @@ impl Importer {
         let caps = Caps {
             rows: (self.header_offset + 1).saturating_add(usize::try_from(self.max_rows).unwrap_or(usize::MAX)),
             columns: MAX_COLUMNS,
-            cell_bytes: MAX_CELL_BYTES,
         };
         let rows = match bytes.starts_with(b"PK\x03\x04") {
             #[cfg(feature = "xlsx")]
             true => xlsx::read(bytes, caps, self.max_bytes.saturating_mul(MAX_UNPACKED_RATIO))?,
             #[cfg(not(feature = "xlsx"))]
             true => return Err(Refused::Unreadable),
-            false => csv::read(bytes, self.header_offset, caps)?,
+            false => {
+                let encoding = self.csv_encoding.as_deref().and_then(csv::encoding);
+                csv::read(bytes, encoding, self.header_offset, caps)?
+            }
         };
         let mut rows = rows.into_iter().skip(self.header_offset);
         let headers = rows.next().ok_or(Refused::Empty)?;
@@ -600,12 +625,16 @@ impl Importer {
         })
     }
 
-    fn sensitive_cells(&self, mapping: &[(String, usize)]) -> Vec<usize> {
+    // The columns that the file of the failed rows repeats: no sensitive one, nor the `error` of a file of failed rows
+    // that came back.
+    fn repeated_columns(&self, headers: &[String], mapping: &[(String, usize)], error: &str) -> Vec<usize> {
         let is_sensitive = |name: &str| self.column_of(name).is_some_and(|(column, _)| column.is_sensitive);
-        mapping
-            .iter()
-            .filter(|(name, _)| is_sensitive(name))
-            .map(|(_, index)| *index)
+        (0..headers.len())
+            .filter(|index| {
+                let mut readers = mapping.iter().filter(|(_, read)| read == index).peekable();
+                let is_read = readers.peek().is_some();
+                (is_read || headers[*index].trim() != error) && !readers.any(|(name, _)| is_sensitive(name))
+            })
             .collect()
     }
 
@@ -616,17 +645,17 @@ impl Importer {
         headers: &[String],
         mapping: &Map<String, Value>,
         labels: &schema::Importer,
-    ) -> Result<Vec<(String, usize)>, Vec<String>> {
+    ) -> Result<Vec<(String, usize)>, Vec<Unmapped>> {
         let position = |header: &str| headers.iter().position(|candidate| candidate.trim() == header.trim());
+        let folded: Vec<String> = headers.iter().map(|header| header.trim().to_lowercase()).collect();
         let guess = |column: &schema::ImportColumn| {
             let guesses = [&column.name, &column.label].into_iter().chain(&column.guesses);
-            headers.iter().position(|header| {
-                let header = header.trim();
-                guesses.clone().any(|guess| header.eq_ignore_ascii_case(guess.trim()))
-            })
+            let guesses: Vec<String> = guesses.map(|guess| guess.trim().to_lowercase()).collect();
+            folded.iter().position(|header| guesses.contains(header))
         };
+        let is_repeated = |header: &str| headers.iter().filter(|other| other.trim() == header).count() > 1;
         let mut mapped = Vec::new();
-        let mut missing = Vec::new();
+        let mut unmapped = Vec::new();
         for column in labels
             .columns
             .iter()
@@ -637,14 +666,48 @@ impl Importer {
                 Some(_) => None,
                 None => guess(column),
             };
-            match index {
-                Some(index) => mapped.push((column.name.clone(), index)),
-                None if column.required_mapping => missing.push(column.name.clone()),
+            match index.map(|index| (index, headers[index].trim())) {
+                Some((_, header)) if is_repeated(header) => unmapped.push(Unmapped {
+                    column: column.name.clone(),
+                    label: column.label.clone(),
+                    repeated: Some(header.to_owned()),
+                }),
+                Some((index, _)) => mapped.push((column.name.clone(), index)),
+                None if column.required_mapping => unmapped.push(Unmapped {
+                    column: column.name.clone(),
+                    label: column.label.clone(),
+                    repeated: None,
+                }),
                 None => {}
             }
         }
-        if missing.is_empty() { Ok(mapped) } else { Err(missing) }
+        if unmapped.is_empty() { Ok(mapped) } else { Err(unmapped) }
     }
+}
+
+// A column that no header of the file maps, or one that the file has twice.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Unmapped {
+    column: String,
+    label: String,
+    repeated: Option<String>,
+}
+
+pub(crate) fn refused_mapping<U: PanelUser>(panel: &AnyPanel<U>, unmapped: Vec<Unmapped>) -> InvalidInput {
+    let mut errors = InvalidInput::new();
+    for Unmapped {
+        column,
+        label,
+        repeated,
+    } in unmapped
+    {
+        let message = match repeated {
+            Some(header) => panel.trans("imports.mapping.repeated", &[("header", &header)]),
+            None => panel.trans("imports.mapping.required", &[("column", &label)]),
+        };
+        errors.add(format!("mapping.{column}"), message);
+    }
+    errors
 }
 
 /// An import on its way through its workflow, which the workflow, its jobs and its callback carry:
@@ -792,13 +855,14 @@ impl QueuedImport {
         }
         let related = panel.related_resources(resource);
         let options = importer.decode_options(&self.options)?;
+        let reads = Cells::of(resource.schema().form_schema_for(&FieldAccess::default()));
         let disk = self.disk()?;
         let rows: Vec<Vec<String>> = disk.json(&self.input_path(chunk)).await?;
         let first = chunk * self.chunk_size;
         let lines = first..first + rows.len() as u64;
         let written = imports.imported_lines(&self.id, lines.clone()).await?;
         let mut failures = Vec::new();
-        gathered(Box::pin(async {
+        let stopped = gathered(Box::pin(async {
             for (line, row) in lines.clone().zip(rows) {
                 if written.contains(&line) {
                     continue;
@@ -807,6 +871,7 @@ impl QueuedImport {
                     headers: &self.headers,
                     mapping: &self.mapping,
                     cells: &row,
+                    reads: &reads,
                     options: options.as_ref(),
                 };
                 let imported = ImportedRow { import: &self.id, line };
@@ -815,14 +880,20 @@ impl QueuedImport {
                 })
                 .await;
                 if let Err(error) = written {
+                    if is_transient(&error) {
+                        return Err(error);
+                    }
                     failures.push(Failure {
-                        error: reason(&panel, &error),
+                        error: row_reason(&panel, importer, &row, &error),
                         row: row.cells.to_vec(),
                     });
+                    laravel::report(error);
                 }
             }
+            Ok(())
         }))
         .await;
+        stopped?;
         disk.put(&self.failures_path(chunk), serde_json::to_vec(&failures)?)
             .await?;
         // After the failures' file, which marks the chunk done, so that a chunk that runs again after
@@ -914,24 +985,16 @@ impl QueuedImport {
         export::owner_id(&self.owner)
     }
 
-    // Every cell is kept from running as a formula, and the `sensitive` columns' are blank.
     fn failures_csv<U: PanelUser>(&self, panel: &AnyPanel<U>, importer: &Importer, failures: Vec<Failure>) -> String {
-        let hidden = importer.sensitive_cells(&self.mapping);
         let error = panel.trans("imports.failures.error", &[]);
-        let header = self.headers.iter().map(String::as_str).chain([error.as_str()]);
-        let mut file = format!(
-            "{}{}",
-            export::csv::BOM,
-            export::csv::line(header.map(|cell| (cell.into(), true)))
-        );
+        let columns = importer.repeated_columns(&self.headers, &self.mapping, &error);
+        let line = |row: &[String], error: &str| {
+            let cells = columns.iter().map(|index| row.get(*index).map_or("", String::as_str));
+            export::csv::line(cells.chain([error]).map(|cell| (cell.into(), true)))
+        };
+        let mut file = format!("{}{}", export::csv::BOM, line(&self.headers, &error));
         for failure in &failures {
-            let mut cells: Vec<Cow<'_, str>> = (0..)
-                .zip(&failure.row)
-                .map(|(index, cell)| if hidden.contains(&index) { "" } else { cell.as_str() }.into())
-                .collect();
-            cells.resize(self.headers.len(), Cow::Borrowed(""));
-            cells.push(failure.error.as_str().into());
-            file.push_str(&export::csv::line(cells.into_iter().map(|cell| (cell, true))));
+            file.push_str(&line(&failure.row, &failure.error));
         }
         file
     }
@@ -1011,7 +1074,51 @@ pub(crate) struct Row<'a> {
     pub(crate) headers: &'a [String],
     pub(crate) mapping: &'a [(String, usize)],
     pub(crate) cells: &'a [String],
+    pub(crate) reads: &'a Cells,
     pub(crate) options: Option<&'a Options>,
+}
+
+struct RelatedTitles<'a, U> {
+    panel: &'a AnyPanel<U>,
+    related: &'a [(&'a str, &'a dyn Resource<U>)],
+    user: &'a U,
+    column: &'a Column,
+    header: &'a str,
+}
+
+impl<U: PanelUser> RelatedTitles<'_, U> {
+    // The key of the record that `title` names, or the column's fallback.
+    async fn find(&self, title: Value) -> laravel::Result<Value> {
+        let name = self.column.name;
+        let (_, resource) = self
+            .related
+            .iter()
+            .find(|(field, _)| *field == name)
+            .ok_or_else(|| laravel::Error::msg(format!("the panel has no resource for `{name}`")))?;
+        let refused = |key: &str, value: &Value| {
+            let value = value.as_str().unwrap_or_default();
+            InvalidInput::new().with(
+                name,
+                self.panel.trans(key, &[("column", &self.header), ("value", &value)]),
+            )
+        };
+        let fallback = self.column.fallback.clone().map(Value::String);
+        for named in [Some(title.clone()), fallback].into_iter().flatten() {
+            let reads = resource.reads();
+            match reads
+                .find_key(self.user, self.column.related.unwrap_or_default(), named.clone())
+                .await
+            {
+                Ok(Some(key)) => return Ok(key),
+                Ok(None) => {}
+                Err(error) if error.is::<SeveralRecords>() => {
+                    return Err(refused("imports.row.several_match", &named).into());
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Err(refused("imports.row.no_match", &title).into())
+    }
 }
 
 pub(crate) async fn write_row<U: PanelUser>(
@@ -1053,31 +1160,45 @@ pub(crate) async fn write_row<U: PanelUser>(
             }
             continue;
         }
-        let mut value = column.value(cell, row.options);
+        let header = row.headers.get(*index).map_or(column.name, String::as_str);
+        let mut value = column
+            .value(cell, row.options, row.reads)
+            .map_err(|refusal| refusal.invalid(panel, column.name, header))?;
         if value.is_null() && column.ignores_blank_state {
             continue;
         }
-        if let Some(title) = column.related
-            && !value.is_null()
-        {
-            let (_, resource) = related
-                .iter()
-                .find(|(key, _)| *key == column.name)
-                .ok_or_else(|| laravel::Error::msg(format!("the panel has no resource for `{name}`")))?;
-            let mut found = resource.reads().find_key(user, title, value).await?;
-            if let (None, Some(fallback)) = (&found, &column.fallback) {
-                found = resource
-                    .reads()
-                    .find_key(user, title, Value::String(fallback.clone()))
-                    .await?;
-            }
-            value = found.ok_or_else(|| {
-                let header = row.headers.get(*index).map_or(column.name, String::as_str);
-                InvalidInput::new().with(
-                    column.name,
-                    panel.trans("imports.row.no_match", &[("column", &header), ("value", &cell.trim())]),
-                )
-            })?;
+        if column.related.is_some() {
+            let titled = RelatedTitles {
+                panel,
+                related,
+                user,
+                column,
+                header,
+            };
+            value = match value {
+                Value::Null if column.is_list => Value::Array(Vec::new()),
+                // The form refuses more than its field takes, before a query looks for each.
+                Value::Array(titles)
+                    if fields.iter().any(|field| {
+                        field.name() == column.name
+                            && field.max_items_for_processing().is_some_and(|max| titles.len() > max)
+                    }) =>
+                {
+                    Value::Array(titles)
+                }
+                Value::Array(titles) => {
+                    let mut found = Vec::new();
+                    for title in titles {
+                        let key = titled.find(title).await?;
+                        if !found.contains(&key) {
+                            found.push(key);
+                        }
+                    }
+                    Value::Array(found)
+                }
+                Value::Null => Value::Null,
+                title => titled.find(title).await?,
+            };
         }
         input.insert(name.clone(), value);
     }
@@ -1085,22 +1206,51 @@ pub(crate) async fn write_row<U: PanelUser>(
         .imports()
         .ok_or_else(|| laravel::abort(404))?
         .import_row_filling(user, input, importer.chosen_fills(row.options), related, imported)
-        .await?;
-    if !written {
-        let message = panel.trans("imports.row.no_record", &[]);
-        return Err(InvalidInput::new()
-            .with(importer.resolve.unwrap_or_default(), message)
-            .into());
-    }
-    Ok(())
+        .await;
+    let refusal = match written {
+        Ok(true) => return Ok(()),
+        Ok(false) => "imports.row.no_record",
+        Err(error) if error.is::<SeveralRecords>() => "imports.row.several_records",
+        Err(error) => return Err(error),
+    };
+    Err(InvalidInput::new()
+        .with(importer.resolve.unwrap_or_default(), panel.trans(refusal, &[]))
+        .into())
 }
 
 pub(crate) fn failures_name(id: &str) -> String {
     format!("{id}-failures.csv")
 }
 
+// Another try may write a row that failed so. Any other failure would meet it again.
+fn is_transient(error: &laravel::Error) -> bool {
+    use laravel::db::{DatabaseError, ErrorKind};
+
+    let from_database = error.downcast_ref::<DatabaseError>().is_some_and(|error| match error {
+        DatabaseError::Io(_) | DatabaseError::PoolTimedOut | DatabaseError::PoolClosed => true,
+        DatabaseError::Database(server) => {
+            matches!(
+                server.kind,
+                ErrorKind::Deadlock | ErrorKind::SerializationFailure | ErrorKind::Busy | ErrorKind::Locked
+            ) || matches!(server.mysql_errno, Some(1020 | 1205))
+                || server.code.as_deref() == Some("55P03")
+        }
+        _ => false,
+    });
+    from_database || laravel::db::is_lost_connection(error) || error.is::<RecordNotLocked>()
+}
+
+pub(crate) fn row_reason<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    importer: &Importer,
+    row: &Row<'_>,
+    error: &laravel::Error,
+) -> String {
+    sensitive::conceal(reason(panel, error), importer, row)
+}
+
 // A server error may hold what the user mustn't see, so it says only that the row failed.
-pub(crate) fn reason<U: PanelUser>(panel: &AnyPanel<U>, error: &laravel::Error) -> String {
+fn reason<U: PanelUser>(panel: &AnyPanel<U>, error: &laravel::Error) -> String {
     if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
         let messages: Map<String, Value> = match serde_json::to_value(invalid) {
             Ok(Value::Object(messages)) => messages,
@@ -1130,8 +1280,8 @@ mod tests {
 
     use super::*;
     use crate::dialog_options::fixtures::{LOUD, Loudness, chosen};
-    use crate::form::{Form, TextInput, Toggle};
-    use crate::model_column::fixtures::Post;
+    use crate::form::{DateTimePicker, Form, Select, TagsInput, TextInput, Toggle};
+    use crate::model_column::fixtures::{Post, Tag};
     use crate::testing::FixtureUser;
 
     fn action() -> ImportAction<Post> {
@@ -1163,8 +1313,37 @@ mod tests {
         assert_eq!(importer.map(&file, &mapping, &labels), Ok(vec![("title".into(), 1)]));
         assert_eq!(
             importer.map(&headers(&["Reads"]), &Map::new(), &labels),
-            Err(vec!["title".to_owned()])
+            Err(vec![Unmapped {
+                column: "title".into(),
+                label: "Title".into(),
+                repeated: None,
+            }])
         );
+    }
+
+    #[test]
+    fn a_header_maps_as_every_language_maps_it() {
+        let vectors = include_str!("../../../../conformance/vectors/imports.json");
+        let vectors: Value = serde_json::from_str(vectors).unwrap();
+        for case in vectors["headers"].as_array().unwrap() {
+            let (column, name) = (&case["column"], case["column"]["name"].as_str().unwrap());
+            let importer = ImportAction::<Post>::new().columns([ImportColumn::new(Post::TITLE)]);
+            let mut labels = schema::Importer::default();
+            labels.columns.push(schema::ImportColumn {
+                name: name.to_owned(),
+                label: column["label"].as_str().unwrap().to_owned(),
+                guesses: Vec::deserialize(&column["guesses"]).unwrap_or_default(),
+                ..schema::ImportColumn::default()
+            });
+            let chosen = case.get("chosen").map(|header| (name.to_owned(), header.clone()));
+            let header: Vec<String> = Vec::deserialize(&case["header"]).unwrap();
+            let read = match importer.importer().map(&header, &chosen.into_iter().collect(), &labels) {
+                Ok(mapped) => mapped.first().map_or(Value::Null, |(_, index)| json!(index)),
+                Err(unmapped) if unmapped[0].repeated.is_some() => json!("repeated"),
+                Err(_) => Value::Null,
+            };
+            assert_eq!(read, case["reads"], "{}", case["name"]);
+        }
     }
 
     fn application() -> laravel::Application {
@@ -1225,7 +1404,11 @@ mod tests {
         );
         assert_eq!(
             action.importer().map(&headers(&["Title"]), &Map::new(), &labels),
-            Err(vec!["headline_en".to_owned()])
+            Err(vec![Unmapped {
+                column: "headline_en".into(),
+                label: "Headline (English)".into(),
+                repeated: None,
+            }])
         );
         let (column, locale) = action.importer().column_of("headline_vi").unwrap();
         assert_eq!((column.name, locale), ("headline", Some("vi")));
@@ -1255,6 +1438,22 @@ mod tests {
                 .contains("`published`")
         );
         assert!(ImportAction::<Post>::new().importer().check(&both.spec).is_err());
+        assert_eq!(action().csv_encoding("Shift_JIS").importer().check(&both.spec), Ok(()));
+        assert!(
+            action()
+                .csv_encoding("latin1")
+                .importer()
+                .check(&both.spec)
+                .unwrap_err()
+                .to_string()
+                .contains("`latin1`")
+        );
+        let linked = ImportAction::<Post>::new().columns([ImportColumn::belongs_to_many(Post::tags, Tag::NAME)]);
+        let typed = Form::<Post>::new().components((TagsInput::new(Post::TAGS),));
+        let problem = linked.importer().check(&typed.spec).unwrap_err().to_string();
+        assert!(problem.contains("`Select::belongs_to_many`"), "{problem}");
+        let chosen = Form::<Post>::new().components((Select::belongs_to_many(Post::tags, Tag::NAME),));
+        assert_eq!(linked.importer().check(&chosen.spec), Ok(()));
         let fallback = ImportAction::<Post>::new().columns([ImportColumn::new(Post::TITLE).fallback("News")]);
         assert!(
             fallback
@@ -1308,7 +1507,7 @@ mod tests {
             Some(1)
         );
         let options = chosen(true);
-        assert_eq!(importer.columns[0].value("Hello", Some(&options)), json!("HELLO"));
+        assert_eq!(importer.columns[0].text("Hello", Some(&options)), json!("HELLO"));
         let fills = Value::Object(importer.chosen_fills(Some(&options)));
         assert_eq!(fills, json!({ "body": "A BODY" }));
     }
@@ -1341,13 +1540,67 @@ mod tests {
     }
 
     #[test]
-    fn a_sensitive_columns_cells_are_found_where_the_mapping_reads_them() {
+    fn the_file_of_failed_rows_leaves_out_a_sensitive_column_and_the_reasons_of_another() {
         let action = ImportAction::<Post>::new().columns([
             ImportColumn::new(Post::TITLE),
             ImportColumn::new(Post::VIEWS).sensitive(),
         ]);
-        let mapping = [("title".to_owned(), 0), ("views".to_owned(), 2)];
-        assert_eq!(action.importer().sensitive_cells(&mapping), [2]);
+        let headers = ["Title", "Notes", "Reads", " Error "].map(str::to_owned);
+        let mapping = |title| [("title".to_owned(), title), ("views".to_owned(), 2)];
+        let repeated = |title| action.importer().repeated_columns(&headers, &mapping(title), "Error");
+        assert_eq!(repeated(0), [0, 1]);
+        assert_eq!(repeated(3), [0, 1, 3], "the import reads the column");
+    }
+
+    #[test]
+    fn the_reason_of_a_failed_row_leaves_out_what_a_sensitive_column_holds() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            TextInput::new(Post::VIEWS).money("USD").minor_units(),
+            DateTimePicker::new(Post::PUBLISHED_AT),
+        ));
+        let reads = Cells::of(form.to_schema());
+        let headers = ["Title", "Reads", "Published", "Tags"].map(str::to_owned);
+        let mapping =
+            [("title", 0), ("views", 1), ("published_at", 2), ("tags", 3)].map(|(name, at)| (name.to_owned(), at));
+        let cells = ["Ann", " 12.50", "2026-12-07 16:05Z", "go, rust, \"c, d\""].map(str::to_owned);
+        let row = Row {
+            headers: &headers,
+            mapping: &mapping,
+            cells: &cells,
+            reads: &reads,
+            options: None,
+        };
+        let concealed = |is_sensitive: bool, reason: &str| {
+            let hide = |column: ImportColumn<Post>| if is_sensitive { column.sensitive() } else { column };
+            let action = ImportAction::<Post>::new().columns([
+                ImportColumn::new(Post::TITLE),
+                hide(ImportColumn::new(Post::VIEWS)),
+                hide(ImportColumn::new(Post::PUBLISHED_AT)),
+                hide(ImportColumn::new(Post::TAGS)),
+            ]);
+            sensitive::conceal(reason.to_owned(), action.importer(), &row)
+        };
+        for (reason, expected) in [
+            (
+                "\"12.50\" in the Reads column isn't an amount",
+                "\"•••\" in the Reads column isn't an amount",
+            ),
+            ("It must be more than 12.50 USD.", "It must be more than •••."),
+            (
+                "It must be more than 1250, or 12.5.",
+                "It must be more than •••, or •••.",
+            ),
+            ("c, d is taken.", "••• is taken."),
+            ("2026-12-07 can't be picked.", "••• can't be picked."),
+            (
+                "rust is taken, and Ann keeps 112.50 rusty tags.",
+                "••• is taken, and Ann keeps 112.50 rusty tags.",
+            ),
+        ] {
+            assert_eq!(concealed(true, reason), expected);
+            assert_eq!(concealed(false, reason), reason);
+        }
     }
 
     #[test]

@@ -1,10 +1,12 @@
 use std::ops::Range;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use laravel::db::col;
 use laravel::time::ToSpan;
 use serde_json::{Map, Value};
 
 use super::ResourceEngine;
+use super::finders::{RecordNotLocked, only};
 use super::model::ModelFacts;
 use super::writer::Writer;
 use super::writes::{store_record, transaction, update_record};
@@ -55,11 +57,7 @@ pub fn import_row<'a>(
         let write = Box::pin(async move {
             let resolved = match resolve {
                 Some((name, _, literal)) => {
-                    query
-                        .scoped()
-                        .filter(model.column(name).eq(literal))
-                        .first(engine.slug())
-                        .await?
+                    only(query.scoped().filter(model.column(name).eq(literal)), engine.slug()).await?
                 }
                 None => None,
             };
@@ -67,13 +65,13 @@ pub fn import_row<'a>(
                 Some(record) => {
                     // The update writes the file's columns alone, and the record keeps the rest.
                     let key = model.record().route_key_of(&record)?;
-                    update_record(engine, writer, &key, Write::new(WriteKind::Import, input, None)).await?;
+                    update_record(engine, writer, &key, Write::unversioned(WriteKind::Import, input)).await?;
                 }
                 None if update_only => return Ok(false),
                 None => {
                     importer.fill(&mut input);
                     input.extend(fills);
-                    store_record(engine, writer, form, Write::new(WriteKind::Import, input, None)).await?;
+                    store_record(engine, writer, form, Write::unversioned(WriteKind::Import, input)).await?;
                 }
             }
             laravel::Result::Ok(true)
@@ -99,7 +97,20 @@ pub fn import_row<'a>(
             }
         };
         match &lock {
-            Some(lock) => lock.block(RECORD_LOCK_SECONDS.seconds()).get(recorded).await,
+            Some(lock) => {
+                let is_held = &AtomicBool::new(false);
+                let locked = lock.block(RECORD_LOCK_SECONDS.seconds()).get(async move || {
+                    is_held.store(true, Ordering::Relaxed);
+                    recorded().await
+                });
+                locked.await.map_err(|error| {
+                    if is_held.load(Ordering::Relaxed) {
+                        error
+                    } else {
+                        RecordNotLocked(error).into()
+                    }
+                })
+            }
             None => recorded().await,
         }
     })

@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/internal/doctor"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/inspection"
+	"halogenhq.dev/halogen/schema"
 )
 
 // The minor of Laravel that this minor of Halogen runs on, as go.mod requires it.
@@ -74,10 +75,10 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 	findings := []doctor.Finding{}
 	isDevelopment := cfg.App.Env == config.Local || cfg.App.Env == config.Testing
 	if !p.encryptHistory {
-		findings = append(findings, doctor.Advice("WithoutHistoryEncryption lets a browser's history restore the pages a user saw after they log out."))
+		findings = append(findings, doctor.Choice("WithoutHistoryEncryption lets a browser's history restore the pages a user saw after they log out."))
 	}
 	if p.allowsPublicFilesDisk {
-		findings = append(findings, doctor.Advice("AllowPublicFilesDisk lets anyone with a link download the uploads, exports and failed import rows."))
+		findings = append(findings, doctor.Choice("AllowPublicFilesDisk lets anyone with a link download the uploads, exports and failed import rows."))
 	}
 	if version := builtVersion("go.laravel.com"); version != "" && !strings.HasPrefix(version, laravelMinor+".") {
 		findings = append(findings, doctor.Advice(fmt.Sprintf("The application is built with Laravel %s, while its Halogen runs on Laravel %s: upgrade the two together.", strings.TrimPrefix(version, "v"), strings.TrimPrefix(laravelMinor, "v"))))
@@ -389,6 +390,12 @@ func (r *resource) inspect(ctx context.Context, counts bool) (doctor.Resource, e
 		}
 		if input.Unique && input.UniqueWhere == nil && !slices.Contains(inspection.Unique, input.Field.Column) {
 			inspection.Unique = append(inspection.Unique, input.Field.Column)
+		}
+		isWritten := func(operation schema.Operation) bool {
+			return !slices.Contains(input.Unwritten, operation) && !slices.Contains(input.ReadOnlyOn, operation)
+		}
+		if input.AnyLength && (isWritten(schema.OperationCreate) || isWritten(schema.OperationEdit)) {
+			inspection.AnyLength = append(inspection.AnyLength, input.Field.Column)
 		}
 	}
 	sorted := slices.Clone(r.resolved.list.Sortable)

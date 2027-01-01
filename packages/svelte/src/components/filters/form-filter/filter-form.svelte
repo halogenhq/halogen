@@ -1,11 +1,10 @@
 <script lang="ts">
     import { sameJson } from '@halogenhq/core';
-    import { formFilterState, formFilterValue } from '@halogenhq/core/filters';
+    import { formFilterState, formFilterValue, type FormQueryFilter } from '@halogenhq/core/filters';
     import { untrack } from 'svelte';
     import type { FilterProps } from '@/components/filters/filter-select';
     import FormRenderer from '@/components/form/form-renderer.svelte';
     import { useFormSelector, useFormStore } from '@/lib/use-form-store.svelte';
-    import type { FormQueryFilter } from './filter';
 
     let { filter, value, applied, form: held, labelId, optionsUrl, onChange }: FilterProps<FormQueryFilter> = $props();
 

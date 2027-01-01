@@ -114,6 +114,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 ## The query
 
 - **`createListSession`** (`list-session.ts` in core) makes every visit of the list, announces its result and remembers the query. It sorts and searches a client-side table in the address alone.
+- **A change made while a visit loads** adds to what that visit asks for, until it ends. The snapshot's `pending` holds the tab, the sort and the filters asked for, which the controls show and `useFilterLabels` names. A client-side table's search and sort go with the visit too.
 - `listParams` writes the query string: `search`, `search_columns`, `sort`, `group`, `tab`, `layout`, `limits[..]`, `calendar`, `date`, `page` or `cursor`, `per_page` and `filter[..]`. An empty `filter[]` or `group=` means that the user cleared a default. `calendar` goes in only once the user chose a view, so a calendar in a narrow place opens on its agenda.
 - A visit keeps the state and the scroll, replaces the history entry and asks for `RECORD_PROPS` with the props that read the query. A reload under the same query, as after a poll, asks for `LIST_PROPS`.
 - `tabCounts`, `actionBadges` and `allSummaries` load after the page. `useActionBadge` gives a trigger its count, keeps the last one through the list's visits, and the trigger holds its room until the first comes. Core's `createAllSummaries` asks for the summaries again after the rows of another search, filter or tab, and the footer holds their room with skeletons until they come.
@@ -145,7 +146,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 
 ## Selection, groups, pages
 
-- A selection outlives a page and ends with the search, the filters or the tab. It is a list of keys, or everything that matches but the keys left out. Shift selects a range, and the session keeps the version that each row showed, for a bulk action that requires them.
+- A selection outlives a page and ends with the search, the filters or the tab. It is a list of keys, or everything that matches but the keys left out. A record that its own action deletes or detaches leaves it (`drop`). Shift selects a range, and the session keeps the version that each row showed, for a bulk action that requires them.
 - The selection bar lies over the whole header, after the checkbox, so selecting a row never moves the rows and the toolbar stays usable. The bulk actions belong to the toolbar's chunk and draw the bar through a portal into the list's `Slot`. The columns' names stay in the document for assistive technology, with their controls out of the tab order.
 - Cards and a calendar have no header. `SelectionStrip` holds the page's checkbox and the bar above them, and shows before anything is selected. A board has no checkbox for the page: its strip lies below the cards once one is selected, and the bar offers the cards shown, then every match.
 - Escape clears the selection while the focus is in the list, unless a field, an open popup or a dialog has the key.

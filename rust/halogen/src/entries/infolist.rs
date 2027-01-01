@@ -741,7 +741,7 @@ impl InfolistSpec {
     /// [`suffix_action`](super::TextEntry::suffix_action) and a section's
     /// [`InfolistActions`](super::InfolistActions) are the actions of their names among `actions`, the places of the
     /// resource's record actions, such as its rows' and its View page's header's, whichever has
-    /// them first. Their states carry `version`, the record's version token, when the action
+    /// them first. Their states carry `version`, the entity tag of the record's version, when the action
     /// requires it, as a row's and the header's do.
     ///
     /// # Errors
@@ -753,7 +753,7 @@ impl InfolistSpec {
         user: &U,
         record: &ErasedRecord<'_>,
         actions: &[&ActionsSpec<U>],
-        version: Option<&Value>,
+        version: Option<&str>,
     ) -> laravel::Result<InfolistAccess> {
         let mut access = self.access_to(Some(user), record).await?;
         let mut places = Places::new(user, record, actions, version);
@@ -1103,7 +1103,7 @@ struct Places<'a, U> {
     user: &'a U,
     record: &'a ErasedRecord<'a>,
     places: &'a [&'a ActionsSpec<U>],
-    version: Option<&'a Value>,
+    version: Option<&'a str>,
     found: BTreeMap<&'static str, Option<schema::EntryAction>>,
 }
 
@@ -1112,7 +1112,7 @@ impl<'a, U: Clone + Send + Sync + 'static> Places<'a, U> {
         user: &'a U,
         record: &'a ErasedRecord<'a>,
         places: &'a [&'a ActionsSpec<U>],
-        version: Option<&'a Value>,
+        version: Option<&'a str>,
     ) -> Self {
         Self {
             user,

@@ -26,9 +26,12 @@ final class ApiLimits
 
     private const int PER_NETWORK = 600;
 
+    /** The API and the MCP server count together, so the larger limit of the two holds for both. */
     public static function ofNetwork(Request $request): Limit
     {
-        return Limit::perMinute(self::PER_NETWORK)->by((string) $request->ip());
+        $programs = app(PanelDefinition::class)->programs;
+
+        return Limit::perMinute(max(self::PER_NETWORK, $programs->api->rateLimit ?? 0, $programs->mcp->rateLimit ?? 0))->by((string) $request->ip());
     }
 
     public static function ofMetadata(Request $request): Limit

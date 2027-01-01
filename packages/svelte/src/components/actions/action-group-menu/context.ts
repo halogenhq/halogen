@@ -1,4 +1,4 @@
-import type { Action, ActionGroup, ActionItem, RecordActionState } from '@halogenhq/core';
+import type { Action, ActionGroup, RecordActionState } from '@halogenhq/core';
 import type { MenuController } from '@ui-sdk/svelte/menu';
 
 export type ActionGroupMenuProps = {
@@ -14,12 +14,6 @@ export type ActionGroupMenuProps = {
     // A modal that the action opens returns the focus to `trigger`.
     onRun: (action: Action, trigger: HTMLElement | null) => void;
 };
-
-// The groups that each open a menu: the sections of a joined group, or the group itself.
-export function menusOf(item: ActionItem): ActionGroup[] {
-    if (!('group' in item)) return [];
-    return item.buttonGroup ? item.group.flatMap(menusOf) : [item];
-}
 
 // The row that a shared menu shows, and the trigger that opened it there.
 export type MenuTarget = { row: string; trigger: { readonly current: HTMLElement | null } };

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { trim, type Widget } from '@halogenhq/core';
+    import { trim, type Widget, showsTable } from '@halogenhq/core';
     import { CHART_HEIGHT, type ChartSize } from '@halogenhq/core/chart';
     import { SectionBody, SectionCard } from '@/components/patterns/section';
     import { Skeleton } from '@/components/ui/skeleton';
@@ -7,7 +7,6 @@
     import { useTranslator } from '@/lib/i18n';
     import { styleOf } from '@/lib/style';
     import LinesLoading from './lines-loading.svelte';
-    import { showsTable } from './widget-prop';
 
     let { widget, chartSize = 'regular' }: { widget: Widget; chartSize?: ChartSize } = $props();
 

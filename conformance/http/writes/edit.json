@@ -11,6 +11,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/tags/1",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/tags",
                 "json": { "name": "Rust language", "handle": "rust" }

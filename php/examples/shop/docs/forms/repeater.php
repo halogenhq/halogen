@@ -309,4 +309,40 @@ return [
         Repeater::make($customer->addresses, Address::class, Address::fields(...)),
         // #endregion forms/expressions/fill-items
     ]),
+    'forms/expressions/add-items' => Form::make([
+        // #region forms/expressions/add-items
+        Select::relationship($order->customer->name)
+            ->required()
+            ->afterStateUpdated(function (FormState $state) use ($order): void {
+                $last = Order::query()
+                    ->where('customer_id', $state->get($order->customer_id))
+                    ->latest('placed_at')
+                    ->first();
+                if ($last === null) {
+                    return;
+                }
+
+                $state->removeItems(
+                    $order->items,
+                    fn (FormState $line, Columns $item): bool => $line->get($item->product_id) === null,
+                );
+                if ($state->items($order->items)->isNotEmpty()) {
+                    return;
+                }
+                foreach ($last->items as $sold) {
+                    $state->addItem(
+                        $order->items,
+                        fn (FormState $line, Columns $item) => $line
+                            ->set($item->product_id, $sold->product_id)
+                            ->set($item->unit_price, $sold->unit_price),
+                    );
+                }
+            }),
+        Repeater::hasMany($order->items, fn (Columns $item): array => [
+            Select::relationship($item->product->name)->required(),
+            TextInput::make($item->quantity)->required()->default(1),
+            TextInput::make($item->unit_price)->prefix('$')->required(),
+        ]),
+        // #endregion forms/expressions/add-items
+    ]),
 ];

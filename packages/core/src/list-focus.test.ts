@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { focusList, focusNeighbour, takeBackFocus } from './list-focus';
+import { focusList, focusNeighbour, takeBackFocus, passChipFocus } from './list-focus';
 
 const draw = (list: string) => {
     document.body.innerHTML = `<h1 tabindex="-1">Posts</h1><div data-halogen-table>${list}</div>`;
@@ -58,4 +58,14 @@ describe('takeBackFocus', () => {
         takeBackFocus(list, button);
         expect(focused()).toBe('H1');
     });
+});
+
+it("passes the focus of a filter's chip that goes to the next one, and the last one's to the list", () => {
+    const chip = (id: string) => `<li><button id="${id}" data-filter-chip-remove></button></li>`;
+    draw(`<table><caption tabindex="-1"></caption></table>${chip('a')}${chip('b')}`);
+    passChipFocus(document.getElementById('a')!);
+    expect(focused()).toBe('b');
+    document.getElementById('a')!.closest('li')!.remove();
+    passChipFocus(document.getElementById('b')!);
+    expect(focused()).toBe('CAPTION');
 });

@@ -63,7 +63,7 @@ func TestCallsAtTheSameMomentNeverPassALimitTogether(t *testing.T) {
 
 	for range 25 {
 		calls.Go(func() {
-			if p.countCall(ctx, ada, false, rate.PerMinute(10), rate.PerMinute(5), "halogen.mcp") == nil {
+			if p.countCall(ctx, ada, false, 10, 5, "halogen.mcp") == nil {
 				admitted.Add(1)
 			}
 		})
@@ -78,7 +78,7 @@ func TestACallOverAWritesLimitStillReads(t *testing.T) {
 	ctx := laraveltest.New(t, laravel.Options{}).FreezeSecond().Context()
 	p := &panel{path: "/admin"}
 	count := func(credential string, writes bool) error {
-		return p.countCall(ctx, &caller{user: discussant{id: "1"}, credential: credential}, writes, rate.PerMinute(3), rate.PerMinute(1), "halogen.mcp")
+		return p.countCall(ctx, &caller{user: discussant{id: "1"}, credential: credential}, writes, 3, 1, "halogen.mcp")
 	}
 
 	if err := count("token:1", true); err != nil {
@@ -97,7 +97,7 @@ func TestEachUserOfASharedClientHasABudgetOfTheirOwn(t *testing.T) {
 	ctx := laraveltest.New(t, laravel.Options{}).FreezeSecond().Context()
 	p := &panel{path: "/admin"}
 	call := func(user string) error {
-		return p.countCall(ctx, &caller{user: discussant{id: user}, credential: "oauth:claude"}, false, rate.PerMinute(1), rate.PerMinute(1), "halogen.mcp")
+		return p.countCall(ctx, &caller{user: discussant{id: user}, credential: "oauth:claude"}, false, 1, 1, "halogen.mcp")
 	}
 
 	if err := call("1"); err != nil {

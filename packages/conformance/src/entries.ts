@@ -251,6 +251,17 @@ export function runEntries({ mount }: EntriesOptions): void {
                 await find({ text: 'No comments yet' });
             });
 
+            it('is labelled apart from an entry of the same name outside it', async () => {
+                const components = [{ component: 'TextEntry', name: 'body', label: 'Summary' }, comments];
+                await scene.show({
+                    infolist: { columns: { default: 1 }, components } as unknown as Infolist,
+                    record: { id: 1, body: 'Shipped', comments: [item('First!'), item('Second')] },
+                });
+                expect(said(await get('group', 'Summary'))).toMatch(/Shipped$/);
+                expect(screen.getAllByRole('group', { name: 'Body' })).toHaveLength(2);
+                await scene.audit();
+            });
+
             it('waits in a lazy section, whose heading counts its records once they load', async () => {
                 const children = [{ ...comments, hiddenLabel: true }];
                 const section = { component: 'Section', heading: 'Comments', lazy: 'comments', children };
@@ -433,6 +444,15 @@ export function runEntries({ mount }: EntriesOptions): void {
                 expect(await text('min')).toContain('13\u00a0min');
                 expect(await text('%')).toContain('13%');
                 expect(await shows({ component: 'TimePicker' }, '18:00:00')).toBe('6:00 PM');
+            });
+
+            it('shows the day of a picker without its time as the picker does, in every time zone', async () => {
+                const day = { component: 'DateTimePicker', withoutTime: true };
+                for (const timezone of ['America/New_York', 'Asia/Ho_Chi_Minh']) {
+                    const zone = { page: { panel: { timezone } } };
+                    expect(await shows(day, '2026-12-02T00:00:00Z', zone)).toBe('Dec 2, 2026');
+                    expect(await shows(day, '2026-12-02T18:30:00Z', zone)).toBe('Dec 2, 2026');
+                }
             });
 
             it('renders Markdown, sanitized', async () => {

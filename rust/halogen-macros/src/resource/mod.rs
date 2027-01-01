@@ -59,7 +59,7 @@ use self::database::database;
 use self::engine::{EngineParts, engine, model_facts, named_relations};
 use self::export::Exchange;
 use self::finders::finders;
-use self::form_records::{FormRecords, current_version, form_records};
+use self::form_records::{FormRecords, form_records};
 use self::generics::Parameters;
 pub(crate) use self::generics::declared_user;
 use self::has_many::{has_many_code, has_many_repeaters, preceding};
@@ -307,7 +307,10 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         relations: relation_columns,
     } = shown_columns(model, tables);
     let relations = relations(&relation_columns, &exchange.export_relations);
-    let saving = Saving::of(declaration, &columns, &preceding(&has_many), &lifecycle, &version)?;
+    // The engine gives a record that joins the list its place there. A generic model has no setter by the column's name.
+    let order = reordering::reorder_column(declaration).filter(|_| !declaration.generic_model);
+    let written = with_columns(&columns, order.into_iter());
+    let saving = Saving::of(declaration, &written, &preceding(&has_many), &lifecycle, &version)?;
     let filters = relation_filters(declaration, tables, &table_filters, &relationships);
     let links = links(&many, form);
     if let (Some(_), Some(repeater)) = (&manager, has_many.first()) {
@@ -560,7 +563,6 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         database(),
         form_records,
         lifecycle.extra_input_columns.unwrap_or_default(),
-        current_version(resource, user),
         trash_items,
         children.items,
         finders(&saving.creates_itself, user),

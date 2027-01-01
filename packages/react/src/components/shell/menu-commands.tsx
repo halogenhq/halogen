@@ -1,4 +1,4 @@
-import { localeName, type MenuItem } from '@halogenhq/core';
+import { localeName, type MenuItem, updateAppearance } from '@halogenhq/core';
 import { Building2Icon, LanguagesIcon, LogOutIcon, SettingsIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AliasedIcon, Icon } from '@/components/icon';
@@ -28,7 +28,7 @@ export function useMenuCommands(
     const t = useTranslator();
     const panel = usePanel();
     const { user } = useAuth();
-    const { appearance, updateAppearance } = useAppearance();
+    const appearance = useAppearance();
     const { tenant, userMenu, locales = [] } = panel;
     const account = useUserMenu();
     const place = useTenantMenu(tenant);

@@ -21,8 +21,13 @@ export function partsOf(wire: string, component: Held, zone: string): Parts {
     return { date: wall.slice(0, 10), time: component.withoutTime ? null : wall.slice(11, 19) };
 }
 
-export function wireOf({ date, time }: Parts, component: Held, zone: string) {
+// `held` is the value that the field holds. It stays where `parts` are what it shows, which may be the second moment of a
+// repeated time, or a day with a time behind it.
+export function wireOf(parts: Parts, component: Held, zone: string, held = '') {
+    const { date, time } = parts;
     if (date === null) return null;
+    const shown = partsOf(held, component, zone);
+    if (date === shown.date && (time && withSeconds(time)) === shown.time) return held;
     if (component.withoutTime) return date;
     const wall = `${date}T${withSeconds(time ?? MIDNIGHT)}`;
     return component.withoutTimezone ? wall : new Date(instant(wall, zone)).toISOString();
@@ -98,4 +103,15 @@ export function timeRuns<Segment extends TimeSegment>(segments: readonly Segment
         else runs.push({ key: segment.key, dir, segments: [segment] });
     }
     return runs;
+}
+
+export function calendarProps(component: DateTimePicker, zone: string) {
+    return {
+        min: component.minDate ?? undefined,
+        max: component.maxDate ?? undefined,
+        unavailable: component.disabledDates?.length ? component.disabledDates : undefined,
+        weekStartsOn: component.firstDayOfWeek ?? undefined,
+        closeOnSelect: true,
+        timeZone: component.withoutTime || component.withoutTimezone ? undefined : zone,
+    };
 }

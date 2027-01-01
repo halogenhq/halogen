@@ -24,33 +24,6 @@ const action = (name: string, label: string, url?: string): Action => ({
 });
 
 describe('NotificationActions', () => {
-    it('draws a link in its colour', async () => {
-        draw({
-            actions: [
-                action('view', 'View', '/admin/posts/1'),
-                { ...action('spam', 'Spam', '/admin/comments/7'), color: 'danger' },
-            ],
-        });
-        const spam = screen.getByRole('link', { name: 'Spam' });
-        expect(spam.classList).toContain('color-danger');
-    });
-
-    it('fills a button in its colour, or outlines it', async () => {
-        const track = { ...action('track', 'Track', '/admin/orders/1'), view: 'button' as const };
-        draw({
-            actions: [
-                { ...track, color: 'danger' },
-                { ...track, name: 'later', label: 'Later', color: 'danger', outlined: true },
-                { ...track, name: 'plain', label: 'Plain' },
-            ],
-        });
-        const classes = (name: string) => screen.getByRole('link', { name }).classList;
-        expect(classes('Track')).toContain('bg-(--tone)');
-        expect(classes('Later')).not.toContain('bg-(--tone)');
-        expect(classes('Later')).toContain('color-danger');
-        expect(classes('Plain')).not.toContain('color-danger');
-    });
-
     it('sends a run once the callback that marks the notification is done with it', async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         try {

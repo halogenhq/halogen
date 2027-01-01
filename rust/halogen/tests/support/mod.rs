@@ -1,6 +1,8 @@
 use std::borrow::Cow;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use halogen::testing::assert_panel_boots;
 use halogen::{Panel, PanelId, Renderer, Row};
 use laravel::Application;
@@ -9,10 +11,16 @@ use laravel::embed::Embedded;
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 pub mod access_tokens;
 pub mod renderer;
 pub mod tenants;
+
+/// The entity tag of `version`, the version of the record whose route key is `key`, as the panel's pages hold it.
+pub fn version_tag(key: &str, version: &str) -> String {
+    format!("\"{}\"", URL_SAFE_NO_PAD.encode(json!([key, version]).to_string()))
+}
 
 pub struct Write;
 

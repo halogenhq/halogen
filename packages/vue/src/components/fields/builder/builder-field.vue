@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { errorId, initialValues, isObject, shownFields, type BuilderBlock, type FormValues } from '@halogenhq/core';
-import { listAbilities } from '@halogenhq/core/list-fields';
+import { errorId, initialValues, shownFields, type BuilderBlock, type FormValues } from '@halogenhq/core';
+import { listAbilities, blockType, itemsOf } from '@halogenhq/core/list-fields';
 import { PlusIcon } from '@lucide/vue';
 import { computed, mergeProps, shallowRef, useId, useTemplateRef } from 'vue';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -8,7 +8,6 @@ import ItemButton from '@/components/fields/item-button.vue';
 import {
     AddButton,
     ItemList,
-    itemsOf,
     ListItem,
     useItemKeys,
     useListEdits,
@@ -33,9 +32,9 @@ const t = useTranslator();
 const instructions = useId();
 const root = useTemplateRef('root');
 
-const types = useFormSelector(store, (form) => itemsOf(form, component.name).map(typeOf));
+const types = useFormSelector(store, (form) => itemsOf(form, component.name).map(blockType));
 const count = computed(() => types.value.length);
-const { keys, initial } = useItemKeys(() => count.value);
+const { keys, initial } = useItemKeys(store, () => component.name);
 const editing = shallowRef<ReadonlySet<string>>(new Set());
 const blockAt = (index: number) => component.blocks.find(({ name }) => name === types.value[index]);
 const offered = (block: BuilderBlock) =>
@@ -59,10 +58,6 @@ function add(index: number, block: BuilderBlock) {
 
 function clone(index: number) {
     edit.insert(index + 1, structuredClone(itemsOf(store.getSnapshot(), component.name)[index] as Block));
-}
-
-function typeOf(item: unknown): string {
-    return isObject(item) ? String(item.type ?? '') : '';
 }
 
 const addLabel = computed(() => component.addActionLabel ?? t('forms.fields.repeater.add', { label: component.label }));

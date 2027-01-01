@@ -462,7 +462,7 @@ func (p *panel) searchRoute(route *routing.Router) {
 }
 
 func (p *panel) globalSearch(r *web.Request) *web.Response {
-	text := strings.TrimSpace(r.URL.Query().Get("search"))
+	text := bind.AskedText(r.URL.Query().Get("search"))
 	if chars := []rune(text); len(chars) > 1000 {
 		text = strings.TrimSpace(string(chars[:1000]))
 	}

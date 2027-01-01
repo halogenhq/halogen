@@ -632,17 +632,17 @@ impl<M, V, S> TextEntry<M, V, S> {
     ///
     /// # Panics
     ///
-    /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`, so that the panel fails to
-    /// boot.
+    /// When `locale` isn't a BCP 47 language tag, so that the panel fails to boot.
     #[track_caller]
     pub fn locale(mut self, locale: &str) -> Self
     where
         V: Numeric,
     {
-        if let Some(problem) = crate::i18n::tag_problem(locale) {
-            panic!("the locale of the `{}` entry: {problem}", self.spec.entry.name());
-        }
-        self.spec.builtin.numeric.get_or_insert_default().locale = Some(locale.to_owned());
+        let tag = match crate::i18n::tag_of(locale) {
+            Ok(tag) => tag,
+            Err(problem) => panic!("the locale of the `{}` entry: {problem}", self.spec.entry.name()),
+        };
+        self.spec.builtin.numeric.get_or_insert_default().locale = Some(tag);
         self
     }
 
@@ -758,7 +758,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     /// Reads the images of the [`html`](Self::html) by the paths that their `data-id` holds on the
     /// disk named `disk`, as a [`RichEditor`](crate::form::RichEditor)'s
     /// [`file_attachments_disk`](crate::form::RichEditor::file_attachments_disk) stores them, and
-    /// shows each by its URL on the View page. The images of the disk named `public` have public
+    /// shows each by its URL. The images of the disk named `public` have public
     /// URLs, and any other disk's have signed URLs that last 30 minutes, unless
     /// [`file_attachments_visibility`](Self::file_attachments_visibility) says otherwise.
     ///
@@ -1038,12 +1038,6 @@ impl EntrySpec for TextEntrySpec {
         self.currency.as_ref().and_then(|currency| currency.call(record))
     }
 
-    fn render(&self, state: &mut Value) {
-        if let Some(rendering) = self.rendering {
-            rendering.render(state, &self.rules);
-        }
-    }
-
     fn renders_html(&self) -> bool {
         self.rendering.is_some()
     }
@@ -1055,7 +1049,9 @@ impl EntrySpec for TextEntrySpec {
             if let Some(load) = &self.loader {
                 *state = load(state.take()).await?;
             }
-            self.render(state);
+            if let Some(rendering) = self.rendering {
+                rendering.render(state, &self.rules);
+            }
             if !matches!(self.rendering, Some(Rendering::Html)) {
                 return Ok(());
             }
@@ -1304,9 +1300,9 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the locale of the `views` entry: \"vi_VN\" isn't a BCP 47 language tag")]
+    #[should_panic(expected = "the locale of the `views` entry: \"en_US_US\" isn't a BCP 47 language tag")]
     fn an_entrys_locale_is_a_language_tag() {
-        let _ = TextEntry::new(Post::VIEWS).locale("vi_VN");
+        let _ = TextEntry::new(Post::VIEWS).locale("en_US_US");
     }
 
     #[test]
@@ -1345,10 +1341,11 @@ mod tests {
         let Value::Object(attributes) = json!({ "title": "Post", "created_at": "2026-12-02T10:00:00Z" }) else {
             unreachable!()
         };
-        let states = form
+        let (record, access) = (record(&Post), FieldAccess::default());
+        let shown = form
             .spec
-            .entry_states(Operation::Edit, &record(&Post), &attributes, &FieldAccess::default())
-            .unwrap();
+            .entry_states(Operation::Edit, &record, &attributes, &access, true);
+        let states = ready(shown).unwrap();
         assert_eq!(
             Value::Object(states.values),
             json!({ "created_at": "2026-12-02T10:00:00Z", "greeting": "Hello" })
@@ -1356,9 +1353,8 @@ mod tests {
         assert_eq!(states.urls, [("greeting".to_owned(), "/hello".to_owned())].into());
         let shown = form
             .spec
-            .entry_states(Operation::Create, &record(&Post), &Map::new(), &FieldAccess::default())
-            .unwrap();
-        assert_eq!(shown.values["hidden"], json!(1));
+            .entry_states(Operation::Create, &record, &attributes, &access, true);
+        assert_eq!(ready(shown).unwrap().values["hidden"], json!(1));
         assert_eq!(
             serde_json::to_value(form.to_schema()).unwrap()["components"][0]["name"],
             json!("created_at")
@@ -1622,15 +1618,14 @@ mod tests {
         assert_eq!(Value::Object(states.values), json!({ "title": "<p>Go</p>" }));
 
         let form = Form::<Post>::new().components((html(), plain()));
-        let states = form
-            .spec
-            .entry_states(Operation::Edit, &record, stored, &FieldAccess::default())
-            .unwrap();
+        let access = FieldAccess::default();
+        let states = form.spec.entry_states(Operation::Edit, &record, stored, &access, true);
+        let states = ready(states).unwrap();
         assert_eq!(Value::Object(states.values), json!({ "title": "<p>Go</p>" }));
     }
 
     #[test]
-    fn a_field_keeps_its_text_where_it_shows_beside_an_entry_with_markdown() {
+    fn an_entry_with_markdown_has_its_html_beside_the_text_of_a_field_that_shows() {
         let entry = || TextEntry::new(Post::BODY).markdown();
         let beside = Form::<Post>::new().components((MarkdownEditor::new(Post::BODY), entry()));
         let on_create = MarkdownEditor::new(Post::BODY).visible_on(Operation::Create);
@@ -1638,11 +1633,14 @@ mod tests {
         let stored = Map::from_iter([("body".to_owned(), json!("Wash *cold*"))]);
         let shown = |form: &Form<Post>, operation| {
             let access = FieldAccess::default();
-            let states = form.spec.entry_states(operation, &record(&Post), &stored, &access);
+            let states = ready(
+                form.spec
+                    .entry_states(operation, &record(&Post), &stored, &access, true),
+            );
             Value::Object(states.unwrap().values)
         };
         let rendered = json!({ "body": "Wash <em>cold</em>" });
-        assert_eq!(shown(&beside, Operation::Edit), json!({}));
+        assert_eq!(shown(&beside, Operation::Edit), json!({ "$html": rendered }));
         assert_eq!(shown(&beside, Operation::View), rendered);
         assert_eq!(shown(&elsewhere, Operation::Edit), rendered);
     }
@@ -1650,17 +1648,19 @@ mod tests {
     #[test]
     fn an_entry_of_a_form_renders_its_text() {
         let form = Form::<Post>::new().components((
-            TextEntry::new(Post::TITLE).html(),
+            TextEntry::new(Post::TITLE).html().custom_block::<Quote>(),
             TextEntry::computed("notes", |_: &Post| "Wash **cold**".to_owned()).markdown(),
         ));
-        let attributes = Map::from_iter([("title".to_owned(), json!("<p class=\"lead\">Linen</p>"))]);
-        let states = form
+        let quote = r#"<p class="lead">Linen</p><div data-type="customBlock" data-id="quote" data-config="{&quot;source&quot;:&quot;Ann&quot;}"></div>"#;
+        let attributes = Map::from_iter([("title".to_owned(), json!(quote))]);
+        let (record, access) = (record(&Post), FieldAccess::default());
+        let shown = form
             .spec
-            .entry_states(Operation::Edit, &record(&Post), &attributes, &FieldAccess::default())
-            .unwrap();
+            .entry_states(Operation::Edit, &record, &attributes, &access, true);
+        let states = ready(shown).unwrap();
         assert_eq!(
             Value::Object(states.values),
-            json!({ "title": "<p>Linen</p>", "notes": "Wash <strong>cold</strong>" })
+            json!({ "title": "<p>Linen</p><aside>Ann</aside>", "notes": "Wash <strong>cold</strong>" })
         );
     }
 

@@ -258,19 +258,9 @@ If a name isn't enough to choose the right product, you may show the related res
 
 ### Attaching a record twice
 
-:rust[By default, the]:go[By default, the]:php[The] select leaves out records that are already attached. :rust[If two links to one record mean something in your application, offer them all using `allow_duplicates`:]:go[If two links to one record mean something in your application, offer them all using `AllowDuplicates`:]:php[In PHP, your team can't attach a record twice.]
+The select leaves out records that are already attached, so your team links a record once.
 
-::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/duplicates]{meta='title="src/admin/relation_managers/products.rs"'}
-
-::include[../../go/examples/shop/docs/resources/relation-managers/admin/picker.go#resources/managing-relationships/duplicates]{meta='title="admin/suppliers.go"'}
-
-:::rust
-The join table must allow this too. If it has a unique index on the two keys, the database refuses the second link.
-:::
-
-:::go
-The join table must allow this too. If it has a unique index on the two keys, the database refuses the second link.
-:::
+Sometimes two links to one record mean something of their own, such as two deliveries of one product. Give the join table an `id`, a model and a resource, and [create a relation manager](#creating-a-relation-manager) over the owner's one-to-many relationship to that model. Each link is then a record that your team creates, edits and deletes by itself.
 
 ### Storing details about the link [#show-the-join-rows-columns]
 
@@ -313,7 +303,7 @@ In a one-to-many relationship, the related record holds the owner's key. :rust[`
 Set `foreign_key` to `Order::user_id`, the column that stores the teammate's key. The record's title is required here too.
 :::
 
-The dialog has the same options as the attach dialog:rust[, except `allow_duplicates`]:go[, except `AllowDuplicates`].
+The dialog has the same options as the attach dialog.
 
 Your team needs permission to update each record they associate or dissociate. If the form of the related resource has a field for the owner's key, they must be allowed to change that field too.
 
@@ -479,7 +469,6 @@ These methods build a relation manager and place it on its owner's pages.
 | Associate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | Set and clear the owner's key. |
 | Owner's key | `foreign_key`, `morph_to` | Read from the model | Read from the relationship | Name the columns that associating writes. |
 | Choices | `preload`, `search_columns`, `scope`, `query_with`, `pick_from_table` | `Preload`, `SearchColumns`, `Scope`, `QueryFunc`, `PickFromTable` | `preload`, `searchColumns`, `queryUsing`, `pickFromTable` | Change how your team finds a record. |
-| Repeated links | `allow_duplicates` | `AllowDuplicates` | | Offer records that are already attached. |
 | Dialog | `slide_over`, `modal_width` | `SlideOver`, `ModalWidth` | `slideOver`, `modalWidth` | Change the dialog's position and width. |
 | Link form | `join_row_form` | `JoinRowForm` | `joinRowForm` | Edit the columns of the join table. |
 | Link columns | `TextColumn::join_row`, `IconColumn::join_row` | `NewJoinRowTextColumn`, `NewJoinRowIconColumn` | `new Columns` | Show the columns of the join table. |

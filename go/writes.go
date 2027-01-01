@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
@@ -41,6 +42,13 @@ import (
 // other save's values.
 type conflictError struct {
 	Conflict schema.Conflict
+	// The version that Conflict's is the tag over.
+	version schema.StoredVersion
+}
+
+// flash sends the conflict to the page that the save goes back to.
+func (e *conflictError) flash(r *web.Request) {
+	inertia.Flash(r, "conflict", e.Conflict)
 }
 
 // Error says that the record changed.
@@ -49,13 +57,16 @@ func (e *conflictError) Error() string {
 }
 
 // A create that links records, writes related ones or stores files runs in a transaction, with its hooks and its event,
-// so that a write that fails creates nothing and the files end as the record does.
+// so that a write that fails creates nothing and the files end as the record does. One in its caller's transaction runs
+// in a transaction of its own there, so that a write that the database refuses leaves the caller's usable.
 func (r *resource) store(ctx context.Context, w write) (any, error) {
-	return r.records.createRecord(ctx, r, w)
+	record, err := r.records.createRecord(ctx, r, w)
+
+	return record, r.rejected(ctx, schema.OperationCreate, nil, w, err)
 }
 
 func (tableRecords) createRecord(ctx context.Context, r *resource, w write) (any, error) {
-	if w.check != nil || !r.hasRelatedValues() && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.lifecycle.createRecord != nil) {
+	if w.check != nil || !db.InTransaction(ctx) && !r.hasRelatedValues() && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.lifecycle.createRecord != nil) {
 		return r.insert(ctx, w)
 	}
 
@@ -101,6 +112,9 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 	}
 	r.apply(record, written)
 	if err := r.fillOwners(ctx, record); err != nil {
+		return nil, err
+	}
+	if err := r.placeLast(ctx, record, written); err != nil {
 		return nil, err
 	}
 	// A replaced create may write before it fails.
@@ -223,7 +237,41 @@ func (r *resource) takeKeys(record any, keys db.Values) {
 // A version, a form that may lock, a related value, a file or a tree's check needs the transaction. A save in
 // one, its own or its caller's, reads the record again with its row locked, unless an import has just found it.
 func (r *resource) update(ctx context.Context, record any, w write) error {
-	return r.records.updateRecord(ctx, r, record, w)
+	return r.rejected(ctx, schema.OperationEdit, record, w, r.records.updateRecord(ctx, r, record, w))
+}
+
+// rejected answers for a write that the database refused, once it has rolled back, and returns err as it is otherwise. The
+// form's rules run again, since they name the field of a value that another record took after they ran.
+func (r *resource) rejected(ctx context.Context, operation schema.Operation, record any, w write, err error) error {
+	answer := rejection(ctx, err)
+	// MariaDB's 1020 may be of a value that another save took, or of the record itself. It ends the caller's transaction too,
+	// where no rule can run and an import tries the row again.
+	if answer == nil && (!lostRace(err) || db.InTransaction(ctx)) {
+		return err
+	}
+	if _, invalid := r.validate(ctx, operation, record, w); invalid != nil {
+		return invalid
+	}
+
+	return cmp.Or(answer, err)
+}
+
+// rejection is a 409 that says what the database refused of a write, or nil for another error.
+func rejection(ctx context.Context, err error) error {
+	message := "resources.taken"
+	if failed, ok := errors.AsType[*db.QueryError](err); db.IsUniqueViolation(err) {
+		if _, inTenant := tenantOf(ctx); inTenant {
+			// The values may be of another tenant's record, which the user knows nothing of.
+			message = "resources.refused"
+		}
+	} else if ok && slices.Contains([]string{"22001", "22003", "1406", "1264"}, failed.Code) {
+		// SQLSTATE's codes and MySQL's errors of a text past its column's length and a number past its range.
+		message = "resources.too_long"
+	} else {
+		return nil
+	}
+
+	return &web.Error{Status: http.StatusConflict, Message: messages.Message(ctx, message), Err: err}
 }
 
 func (tableRecords) updateRecord(ctx context.Context, r *resource, record any, w write) error {
@@ -234,7 +282,7 @@ func (tableRecords) updateRecord(ctx context.Context, r *resource, record any, w
 	// conflict yet.
 	checked := w.version != "" && !r.withoutVersionCheck && w.check == nil
 	opens := checked || r.formLocked != nil || r.hasRelatedValues() || r.hasTree() || r.takesFiles(w) || r.undoesReplaced(ctx, r.lifecycle.replacedSave != nil || w.replaced != nil)
-	if w.check != nil || !opens && (w.kind == writeImport || !db.InTransaction(ctx)) {
+	if w.check != nil || !opens && !db.InTransaction(ctx) {
 		return r.saveForm(ctx, record, w)
 	}
 
@@ -327,7 +375,27 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 	}
 	values := db.Values{}
 	for _, input := range written.inputs {
-		values[input.Field.Column] = written.scratch.Elem().FieldByIndex(input.Field.Index).Interface()
+		value := childValue{field: input.Field, value: written.scratch.Elem().FieldByIndex(input.Field.Index), canonical: input.Canonical}
+		if input.Canonical != nil {
+			stored := reflect.ValueOf(record).Elem().FieldByIndex(input.Field.Index)
+			same, err := value.holds(stored)
+			if err != nil {
+				return err
+			}
+			if same {
+				value.value = stored
+			}
+		}
+		values[input.Field.Column] = value.value.Interface()
+	}
+	// The tree's own move says where the record goes.
+	if tree, order := r.resolved.list.Tree, r.resolved.list.Reorder; tree != nil && order != nil && w.kind != writeCell && !written.places(order) &&
+		written.writes(tree.Parent.Column) && tree.ParentOf(written.scratch.Interface()) != tree.ParentOf(record) {
+		place, err := r.lastPlace(ctx, tree.ParentOf(written.scratch.Interface()))
+		if err != nil {
+			return err
+		}
+		values[order.Column] = place.Interface()
 	}
 	if written.input != nil {
 		values = r.inputValues(record, written.input)
@@ -547,6 +615,10 @@ func isReferenced(err error) bool {
 func (r *resource) formValues(written *written, operation schema.Operation) *bind.FormValues {
 	return &bind.FormValues{Written: written.inputs, Extra: written.extra, Filled: written.filled, Field: func(column string) (bind.Input, bool) {
 		input, ok := r.input(column, operation)
+		if order := r.resolved.list.Reorder; !ok && order != nil && order.Column == column {
+			// A hook may place the record, whose form seldom has a field for that.
+			return bind.Input{Field: bind.Field{Column: column, Index: order.Index}}, true
+		}
 
 		return input, ok && relatedValueOf(input) == nil && !input.Field.Extra
 	}}
@@ -562,6 +634,17 @@ type written struct {
 	related []taken
 	// The pointer to the whole input of a resource without pages, which fills its record, or nil.
 	input any
+}
+
+func (w *written) writes(column string) bool {
+	return slices.ContainsFunc(w.inputs, func(input bind.Input) bool { return input.Field.Column == column })
+}
+
+// places reports whether the form or a hook gives the record a position. A blank one is none.
+func (w *written) places(order *bind.Reorder) bool {
+	position := w.scratch.Elem().FieldByIndex(order.Index)
+
+	return w.writes(order.Column) && (position.Kind() != reflect.Pointer || !position.IsNil())
 }
 
 func (w *written) of(field bind.Field) reflect.Value {
@@ -1120,14 +1203,14 @@ func (s maskedValue) shown() jsontext.Value {
 
 // The rows of a related value that the edit page's version hashes change without the record, so the version is a hash
 // of the record's own and of its attributes, which hold them.
-func (r *resource) formVersion(ctx context.Context, record any) (schema.RecordVersion, error) {
+func (r *resource) formVersion(ctx context.Context, record any) (schema.StoredVersion, error) {
 	version, err := r.recordVersion(ctx, record)
 	if err != nil || !r.hashesRelated() {
 		return version, err
 	}
 	attributes, err := r.versionedAttributes(ctx, record, true)
 	if err != nil {
-		return schema.RecordVersion{}, err
+		return schema.StoredVersion{}, err
 	}
 
 	return hashVersion(ctx, []any{version, attributes})
@@ -1135,7 +1218,7 @@ func (r *resource) formVersion(ctx context.Context, record any) (schema.RecordVe
 
 // A cell of the list and an undo carry the record's own version, since they write no value that the page's version
 // hashes beside it.
-func (r *resource) sameVersion(ctx context.Context, record any, w write) (schema.RecordVersion, bool, error) {
+func (r *resource) sameVersion(ctx context.Context, record any, w write) (schema.StoredVersion, bool, error) {
 	version, err := r.formVersion(ctx, record)
 	if err != nil || version.String() == w.version || !r.hashesRelated() {
 		return version, version.String() == w.version, err
@@ -1150,7 +1233,7 @@ func (r *resource) sameVersion(ctx context.Context, record any, w write) (schema
 
 // The version column, or else updated_at, or else a hash of the record's attributes as they version it. A record is
 // encoded only when neither its store, its version's column nor its updated_at versions it.
-func (r *resource) recordVersion(ctx context.Context, record any) (schema.RecordVersion, error) {
+func (r *resource) recordVersion(ctx context.Context, record any) (schema.StoredVersion, error) {
 	if version, ok := r.records.versionOf(record); ok {
 		return version, nil
 	}
@@ -1161,7 +1244,7 @@ func (r *resource) recordVersion(ctx context.Context, record any) (schema.Record
 	if r.resolved.updatedAt != nil {
 		encoded, err := json.Marshal(fields.FieldByIndex(r.resolved.updatedAt.Index).Interface())
 		if err != nil {
-			return schema.RecordVersion{}, err
+			return schema.StoredVersion{}, err
 		}
 		var stamp string
 		if json.Unmarshal(encoded, &stamp) == nil && stamp != "" {
@@ -1170,7 +1253,7 @@ func (r *resource) recordVersion(ctx context.Context, record any) (schema.Record
 	}
 	attributes, err := r.versionedAttributes(ctx, record, false)
 	if err != nil {
-		return schema.RecordVersion{}, err
+		return schema.StoredVersion{}, err
 	}
 
 	return hashVersion(ctx, attributes)
@@ -1178,15 +1261,15 @@ func (r *resource) recordVersion(ctx context.Context, record any) (schema.Record
 
 // A client that could compute the hash would check its guesses at a value that it doesn't see, so the application's key
 // keys it: the oldest of its keys, so that a form which was open as they rotated still saves.
-func hashVersion(ctx context.Context, of any) (schema.RecordVersion, error) {
+func hashVersion(ctx context.Context, of any) (schema.StoredVersion, error) {
 	// A raw value, such as a join row's, holds its members in the order its map gave them.
 	encoded, err := json.Marshal(of, json.Deterministic(true), jsontext.ReorderRawObjects(true))
 	if err != nil {
-		return schema.RecordVersion{}, err
+		return schema.StoredVersion{}, err
 	}
 	encrypter, err := crypt.From(ctx)
 	if err != nil {
-		return schema.RecordVersion{}, err
+		return schema.StoredVersion{}, err
 	}
 	keys := encrypter.Keys()
 	hash := hmac.New(sha256.New, keys[len(keys)-1])

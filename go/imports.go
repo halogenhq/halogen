@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
 	"go.laravel.com/db"
@@ -26,6 +27,7 @@ import (
 	"go.laravel.com/web"
 	"go.laravel.com/workflow"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/csvfile"
@@ -84,6 +86,8 @@ type queuedImport struct {
 
 	// The import as the options change it, once a chunk has read them.
 	with *bind.Importer
+	// The form's fields, whose options have their labels in the reader's language.
+	fields map[string]schema.Component
 }
 
 func (r *resource) importerOf(ctx context.Context, run *queuedImport) (*bind.Importer, error) {
@@ -98,6 +102,18 @@ func (r *resource) importerOf(ctx context.Context, run *queuedImport) (*bind.Imp
 	run.with = with.InLocales(locales.Available)
 
 	return run.with, nil
+}
+
+func (r *resource) importFields(ctx context.Context, run *queuedImport) (map[string]schema.Component, error) {
+	if run.fields == nil {
+		form, err := bind.Adjust(ctx, r.resolved.adjustments, r.resolved.declared.Form)
+		if err != nil {
+			return nil, err
+		}
+		run.fields = bind.FormFields(form.Components)
+	}
+
+	return run.fields, nil
 }
 
 // The import with its translatable columns in the content locales of ctx.
@@ -182,9 +198,9 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	positions, missing := r.importsIn(req).Map(req, rows[0], body.Mapping)
-	if len(missing) > 0 {
-		return web.Fail(unmapped(req, p, missing))
+	positions, unmapped := r.importsIn(req).Map(req, rows[0], body.Mapping)
+	if len(unmapped) > 0 {
+		return web.Fail(refuseMapping(req, p, unmapped))
 	}
 	slug := r.labels.Slug
 	run := queuedImport{
@@ -222,10 +238,14 @@ func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 	return web.Back()
 }
 
-func unmapped(ctx context.Context, p *panel, missing []bind.ImportColumn) error {
+func refuseMapping(ctx context.Context, p *panel, unmapped []bind.Unmapped) error {
 	var invalid validation.Errors
-	for _, column := range missing {
-		invalid.Add("mapping."+column.Name, p.trans(ctx, "imports.mapping.required", map[string]string{"column": column.Message(ctx)}))
+	for _, column := range unmapped {
+		message := p.trans(ctx, "imports.mapping.required", map[string]string{"column": column.Message(ctx)})
+		if column.Repeated != "" {
+			message = p.trans(ctx, "imports.mapping.repeated", map[string]string{"header": column.Repeated})
+		}
+		invalid.Add("mapping."+column.Name, message)
 	}
 
 	return &web.InputError{Fields: invalid}
@@ -261,9 +281,9 @@ func (r *resource) importOne(ctx context.Context, p *panel, at origin, headers, 
 	if err := r.authorizeImport(ctx); err != nil {
 		return false, "", err
 	}
-	positions, missing := r.importsIn(ctx).Map(ctx, headers, mapping)
-	if len(missing) > 0 {
-		return false, "", unmapped(ctx, p, missing)
+	positions, unmapped := r.importsIn(ctx).Map(ctx, headers, mapping)
+	if len(unmapped) > 0 {
+		return false, "", refuseMapping(ctx, p, unmapped)
 	}
 	var sent string
 	if options != nil {
@@ -307,7 +327,7 @@ func (r *resource) readImport(ctx context.Context, p *panel, upload *web.Upload)
 	refused, ok := errors.AsType[*bind.ImportRefusal](err)
 	switch {
 	case ok:
-		replace := map[string]string{"row": strconv.Itoa(refused.Row)}
+		replace := map[string]string{}
 		switch refused.Reason {
 		case "too_large":
 			replace["max"] = strconv.FormatInt(max(r.resolved.imports.MaxBytes>>20, 1), 10)
@@ -368,10 +388,14 @@ func (r *resource) importChunk(ctx context.Context, p *panel, run *queuedImport,
 			continue
 		}
 		imported, reason, err := r.importRow(ctx, p, run, &importedRow{importID: run.ID, line: positions[i]}, line.Cells)
-		switch {
-		case err != nil:
-			return err
-		case !imported:
+		if err != nil {
+			if isTransient(ctx, err) {
+				return err
+			}
+			laravel.Report(ctx, err)
+			reason = p.trans(ctx, "imports.row.failed", nil)
+		}
+		if !imported {
 			failures = append(failures, importFailure{Line: line.Line, Cells: line.Cells, Reason: reason})
 		}
 	}
@@ -383,11 +407,33 @@ func (r *resource) importChunk(ctx context.Context, p *panel, run *queuedImport,
 	return disk.Put(ctx, run.resultFile(chunk), encoded)
 }
 
-func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, row *importedRow, cells []string) (bool, string, error) {
+// Another try may write a row that failed so. Any other failure would meet it again.
+func isTransient(ctx context.Context, err error) bool {
+	switch db.FailureOf(err) {
+	case db.Deadlock, db.LockTimeout, db.LostConnection, db.ConnectionFailure, db.MissingDatabase:
+		return true
+	default:
+		_, unlocked := errors.AsType[*lockError](err)
+
+		return unlocked || ctx.Err() != nil
+	}
+}
+
+func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, row *importedRow, cells []string) (imported bool, reason string, err error) {
 	importer, err := r.importerOf(ctx, run)
 	if err != nil {
 		return false, "", err
 	}
+	fields, err := r.importFields(ctx, run)
+	if err != nil {
+		return false, "", err
+	}
+	zone := i18n.Timezone(ctx)
+	defer func() {
+		if reason != "" {
+			reason = bind.Conceal(reason, sensitiveTexts(importer, run, fields, cells, zone))
+		}
+	}()
 	input := map[string]jsontext.Value{}
 	// A translatable field's locales gather into its map, which the form's write takes as an edit's: the locales
 	// that the file leaves out keep their values.
@@ -416,7 +462,13 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 			input[column.Name] = encoded
 			continue
 		}
-		value, writes := column.Value(cells[at])
+		value, writes, err := column.Value(cells[at], fields[column.Name], zone)
+		if refused, ok := errors.AsType[*bind.CellRefusal](err); ok {
+			return false, p.trans(ctx, refused.Key, map[string]string{"column": run.Header[at], "value": refused.Value, "currency": refused.Currency}), nil
+		}
+		if err != nil {
+			return false, "", err
+		}
 		if !writes {
 			continue
 		}
@@ -427,15 +479,14 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 			translations[column.Field][column.Locale.Code] = value
 			continue
 		}
-		if column.Related != nil && value.Kind() == '"' {
-			key, found, err := r.relatedKey(ctx, column, value)
+		if column.Related != nil && value.Kind() != 'n' {
+			value, err = r.relatedKeys(ctx, column, value)
+			if unmatched, ok := errors.AsType[*titleError](err); ok {
+				return false, p.trans(ctx, unmatched.key, map[string]string{"column": run.Header[at], "value": unmatched.title}), nil
+			}
 			if err != nil {
 				return false, "", err
 			}
-			if !found {
-				return false, p.trans(ctx, "imports.row.no_match", map[string]string{"column": run.Header[at], "value": cells[at]}), nil
-			}
-			value = key
 		}
 		input[column.Name] = value
 	}
@@ -459,14 +510,19 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 	// and create their record one at a time, so that two rows of one record
 	// create it once.
 	identity := sha256.Sum256(fmt.Appendf(nil, "%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%v", run.Origin.Panel, run.Origin.TenantKey, run.Origin.Resource, run.Origin.Record, run.Origin.Relation, resolve, value))
-	var written bool
-	var reason string
+	var held, written bool
 	locked := cache.Lock("halogen.imports.record:"+hex.EncodeToString(identity[:]), importRowLock).BlockRun(ctx, importRowLock, func(ctx context.Context) error {
+		held = true
 		reading, span := newTrace(r, "import").span(ctx, "query")
-		found, err := r.scoped(ctx).Where(resolve, "=", value).Limit(1).Get(reading)
+		found, err := r.scoped(ctx).Where(resolve, "=", value).Limit(2).Get(reading)
 		span.End()
 		if err != nil {
 			return err
+		}
+		if len(found) > 1 {
+			reason = p.trans(ctx, "imports.row.several_records", nil)
+
+			return nil
 		}
 		var record any
 		if len(found) > 0 {
@@ -475,14 +531,32 @@ func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, r
 		written, reason, err = r.writeImported(ctx, p, importer, input, record, row)
 		return err
 	})
-	if _, timedOut := errors.AsType[*cache.LockTimeoutError](locked); timedOut {
-		return false, "", fmt.Errorf("halogen: another row of the import's record held it for %s", importRowLock)
+	if locked != nil && !held {
+		return false, "", &lockError{locked}
 	}
 
 	return written, reason, locked
 }
 
+func sensitiveTexts(importer *bind.Importer, run *queuedImport, fields map[string]schema.Component, cells []string, zone *time.Location) []string {
+	var texts []string
+	for _, column := range importer.Columns {
+		if at, ok := run.Positions[column.Name]; ok && at < len(cells) && column.Sensitive {
+			texts = append(texts, column.Spellings(cells[at], fields[column.Name], zone)...)
+		}
+	}
+
+	return texts
+}
+
 const importRowLock = time.Minute
+
+// The row wrote nothing: another one held its record for too long, or the cache is away.
+type lockError struct{ err error }
+
+func (e *lockError) Error() string {
+	return "halogen: the import couldn't lock the record of a row: " + e.err.Error()
+}
 
 // A queued import's row is recorded in the transaction that writes it, so that no retry writes it twice.
 func (r *resource) writeImported(ctx context.Context, p *panel, importer *bind.Importer, input map[string]jsontext.Value, record any, row *importedRow) (bool, string, error) {
@@ -583,11 +657,49 @@ func holdsNothing(value any) bool {
 	return !held.IsValid() || held.Kind() == reflect.Pointer && held.IsNil() || held.Kind() == reflect.String && held.Len() == 0
 }
 
-func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, value jsontext.Value) (jsontext.Value, bool, error) {
-	var title string
-	if err := json.Unmarshal(value, &title); err != nil {
-		return nil, false, err
+// Not one related record has the title. key is the message that says so.
+type titleError struct{ key, title string }
+
+func (e *titleError) Error() string {
+	return fmt.Sprintf("halogen: %s for the title %q", e.key, e.title)
+}
+
+// relatedKeys returns the key of the record whose title value holds, or those of several titles.
+func (r *resource) relatedKeys(ctx context.Context, column bind.ImportColumn, value jsontext.Value) (jsontext.Value, error) {
+	if !column.Related.Several {
+		var title string
+		if err := json.Unmarshal(value, &title); err != nil {
+			return nil, err
+		}
+		key, err := r.relatedKey(ctx, column, title)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(key)
 	}
+	var titles []string
+	if err := json.Unmarshal(value, &titles); err != nil {
+		return nil, err
+	}
+	// The form refuses more than its field takes, before a query looks for each.
+	if field, _ := r.input(column.Name, schema.OperationCreate); field.Link != nil && len(titles) > field.Link.MaxItems {
+		return value, nil
+	}
+	keys := make([]string, 0, len(titles))
+	for _, title := range titles {
+		key, err := r.relatedKey(ctx, column, title)
+		if err != nil {
+			return nil, err
+		}
+		if text := fmt.Sprint(key); !slices.Contains(keys, text) {
+			keys = append(keys, text)
+		}
+	}
+
+	return json.Marshal(keys)
+}
+
+func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, title string) (any, error) {
 	titles := []string{title}
 	if column.Fallback != nil {
 		titles = append(titles, *column.Fallback)
@@ -597,32 +709,34 @@ func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, val
 	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
 		scoped, _ = panel.resourceOf(related.Model)
 	}
-	for _, title := range titles {
+	for _, named := range titles {
 		var keys []any
 		var err error
 		if scoped != nil {
-			keys, err = scoped.keysByTitle(ctx, related.Title, related.Key, title)
+			keys, err = scoped.keysByTitle(ctx, related.Title, related.Key, named)
 		} else {
-			keys, err = db.Table(related.Table).Where(related.Title, "=", title).Limit(1).Pluck[any](ctx, related.Key)
+			keys, err = db.Table(related.Table).Where(related.Title, "=", named).Limit(2).Pluck[any](ctx, related.Key)
 		}
 		if err != nil {
-			return nil, false, err
+			return nil, err
+		}
+		if len(keys) > 1 {
+			return nil, &titleError{key: "imports.row.several_match", title: named}
 		}
 		if len(keys) > 0 {
 			key := keys[0]
 			if text, ok := key.([]byte); ok {
 				key = string(text)
 			}
-			encoded, err := json.Marshal(key)
-			return encoded, err == nil, err
+			return key, nil
 		}
 	}
 
-	return nil, false, nil
+	return nil, &titleError{key: "imports.row.no_match", title: title}
 }
 
 func (r *resource) keysByTitle(ctx context.Context, title, key, value string) ([]any, error) {
-	return r.scoped(ctx).Where(title, "=", value).Limit(1).Pluck(ctx, key)
+	return r.scoped(ctx).Where(title, "=", value).Limit(2).Pluck(ctx, key)
 }
 
 func (r *resource) rowReason(ctx context.Context, p *panel, err error) (string, bool) {
@@ -692,29 +806,33 @@ func (r *resource) finishImport(ctx context.Context, p *panel, run *queuedImport
 }
 
 func (r *resource) failuresCSV(ctx context.Context, p *panel, run *queuedImport, failures []importFailure) []byte {
-	sensitive := map[int]bool{}
+	read, sensitive := map[int]bool{}, map[int]bool{}
 	for _, column := range r.importsIn(ctx).Columns {
-		if at, ok := run.Positions[column.Name]; ok && column.Sensitive {
-			sensitive[at] = true
+		if at, ok := run.Positions[column.Name]; ok {
+			read[at], sensitive[at] = true, sensitive[at] || column.Sensitive
 		}
 	}
-	header := append(slices.Clone(run.Header), p.trans(ctx, "imports.failures.error", nil))
-	protected := make([]bool, len(header))
-	for i := range protected {
-		protected[i] = true
+	reason := p.trans(ctx, "imports.failures.error", nil)
+	var header []string
+	var columns []int
+	for at, name := range run.Header {
+		// A file of failed rows that comes back has their old reasons.
+		if !sensitive[at] && (read[at] || strings.TrimSpace(name) != reason) {
+			header, columns = append(header, name), append(columns, at)
+		}
 	}
+	protected := slices.Repeat([]bool{true}, len(columns)+1)
 	var file strings.Builder
-	file.WriteString(csvfile.BOM + csvfile.Line(header, protected))
+	file.WriteString(csvfile.BOM + csvfile.Line(append(header, reason), protected))
 	slices.SortFunc(failures, func(a, b importFailure) int { return a.Line - b.Line })
 	for _, failure := range failures {
-		cells := make([]string, len(run.Header)+1)
-		for i := range run.Header {
-			if i < len(failure.Cells) && !sensitive[i] {
-				cells[i] = failure.Cells[i]
+		cells := make([]string, len(columns), len(columns)+1)
+		for i, at := range columns {
+			if at < len(failure.Cells) {
+				cells[i] = failure.Cells[at]
 			}
 		}
-		cells[len(run.Header)] = failure.Reason
-		file.WriteString(csvfile.Line(cells, protected))
+		file.WriteString(csvfile.Line(append(cells, failure.Reason), protected))
 	}
 
 	return []byte(file.String())

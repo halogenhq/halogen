@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { type Action, type RecordActionState, type Resource, isSingleKey, availableKeys } from '@halogenhq/core';
+import {
+    type Action,
+    type RecordActionState,
+    type Resource,
+    isSingleKey,
+    availableKeys,
+    writeSingleKeys,
+} from '@halogenhq/core';
 import { matchesShortcut } from '@ui-sdk/core';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -44,8 +51,8 @@ function Cards({ rows, run }: { rows: Record<string, Record<string, RecordAction
 }
 
 function SingleKeySwitch() {
-    const [enabled, setEnabled] = useSingleKeyShortcuts();
-    return <button onClick={() => setEnabled(!enabled)}>{enabled ? 'on' : 'off'}</button>;
+    const enabled = useSingleKeyShortcuts();
+    return <button onClick={() => writeSingleKeys(!enabled)}>{enabled ? 'on' : 'off'}</button>;
 }
 
 type Press = { code: string; key: string; mod?: boolean; alt?: boolean; shift?: boolean };

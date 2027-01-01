@@ -588,6 +588,16 @@ impl Field {
         self.holds_secret
     }
 
+    /// Whether the field writes a text whose length nothing limits.
+    pub(crate) fn takes_any_length(&self) -> bool {
+        self.trims
+            && !self.password
+            && self.rules.takes_any_length()
+            && [Operation::Create, Operation::Edit]
+                .into_iter()
+                .any(|operation| self.is_writable_on(operation))
+    }
+
     /// Whether the field is a password, whose value no page receives.
     pub(crate) fn is_password(&self) -> bool {
         self.password
@@ -1385,6 +1395,12 @@ impl Field {
 
     pub(crate) fn upload(&self) -> Option<&Upload> {
         self.upload.as_ref()
+    }
+
+    /// Whether the server cleans the field's text of the elements that its editor doesn't take.
+    pub(crate) fn is_rich_text(&self) -> bool {
+        let content = self.upload().and_then(Upload::content);
+        content.is_some_and(|content| !content.is_markdown())
     }
 
     pub(crate) fn upload_mut(&mut self) -> Option<&mut Upload> {

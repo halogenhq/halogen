@@ -66,6 +66,14 @@ pub struct Resource {
 /// attribute in the shown content locale. No model column can be named so.
 pub const RECORD_TITLE: &str = "$title";
 
+/// The key of a record that holds its version, which a save of its form sends in `If-Match`. Absent for a resource that
+/// checks no versions.
+pub const RECORD_VERSION: &str = "$version";
+
+/// The key under which a record of a create or edit page carries the HTML of each text entry beside a field of its name,
+/// by name. The record holds the field's own value under the name.
+pub const RECORD_HTML: &str = "$html";
+
 /// The key under which a record, a list's row or an infolist's entry states carry the content
 /// locale that gave each translatable column's or entry's value, by name, where the shown locale had
 /// none and the translation driver fell back to another.

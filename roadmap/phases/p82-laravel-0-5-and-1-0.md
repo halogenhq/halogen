@@ -73,9 +73,8 @@ These change nothing in Halogen: a route's constraint decides whether the route 
 1. Read the changelog and the upgrade guide of 1.0.0, and each framework's log from 0.7.0 to the tag. Look for silent renames, as `isolated_for` was.
 2. Go: `go.laravel.com v1.0.0` in the fourteen `go.mod` files, `go mod tidy`, the suites. Go waits for nobody, since Spatie's modules set a minimum.
 3. Rust: `laravel-rust = "1.0"` in the manifests that the port's table names.
-4. Spatie's eight crates, `laravel-package-tools` first. Each requires `laravel-rust <1.0`, so Cargo resolves a second Laravel for them. The Backup, Health, Media library, Operations, Permissions, Tags and Translatable plugins and The Forge don't compile until they release. Halogen's own crates, Shop and the Feature flags, Maps and Settings plugins do.
+4. Spatie's eight crates, `laravel-package-tools` first. Each requires `laravel-rust <1.0`, so Cargo resolves a second Laravel for them. Seven of the ten plugins and The Forge don't compile until they release. Halogen's own crates, Shop and the Feature flags, Maps and Settings plugins do.
 5. The skeletons' skills from their 1.0 tags, with the commits in `rust/AGENTS.md` and `go/AGENTS.md`, the version lines there and in `AGENTS.md`, and the skeleton's tag in `nightly.yml`'s `plugin` job.
 6. Docs: "Updating Laravel" in that minor's upgrade guide for Rust and Go, the support policy, the installation page and the release notes.
 7. The night on the branch, for MySQL, MariaDB, the packages and the first installs.
 
-**What 0.6 allows later.** P45 T45.7 lifts the one test thread on SQLite files (rust#1456). T82.11 sorts by the relation aggregates.

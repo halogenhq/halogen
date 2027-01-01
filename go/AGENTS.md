@@ -22,22 +22,22 @@ What is particular to the Go implementation. The [root guide](../AGENTS.md) hold
 | `examples/demo` | The Forge, with its plugin in `plugins/redirects`. It takes what every Forge shares from [`examples/forge`](../examples/forge/README.md): the public files as links, and what it embeds as copies |
 | `examples/shop` | Shop, with the docs' samples between `//#region` markers |
 | `testdata` | Programs that the compiler must refuse, which the root package's tests build |
-| `tools` | The module that pins golangci-lint and govulncheck |
+| `tools` | The module that pins govulncheck and apidiff |
 
 ## Commands
 
 | Area | Command |
 |---|---|
-| Format and lints | `gofmt -l .`, `go tool -modfile=<path to tools/go.mod> golangci-lint run ./...` (the root's `.golangci.yml`), the same with `govulncheck ./...`, and `go mod tidy -diff`, in each module |
+| Format and lints | `gofmt -l .`, `golangci-lint run ./...` (the root's `.golangci.yml`), `go tool -modfile=<path to tools/go.mod> govulncheck ./...` and `go mod tidy -diff`, in each module |
 | The module's tests | `go test ./...` here, with no database, and `go test -tags halogen_dev_mcp ./console` for `halogen:mcp`. The Forge's cases that read the docs need the tag too, and are skipped without it. `go test ./schema` round-trips the contract |
 | The Forge | `DATABASE_URL='sqlite::memory:' go test ./...` in `examples/demo`, then in `plugins/redirects`. A server engine takes its URL. `go test ./tests/conformance` runs the HTTP cases |
 | A plugin | `go test ./...` in `../plugins/<name>/go`, on SQLite or on `DATABASE_URL` |
 | Shop and its samples | `DATABASE_URL='sqlite::memory:' go test ./...` in `examples/shop` |
 | Icons | `go generate ./schema` writes `icons.go` from the contract |
 
-Before a push that changes a package, run `gofmt -l .` and golangci-lint on it, as `go tool -modfile=<path to tools/go.mod> golangci-lint run ./form/...`.
+Before a push that changes a package, run `gofmt -l .` and golangci-lint on it, as `golangci-lint run ./form/...`. Install [its binary](https://golangci-lint.run/docs/welcome/install/local/) at the version of the root's `.golangci-lint-version`, which CI reads too. Dependabot doesn't raise that one: change the file and the two `*module.ci.yml.stub` of `console/stubs` together.
 
-A pull request runs the tests on PostgreSQL, and Shop's on SQLite too. The night runs them on the other engines, and the assistant's under the race detector.
+A pull request runs the tests on PostgreSQL, and Shop's on SQLite too. The night runs them on the other engines and the assistant's under the race detector, and lints Shop.
 
 ## Rules
 

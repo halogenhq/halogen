@@ -400,6 +400,11 @@ impl<R: Model> MorphToSelectType<R> {
     }
 
     /// Loads at most `limit` options at a time, rather than [`OPTIONS_LIMIT`].
+    ///
+    /// # Panics
+    ///
+    /// When `limit` is 0, so that the panel fails to boot.
+    #[track_caller]
     pub fn options_limit(mut self, limit: u64) -> Self {
         self.options.set_limit(limit);
         self

@@ -40,7 +40,6 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 |---|---|
 | `app/Providers` | The two panels, the gate and the names of the polymorphic types |
 | `app/Admin` | The staff's panel: its resources, and in their folders its actions, pages, clusters, filters, relation managers, widgets and dashboards |
-| `app/Admin/Components` | The PHP half of the map's field, column and entry |
 | `app/Admin/Items`, `app/Admin/Blocks` | The items of a meetup's lineup and of an issue, and the card that a post shows of a meetup, with its view in `resources/views/blocks` |
 | `app/Admin/PersonaRoles.php` | The roles that the Permissions plugin gives each member for their persona, and the editor-in-chief's |
 | `app/Settings` | The publication's settings, a group of Spatie's laravel-settings |

@@ -1,10 +1,13 @@
+import type { PageProps } from '@inertiajs/core';
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from './cache-tags';
+import type { EntryComponent } from './components';
 import { isObject } from './json';
 import { withList } from './record-navigation';
 import { isSafeUrl } from './url';
 import type {
     Breadcrumb,
     CellState,
+    CustomEntry,
     NumberFormat,
     RecordAbilities,
     RecordAbility,
@@ -50,6 +53,14 @@ export function recordTitle(resource: Resource, record: ResourceRecord) {
 // What the columns' closures, such as a tooltip's, give the row's cell of the column `name`.
 export function cellState(record: ResourceRecord, name: string): CellState | undefined {
     return record.$cells?.[name];
+}
+
+// What an entry of a form shows: the HTML that the server rendered for it beside a field of its name, or else the record's
+// value.
+/** @internal */
+export function entryValue(record: ResourceRecord | undefined, entry: EntryComponent | CustomEntry): unknown {
+    const html = 'html' in entry && entry.html && record?.$html?.[entry.name];
+    return typeof html === 'string' ? html : record?.[entry.name];
 }
 
 // The ISO 4217 code of the currency of the record's own amount, which an infolist's entry states carry for the entry
@@ -121,4 +132,11 @@ export function rowTarget({
     if (allows('update')) return { url: withList(`${page}/edit`, page, list), cacheTags };
     if (allows('view')) return { url: withList(page, page, list), cacheTags };
     return null;
+}
+
+// What an instant visit to the Create page draws from, before the server answers. The header and the form's actions stay
+// empty until it says what they are.
+/** @internal */
+export function createPageProps(props: PageProps, shared: Partial<PageProps>) {
+    return { ...shared, resource: props.resource, formActions: {}, headerActions: [], actionStates: {} };
 }

@@ -2,9 +2,16 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\Columns;
 use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
+use Halogen\Form\Form;
+use Halogen\Form\KeyValue;
+use Halogen\Form\TextInput;
+use Halogen\Imports\ImportColumn;
+use Halogen\Imports\Importer;
+use Halogen\Imports\RowImport;
 use Halogen\Panel;
 use Halogen\Tests\DepotTestCase;
 use Halogen\Tests\Fixtures\Depot\DepotIssue;
@@ -14,17 +21,25 @@ use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Depot\PackerResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\MigratedTables;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
+use Illuminate\Contracts\Cache\Repository as Cache;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\FormulaCell;
+use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Options;
+use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\assertDatabaseCount;
@@ -58,7 +73,7 @@ it('offers its columns, and an example of the file', function () {
     ])->and(data_get($importer, 'maxRows'))->toBe(6)->and(data_get($importer, 'options.0.name'))->toBe('gifts');
 
     $example = get('/depot/forge/orders/imports/example')->assertOk()->assertDownload('orders-example.csv');
-    expect(rowsOf((string) $example->getContent())[1])->toBe(['F-1', 'ann@example.com', '', '', '', '', '']);
+    expect(rowsOf((string) $example->getContent())[1])->toBe(['F-1', 'ann@example.com', '', '', '', '', '', '', '']);
     depot('freelancer');
     get('/depot/forge/orders/imports/example')->assertForbidden();
     import("Reference,Email\nF-1,a@example.com")->assertForbidden();
@@ -92,7 +107,8 @@ it('creates and updates records through the form, and tells of the rows that fai
 
     $rows = failed($editor);
     expect(array_column($rows, 0))->toBe(['order no.', 'F-2', 'F-9', 'F-4'])
-        ->and($rows[1])->toBe(['F-2', "'=1+1@example.com", '7', 'Nobody else', '', '', '', '', 'No record matches "Nobody else" in the Packed by column'])
+        ->and($rows[0])->toBe(['order no.', 'Email', 'Total', 'Packed by', 'Sent on', 'Tags', 'Note', 'Error'])
+        ->and($rows[1])->toBe(['F-2', "'=1+1@example.com", '7', 'Nobody else', '', '', '', 'No record matches "Nobody else" in the Packed by column'])
         ->and(end($rows[2]))->toBe('It left the depot.')
         ->and(end($rows[3]))->toContain('email');
     assertDatabaseCount('halogen_import_rows', 0);
@@ -107,6 +123,45 @@ it('creates and updates records through the form, and tells of the rows that fai
     switchTo($editor);
     Date::setTestNow(now()->addDays(3));
     get($url)->assertStatus(410);
+});
+
+it('writes no row that several records match', function () {
+    [$publication, $editor] = depot();
+    order($publication, 'F-1');
+    order($publication, 'F-1');
+    $namesake = editor($publication);
+    $namesake->forceFill(['name' => $editor->name])->save();
+    import("Reference,Email,Packed by\nF-1,new@example.com,\nF-2,b@example.com,Ada Lovelace\nF-3,c@example.com,");
+
+    expect(Order::query()->orderBy('id')->pluck('email', 'id')->values()->all())->toBe(['f-1@example.com', 'f-1@example.com', 'c@example.com'])
+        ->and(array_column(array_slice(failed($editor), 1), 3))->toBe(['Several records match this row', 'Several records match "Ada Lovelace" in the Packed by column']);
+});
+
+it('gives the reason of a failed row without the value of a sensitive column', function () {
+    OrderResource::$hidesPacker = true;
+    [$publication, $editor] = depot();
+    editor($publication)->forceFill(['name' => $editor->name])->save();
+    import("Reference,Email,Packed by\nF-1,a@example.com,Nobody else\nF-2,b@example.com,Ada Lovelace");
+
+    expect(failed($editor))->toBe([
+        ['Reference', 'Email', 'Error'],
+        ['F-1', 'a@example.com', 'No record matches "•••" in the Packed by column'],
+        ['F-2', 'b@example.com', 'Several records match "•••" in the Packed by column'],
+    ]);
+});
+
+it('takes back its file of failed rows', function () {
+    [, $editor] = depot();
+    import("Reference,Email,Packed by,Note\nF-1,=1+1@example.com,Nobody else,'=2\nF-2,nope,,-");
+    $corrected = str_replace('Nobody else', 'Ada Lovelace', (string) get(fileOf($editor))->getContent());
+    $editor->notifications()->delete();
+    import($corrected);
+
+    expect(Order::query()->sole()->only('reference', 'email', 'note'))->toBe(['reference' => 'F-1', 'email' => '=1+1@example.com', 'note' => '=2'])
+        ->and(failed($editor))->toBe([
+            ['Reference', 'Email', 'Packed by', 'Note', 'Error'],
+            ['F-2', 'nope', '', "'-", 'The email field must be a valid email address.'],
+        ]);
 });
 
 it('keeps to the tenant and to what the user sees', function () {
@@ -129,6 +184,7 @@ it('follows the mapping that the user chose', function () {
     expect(Order::query()->sole()->email)->toBe('a@example.com')->and(data_get(told($editor), 'body'))->toBe('1 row imported.');
     import("Email,Ref\nx@example.com,F-1\n", ['mapping' => ['email' => 'Email']])->assertSessionHasErrors(['mapping.reference' => 'Choose the file\'s column for Reference']);
     import("Email,Ref\nx@example.com,F-1\n", ['mapping' => ['reference' => 'Gone']])->assertSessionHasErrors('mapping.reference');
+    import("Email,Ref,Ref\nx@example.com,F-1,F-2\n", ['mapping' => ['reference' => 'Ref']])->assertSessionHasErrors(['mapping.reference' => 'The file has several "Ref" columns. Rename all but one.']);
 });
 
 it('reads the files that programs write', function (string|array $file) {
@@ -149,6 +205,40 @@ it('reads the cells of a workbook as their values', function () {
         ->and(Order::query()->sole()->sent_on?->toDateString())->toBe('2026-12-01');
 });
 
+it('reads a time in the reader\'s zone, and an option by its label', function () {
+    [$publication] = depot();
+    config(['queue.default' => 'database', 'app.timezone' => 'Asia/Ho_Chi_Minh']);
+    order($publication, 'F-1', ['status' => OrderStatus::Open]);
+    import(workbook([['Reference', 'Email', 'Status', 'Paid at'], ['F-1', 'a@example.com', 'SENT', Cell::fromValue(new DateTimeImmutable('2026-12-07 16:05:00'), new Style(format: 'yyyy-mm-dd hh:mm'))]]), name: 'orders.xlsx');
+    // A worker has no reader.
+    config(['app.timezone' => 'UTC']);
+    work();
+
+    expect(Order::query()->sole()->status)->toBe(OrderStatus::Sent)
+        ->and(Order::query()->sole()->paid_at?->toIso8601ZuluString())->toBe('2026-12-07T09:05:00Z');
+});
+
+it('reads the pairs that an export wrote, and never as a list', function () {
+    [, $editor] = depot();
+    app()->bind(OrderResource::class, fn (): OrderResource => new class extends OrderResource
+    {
+        public function form(Columns $order): Form
+        {
+            return Form::make([TextInput::make($order->reference), TextInput::make($order->email), KeyValue::make($order->tags)]);
+        }
+
+        public function import(Columns $order): Importer
+        {
+            return Importer::make([ImportColumn::make($order->reference), ImportColumn::make($order->email), ImportColumn::make($order->tags)]);
+        }
+    });
+    import("Reference,Email,Tags\nF-1,a@example.com,\"{\"\"Color\"\":\"\"Red, blue\"\",\"\"Size\"\":\"\"M\"\"}\"\nF-2,b@example.com,\"Color, Size\"");
+
+    // MySQL stores the keys of a JSON object in an order of its own.
+    expect(Order::query()->pluck('tags', 'reference')->all())->toEqual(['F-1' => ['Color' => 'Red, blue', 'Size' => 'M']])
+        ->and(array_column(failed($editor), 0))->toBe(['Reference', 'F-2']);
+});
+
 it('refuses a file before it queues anything', function (string|array $file, string $error) {
     depot();
     import(contents($file))->assertSessionHasErrors(['file' => $error]);
@@ -160,9 +250,35 @@ it('refuses a file before it queues anything', function (string|array $file, str
     'a header alone' => ["Reference,Email\n", 'The file is empty. Choose another one.'],
     'too many rows' => ["Reference,Email\n".str_repeat("F,a@example.com\n", 7), 'The file has over 6 rows. Split it and import each part.'],
     'too many columns' => [str_repeat('a,', 201)."\nb", 'The file has over 200 columns. Remove some.'],
-    'a long cell' => ["Reference,Email\nF-1,".str_repeat('a', 33_000), 'A cell in row 2 is too long. Shorten it.'],
     'too many rows of a workbook' => [[['Reference', 'Email'], ...array_fill(0, 7, ['F', 'a@example.com'])], 'The file has over 6 rows. Split it and import each part.'],
 ]);
+
+it('takes a cell of any length', function () {
+    depot();
+    $note = str_repeat('é', 40_000);
+    import("Reference,Email,Note\nF-1,a@example.com,{$note}");
+
+    expect(Order::query()->sole()->note)->toBe($note);
+});
+
+it('counts the text of every cell as unpacked', function () {
+    depot();
+    OrderResource::$maxBytes = 20_000;
+    $path = (string) tempnam(sys_get_temp_dir(), 'xlsx');
+    $writer = new Writer(new Options(SHOULD_USE_INLINE_STRINGS: false));
+    $writer->openToFile($path);
+    $writer->addRows([Row::fromValues(['Reference', 'Email']), Row::fromValues(['F-1', str_repeat('a', 30_000)])]);
+    $writer->close();
+    // Ten cells show the one shared string.
+    $archive = new ZipArchive;
+    $archive->open($path);
+    $cells = implode('', array_map(fn (string $column): string => "<c r=\"{$column}2\" t=\"s\"><v>3</v></c>", range('B', 'K')));
+    $archive->addFromString('xl/worksheets/sheet1.xml', (string) preg_replace('~<c r="B2".*?</c>~', $cells, (string) $archive->getFromName('xl/worksheets/sheet1.xml'), count: $shared));
+    $archive->close();
+    expect($shared)->toBe(1);
+
+    import((string) file_get_contents($path))->assertSessionHasErrors(['file' => 'The file is larger than 1 MB once opened. Split it.']);
+});
 
 it('counts what a workbook unpacks to', function () {
     depot();
@@ -205,6 +321,54 @@ it('writes no row twice where a job runs again', function () {
     assertDatabaseCount('halogen_import_rows', 0);
 });
 
+it('writes the rows around one that the database or the application refuses', function () {
+    [, $editor] = depot();
+    config(['queue.default' => 'database']);
+    Exceptions::fake();
+    Order::creating(function (Order $order): void {
+        match ($order->email) {
+            'b@example.com' => $order->setRawAttributes(['reference' => null] + $order->getAttributes()),
+            'c@example.com' => throw new RuntimeException('courier.pem: No such file or directory'),
+            default => null,
+        };
+    });
+    import("Reference,Email\nF-1,a@example.com\nF-2,b@example.com\nF-3,c@example.com\nF-4,d@example.com\nF-5,e@example.com");
+    work();
+
+    expect(Order::query()->orderBy('reference')->pluck('reference')->all())->toBe(['F-1', 'F-4', 'F-5'])
+        ->and(told($editor))->toMatchArray(['title' => 'Import finished', 'body' => '3 rows imported. 2 rows failed.'])
+        ->and(array_slice(failed($editor), 1))->toBe([
+            ['F-2', 'b@example.com', 'Something went wrong with this row'],
+            ['F-3', 'c@example.com', 'Something went wrong with this row'],
+        ]);
+    // The log has what the user mustn't see.
+    Exceptions::assertReported(QueryException::class);
+    Exceptions::assertReported(fn (RuntimeException $failure): bool => $failure->getMessage() === 'courier.pem: No such file or directory');
+});
+
+it('tries a row again where the cache that locks its record was away', function () {
+    [, $editor] = depot();
+    config(['queue.default' => 'database']);
+    $store = new class extends ArrayStore
+    {
+        public bool $isAway = true;
+
+        public function lock($name, $seconds = 0, $owner = null)
+        {
+            return $this->isAway ? throw new RuntimeException('read error on connection') : parent::lock($name, $seconds, $owner);
+        }
+    };
+    app()->when(RowImport::class)->needs(Cache::class)->give(fn (): Repository => new Repository($store));
+    import("Reference,Email\nF-1,a@example.com");
+    work();
+    expect(Order::query()->count())->toBe(0)->and($editor->notifications()->count())->toBe(0);
+    $store->isAway = false;
+    Date::setTestNow(now()->addMinutes(5));
+    work();
+
+    expect(Order::query()->sole()->reference)->toBe('F-1')->and(data_get(told($editor), 'body'))->toBe('1 row imported.');
+});
+
 it('stops where the panel or the server fails, and says so', function (Closure $break) {
     Event::fake([ImportEnded::class]);
     [, $editor] = depot();
@@ -222,7 +386,7 @@ it('stops where the panel or the server fails, and says so', function (Closure $
 })->with([
     'the policy' => [fn (Editor $editor) => $editor->forceFill(['role' => 'freelancer'])->save()],
     'the tenant' => [fn (Editor $editor) => $editor->publications()->detach()],
-    'a row' => [function (Editor $editor): void {
+    'a deadlock at each try' => [function (Editor $editor): void {
         OrderResource::$fails = 'c@example.com';
     }],
 ]);

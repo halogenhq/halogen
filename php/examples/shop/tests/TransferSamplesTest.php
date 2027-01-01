@@ -107,7 +107,6 @@ function upload(string $list, string $file, array $options = []): TestResponse
 /** @return array<mixed> What the bell's message says. */
 function bell(): array
 {
-    /** @var array<mixed> */
     return member(Role::Admin)->notifications()->sole()->data;
 }
 
@@ -121,17 +120,15 @@ it('declares what a panel can serve', function (string $sample) {
     Exports\Formats\ProductResource::class, Exports\Selected\ProductResource::class, Exports\Limits\ProductResource::class,
     Exports\Queued\ProductResource::class, Imports\ProductResource::class, Imports\CustomerResource::class,
     Imports\Categories\ProductResource::class, Imports\Fill\CustomerResource::class, Imports\Limits\CustomerResource::class,
-    Imports\Options\CustomerResource::class, Imports\Prices\ProductResource::class,
+    Imports\Options\CustomerResource::class, Imports\Prices\ProductResource::class, Imports\Encoding\CustomerResource::class,
 ]);
 
 it('builds the dialogs that the previews show', function (string $id, string $sample) {
     /** @var TestCase $this */
     /** @var class-string<\Halogen\Resource<*>> $sample */
     transfers(new $sample);
-    /** @var array{resource: array{table: array<string, mixed>}, headerActions: list<array<string, mixed>>} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene($id))));
     $page = $this->panel()->resource($sample)->index();
-    /** @var array{table: array<string, mixed>} $shown */
     $shown = decoded($page->prop('resource'));
 
     $transfer = array_intersect_key($scene['resource']['table'], ['columns' => true, 'exporter' => true, 'importer' => true]);
@@ -199,7 +196,7 @@ it('writes a workbook and a queued file behind the bell', function (Resource $sa
 
     expect(bell())->toMatchArray(['title' => 'Export ready'])->and(Storage::disk($disk)->allFiles())->toHaveCount(1);
     $url = data_get(bell(), 'actions.0.url');
-    get(is_string($url) ? $url : '')->assertDownload();
+    get($url)->assertDownload();
 })->with([
     'a workbook' => [fn () => new Exports\Workbook\ProductResource, ['format' => 'xlsx'], 'local'],
     'every file' => [fn () => new Exports\Queued\ProductResource, [], 'exports'],
@@ -256,7 +253,7 @@ it('updates the customers that it knows and creates the others', function () {
         ->and(Customer::query()->where('email', 'sam@example.com')->sole()->phone)->toBe('555-0100')
         ->and(bell())->toMatchArray(['title' => 'Import finished', 'body' => '2 rows imported. 1 row failed.']);
     $url = data_get(bell(), 'actions.0.url');
-    $failures = (string) get(is_string($url) ? $url : '')->assertOk()->getContent();
+    $failures = (string) get($url)->assertOk()->getContent();
     expect($failures)->toContain('not an address')
         ->and(str_contains($failures, '555-0199'))->toBeFalse();
 });
@@ -272,13 +269,17 @@ it('reads the price list of a supplier', function () {
         ->and(Product::query()->where('sku', 'NEW-1')->exists())->toBeFalse();
 });
 
-it('finds the category by its name', function () {
+it('finds the category and the tags by their names', function () {
     transfers(new Imports\Categories\ProductResource);
     $none = Category::query()->forceCreate(['name' => 'Uncategorized', 'slug' => 'uncategorized']);
     $category = Category::query()->whereKeyNot($none->id)->firstOrFail();
-    upload('products', "Name,Category\nCopper pan,{$category->name}\nTin pan,Tinware");
+    $kitchen = Tag::query()->forceCreate(['name' => 'Kitchen', 'slug' => 'kitchen']);
+    $gifts = Tag::query()->forceCreate(['name' => 'Gifts, wrapped', 'slug' => 'gifts-wrapped']);
+    upload('products', "Name,Category,Tags\nCopper pan,{$category->name},\"Kitchen, \"\"Gifts, wrapped\"\"\"\nTin pan,Tinware,");
 
-    expect(Product::query()->where('name', 'Copper pan')->sole()->category_id)->toBe($category->id)
+    $pan = Product::query()->where('name', 'Copper pan')->sole();
+    expect($pan->category_id)->toBe($category->id)
+        ->and($pan->tags()->allRelatedIds()->sort()->values()->all())->toBe([$kitchen->id, $gifts->id])
         ->and(Product::query()->where('name', 'Tin pan')->sole()->category_id)->toBe($none->id);
 });
 

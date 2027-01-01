@@ -15,6 +15,7 @@ import type {
     FilterValue,
     FiltersFormComponent,
     FiltersLayout,
+    Form,
     OptionLabels,
     SelectFilter,
     Table,
@@ -30,6 +31,18 @@ export function isBuiltinFilter(filter: Filter): filter is BuiltinFilter {
 // A component of the host's asset module renders a custom filter's control.
 export function isCustomFilter(filter: Filter): filter is CustomFilter {
     return !isBuiltinFilter(filter) && filter.custom === 'filter';
+}
+
+export type FormQueryFilter = FilterOf<'QueryFilter'> & { form: Form };
+
+export function hasFilterForm(filter: FilterOf<'QueryFilter'>): filter is FormQueryFilter {
+    return filter.form !== undefined;
+}
+
+// A live list waits for the user to stop writing a rule or a form's field.
+export function isWritten(filter: Filter): boolean {
+    if (!isBuiltinFilter(filter)) return false;
+    return filter.component === 'QueryBuilder' || (filter.component === 'QueryFilter' && hasFilterForm(filter));
 }
 
 export type FilterOption = { value: string; label: string };

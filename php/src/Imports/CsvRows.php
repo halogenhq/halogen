@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Imports;
 
 use Generator;
+use Halogen\Support\Csv;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -21,9 +22,9 @@ final readonly class CsvRows
      *
      * @throws ValidationException
      */
-    public static function of(string $bytes, int $headerOffset, int $maxColumns): Generator
+    public static function of(string $bytes, int $headerOffset, int $maxColumns, ?string $encoding = null): Generator
     {
-        $text = self::decoded($bytes);
+        $text = self::decoded($bytes, $encoding) ?? throw RefusedFile::because('unreadable');
         $separator = self::separator($text, $headerOffset);
         $sep = preg_quote($separator, '/');
         $quoted = '/\G"((?:[^"]|"")*+)"(?='.$sep.'|\r?\n|\r?\z)/';
@@ -54,19 +55,21 @@ final readonly class CsvRows
                 }
                 $row[] = '';
             }
-            yield $row;
+            yield array_map(Csv::unprotect(...), $row);
             $row = [];
             $at += ($text[$at] ?? '') === "\r" ? 2 : 1;
         }
     }
 
-    private static function decoded(string $bytes): string
+    /** @param string|null $encoding Of a file that isn't UTF-8 or UTF-16, or null for Windows-1252. */
+    private static function decoded(string $bytes, ?string $encoding): ?string
     {
         return match (true) {
             str_starts_with($bytes, "\xEF\xBB\xBF") => mb_scrub(substr($bytes, 3), 'UTF-8'),
             str_starts_with($bytes, "\xFF\xFE") => mb_convert_encoding(substr($bytes, 2), 'UTF-8', 'UTF-16LE'),
             str_starts_with($bytes, "\xFE\xFF") => mb_convert_encoding(substr($bytes, 2), 'UTF-8', 'UTF-16BE'),
             mb_check_encoding($bytes, 'UTF-8') => $bytes,
+            $encoding !== null => CsvEncoding::decode($encoding, $bytes),
             default => mb_convert_encoding($bytes, 'UTF-8', 'Windows-1252'),
         };
     }

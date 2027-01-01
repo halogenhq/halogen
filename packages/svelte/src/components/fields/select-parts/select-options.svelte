@@ -1,10 +1,10 @@
 <script lang="ts">
     import type { SelectOption } from '@halogenhq/core';
+    import type { SelectChoice } from '@halogenhq/core/choices';
     import { SelectGroup, SelectItem, SelectLabel, SelectSeparator } from '@/components/ui/select';
-    import type { Choice } from './choice';
     import OptionContent from './option-content.svelte';
 
-    let { choice, isDisabled }: { choice: Choice; isDisabled: (key: string) => boolean } = $props();
+    let { choice, isDisabled }: { choice: SelectChoice; isDisabled: (key: string) => boolean } = $props();
     const groups = $derived(choice.groups ?? [{ label: '', items: choice.options }]);
     const isPictured = $derived(choice.options.some(({ image }) => image));
 </script>

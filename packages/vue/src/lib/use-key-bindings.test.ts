@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { isSingleKey, availableKeys } from '@halogenhq/core';
+import { isSingleKey, availableKeys, writeSingleKeys } from '@halogenhq/core';
 import { matchesShortcut } from '@ui-sdk/core';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { fireEvent, screen } from '@testing-library/vue';
@@ -86,12 +86,12 @@ describe('useKeyBindings', () => {
     it('stops its single keys once the user turns them off', async () => {
         const publish = vi.fn();
         bind('p mod+shift+p', publish);
-        const { result: singleKeys } = run(() => useSingleKeyShortcuts());
+        run(() => useSingleKeyShortcuts());
         await fireEvent.keyDown(document.body, { key: 'p', code: 'KeyP' });
         await fireEvent.keyDown(document.body, { key: 'P', code: 'KeyP', ctrlKey: true, shiftKey: true });
         expect(publish).toHaveBeenCalledTimes(2);
 
-        singleKeys[1](false);
+        writeSingleKeys(false);
         expect(window.localStorage.getItem('halogen:single-key-shortcuts')).toBe('off');
         expect(availableKeys('p mod+shift+p')).toBe('mod+shift+p');
         await fireEvent.keyDown(document.body, { key: 'p', code: 'KeyP' });

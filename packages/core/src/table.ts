@@ -47,16 +47,27 @@ export { watchPinnedOffsets, watchStickyHeader, watchTableFit } from './table-me
 export {
     type RowRules,
     cellUrl,
+    forwardToRowLink,
     isRowClick,
+    isShiftEvent,
     isWithoutClick,
     leadsToRecord,
     recordLinkColumn,
     rowRules,
     rowTint,
+    sameRow,
     showsCards,
     type RowState,
 } from './table-rows';
-export { type GroupedRows, groupRows, joinGroups, groupId, groupTitle } from './table-group';
+export {
+    type GroupedRows,
+    type HeadingLevel,
+    groupRows,
+    joinGroups,
+    groupId,
+    groupTitle,
+    levelUnder,
+} from './table-group';
 export {
     LAZY,
     awaitsLazyState,
@@ -90,7 +101,7 @@ export {
     isBlankList,
     withoutTools,
 } from './blank-list';
-export { focusList, focusNeighbour, takeBackFocus } from './list-focus';
+export { focusList, passChipFocus, takeBackFocus } from './list-focus';
 export {
     type RecordNesting,
     type RecordTree,

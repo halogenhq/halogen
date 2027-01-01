@@ -62,7 +62,7 @@ function placed(Publication $publication, string $title, ?Series $under = null, 
 /** @return TestResponse<Response> */
 function moves(Series $series, ?Series $under = null, ?Series $before = null): TestResponse
 {
-    return postJson('/newsroom/forge/series/reorderings', ['key' => (string) $series->id, 'parent' => $under === null ? null : (string) $under->id, 'before' => $before === null ? null : (string) $before->id]);
+    return postJson('/newsroom/forge/series/reorderings', ['key' => (string) $series->id, 'parent' => $under === null ? null : (string) $under->id, 'before' => $before === null ? null : (string) $before->id, 'version' => '*']);
 }
 
 /** @return array<string, mixed> */
@@ -228,15 +228,22 @@ it('asks for reorder, and for update once the parent changes', function () {
     expect($table)->toHaveKey('tree')->and($table)->not->toHaveKey('reorderable');
 });
 
-it('compares the version that a move carries, as text or a number', function (string|int $version) {
+it('compares the version that a move carries', function (Closure $version) {
     $forge = nests();
     actingAs(editor($forge));
     [$a, $b] = [placed($forge, 'A'), placed($forge, 'B', position: 2)];
+    $shown = (array) treeOf()['recordVersions'];
 
-    postJson('/newsroom/forge/series/reorderings', ['key' => (string) $b->id, 'parent' => (string) $a->id, 'before' => null, 'version' => $version])
+    postJson('/newsroom/forge/series/reorderings', ['key' => (string) $b->id, 'parent' => (string) $a->id, 'before' => null, 'version' => $version($shown[$a->id], $shown[$b->id], $b)])
         ->assertRedirect()->assertSessionHas('inertia.flash_data.toasts.0.status', 'danger');
     expect($b->refresh()->parent_id)->toBeNull();
-})->with(['stale', 1]);
+})->with([
+    'no version' => [fn (): string => 'stale'],
+    'a number' => [fn (): int => 1],
+    'a weak one' => [fn (string $other, string $own): string => "W/{$own}"],
+    "another record's" => [fn (string $other): string => $other],
+    'an older one' => [fn (string $other, string $own, Series $series): string => etag($series, 'older')],
+]);
 
 it('moves no record that the form locks', function () {
     $forge = nests();
@@ -301,3 +308,23 @@ it('moves only by a tree select that leaves the record out', function (?bool $le
     'one that offers the record itself' => [false, true],
     'one that leaves it out' => [true, false],
 ]);
+
+it('puts a record last among those of the parent that it is created under or moved to in its form', function () {
+    $forge = nests();
+    actingAs(editor($forge));
+    $a = placed($forge, 'A', position: 3);
+    placed($forge, 'B', position: 5);
+    placed($forge, 'A1', $a, 4);
+    placed(publication('anvil'), 'Theirs', position: 90);
+
+    postJson('/newsroom/forge/series', ['title' => 'C', 'parent_id' => null])->assertRedirect();
+    postJson('/newsroom/forge/series', ['title' => 'A2', 'parent_id' => $a->id])->assertRedirect();
+    $moved = Series::query()->where('title', 'C')->sole();
+    expect($moved->position)->toBe(6)->and(under($a))->toBe(['A1', 'A2'])
+        ->and(Series::query()->where('title', 'A2')->value('position'))->toBe(5);
+
+    patchJson("/newsroom/forge/series/{$moved->id}", ['title' => 'C', 'parent_id' => $a->id])->assertRedirect();
+    expect(under($a))->toBe(['A1', 'A2', 'C'])->and($moved->refresh()->position)->toBe(6);
+    patchJson("/newsroom/forge/series/{$a->id}", ['title' => 'A', 'parent_id' => null])->assertRedirect();
+    expect($a->refresh()->position)->toBe(3);
+});

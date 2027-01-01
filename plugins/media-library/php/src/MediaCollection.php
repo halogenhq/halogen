@@ -310,9 +310,10 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
 
     public function search(string $search): array
     {
-        $like = '%'.strtr(Str::lower($search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+        $like = '%'.strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
 
-        return $this->options(fn (Builder $media) => $media->whereRaw("(lower(name) like ? escape '!' or lower(file_name) like ? escape '!')", [$like, $like]));
+        // The engine lowers both, since SQLite's `lower()` leaves the letters beyond ASCII as they are.
+        return $this->options(fn (Builder $media) => $media->whereRaw("(lower(name) like lower(?) escape '!' or lower(file_name) like lower(?) escape '!')", [$like, $like]));
     }
 
     public function labels(array $values): array

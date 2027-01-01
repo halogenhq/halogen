@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { TextInput } from './contract.gen';
 import vector from '../../../conformance/vectors/minor-amounts.json';
-import { amountInputMode, amountOf, currencyAffix, numberInputText, readNumber, stepOf } from './number-input';
+import {
+    amountInputMode,
+    amountOf,
+    currencyAffix,
+    numberInputText,
+    readNumber,
+    steppedText,
+    stepOf,
+} from './number-input';
 
 describe('number inputs', () => {
     it.each([
@@ -44,6 +52,17 @@ describe('number inputs', () => {
         expect(readNumber('\ufeff', 'vi')).toBe('\ufeff');
         expect(readNumber('abc', 'vi', { currency: 'VND' })).toBe('abc');
         expect(readNumber('2.500.000', 'en')).toBe('2.500.000');
+    });
+
+    it.each([
+        ['1,5', 'ArrowUp', 0.5, '2'],
+        ['', 'ArrowDown', 1, '-1'],
+        ['2', 'PageUp', 0.25, '4,5'],
+        ['1.5x', 'ArrowUp', 1, '1.5x'],
+        ['9007199254740993', 'ArrowUp', 1, '9007199254740993'],
+        ['2', 'Home', 1, null],
+    ])('steps %j on %s by %d in the locale', (text, key, step, shown) => {
+        expect(steppedText(text, { key }, 'vi', step)).toBe(shown);
     });
 
     it('show an amount grouped at its currency’s places, and any other number as it is typed', () => {

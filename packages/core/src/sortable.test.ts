@@ -2,7 +2,7 @@
 import { checkServer, mount } from '@ui-sdk/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { wordsOf } from '../test/words';
-import { inOrder, sortable, sortableMessage } from './sortable';
+import { sortable, sortableMessage } from './sortable';
 
 const markup = `<root>
     <item value="a"><handle value="a">Doors</handle></item>
@@ -94,15 +94,5 @@ describe('sortableMessage', () => {
         const step = { key: 'b', label: 'Keynote', count: 1, position: 1, total: 3 };
         expect(say({ ...step, type: 'grab' })).toBe('Picked up Keynote, 1 of 3.');
         expect(say({ ...step, type: 'drop' })).toBe('Dropped Keynote at 1 of 3.');
-    });
-});
-
-describe('inOrder', () => {
-    it("puts a list's items in the order of their keys, and leaves out keys it doesn't hold", () => {
-        expect(inOrder(['Doors', 'Keynote', 'Lunch'], ['a', 'b', 'c'], ['b', 'a', 'z', 'c'])).toEqual([
-            'Keynote',
-            'Doors',
-            'Lunch',
-        ]);
     });
 });

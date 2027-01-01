@@ -260,15 +260,6 @@ pub enum SchemaError {
         /// What the code should be, as "an ISO 3166-1 country code".
         standard: &'static str,
     },
-    /// The select names a code twice.
-    RepeatedCode {
-        /// The field.
-        field: [&'static str; 1],
-        /// The code.
-        code: String,
-        /// The setter that names it, as "only".
-        setter: &'static str,
-    },
     /// The phone input's default country is none of those that `only` names.
     UnofferedCountry {
         /// The field.
@@ -339,7 +330,6 @@ impl SchemaError {
             | Self::UniqueTranslations { field }
             | Self::UnmatchedOption { field, .. }
             | Self::UnknownCode { field, .. }
-            | Self::RepeatedCode { field, .. }
             | Self::UnofferedCountry { field, .. }
             | Self::NoCountries { field }
             | Self::UnofferedDefault { field, .. }
@@ -435,9 +425,6 @@ impl fmt::Display for SchemaError {
             ),
             Self::UnknownCode { field, code, standard } => {
                 write!(f, "`{}` offers `{code}`, which isn't {standard}", field[0])
-            }
-            Self::RepeatedCode { field, code, setter } => {
-                write!(f, "`{}` names `{code}` twice in `{setter}`: keep one", field[0])
             }
             Self::UnofferedCountry { field, country } => write!(
                 f,

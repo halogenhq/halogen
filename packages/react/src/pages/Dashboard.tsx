@@ -6,6 +6,7 @@ import {
     type DashboardProps,
     type FormValues,
     type SharedProps,
+    filtersQuery,
 } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef } from 'react';
@@ -75,11 +76,6 @@ function useRememberedFilters(dashboard: DashboardProps['dashboard'], errors: Da
             rememberQuery('dashboard', props, dashboard.url, current);
     });
     useEffect(() => remember(), [url]);
-}
-
-function filtersQuery(search: string) {
-    const params = new URLSearchParams(search);
-    return new URLSearchParams([...params].filter(([name]) => name.startsWith('filters['))).toString();
 }
 
 Dashboard.layout = (props: Props & SharedProps): PageLayout => {

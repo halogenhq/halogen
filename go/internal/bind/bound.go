@@ -203,6 +203,8 @@ type Input struct {
 	// query of UniqueIn, which the resource checks when it boots.
 	UniqueWhere func(query rows.Rows) rows.Rows
 	UniqueIn    reflect.Type
+	// AnyLength is whether the field takes a text whose length nothing limits.
+	AnyLength bool
 	// VisibleFor and EditableFor, when set, decide who sees the field and who
 	// changes it.
 	VisibleFor  *Ability
@@ -259,9 +261,8 @@ type Input struct {
 	// follow, in order, which a write checks its choice against.
 	Parents []string
 	// StateUpdated, when set, runs the field's AfterStateUpdated over the
-	// form's state on operation's page, the values by column, and returns
-	// what it changed.
-	StateUpdated func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error)
+	// form's state and returns what it changed.
+	StateUpdated func(ctx context.Context, state FormState) (schema.FormStatePatch, error)
 	// OptionLabels, when set, finds the labels of the options that a
 	// record's value chooses, which the edit and view pages preload. A
 	// relationship's are of the records of base, the related model's query
@@ -345,6 +346,9 @@ type Input struct {
 	// Distinct is whether no two items of the list that holds the field may
 	// hold the same value.
 	Distinct bool
+	// Day is whether the field shows the day alone of the moment that its
+	// column holds.
+	Day bool
 	// Content is an editor's format, and a rich editor's rules, blocks and
 	// mentions.
 	Content *Content
@@ -374,6 +378,8 @@ type Link struct {
 	// Pivot holds the columns that a write sets in the join row of each
 	// record that it links, nil for none.
 	Pivot db.Values
+	// MaxItems is how many keys the field takes before any rule reads them.
+	MaxItems int
 }
 
 // Morph is a polymorphic relationship, whose key one field writes beside the

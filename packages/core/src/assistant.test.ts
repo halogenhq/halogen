@@ -11,6 +11,7 @@ import {
     stepLine,
     toolCall,
     undoTimeLeft,
+    namesItsRecord,
 } from './assistant';
 import { conversationUrl } from './assistant-history';
 import type { ConversationMessage, Flash, MessageChunk } from './contract.gen';
@@ -360,4 +361,12 @@ describe("a call's arguments", () => {
         expect(argumentRows({})).toEqual([]);
         expect(argumentRows('a')).toEqual([]);
     });
+});
+
+it('tells a proposal whose summary names its one record', () => {
+    const one = { records: [{}], count: 1 } as unknown as Parameters<typeof namesItsRecord>[0];
+    expect(namesItsRecord(one)).toBe(true);
+    expect(namesItsRecord({ ...one, count: undefined })).toBe(true);
+    expect(namesItsRecord({ ...one, count: 3 })).toBe(false);
+    expect(namesItsRecord({ ...one, records: [] })).toBe(false);
 });

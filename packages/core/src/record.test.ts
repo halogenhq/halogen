@@ -1,6 +1,16 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { breadcrumbItems, cellState, inCurrency, listUrl, ownCurrency, recordTitle, rowTarget } from './record';
+import {
+    breadcrumbItems,
+    cellState,
+    entryValue,
+    inCurrency,
+    listUrl,
+    ownCurrency,
+    recordTitle,
+    rowTarget,
+    createPageProps,
+} from './record';
 import type { Resource } from './contract.gen';
 
 describe('breadcrumbItems', () => {
@@ -54,6 +64,17 @@ describe('cellState', () => {
         expect(cellState(record, 'status')).toEqual({ tooltip: 'Waits for review' });
         expect(cellState(record, 'title')).toBeUndefined();
         expect(cellState({ id: 8 }, 'status')).toBeUndefined();
+    });
+});
+
+describe('entryValue', () => {
+    it("shows the HTML of a text entry beside its field, and the record's value for any other", () => {
+        const html = { component: 'TextEntry', name: 'care', label: 'Care', html: true } as const;
+        const record = { care: 'Wash *cold*', $html: { care: 'Wash <em>cold</em>' } };
+        expect(entryValue(record, html)).toBe('Wash <em>cold</em>');
+        expect(entryValue(record, { ...html, html: undefined })).toBe('Wash *cold*');
+        expect(entryValue({ care: '<p>Cold</p>' }, html)).toBe('<p>Cold</p>');
+        expect(entryValue(undefined, html)).toBeUndefined();
     });
 });
 
@@ -119,5 +140,18 @@ describe('rowTarget', () => {
         const can = { '7': ['update' as const] };
         expect(target({ can, embedded: 'action' })).toBeNull();
         expect(target({ can, embedded: 'action', recordUrls: { '7': '/blog/hello' } })?.url).toBe('/blog/hello');
+    });
+});
+
+it('draws the Create page before its answer from the page before it, without an action', () => {
+    const resource = { slug: 'posts' };
+    const page = { resource, headerActions: [{}], records: [] } as unknown as Parameters<typeof createPageProps>[0];
+    const shared = { panel: { path: '/admin' } } as unknown as Parameters<typeof createPageProps>[1];
+    expect(createPageProps(page, shared)).toEqual({
+        ...shared,
+        resource,
+        formActions: {},
+        headerActions: [],
+        actionStates: {},
     });
 });

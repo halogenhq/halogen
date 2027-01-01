@@ -98,10 +98,10 @@ it('notices the save of another admin', function (string $page) {
     /** @var class-string<PanelPage> $page */
     open($page);
     ServesPanel::signIn(Role::Admin);
-    $version = get('/admin/settings')->assertOk()->inertiaProps('record.version');
+    $version = get('/admin/settings')->assertOk()->inertiaProps('record.$version');
     Setting::current()->forceFill(['store_name' => 'Theirs', 'updated_at' => now()->addMinute()])->save();
 
-    from('/admin/settings')->patch('/admin/settings', ['store_name' => 'Mine', 'support_email' => 'me@example.com', 'version' => $version])
+    from('/admin/settings')->patch('/admin/settings', ['store_name' => 'Mine', 'support_email' => 'me@example.com'], ['If-Match' => $version])
         ->assertInertiaFlash('conflict.theirs.store_name', 'Theirs');
     expect(Setting::current()->store_name)->toBe('Theirs');
 })->with([Version\SettingsPage::class, Store\SettingsPage::class]);
@@ -109,7 +109,7 @@ it('notices the save of another admin', function (string $page) {
 it('keeps the key that the form leaves blank, and never sends it', function () {
     open(Store\SettingsPage::class);
     ServesPanel::signIn(Role::Admin);
-    $save = fn (string $key) => from('/admin/settings')->patch('/admin/settings', ['store_name' => 'Shop', 'support_email' => 'support@example.com', 'payment_gateway_key' => $key])->assertValid();
+    $save = fn (string $key) => from('/admin/settings')->patch('/admin/settings', ['store_name' => 'Shop', 'support_email' => 'support@example.com', 'payment_gateway_key' => $key], ['If-Match' => '*'])->assertValid();
     $save('sk_live_1');
     $save('');
 
@@ -163,7 +163,6 @@ it('ships what the packer scans', function () {
     $order = Order::query()->where('status', OrderStatus::Pending)->firstOrFail();
     $page = get('/admin/scan-to-ship')->assertOk();
     $url = $page->inertiaProps('props.shipUrl');
-    assert(is_string($url));
 
     expect($url)->toEndWith('/admin/scan-to-ship/ship');
     postJson($url, ['number' => ''])->assertUnprocessable();
@@ -178,7 +177,7 @@ it('reads how far back the list goes from the address', function () {
     ServesPanel::signIn(Role::Staff);
     $order = Order::query()->where('status', OrderStatus::Pending)->firstOrFail();
     $order->forceFill(['status' => OrderStatus::Shipped, 'shipped_at' => now()->subHours(20)])->save();
-    $numbers = fn (string $query): array => array_column((array) get("/admin/scan-to-ship{$query}")->assertOk()->inertiaProps('props.shipped'), 'number');
+    $numbers = fn (string $query): array => array_column(get("/admin/scan-to-ship{$query}")->assertOk()->inertiaProps('props.shipped'), 'number');
 
     expect($numbers(''))->not->toContain($order->number)->and($numbers('?hours=24'))->toContain($order->number);
 });

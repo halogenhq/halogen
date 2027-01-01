@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import type { SelectChoice } from '@halogenhq/core/choices';
 import { computed } from 'vue';
 import { SelectGroup, SelectItem, SelectLabel, SelectSeparator } from '@/components/ui/select';
-import type { Choice } from './choice';
 import OptionContent from './option-content.vue';
 
-const { choice } = defineProps<{ choice: Choice; isDisabled: (key: string) => boolean }>();
+const { choice } = defineProps<{ choice: SelectChoice; isDisabled: (key: string) => boolean }>();
 const groups = computed(() => choice.groups ?? [{ label: '', items: choice.options }]);
 const isPictured = computed(() => choice.options.some(({ image }) => image));
 </script>

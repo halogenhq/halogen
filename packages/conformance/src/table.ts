@@ -171,6 +171,20 @@ export function runTable({ mount }: TableOptions): void {
                 first.getByRole('button', { name: 'Open actions for Rust in production' });
             });
 
+            it('say a title whole in a tooltip while the column cuts it', async () => {
+                vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(192);
+                vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+                    return this.textContent?.startsWith('Rust') ? 240 : 0;
+                });
+                await show();
+                const cut = async (title: string) => (await get('link', title)).querySelector('[aria-labelledby]');
+                expect(await cut('Async traits')).toBeNull();
+                const title = (await cut('Rust in production'))!;
+                fireEvent.pointerOver(title);
+                fireEvent.pointerEnter(title);
+                expect(said(await screen.findByRole('tooltip', { hidden: true }))).toBe('Rust in production');
+            });
+
             it('keep their link in the next column where the title links to a URL of its own', async () => {
                 const url = 'https://partners.example/rust';
                 await show({}, { rows: [{ ...records[0], $cells: { title: { url } } }] });
@@ -446,10 +460,17 @@ export function runTable({ mount }: TableOptions): void {
                     { id: 2, title: 'Rust night' },
                 ];
                 const columns = [{ ...title, searchable: true }];
-                await show({ clientSide: true, columns }, { rows, ...queried({ search: 'ha noi' }) });
+                await show({ clientSide: true, searchable: true, columns }, { rows, ...queried({ search: 'ha noi' }) });
                 await row('Hà Nội meetup');
                 expect(screen.queryByText('Rust night')).toBeNull();
                 await find({ text: '1 post' });
+                await type(await search(), 'rust');
+                await waitFor(() =>
+                    expect(vi.mocked(router.replace).mock.lastCall?.[0]).toMatchObject({
+                        url: expect.stringContaining('search=rust'),
+                    }),
+                );
+                expect([visits, requests], 'the browser asks for nothing').toEqual([[], []]);
             });
 
             it('sums up what the browser leaves of a client-side table, or its batch when there are more', async () => {
@@ -1149,6 +1170,21 @@ export function runTable({ mount }: TableOptions): void {
                 expect(whole.getAttribute('aria-checked')).toBe('true');
             });
 
+            it('leaves out a record that its own action deletes, once it is gone', async () => {
+                const recordActions = { '1': { delete: {} }, '2': { delete: {} }, '3': { delete: {} } };
+                await show({ ...actions, recordActions: [remove] }, { page: { recordActions } });
+                await select('Rust in production');
+                await select('Async traits');
+                await push('Open actions for Async traits');
+                await click(await get('menuitem', 'Delete'));
+                const count = async () => said(await bar());
+                expect(visits.at(-1)?.path).toBe('/admin/posts/2/actions/delete');
+                expect(await count()).toContain('2 selected');
+                await visits.at(-1)!.options.onSuccess?.({ props: {} } as never);
+                await waitFor(async () => expect(await count()).toContain('1 selected'));
+                expect(selected()).toEqual(['Select Rust in production']);
+            });
+
             it('takes the rows between the last one clicked and a shift-clicked one', async () => {
                 await show(actions);
                 const boxes = async () => within(await table()).getAllByRole('checkbox', { name: /^Select (?!page)/ });
@@ -1441,27 +1477,27 @@ export function runTable({ mount }: TableOptions): void {
             };
 
             it('sends the one row that moves, its parent and the row after it, and shows it at once', async () => {
-                await nest({ page: { recordVersions: { '2': 7 } } });
+                await nest({ page: { recordVersions: { '2': '"v7"' } } });
                 await push('Reorder records');
                 expect((await row('Async traits')).getAttribute('aria-level')).toBe('2');
                 await move('Async traits', 'ArrowLeft');
                 await waitFor(() => expect(visits).toHaveLength(1));
                 const [{ method, path, data, options }] = visits;
                 expect([method, path]).toEqual(['post', '/admin/posts/reorderings']);
-                expect(data).toEqual({ key: '2', parent: null, before: null, version: 7 });
+                expect(data).toEqual({ key: '2', parent: null, before: null, version: '"v7"' });
                 const page = { records: { data: records }, recordParents: parents };
                 expect(options.optimistic?.(page as never)).toMatchObject({ recordParents: { '3': null } });
             });
 
             it('moves a row under the one before it, and out of its parent, by its menu alone', async () => {
-                await nest({ page: { recordVersions: { '2': 7 } } });
+                await nest({ page: { recordVersions: { '2': '"v7"' } } });
                 await push('Reorder records');
                 await push('Open actions for Async traits');
                 expect(screen.queryByRole('menuitem', { name: /^Move under/ })).toBeNull();
                 await click(await get('menuitem', 'Move out of Rust in production'));
                 await warned('Dropped Async traits, at the top level, position 2 of 3');
                 await waitFor(() => expect(visits).toHaveLength(1));
-                expect(visits[0].data).toEqual({ key: '2', parent: null, before: null, version: 7 });
+                expect(visits[0].data).toEqual({ key: '2', parent: null, before: null, version: '"v7"' });
                 await scene.clear();
 
                 await show(tree, { recordParents: { '3': '2' } });
@@ -1688,6 +1724,10 @@ export function runTable({ mount }: TableOptions): void {
                 expect(followed).not.toHaveBeenCalled();
                 await click(card);
                 expect(followed).toHaveBeenCalledOnce();
+                const open = vi.spyOn(window, 'open').mockReturnValue(null);
+                await click(card, { ctrlKey: true });
+                expect(open.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual(['/admin/posts/1/edit']);
+                expect(followed, 'Firefox opens no tab for a click of a script').toHaveBeenCalledOnce();
                 await scene.audit();
             });
 
@@ -1739,6 +1779,19 @@ export function runTable({ mount }: TableOptions): void {
                 const [image, ...others] = await within(pictured).findAllByRole('img', { name: 'A crab' });
                 expect(others).toEqual([]);
                 expect(link(image.closest('a')!)).toMatch(/^\/admin\/posts\/1/);
+            });
+
+            it('leaves out an image that fails to load, or that the record lacks', async () => {
+                onPhone();
+                const cover = column('cover', 'Cover', { component: 'ImageColumn', alt: 'A cover', card: 'image' });
+                const rows = [{ ...records[0], cover: '/covers/rust.png' }, records[1]];
+                await show({ columns: [cover, { ...title, card: 'title' }] }, { rows });
+                const [pictured, bare] = await cards();
+                const image = await within(pictured).findByRole('img', { name: 'A cover' });
+                expect(within(bare).queryByRole('img')).toBeNull();
+                fireEvent.error(image);
+                await waitFor(() => expect(within(pictured).queryByRole('img')).toBeNull());
+                within(pictured).getByRole('link', { name: 'Rust in production' });
             });
 
             it("opens a card's image beside the title, which goes on leading to the record", async () => {

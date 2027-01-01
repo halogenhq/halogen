@@ -1,0 +1,3 @@
+kind: Fixed
+body: "**Laravel Rust and Laravel Go:** A date picker without a time compares days in its rules, so a range that starts and ends on one day is valid whatever time the stored value holds."
+time: 2027-01-01T07:05:00+07:00

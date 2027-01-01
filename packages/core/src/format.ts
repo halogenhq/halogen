@@ -94,6 +94,8 @@ export function formatNumber(
         ...(compact ? { notation: 'compact' } : {}),
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
+        // What rounds to zero has no sign.
+        signDisplay: 'negative',
     }).format(amount as number | Intl.StringNumericLiteral);
 }
 

@@ -1,6 +1,6 @@
 <script lang="ts">
+    import type { HeadingLevel } from '@halogenhq/core/table';
     import type { Snippet } from 'svelte';
-    import type { HeadingLevel } from '@/components/table/list-frame';
     import { cn } from '@/lib/cn';
     import GroupTitle from './group-title.svelte';
 

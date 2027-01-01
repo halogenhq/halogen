@@ -242,10 +242,11 @@ func (s *Stat) Money(currency string) *Stat {
 // Locale formats the value in locale, a BCP 47 tag such as "vi-VN", rather
 // than in the page's formatting locale. A Formatted value takes none.
 func (s *Stat) Locale(locale string) *Stat {
-	if err := localize.CheckTag(locale); err != nil {
+	tag, err := localize.Tag(locale)
+	if err != nil {
 		s.problems = append(s.problems, fmt.Errorf("the locale of the %s stat: %w", s.stat.Label, err))
 	}
-	s.numberFormat("Locale").Locale = &locale
+	s.numberFormat("Locale").Locale = &tag
 
 	return s
 }

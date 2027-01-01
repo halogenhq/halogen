@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Repeater } from './contract.gen';
-import { columnSize, listAbilities } from './list-fields';
+import { columnSize, listAbilities, blockType, itemsOf } from './list-fields';
 
 describe('columnSize', () => {
     const action = { name: 'copy', label: 'Copy', requiresConfirmation: false };
@@ -23,4 +23,11 @@ describe('columnSize', () => {
         expect(size(1)).toBe('calc(var(--spacing) * 32)');
         expect(size(9)).toBe('calc(var(--spacing) * 24)');
     });
+});
+
+it("reads a list field's items, and what each block is", () => {
+    const values = { sections: [{ type: 'quote' }, null], title: 'Post' };
+    expect(itemsOf({ values }, 'sections')).toBe(values.sections);
+    expect([itemsOf({ values }, 'title'), itemsOf({ values }, 'missing')]).toEqual([[], []]);
+    expect(values.sections.map(blockType)).toEqual(['quote', '']);
 });

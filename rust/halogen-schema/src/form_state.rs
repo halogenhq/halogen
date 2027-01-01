@@ -18,6 +18,12 @@ pub struct FormStatePatch {
     /// `sections.1.data.title`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<String, FieldPatch>,
+    /// The lists that the hook added items to or removed some from, by field, or by the path of an
+    /// item's list: each names its items in order, by the place that an item had before, or `None` for
+    /// an added one, which starts at its fields' defaults. The paths here, in `state` and in `fields`
+    /// name an item by its place after.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub items: BTreeMap<String, Vec<Option<usize>>>,
     /// The drawings of the icons that the fields' options name.
     #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
     pub icon_nodes: IconNodes,

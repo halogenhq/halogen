@@ -37,6 +37,12 @@ final readonly class ExportRun
         return "{$this->origin->directory()}/{$this->id}";
     }
 
+    /** The records of each part, which a later try of the plan reads again. */
+    public function keys(): string
+    {
+        return "{$this->parts()}/plan/keys.jsonl";
+    }
+
     public function part(int $at): string
     {
         return sprintf('%s/%08d.jsonl', $this->parts(), $at);

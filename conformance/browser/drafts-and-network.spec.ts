@@ -1,12 +1,14 @@
 // Drafts and network failures. A writer's unsaved post comes back when they return to its form through the browser's
-// history, from another page of the panel or from another site, under a bar that discards it; the Staff form's draft
-// never keeps a password. Offline, a banner says so, a click in the sidebar toasts with Retry, and a save keeps the form,
-// says beside its buttons that nothing was saved, and goes once the browser is back online. An optimistic write that the
-// network drops, an editable cell's or an action's, rolls its row back under a toast. It creates a staff member and a
-// pending comment named for the run, and two posts, which it deletes, as no writer holds more than 20 drafts.
+// history, from another page of the panel or from another site, under a bar that discards it, and what they type while a
+// create runs goes on in the edit page that it opens; the Staff form's draft never keeps a password. Offline, a banner
+// says so, a click in the sidebar toasts with Retry, and a save keeps the form, says beside its buttons that nothing was
+// saved, and goes once the browser is back online. A create whose answer the network loses after the server saved it
+// doesn't go again by itself. An optimistic write that the network drops, an editable cell's or an action's, rolls its
+// row back under a toast. It creates a staff member and a pending comment named for the run, and four posts, which it
+// deletes, as no writer holds more than 20 drafts.
 import type { Page } from '@playwright/test';
 
-import { expect, filePending, navigation, records, staff, test, toast } from './support';
+import { expect, filePending, hold, navigation, records, staff, test, toast } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -69,6 +71,23 @@ test("a post's draft comes back through the history, and is discarded", async ({
     await page.goBack();
     await page.waitForURL(edit);
     await expect(title(page), 'a discarded draft stays gone').toHaveValue(`Draft ${run}`);
+    await deletePost(page);
+});
+
+test('what the user types while a create runs goes on in the edit page', async ({ page, run }) => {
+    await page.goto('/admin/forge/posts/create');
+    await title(page).fill(`Typed ${run}`);
+    const release = await hold(page, /\/admin\/forge\/posts$/);
+    const sent = page.waitForRequest((request) => request.method() === 'POST' && /\/forge\/posts$/.test(request.url()));
+    await title(page).press('ControlOrMeta+s');
+    await sent;
+    await title(page).fill(`Typed ${run}, and more`);
+    release();
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit/);
+    await expect(title(page)).toHaveValue(`Typed ${run}, and more`);
+    await expect(restored(page), 'under the bar that says so').toBeVisible();
+    await restored(page).getByRole('button', { name: 'Discard changes' }).click();
+    await expect(title(page), 'the post as the create saved it').toHaveValue(`Typed ${run}`);
     await deletePost(page);
 });
 
@@ -139,6 +158,41 @@ test('offline, the banner, a failed visit and a save that waits for the network'
     await deletePost(page);
 });
 
+test("a create whose answer is lost isn't sent again by itself", async ({ page, context, errors, run }) => {
+    errors.allow(/ERR_FAILED|ERR_INTERNET_DISCONNECTED/);
+    // The browser asks before it leaves the form, which still isn't saved.
+    page.on('dialog', (dialog) => void dialog.accept());
+    let creates = 0;
+    await page.route('**/admin/forge/posts', async (route) => {
+        const request = route.request();
+        if (request.method() !== 'POST' || !request.headers()['x-inertia']) return route.continue();
+        creates++;
+        await route.fetch({ maxRedirects: 0 });
+        await route.abort();
+    });
+    await page.goto('/admin/forge/posts/create');
+    await title(page).fill(`Lost answer ${run}`);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    const unanswered = page.getByRole('alert').filter({ hasText: "The server didn't answer." });
+    await expect(unanswered, 'the form says that no answer came').toBeInViewport();
+
+    const banner = page.getByRole('status').filter({ hasText: "You're offline." });
+    await context.setOffline(true);
+    await expect(banner).toBeVisible();
+    await context.setOffline(false);
+    await expect(banner).toHaveCount(0);
+    await expect(unanswered, 'back online, the user decides').toBeVisible();
+
+    await page.goto(`/admin/forge/posts?search=${encodeURIComponent(`Lost answer ${run}`)}`);
+    const rows = records(page.getByRole('table', { name: 'Posts', exact: true }));
+    await expect(rows, 'the server has the post once').toHaveCount(1);
+    expect(creates).toBe(1);
+    const link = await rows.getByRole('link').first().getAttribute('href');
+    await page.goto(`/admin/forge/posts/${/posts\/(\d+)/.exec(link!)![1]}/edit`);
+    await deletePost(page);
+});
+
 test('an editable cell and an action that the network drops roll back and say so', async ({ page, errors, run }) => {
     errors.allow(/ERR_FAILED/);
     const reader = `Dropped reader ${run}`;
@@ -150,7 +204,7 @@ test('an editable cell and an action that the network drops roll back and say so
     await page.route('**/admin/forge/comments/**', (route) =>
         route.request().method() === 'GET' ? route.continue() : route.abort(),
     );
-    const dropped = toast(page, "The server couldn't be reached, so nothing was saved");
+    const dropped = toast(page, "The server didn't answer. Check whether it was saved before you try again.");
     await row.getByRole('combobox').click();
     await page.getByRole('option', { name: 'Approved', exact: true }).click();
     await expect(dropped, "the cell's dropped write toasts").toBeVisible();

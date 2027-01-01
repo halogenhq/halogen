@@ -21,7 +21,7 @@ The installer writes the panel for you, and the panel's frontend is already buil
 
 ## Requirements
 
-Halogen runs on macOS, Linux and Windows. Halogen 0.9 needs:
+Halogen runs on macOS, Linux and Windows. Halogen 0.10 needs:
 
 :::rust
 - Rust 1.99 or later
@@ -33,7 +33,7 @@ The database features are `database-postgres`, `database-mysql` for MySQL and Ma
 :::
 
 :::go
-- Go 1.27 or later
+- Go 1.27.5 or later
 - `go.laravel.com` v0.7.0 or a later 0.7 patch
 - PostgreSQL, MySQL, MariaDB or SQLite
 
@@ -49,15 +49,15 @@ Set the `DB_` variables of your `.env` to match your database.
 :::
 
 :::rust
-Each Halogen minor supports one Laravel minor, so stay on Laravel 0.7 while you use Halogen 0.9. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+Each Halogen minor supports one Laravel minor, so stay on Laravel 0.7 while you use Halogen 0.10. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 :::
 
 :::go
-Each Halogen minor supports one Laravel minor, so stay on Laravel 0.7 while you use Halogen 0.9. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+Each Halogen minor supports one Laravel minor, so stay on Laravel 0.7 while you use Halogen 0.10. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 :::
 
 :::php
-Stay on Laravel 13 while you use Halogen 0.9. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+Stay on Laravel 13 while you use Halogen 0.10. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 :::
 
 You don't need Node to run a panel. You need Node 26 or later only if you build frontend code of your own, or [render pages on the server](../production/performance.md#server-rendering).
@@ -116,7 +116,7 @@ Next, register the provider that adds Halogen's commands. It takes the type of y
 Add the module:
 
 ```sh
-go get halogenhq.dev/halogen@v0.10.0
+go get halogenhq.dev/halogen@v0.10.1
 ```
 
 Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option takes `react`, `vue` or `svelte`, and the command asks if you leave it out:

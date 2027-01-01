@@ -140,7 +140,7 @@ final readonly class ResourceActions
     }
 
     /**
-     * The name of the action that a button outside the resource's pages runs, which has no place for a form.
+     * The name of the action that a button outside the resource's pages runs, which has no place for a form and names no version.
      *
      * @param  \Halogen\Resource<*>  $resource
      * @param  class-string<Action<*, *>>  $class
@@ -154,6 +154,9 @@ final readonly class ResourceActions
             }
             if ($action->fields !== []) {
                 throw new LogicException("A button of a notification can't run {$class}, whose form it has no place for. Link to the record's page.");
+            }
+            if ($action->isVersioned()) {
+                throw new LogicException("A button of a notification can't run {$class}, which requires the version of the record. Link to the record's page.");
             }
 
             return $action->name;

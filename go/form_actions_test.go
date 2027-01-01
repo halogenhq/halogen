@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"net/http"
 	"testing"
 
@@ -48,6 +47,6 @@ func TestADeniedFormActionShowsItsDenialOnlyWhereItSaysSo(t *testing.T) {
 	}
 }
 
-func nilHandle(context.Context, schema.Operation, map[string]jsontext.Value) (schema.FormStatePatch, *bind.Result, error) {
+func nilHandle(context.Context, bind.FormState) (schema.FormStatePatch, *bind.Result, error) {
 	return schema.FormStatePatch{}, nil, nil
 }

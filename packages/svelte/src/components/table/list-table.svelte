@@ -50,6 +50,7 @@
         shownTab,
         shownView,
         withoutTools,
+        levelUnder,
     } from '@halogenhq/core/table';
     import { announce } from '@ui-sdk/core';
     import { getContext, setContext, tick, untrack } from 'svelte';
@@ -69,7 +70,7 @@
     import type { FooterSummaries } from '@/components/table/data-table-summary/summaries';
     import { SUMMARIES } from '@/components/table/late-props';
     import { CardsLoading } from '@/components/table/list-cards';
-    import { levelUnder, ListCardBand, ListFrame } from '@/components/table/list-frame';
+    import { ListCardBand, ListFrame } from '@/components/table/list-frame';
     import ListRows from '@/components/table/list-rows.svelte';
     import ListToolbar from '@/components/table/list-toolbar.svelte';
     import { SELECTION_PLACE, type SelectionPlace } from '@/components/table/selection-place';
@@ -218,11 +219,6 @@
             return actions.some((action) => states?.[action.name]);
         });
     });
-    const labels = useFilterLabels(() => ({
-        filters: schema.filters,
-        values: query.filters,
-        optionsUrl: filtersUrl,
-    }));
     const runner = useActionRunner(() => ({
         slug: resource.current.slug,
         resourceUrl: base,
@@ -273,11 +269,18 @@
         queryProps,
         embedded,
         load: embedded?.source?.visit,
+        loading: embedded?.source?.loading,
     }));
     const pending = useSnapshot(session, (snapshot) => snapshot.pending);
     const searched = useSnapshot(session, (snapshot) => snapshot.searched);
     const visiting = useSnapshot(session, (snapshot) => snapshot.loading);
     const loading = $derived(embedded?.source?.loading ?? visiting.current);
+    const askedFilters = $derived(pending.current.filters ?? query.filters);
+    const labels = useFilterLabels(() => ({
+        filters: schema.filters,
+        values: askedFilters,
+        optionsUrl: filtersUrl,
+    }));
 
     const pinning = $derived(tableLayout.columns.pinning);
     const listTable = useListTable(
@@ -497,7 +500,7 @@
     const filters = $derived({
         table: toolbarResource.table,
         layout: filtersLayout,
-        values: query.filters,
+        values: askedFilters,
         labels: labels.current,
         forms: filterForms ?? undefined,
         optionsUrl: filtersUrl,

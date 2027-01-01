@@ -1,4 +1,4 @@
-import { rememberedQuery, rememberQuery, type DashboardProps } from '@halogenhq/core';
+import { rememberedQuery, rememberQuery, type DashboardProps, filtersQuery } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/svelte';
 import { untrack } from 'svelte';
 
@@ -33,9 +33,4 @@ export function useRememberedFilters(options: () => Pick<DashboardProps, 'dashbo
         void page.url;
         untrack(remember);
     });
-}
-
-function filtersQuery(search: string) {
-    const params = new URLSearchParams(search);
-    return new URLSearchParams([...params].filter(([name]) => name.startsWith('filters['))).toString();
 }

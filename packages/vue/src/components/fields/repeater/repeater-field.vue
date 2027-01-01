@@ -1,17 +1,10 @@
 <script setup lang="ts">
 import { errorId, initialValues, shownFields, type FormValues } from '@halogenhq/core';
 import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
-import { listAbilities } from '@halogenhq/core/list-fields';
+import { listAbilities, itemsOf } from '@halogenhq/core/list-fields';
 import { computed, useId, useTemplateRef } from 'vue';
 import { FieldHeading, FieldHelperText, LEGEND_ROW } from '@/components/fields/field-label';
-import {
-    AddButton,
-    ItemList,
-    itemsOf,
-    useItemKeys,
-    useListEdits,
-    type ListFieldProps,
-} from '@/components/fields/item-list';
+import { AddButton, ItemList, useItemKeys, useListEdits, type ListFieldProps } from '@/components/fields/item-list';
 import { SortableInstructions } from '@/components/fields/sortable';
 import { SharedTips } from '@/components/patterns/tip';
 import { FieldError, FieldSet } from '@/components/ui/field';
@@ -34,7 +27,7 @@ const instructions = useId();
 const root = useTemplateRef('root');
 
 const count = useFormSelector(store, (form) => itemsOf(form, component.name).length);
-const { keys, initial } = useItemKeys(() => count.value);
+const { keys, initial } = useItemKeys(store, () => component.name);
 const can = computed(() =>
     listAbilities(component, disabled, component.maxItems != null && count.value >= component.maxItems),
 );

@@ -29,7 +29,6 @@ use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use LogicException;
 
 /**
@@ -59,7 +58,7 @@ final readonly class RelationManagerController
     public function store(Request $request, RecordSave $save): RedirectResponse
     {
         $create = ActionGroup::within($this->resource->indexHeaderActions(), CreateAction::class)[0] ?? null;
-        $record = $this->writer->create($this->resource, $this->form->validate($request->all(), $this->resource, $save->record, button: $save->button), write: $create?->write);
+        $record = $this->writer->create($this->resource, fn (): array => $this->form->validate($request->request->all(), $this->resource, $save->record, button: $save->button), write: $create?->write);
         $this->resource->createdNotification($record, self::notification('resources.created'))?->send();
 
         return $this->back();
@@ -96,9 +95,9 @@ final readonly class RelationManagerController
     {
         try {
             $edit = ActionGroup::within($this->resource->resolveTable()->recordActions, EditAction::class)[0] ?? null;
-            $record = $this->writer->update($this->resource, $save->updated(), $request->all(), write: $edit?->write, isWhole: true, button: $save->button);
+            $record = $this->writer->update($this->resource, $save->updated(), $request->request->all(), fn (): ?string => $save->version, write: $edit?->write, isWhole: true, button: $save->button);
         } catch (StaleRecord $stale) {
-            Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
+            $stale->flash();
 
             return $this->back();
         }

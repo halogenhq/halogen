@@ -1080,6 +1080,15 @@ impl FormInput {
         self.values.extend(values);
     }
 
+    /// Puts back the rich text of `stored`, the record's JSON, that the input holds as the form showed it. The form
+    /// cleans what somebody changed, and leaves the rest as it is. The items of related records, whose keys are `keys`,
+    /// keep theirs too.
+    pub(crate) fn keep_untouched(&mut self, form: &FormSpec, stored: &Value, keys: &ItemKeys) {
+        if let Value::Object(stored) = stored {
+            keep_untouched(form, stored, &mut self.values, keys);
+        }
+    }
+
     /// Keeps `record`, which the save created for the form's layout over `relation`, for the write of
     /// the form's record, with the column that holds its key.
     pub(crate) fn relate(
@@ -1125,6 +1134,33 @@ impl FormInput {
             Ok(())
         } else {
             Err(self.errors.into())
+        }
+    }
+}
+
+fn keep_untouched(form: &FormSpec, stored: &Map<String, Value>, values: &mut Map<String, Value>, keys: &ItemKeys) {
+    for field in form.fields() {
+        let (Some(held), Some(sent)) = (stored.get(field.name()), values.get_mut(field.name())) else {
+            continue;
+        };
+        if field.is_rich_text() {
+            if field.dehydrate_state(held.clone()) == *sent {
+                *sent = held.clone();
+            }
+        } else if let Some(items) = field.items()
+            && let (Some(has_many), Some(kind)) = (items.has_many(), items.kinds().into_iter().next())
+        {
+            let held = items.entries(held);
+            for (item, keys) in items.entries_mut(sent).iter_mut().zip(keys.list(field.name())) {
+                let stored = held.iter().find(|held| {
+                    has_many.is_one()
+                        || keys.key().is_some()
+                            && held.get(has_many.key()).and_then(option_text).as_deref() == keys.key()
+                });
+                if let (Some(stored), Some(item)) = (stored.and_then(Value::as_object), item.as_object_mut()) {
+                    keep_untouched(kind.form, stored, item, keys);
+                }
+            }
         }
     }
 }
@@ -1342,7 +1378,7 @@ async fn step_patch<U: Send + Sync + 'static>(
     else {
         return Ok(None);
     };
-    let mut state = reach.state(values.clone());
+    let mut state = reach.state(values.clone(), user).await?;
     hook.run(&mut state, user).await?;
     Ok(Some(reach.patch(state)))
 }
@@ -1462,7 +1498,7 @@ mod tests {
                 &form.spec,
                 Operation::Edit,
                 &Editor,
-                Write::new(kind, values, None),
+                Write::unversioned(kind, values),
                 Some(&record),
                 Rules::new(),
                 &[],

@@ -25,7 +25,7 @@ In the macro's `resource/generics.rs`, `check_generic` rejects `version`, `soft_
 
 - Implement loading and locking, access, validation and version handling on the value. Check whether changing it alone moves the version column. Include what the page must hash through `versioned`. Preserve item keys for matching rows and detect changes to the rows the user edited.
 - `TakenValues::take` separates related input before the resource hooks run. Write a belongs-to layout first so its key can go on the owner. Write the remaining values after the owner's row in the same transaction. Return the field changes for events. Keep replication, options and boot problems on the trait too.
-- Use `ImportColumn::related_value("topics")` to name a form field stored outside the model's columns. The plugin opts in with `IMPORTS` and decodes the cell in `form::RelatedValue::import`. Boot rejects a mapping to a value that can't import. Use `ImportColumn::relationship` for a foreign key resolved by a related title.
+- Use `ImportColumn::related_value("topics")` to name a form field stored outside the model's columns. The plugin opts in with `IMPORTS` and decodes the cell in `form::RelatedValue::import`, a list's with `import::split_list`. Boot rejects a mapping to a value that can't import. Use `ImportColumn::relationship` for a foreign key resolved by a related title. Use `ImportColumn::belongs_to_many` for the records that a form's `belongs_to_many` field links, by the titles in one cell.
 
 ## A resource over a record store
 

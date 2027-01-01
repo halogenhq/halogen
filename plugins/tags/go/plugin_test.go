@@ -231,7 +231,7 @@ func TestAFieldWritesItsOwnTypeAndCreatesATagForWhomItLets(t *testing.T) {
 		AssertProp("record.topics", []string{"Rust"})
 	// Bao chooses among the topics that exist, and no field attaches a tag of another type.
 	for _, topics := range [][]string{{"Rust", "Go"}, {"Rust", "admin"}} {
-		client.ActingAs(&bao).PatchJSON(url, map[string]any{"title": "Rust Hanoi", "topics": topics}).
+		client.ActingAs(&bao).WithHeader("If-Match", "*").PatchJSON(url, map[string]any{"title": "Rust Hanoi", "topics": topics}).
 			AssertInvalid("topics.1")
 	}
 	held, err := spatie.For(ctx, &saved)

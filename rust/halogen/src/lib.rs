@@ -71,6 +71,7 @@ pub mod i18n;
 mod icon_nodes;
 mod icon_set;
 pub mod import;
+mod list_cell;
 #[doc(hidden)]
 pub mod macro_support;
 pub mod mail;
@@ -111,6 +112,7 @@ pub mod testing;
 mod theme;
 mod trace;
 mod url;
+mod version;
 pub mod widgets;
 mod workplace;
 

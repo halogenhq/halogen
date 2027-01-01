@@ -51,8 +51,8 @@ func (*langCommand) Arguments() []laravel.Argument {
 // Run writes the language's file.
 func (*langCommand) Run(ctx context.Context, c *console.Console) error {
 	locale := c.Args[0]
-	tag := strings.ReplaceAll(locale, "_", "-")
-	if err := localize.CheckTag(tag); err != nil {
+	tag, err := localize.Tag(locale)
+	if err != nil {
 		return console.Usagef("%v", err)
 	}
 	translator, err := messages.New()

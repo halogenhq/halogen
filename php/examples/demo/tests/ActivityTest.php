@@ -31,7 +31,6 @@ use function Pest\Laravel\post;
  */
 function activityOf(string $title, array $query = []): array
 {
-    /** @var array<string, mixed> */
     return get("/admin/{$title}/activity?".http_build_query($query))->assertOk()->inertiaProps();
 }
 
@@ -41,9 +40,8 @@ function historyOf(string $path): array
     $page = get($path)->assertOk();
     $version = data_get($page->inertiaPage(), 'version');
 
-    /** @var list<array<string, mixed>> */
     return get($path, [
-        'X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : '', 'X-Inertia-Partial-Component' => 'Halogen/Resources/View', 'X-Inertia-Partial-Data' => 'activity',
+        'X-Inertia' => 'true', 'X-Inertia-Version' => $version, 'X-Inertia-Partial-Component' => 'Halogen/Resources/View', 'X-Inertia-Partial-Data' => 'activity',
     ])->assertOk()->json('props.activity.data');
 }
 
@@ -84,7 +82,7 @@ it('opens a colleague\'s trail from their page', function () {
 
 it('logs the posts that a bulk run published as one', function () {
     actingAs(persona(Role::Editor));
-    from('/admin/forge/posts')->post('/admin/forge/posts/bulk-actions/publish-selected', ['keys' => ['1', '2', '4', '12']]);
+    from('/admin/forge/posts')->post('/admin/forge/posts/bulk-actions/publish-selected', ['keys' => ['1', '2', '4', '12'], 'versions' => ['1' => '*', '2' => '*', '4' => '*', '12' => '*']]);
     $batches = ActivityLogEntry::query()->where('event', 'publish-selected')->orderBy('record_key')->pluck('batch', 'record_key');
     expect($batches->keys()->all())->toEqualCanonicalizing(['4', '12'])->and($batches->unique())->toHaveCount(1)
         ->and(historyOf('/admin/forge/posts/4')[0])->toMatchArray(['kind' => 'bulkAction', 'batchSize' => 2]);

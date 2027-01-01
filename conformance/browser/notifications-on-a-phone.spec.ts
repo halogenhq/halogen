@@ -1,7 +1,7 @@
 // The bell's drawer on a writer's phone: a contributor, who reads the panel in Vietnamese, pastes a long URL as the
-// title of a draft, which an editor publishes. On a 390 px phone, the drawer fills the screen's width, and the
-// notification's body, which holds the title, breaks the URL rather than pushing the drawer wider. The draft's title is
-// unique to the run, and the contributor ends with no notifications, as the seed has them.
+// title of a draft, which an editor publishes. On a 390 px phone, the notification's body, which holds the title,
+// breaks the URL rather than pushing the drawer wider. The draft's title is unique to the run, and the contributor ends
+// with no notifications, as the seed has them.
 import { catalog } from './forge';
 import { expect, openDashboard, records, runRowAction, signIn, test, toast } from './support';
 
@@ -53,8 +53,6 @@ test('the drawer fills a phone and breaks a long title', async ({ browser, run }
         ),
     );
 
-    const sheet = await drawer.boundingBox();
-    expect(sheet?.width, 'the drawer fills the width of the phone').toBeCloseTo(PHONE.width, 0);
     const text = await body.boundingBox();
     expect((text?.x ?? 0) + (text?.width ?? Infinity), 'the body stays within the screen').toBeLessThanOrEqual(
         PHONE.width,

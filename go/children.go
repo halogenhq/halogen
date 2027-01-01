@@ -243,7 +243,8 @@ type childList struct {
 }
 
 // The items pair with the related records that parent holds, which a version check read and locked, so one that
-// another save added since stays as it is. Each item's own related records follow its record.
+// another save added since stays as it is. Those that no item has go first, since an item may take a value of theirs that
+// the database keeps unique. Each item's own related records follow its record.
 func writeItems(ctx context.Context, path string, children *bind.Children, parent any, items []any, values reflect.Value) (bool, error) {
 	related, err := childResource(ctx, children)
 	if err != nil {
@@ -253,18 +254,34 @@ func writeItems(ctx context.Context, path string, children *bind.Children, paren
 		return false, fmt.Errorf("halogen: a hook changed how many items the %s repeater writes", path)
 	}
 	left := related.heldChildren(children, parent)
+	paired := make([]any, len(items))
+	for i := range items {
+		item := items[i].(bind.Item)
+		at := slices.IndexFunc(left, func(record any) bool {
+			return item.Key != "" && item.Key == keyText(reflect.ValueOf(record).Elem().FieldByIndex(children.Key.Index))
+		})
+		if at >= 0 {
+			paired[i] = left[at]
+			left = slices.Delete(left, at, at+1)
+		}
+	}
 	wrote, mayCreate := false, false
+	if !children.Keeps {
+		for _, record := range left {
+			if err := related.deleteChild(ctx, path, children, record); err != nil {
+				return false, err
+			}
+			wrote = true
+		}
+	}
 	for i := range items {
 		item := items[i].(bind.Item)
 		changes, err := childValues(children, path, item, values.Index(i), i)
 		if err != nil {
 			return false, err
 		}
-		at := slices.IndexFunc(left, func(record any) bool {
-			return item.Key != "" && item.Key == keyText(reflect.ValueOf(record).Elem().FieldByIndex(children.Key.Index))
-		})
-		var record any
-		if at < 0 {
+		record := paired[i]
+		if record == nil {
 			if !mayCreate {
 				if err := related.authorizeChildCreate(ctx); err != nil {
 					return false, err
@@ -276,8 +293,6 @@ func writeItems(ctx context.Context, path string, children *bind.Children, paren
 			}
 			wrote = true
 		} else {
-			record = left[at]
-			left = slices.Delete(left, at, at+1)
 			changed, err := related.updateChild(ctx, children, record, changes)
 			if err != nil {
 				return false, err
@@ -296,15 +311,6 @@ func writeItems(ctx context.Context, path string, children *bind.Children, paren
 			}
 			wrote = wrote || nestedWrote
 		}
-	}
-	if children.Keeps {
-		return wrote, nil
-	}
-	for _, record := range left {
-		if err := related.deleteChild(ctx, path, children, record); err != nil {
-			return false, err
-		}
-		wrote = true
 	}
 
 	return wrote, nil

@@ -175,13 +175,14 @@ impl ChartWidget {
     ///
     /// # Panics
     ///
-    /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`.
+    /// When `locale` isn't a BCP 47 language tag.
     #[track_caller]
     pub fn locale(mut self, locale: &str) -> Self {
-        if let Some(problem) = crate::i18n::tag_problem(locale) {
-            panic!("the chart's locale: {problem}");
-        }
-        self.chart.locale = Some(locale.to_owned());
+        let tag = match crate::i18n::tag_of(locale) {
+            Ok(tag) => tag,
+            Err(problem) => panic!("the chart's locale: {problem}"),
+        };
+        self.chart.locale = Some(tag);
         self
     }
 
@@ -446,8 +447,8 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the chart's locale: \"vi_VN\" isn't a BCP 47 language tag")]
+    #[should_panic(expected = "the chart's locale: \"en_US_US\" isn't a BCP 47 language tag")]
     fn a_charts_locale_is_a_language_tag() {
-        let _ = ChartWidget::line().locale("vi_VN");
+        let _ = ChartWidget::line().locale("en_US_US");
     }
 }

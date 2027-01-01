@@ -19,6 +19,7 @@ use Halogen\Schema\Status;
 use Halogen\Support\Dispatch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -77,6 +78,10 @@ final readonly class Failure
         $isDenied = $exception instanceof AuthorizationException || $status === Response::HTTP_FORBIDDEN;
         if ($isDenied && ! $response->headers->has('X-CSRF-Error')) {
             Dispatch::event(AuthorizationDenied::of($this->panel, Auth::user(), $request));
+        }
+        // A script reads the reason, in whichever format it asks for.
+        if ($status === Response::HTTP_PRECONDITION_REQUIRED && ! $request->hasHeader(Header::INERTIA)) {
+            return new JsonResponse(['message' => $this->message($status, $exception)], $status);
         }
         // Laravel's page of an error, with its trace.
         $isDebugged = $status >= 500 && config()->boolean('app.debug');
@@ -170,6 +175,6 @@ final readonly class Failure
     // Only what a policy or the panel writes for the user. Laravel's message of a missing record names its model.
     private function written(int $status, Throwable $exception): string
     {
-        return in_array($status, [Response::HTTP_FORBIDDEN, Response::HTTP_CONFLICT, Response::HTTP_GONE, Response::HTTP_PAYMENT_REQUIRED], true) ? $exception->getMessage() : '';
+        return in_array($status, [Response::HTTP_FORBIDDEN, Response::HTTP_CONFLICT, Response::HTTP_GONE, Response::HTTP_PAYMENT_REQUIRED, Response::HTTP_PRECONDITION_REQUIRED], true) ? $exception->getMessage() : '';
     }
 }

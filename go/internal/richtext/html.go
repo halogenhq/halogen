@@ -20,7 +20,7 @@ var tags = []string{
 }
 
 // A link opens without access to the page.
-const rel = "noopener noreferrer nofollow"
+const rel = "noopener noreferrer"
 
 var nodeAttributes = []string{"data-id", "data-config", "data-label"}
 

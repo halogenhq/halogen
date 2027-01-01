@@ -13,7 +13,7 @@ A rich editor lets your team format text as they would in a word processor. You 
 
 ::include[../../php/examples/shop/docs/app/Forms/RichEditor/ProductResource.php#forms/rich-editor/1]{meta='title="app/Admin/ProductResource.php"'}
 
-The column holds HTML. When someone saves the form, the server keeps only the formatting that the editor can write, and removes the rest. :rust[An empty editor saves null, or an empty string if the column can't be null.]:go[An empty editor saves null, or an empty string if the column can't be null.]:php[An empty editor saves an empty string, or null if you call `nullable` on the field.]
+The column holds HTML. When someone saves the form, the server keeps only the formatting that the editor can write, and removes the rest. Content that nobody changed stays as it is stored. :rust[An empty editor saves null, or an empty string if the column can't be null.]:go[An empty editor saves null, or an empty string if the column can't be null.]:php[An empty editor saves an empty string, or null if you call `nullable` on the field.]
 
 You may store a JSON document instead of HTML. :rust[Give the column the type `serde_json::Value`, or an `Option` of one.]:go[Give the field the type `db.JSON[map[string]any]`, or a pointer to one.]:php[Cast the column to `array` in your model.] The document has the format of TipTap, the library that the editor is built on.
 
@@ -372,6 +372,8 @@ Give the renderer the same options as the editor that wrote the text, such as it
 ::include[../../go/examples/shop/docs/forms/rich-editor/storefront/description.go#forms/rich-editor/render-options]{meta='title="storefront/description.go"'}
 
 ::include[../../php/examples/shop/docs/app/RichText/Storefront.php#forms/rich-editor/render-options]{meta='title="app/Storefront.php"'}
+
+Each link has `rel="noopener noreferrer"`, and search engines follow it. If people outside your team write the text, replace that with `rel="ugc noopener noreferrer"` before you show it, which [tells Google](https://developers.google.com/search/docs/crawling-indexing/qualify-outbound-links) that your users added the link.
 
 In the panel, a [text entry](../infolists/text-entry.md) or a [text column](../tables/text-column.md) may show the HTML.
 

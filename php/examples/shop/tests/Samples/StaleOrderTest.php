@@ -16,11 +16,12 @@ it('keeps the other address when a save is stale', function () {
     actingAs(User::query()->where('role', Role::Staff)->firstOrFail());
     $order = Order::query()->firstOrFail();
     $orders = $this->panel()->resource(OrderResource::class);
-    /** @var array<string, mixed> $input */
-    $input = $orders->edit($order)->prop('record');
+    $page = $orders->edit($order);
+    $input = $page->prop('record');
+    $version = $page->prop('record.$version');
 
-    $orders->update($order, [...$input, 'shipping_country' => 'Norway'])->assertSaved();
-    $orders->update($order, [...$input, 'shipping_country' => 'Thailand'])
+    $orders->update($order, [...$input, 'shipping_country' => 'Norway'], $version)->assertSaved();
+    $orders->update($order, [...$input, 'shipping_country' => 'Thailand'], $version)
         ->assertInertiaFlash('conflict.theirs.shipping_country', 'Norway');
 
     expect($order->refresh()->shipping_country)->toBe('Norway');

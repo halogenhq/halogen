@@ -1,6 +1,7 @@
 package halogentest
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"maps"
 	"net/url"
@@ -25,6 +26,8 @@ type RelationManager struct {
 	record   string
 	relation string
 	query    url.Values
+	// The version of the related record that a save names, or "" for any.
+	shown schema.RecordVersion
 }
 
 // NewRelationManager returns the manager of the relation named relation,
@@ -56,6 +59,17 @@ func (m *RelationManager) Query(key, value string) *RelationManager {
 // Search returns a copy of the manager whose table searches search.
 func (m *RelationManager) Search(search string) *RelationManager {
 	return m.Query("search", search)
+}
+
+// AtVersion returns a copy of the manager whose Update runs only at version,
+// the related record's as its Edit carries it under $version. A save at an
+// older one writes nothing and goes back with a conflict. Without it, a save
+// runs at any version.
+func (m *RelationManager) AtVersion(version schema.RecordVersion) *RelationManager {
+	copied := *m
+	copied.shown = version
+
+	return &copied
 }
 
 // Prop returns the prop of the edit and View pages that holds the manager's
@@ -111,9 +125,9 @@ func (m *RelationManager) View(browser *webtest.Client, key any) *webtest.Respon
 }
 
 // Update saves the related record whose route key is key from input, as
-// the edit modal does, with the version that its Edit read.
+// the edit modal does, at the version of AtVersion.
 func (m *RelationManager) Update(browser *webtest.Client, key, input any) *webtest.Response {
-	return browser.From(m.PageURL()).PatchJSON(m.url("/"+keyText(key)), input)
+	return browser.From(m.PageURL()).WithHeader("If-Match", cmp.Or(string(m.shown), anyVersion)).PatchJSON(m.url("/"+keyText(key)), input)
 }
 
 // FormState returns a change of a live field of the create modal's form, whose state before the
@@ -124,14 +138,14 @@ func (m *RelationManager) FormState(state map[string]any) *FormState {
 }
 
 // CallAction runs the row action named name, such as detach or the host's
-// publish, on the related record whose route key is key, with input as its
-// modal's values.
+// publish, on the related record whose route key is key, at any version,
+// with input as its modal's values.
 func (m *RelationManager) CallAction(browser *webtest.Client, key any, name string, input any) *webtest.Response {
 	if input == nil {
 		input = map[string]any{}
 	}
 
-	return browser.From(m.PageURL()).PostJSON(m.url("/"+keyText(key)+"/actions/"+url.PathEscape(name)), input)
+	return browser.From(m.PageURL()).WithHeader("If-Match", anyVersion).PostJSON(m.url("/"+keyText(key)+"/actions/"+url.PathEscape(name)), input)
 }
 
 // CallBulkAction runs the toolbar action named name, such as detach, on
@@ -142,7 +156,7 @@ func (m *RelationManager) CallBulkAction(browser *webtest.Client, name string, k
 		input = map[string]any{}
 	}
 
-	return browser.From(m.PageURL()).PostJSON(m.url("/bulk-actions/"+url.PathEscape(name)), map[string]any{"keys": keyTexts(keys), "input": input})
+	return browser.From(m.PageURL()).PostJSON(m.url("/bulk-actions/"+url.PathEscape(name)), bulkRun(keys, input))
 }
 
 // Link runs the header action named name, attach or associate, on the

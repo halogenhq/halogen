@@ -189,7 +189,7 @@ func TestASpeakersHeadshotUploadsInsideItsItem(t *testing.T) {
 	logo := portrait(admin, "issues", "sections.sponsor.logo")
 	for _, forged := range []string{logo, "speakers/someone-else.png"} {
 		linh["headshot"], grace["headshot"] = *path, forged
-		if names := errorNames(t, admin.PatchJSON(edit, meetup([]any{linh, grace}))); !slices.Equal(names, []string{"speakers.1.headshot"}) {
+		if names := errorNames(t, admin.WithHeader("If-Match", "*").PatchJSON(edit, meetup([]any{linh, grace}))); !slices.Equal(names, []string{"speakers.1.headshot"}) {
 			t.Errorf("a forged headshot %s fails %v", forged, names)
 		}
 	}

@@ -237,10 +237,7 @@ impl Shown<'_> {
 
     fn is_html(&self) -> bool {
         match self.showing {
-            Showing::Field(field) => field
-                .upload()
-                .and_then(|upload| upload.content())
-                .is_some_and(|content| !content.is_markdown()),
+            Showing::Field(field) => field.is_rich_text(),
             Showing::Entry(entry) => {
                 matches!(builtin(&entry.to_builtin()), Some(BuiltinComponent::TextEntry(entry)) if entry.html)
             }

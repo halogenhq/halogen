@@ -11,9 +11,10 @@ use super::panel::TableOf;
 use crate::action::Input;
 use crate::dialog_options::choose;
 use crate::export::{Csv, ExportFormat, ExportRequest, ExportedColumn};
+use crate::form::FieldAccess;
 use crate::form::translatable::asked_locale;
 use crate::i18n::Label;
-use crate::import::{self, Caps, Row, csv};
+use crate::import::{self, Caps, Cells, Row, csv};
 use crate::resource::{ResourceAbility, TableQuery};
 use crate::{ModelColumn, ModelResource, PanelUser, Resource};
 
@@ -320,6 +321,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
         self.scope(async move || {
             let panel = crate::panel::current::<U>().await?;
             panel.access.rule.check(user).await?.authorize()?;
+            crate::i18n::set_timezone(&panel.timezone_of(Some(user)));
             let resource = &*panel.resource_at(user, &self.slug::<R>()).await?;
             let importer = resource
                 .imports()
@@ -340,26 +342,15 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
                 .map(|(column, header)| (column.to_owned(), Value::String(header)))
                 .collect();
             let schema = resource.schema().declared().table.importer.unwrap_or_default();
-            let mapping = importer.map(&headers, &mapping, &schema).map_err(|missing| {
-                let mut errors = InvalidInput::new();
-                for name in missing {
-                    let label = schema
-                        .columns
-                        .iter()
-                        .find(|column| column.name == name)
-                        .map_or(name.as_str(), |column| column.label.as_str());
-                    errors.add(
-                        format!("mapping.{name}"),
-                        panel.trans("imports.mapping.required", &[("column", &label)]),
-                    );
-                }
-                laravel::Error::from(errors)
-            })?;
+            let mapping = importer
+                .map(&headers, &mapping, &schema)
+                .map_err(|unmapped| import::refused_mapping(&panel, unmapped))?;
             let related = panel.related_resources(resource);
             let row = Row {
                 headers: &headers,
                 mapping: &mapping,
                 cells: &cells,
+                reads: &Cells::of(resource.schema().form_schema_for(&FieldAccess::default())),
                 options: options.as_ref(),
             };
             match import::write_row(&panel, resource, importer, &related, user, &row, None).await {
@@ -367,7 +358,9 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
                 Err(error) if error.status().is_server_error() && error.downcast_ref::<InvalidInput>().is_none() => {
                     Err(error)
                 }
-                Err(error) => Ok(ImportOutcome::Failed(import::reason(&panel, &error))),
+                Err(error) => Ok(ImportOutcome::Failed(import::row_reason(
+                    &panel, importer, &row, &error,
+                ))),
             }
         })
         .await
@@ -439,7 +432,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
                 .await?
                 .ok_or_else(|| laravel::abort(404))?;
             let chunks: Vec<Bytes> = export.into_body().try_collect().await?;
-            csv::read(&chunks.concat(), 0, Caps::NONE).map_err(|_| laravel::Error::msg("the export isn't CSV"))
+            csv::read(&chunks.concat(), None, 0, Caps::NONE).map_err(|_| laravel::Error::msg("the export isn't CSV"))
         })
         .await
     }

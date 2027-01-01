@@ -16,7 +16,6 @@ import {
     type FieldComponent,
     type FieldSnapshot,
     type FieldState,
-    type FormField,
     type FormStore,
     type Operation,
     type OptionLabel,
@@ -147,11 +146,6 @@ function useRangeEnd(component: PickerComponent, context: FormContext) {
     return { component: shown, ...controlProps(shown, field, context, false) };
 }
 
-// Fused fields keep their labels for screen readers alone.
-export function inGroup<C extends FormField>(component: C, context: FormContext): C {
-    return context.fused ? { ...component, hiddenLabel: true } : component;
-}
-
 export type ListComponent = Extract<FieldComponent, { component: 'Repeater' | 'Builder' }>;
 
 type BuiltinFieldProps = {
@@ -259,6 +253,7 @@ function Control({ component, field, context }: BuiltinFieldProps) {
                 optionLabel={optionLabel}
                 resourceUrl={resourceUrl}
                 recordKey={recordKey}
+                idPrefix={context.idPrefix}
             />
         );
     }
@@ -452,6 +447,7 @@ function FileUploadControl({
     const { store, files } = context;
     const { fileNamesField } = component;
     const names = useFormSelector(store, (form) => (fileNamesField ? form.values[fileNamesField] : undefined));
+    const uploads = useFormSelector(store, (form) => form.uploads[component.name]);
     return (
         <FileUploadField
             component={component}
@@ -463,7 +459,8 @@ function FileUploadControl({
             details={files?.details?.[path]}
             names={names}
             person={files?.person}
-            trackUpload={store.trackUpload}
+            store={store}
+            uploads={uploads}
         />
     );
 }
@@ -509,11 +506,6 @@ export function HostField({
             <FieldError id={errorId(id)}>{control.error}</FieldError>
         </Field>
     );
-}
-
-// Core's `inline-label` puts the label beside the control once the field's grid is `sm` wide.
-export function inlineLabel(component: FormField, context: FormContext) {
-    return component.inlineLabel || context.inlineLabel ? 'inline-label' : undefined;
 }
 
 function FieldPlaceholder({ component, id }: { component: FieldComponent; id: string }) {

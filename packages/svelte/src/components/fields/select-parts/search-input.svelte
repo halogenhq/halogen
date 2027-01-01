@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { hasSuffix, isLocked, hasPrefix, type SelectChoice } from '@halogenhq/core/choices';
     import XIcon from '@lucide/svelte/icons/x';
     import { ComboboxClear, ComboboxInput } from '@ui-sdk/svelte/combobox';
     import type { Snippet } from 'svelte';
@@ -9,7 +10,6 @@
     import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
     import { useTranslator } from '@/lib/i18n';
     import ChoiceAffix from './choice-affix.svelte';
-    import { hasPrefix, hasSuffix, isLocked, type Choice } from './choice';
 
     // The input of a single combobox, after it its clear button and then its chevron, with `actions` before them, which
     // the registry's own input has no place for. The list opens beside its box, as wide as it.
@@ -20,7 +20,7 @@
         actions,
         ...props
     }: Omit<SvelteHTMLElements['div'], 'children' | 'class'> & {
-        choice: Choice;
+        choice: SelectChoice;
         input: HTMLInputElement | null;
         onBlur?: () => void;
         actions?: Snippet;

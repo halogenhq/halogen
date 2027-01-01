@@ -48,8 +48,6 @@ jobs:
           ref: ${{ inputs.base || github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/setup-node
-        with:
-          cache: ''
       - run: npm ci
       - run: npm run copies
       - name: Check that the committed copies are current
@@ -96,8 +94,6 @@ jobs:
           token: ${{ steps.bot.outputs.token }}
           app-slug: ${{ steps.bot.outputs.app-slug }}
       - uses: ./.github/actions/setup-node
-        with:
-          cache: ''
       - uses: ./.github/actions/setup-rust
       # The pre-release command's `go mod edit` and `cargo set-version`.
       - uses: ./.github/actions/setup-go
@@ -123,8 +119,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-node
-        with:
-          cache: ''
       - run: npm ci
       # A renderer's package ships its library build, and the backends its `build`, the panel's bundle.
       - run: npm run build --workspace @halogenhq/core
@@ -343,7 +337,6 @@ jobs:
           permission-workflows: write
       - uses: ./.github/actions/setup-node
         with:
-          cache: ''
           registry-url: https://registry.npmjs.org
       # Trusted publishing can't create a package, and npm's target can't run twice.
       - name: Check that npm has each package

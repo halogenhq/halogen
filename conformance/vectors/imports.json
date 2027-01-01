@@ -1,0 +1,936 @@
+{
+    "description": "How an import reads the header and the cells of a file. `headers` says which of the file's headers a column reads, by its position: the one that the user chose, or else the first that is the column's name, its label or one of its guesses, ignoring case and the spaces around it. It is `null` for none and `\"repeated\"` for one that the file has twice, which the import refuses. `booleans` has the words of a boolean, and `null` for a text that is none, which the field refuses. `cells` has the text that a cell stands for by its form field, a component of the contract, before the column's type reads it: an amount in the minor unit of its currency, a time in UTC, and the value of an option. A time without an offset is in the field's `timezone`, or else in `timezone`, the reader's. `refused` is why the row fails: `amount` for a text that is no exact amount of the currency, and `options` for a label that several options have. Any other text stays as it is, for the field's rules to judge. `pairs` has the value that a cell stands for by its key-value field: the object of text, or the list of pairs of a field that is `reorderable`, that it holds as JSON, and its text where it holds neither.",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "headers": [
+        {
+            "name": "the label, ignoring case",
+            "header": [
+                "Slug",
+                "TITLE"
+            ],
+            "column": {
+                "name": "title",
+                "label": "Title"
+            },
+            "reads": 1
+        },
+        {
+            "name": "the label in another script's capitals",
+            "header": [
+                "TIÊU ĐỀ"
+            ],
+            "column": {
+                "name": "title",
+                "label": "Tiêu đề"
+            },
+            "reads": 0
+        },
+        {
+            "name": "the name",
+            "header": [
+                "title"
+            ],
+            "column": {
+                "name": "title",
+                "label": "Tiêu đề"
+            },
+            "reads": 0
+        },
+        {
+            "name": "a guess, ignoring case",
+            "header": [
+                "HEADLINE"
+            ],
+            "column": {
+                "name": "title",
+                "label": "Title",
+                "guesses": [
+                    "Headline"
+                ]
+            },
+            "reads": 0
+        },
+        {
+            "name": "a header between spaces",
+            "header": [
+                " Title "
+            ],
+            "column": {
+                "name": "title",
+                "label": "Title"
+            },
+            "reads": 0
+        },
+        {
+            "name": "another column's header",
+            "header": [
+                "Headline"
+            ],
+            "column": {
+                "name": "title",
+                "label": "Title"
+            },
+            "reads": null
+        },
+        {
+            "name": "a header beside empty ones",
+            "header": [
+                "",
+                "Title",
+                ""
+            ],
+            "column": {
+                "name": "title",
+                "label": "Title"
+            },
+            "reads": 1
+        },
+        {
+            "name": "a header beside two of another name",
+            "header": [
+                "Note",
+                "Title",
+                "Note"
+            ],
+            "column": {
+                "name": "title",
+                "label": "Title"
+            },
+            "reads": 1
+        },
+        {
+            "name": "the header that the user chose",
+            "header": [
+                "Title",
+                "Headline"
+            ],
+            "column": {
+                "name": "title",
+                "label": "Title"
+            },
+            "chosen": "Headline",
+            "reads": 1
+        },
+        {
+            "name": "the chosen header in its own case",
+            "header": [
+                "headline",
+                "Headline"
+            ],
+            "column": {
+                "name": "title",
+                "label": "Title"
+            },
+            "chosen": "Headline",
+            "reads": 1
+        },
+        {
+            "name": "a column that the user left out",
+            "header": [
+                "Title"
+            ],
+            "column": {
+                "name": "title",
+                "label": "Title"
+            },
+            "chosen": "",
+            "reads": null
+        },
+        {
+            "name": "a header that the file has twice",
+            "header": [
+                "Title",
+                "Title"
+            ],
+            "column": {
+                "name": "title",
+                "label": "Title"
+            },
+            "reads": "repeated"
+        },
+        {
+            "name": "a chosen header that the file has twice",
+            "header": [
+                "Name",
+                "Name ",
+                "Title"
+            ],
+            "column": {
+                "name": "title",
+                "label": "Title"
+            },
+            "chosen": "Name",
+            "reads": "repeated"
+        }
+    ],
+    "booleans": [
+        {
+            "cell": "true",
+            "reads": true
+        },
+        {
+            "cell": "TRUE",
+            "reads": true
+        },
+        {
+            "cell": "1",
+            "reads": true
+        },
+        {
+            "cell": "yes",
+            "reads": true
+        },
+        {
+            "cell": "Yes",
+            "reads": true
+        },
+        {
+            "cell": "on",
+            "reads": true
+        },
+        {
+            "cell": "false",
+            "reads": false
+        },
+        {
+            "cell": "False",
+            "reads": false
+        },
+        {
+            "cell": "0",
+            "reads": false
+        },
+        {
+            "cell": "no",
+            "reads": false
+        },
+        {
+            "cell": "NO",
+            "reads": false
+        },
+        {
+            "cell": "off",
+            "reads": false
+        },
+        {
+            "cell": "y",
+            "reads": null
+        },
+        {
+            "cell": "2",
+            "reads": null
+        },
+        {
+            "cell": "maybe",
+            "reads": null
+        }
+    ],
+    "cells": [
+        {
+            "name": "an amount in cents",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD",
+                "minorUnits": true
+            },
+            "cell": "19.99",
+            "reads": "1999"
+        },
+        {
+            "name": "a whole amount",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD",
+                "minorUnits": true
+            },
+            "cell": "12",
+            "reads": "1200"
+        },
+        {
+            "name": "an amount with fewer digits than its currency",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD",
+                "minorUnits": true
+            },
+            "cell": "12.5",
+            "reads": "1250"
+        },
+        {
+            "name": "an amount under one",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD",
+                "minorUnits": true
+            },
+            "cell": "0.05",
+            "reads": "5"
+        },
+        {
+            "name": "an amount below zero",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD",
+                "minorUnits": true
+            },
+            "cell": "-2.50",
+            "reads": "-250"
+        },
+        {
+            "name": "no amount",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD",
+                "minorUnits": true
+            },
+            "cell": "0.00",
+            "reads": "0"
+        },
+        {
+            "name": "an amount that ends in zeros",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD",
+                "minorUnits": true
+            },
+            "cell": "19.9900",
+            "reads": "1999"
+        },
+        {
+            "name": "an amount that a float would round",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD",
+                "minorUnits": true
+            },
+            "cell": "9007199254740993.12",
+            "reads": "900719925474099312"
+        },
+        {
+            "name": "an amount of a currency without a minor unit",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "JPY",
+                "minorUnits": true
+            },
+            "cell": "1999",
+            "reads": "1999"
+        },
+        {
+            "name": "an amount of a currency with three digits",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "KWD",
+                "minorUnits": true
+            },
+            "cell": "1.999",
+            "reads": "1999"
+        },
+        {
+            "name": "an amount with a fraction of a cent",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD",
+                "minorUnits": true
+            },
+            "cell": "19.999",
+            "refused": "amount"
+        },
+        {
+            "name": "a fraction of a currency without a minor unit",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "JPY",
+                "minorUnits": true
+            },
+            "cell": "19.5",
+            "refused": "amount"
+        },
+        {
+            "name": "an amount with grouped thousands",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD",
+                "minorUnits": true
+            },
+            "cell": "1,999.00",
+            "refused": "amount"
+        },
+        {
+            "name": "an amount with its currency",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD",
+                "minorUnits": true
+            },
+            "cell": "19.99 USD",
+            "refused": "amount"
+        },
+        {
+            "name": "an amount in scientific notation",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD",
+                "minorUnits": true
+            },
+            "cell": "1e3",
+            "refused": "amount"
+        },
+        {
+            "name": "an amount that isn't in the minor unit",
+            "field": {
+                "component": "TextInput",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "currency": "USD"
+            },
+            "cell": "19.99",
+            "reads": "19.99"
+        },
+        {
+            "name": "a time as a workbook has it, in the reader's zone",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-12-07 16:05:00",
+            "reads": "2026-12-07T09:05:00Z"
+        },
+        {
+            "name": "a time without seconds",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-12-07 16:05",
+            "reads": "2026-12-07T09:05:00Z"
+        },
+        {
+            "name": "a time with a T",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-12-07T16:05:00",
+            "reads": "2026-12-07T09:05:00Z"
+        },
+        {
+            "name": "midnight, which a workbook has as a day",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-12-07",
+            "reads": "2026-12-06T17:00:00Z"
+        },
+        {
+            "name": "a time in UTC",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-12-07T09:05:00Z",
+            "reads": "2026-12-07T09:05:00Z"
+        },
+        {
+            "name": "a time with its offset, as an export writes it",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-12-07T16:05:00+07:00",
+            "reads": "2026-12-07T09:05:00Z"
+        },
+        {
+            "name": "a time with its offset after a space",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-12-07 16:05:00-05:00",
+            "reads": "2026-12-07T21:05:00Z"
+        },
+        {
+            "name": "a time in the zone of its picker",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "timezone": "Asia/Tokyo",
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-12-07 16:05:00",
+            "reads": "2026-12-07T07:05:00Z"
+        },
+        {
+            "name": "a time that the clocks skip east of UTC, which is as much later",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "timezone": "Europe/Paris",
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-03-29 02:30",
+            "reads": "2026-03-29T01:30:00Z"
+        },
+        {
+            "name": "a time that the clocks skip west of UTC",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "timezone": "America/New_York",
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-03-08 02:30",
+            "reads": "2026-03-08T07:30:00Z"
+        },
+        {
+            "name": "the first of a time that the clocks repeat east of UTC",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "timezone": "Europe/Paris",
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-10-25 02:30",
+            "reads": "2026-10-25T00:30:00Z"
+        },
+        {
+            "name": "the first of a time that the clocks repeat west of UTC",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "timezone": "America/New_York",
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-11-01 01:30",
+            "reads": "2026-11-01T05:30:00Z"
+        },
+        {
+            "name": "a day that no month has",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-02-30 16:05:00",
+            "reads": "2026-02-30 16:05:00"
+        },
+        {
+            "name": "a text that isn't a time",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "inputWidth": "10rem"
+            },
+            "cell": "next Monday",
+            "reads": "next Monday"
+        },
+        {
+            "name": "a time that no zone shifts",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "withoutTimezone": true,
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-12-07 16:05",
+            "reads": "2026-12-07T16:05:00"
+        },
+        {
+            "name": "midnight in a time that no zone shifts",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "withoutTimezone": true,
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-12-07",
+            "reads": "2026-12-07T00:00:00"
+        },
+        {
+            "name": "a day",
+            "field": {
+                "component": "DateTimePicker",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "withoutTime": true,
+                "inputWidth": "10rem"
+            },
+            "cell": "2026-12-07",
+            "reads": "2026-12-07"
+        },
+        {
+            "name": "an option's value",
+            "field": {
+                "component": "Select",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "options": [
+                    {
+                        "value": "draft",
+                        "label": "Draft"
+                    },
+                    {
+                        "value": "in_review",
+                        "label": "In review"
+                    },
+                    {
+                        "value": "published",
+                        "label": "Đã xuất bản"
+                    }
+                ]
+            },
+            "cell": "in_review",
+            "reads": "in_review"
+        },
+        {
+            "name": "an option's label, as an export writes it",
+            "field": {
+                "component": "Select",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "options": [
+                    {
+                        "value": "draft",
+                        "label": "Draft"
+                    },
+                    {
+                        "value": "in_review",
+                        "label": "In review"
+                    },
+                    {
+                        "value": "published",
+                        "label": "Đã xuất bản"
+                    }
+                ]
+            },
+            "cell": "In review",
+            "reads": "in_review"
+        },
+        {
+            "name": "an option's label in another case",
+            "field": {
+                "component": "Select",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "options": [
+                    {
+                        "value": "draft",
+                        "label": "Draft"
+                    },
+                    {
+                        "value": "in_review",
+                        "label": "In review"
+                    },
+                    {
+                        "value": "published",
+                        "label": "Đã xuất bản"
+                    }
+                ]
+            },
+            "cell": "ĐÃ XUẤT BẢN",
+            "reads": "published"
+        },
+        {
+            "name": "a text that no option has",
+            "field": {
+                "component": "Select",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "options": [
+                    {
+                        "value": "draft",
+                        "label": "Draft"
+                    },
+                    {
+                        "value": "in_review",
+                        "label": "In review"
+                    },
+                    {
+                        "value": "published",
+                        "label": "Đã xuất bản"
+                    }
+                ]
+            },
+            "cell": "Archived",
+            "reads": "Archived"
+        },
+        {
+            "name": "a value that is another option's label",
+            "field": {
+                "component": "Radio",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "options": [
+                    {
+                        "value": "a",
+                        "label": "b"
+                    },
+                    {
+                        "value": "b",
+                        "label": "c"
+                    }
+                ]
+            },
+            "cell": "b",
+            "reads": "b"
+        },
+        {
+            "name": "the label of an option in a group",
+            "field": {
+                "component": "Select",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "optionGroups": [
+                    {
+                        "label": "Open",
+                        "options": [
+                            {
+                                "value": "draft",
+                                "label": "Draft"
+                            }
+                        ]
+                    },
+                    {
+                        "label": "Closed",
+                        "options": [
+                            {
+                                "value": "published",
+                                "label": "Published"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "cell": "Published",
+            "reads": "published"
+        },
+        {
+            "name": "a label that two options have",
+            "field": {
+                "component": "ToggleButtons",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "options": [
+                    {
+                        "value": "1",
+                        "label": "News"
+                    },
+                    {
+                        "value": "2",
+                        "label": "News"
+                    }
+                ]
+            },
+            "cell": "news",
+            "refused": "options"
+        },
+        {
+            "name": "the value of one of two options with the same label",
+            "field": {
+                "component": "CheckboxList",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "options": [
+                    {
+                        "value": "1",
+                        "label": "News"
+                    },
+                    {
+                        "value": "2",
+                        "label": "News"
+                    }
+                ]
+            },
+            "cell": "2",
+            "reads": "2"
+        }
+    ],
+    "pairs": [
+        {
+            "name": "text by key, as an export writes it",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false
+            },
+            "cell": "{\"Color\":\"Red, blue\",\"Size\":\"M\"}",
+            "reads": {
+                "Color": "Red, blue",
+                "Size": "M"
+            }
+        },
+        {
+            "name": "text by key without a pair",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false
+            },
+            "cell": "{}",
+            "reads": {}
+        },
+        {
+            "name": "pairs in their order",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "reorderable": true
+            },
+            "cell": "[[\"wifi\",\"forge-guest\"],[\"door\",\"2468, then #\"]]",
+            "reads": [
+                [
+                    "wifi",
+                    "forge-guest"
+                ],
+                [
+                    "door",
+                    "2468, then #"
+                ]
+            ]
+        },
+        {
+            "name": "words between commas",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false
+            },
+            "cell": "Color, Size",
+            "reads": "Color, Size"
+        },
+        {
+            "name": "words in place of the pairs in order",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false,
+                "reorderable": true
+            },
+            "cell": "wifi, door",
+            "reads": "wifi, door"
+        },
+        {
+            "name": "the word null",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false
+            },
+            "cell": "null",
+            "reads": "null"
+        },
+        {
+            "name": "JSON that holds no pairs",
+            "field": {
+                "component": "KeyValue",
+                "name": "value",
+                "label": "Value",
+                "required": false
+            },
+            "cell": "42",
+            "reads": "42"
+        }
+    ]
+}

@@ -69,6 +69,17 @@ it('has a column for each related record that the user lists', function () {
     expect(bench('layout=board'))->toMatchArray(['boardColumns' => []]);
 });
 
+it('has a column for as many related records as its limit', function () {
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->board(Board::relationship($repair->mechanic->name)->optionsLimit(1)));
+    mechanic('Ada');
+    mechanic('Bob');
+    expect(data_get(bench('layout=board'), 'boardColumns.*.label'))->toBe(['Ada']);
+
+    $repair = new Columns(Repair::class);
+    expect(Board::enum($repair->stage)->optionsLimit(5)->problems())->toBe(['has no column for a related record, which optionsLimit() counts: start it with Board::relationship().'])
+        ->and(Board::relationship($repair->mechanic->name)->optionsLimit(0)->problems())->toBe(['shows no column: give optionsLimit() one at least.']);
+});
+
 it("moves a card where the board's rule lets it, whether or not a cell shows the column", function () {
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->board(Board::enum($repair->stage)->only(Stage::Waiting, Stage::Done)
         ->canMoveUsing(fn (Repair $repair, Stage $to, User $user): Response => $repair->minutes === null && $to === Stage::Done ? Response::deny("Note the minutes first, {$user->name}.") : Response::allow())));
@@ -226,3 +237,18 @@ it('names what a layout or a cell can not write', function () {
         'the board writes [position] through the form\'s field of that column, which the form needs on the edit page.',
     ]);
 });
+
+it('puts a created record last in the list whose order the user sets', function (SortDirection $direction, array $before, array $after) {
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->defaultSort($repair->position, $direction)->reorderable($repair->position));
+    foreach ($before as $title => $position) {
+        repair(['title' => $title, 'position' => $position]);
+    }
+
+    postJson('/workshop/repairs', ['title' => 'Lamp', 'stage' => 'waiting'])->assertRedirect();
+    expect(Repair::query()->orderBy('position', $direction === SortDirection::Descending ? 'desc' : 'asc')->pluck('position', 'title')->all())->toBe($after);
+})->with([
+    'up' => [SortDirection::Ascending, ['Kettle' => 1, 'Radio' => 4], ['Kettle' => 1, 'Radio' => 4, 'Lamp' => 5]],
+    'down' => [SortDirection::Descending, ['Kettle' => 7, 'Radio' => 4], ['Kettle' => 7, 'Radio' => 4, 'Lamp' => 3]],
+    'down to the first' => [SortDirection::Descending, ['Kettle' => 2, 'Radio' => 1], ['Kettle' => 3, 'Radio' => 2, 'Lamp' => 1]],
+    'into an empty list' => [SortDirection::Ascending, [], ['Lamp' => 1]],
+]);

@@ -169,6 +169,11 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
     }
 
     /// Loads at most `limit` options at a time, rather than [`OPTIONS_LIMIT`].
+    ///
+    /// # Panics
+    ///
+    /// When `limit` is 0, so that the panel fails to boot.
+    #[track_caller]
     pub fn options_limit(mut self, limit: u64) -> Self {
         self.spec.options_mut().set_limit(limit);
         self
@@ -248,7 +253,8 @@ impl<M> CheckboxList<M, RelatedKeys> {
     /// A checkbox for each record of a related model, which `relation`, a `#[belongs_to_many]`
     /// relation such as `Post::tags`, links to the record through its join table, labelled by
     /// `title`, the related model's text column. It shows the first [`OPTIONS_LIMIT`] records by
-    /// title, and saves as [`Select::belongs_to_many`] does.
+    /// title, unless [`options_limit`](Self::options_limit) sets another number, and saves as
+    /// [`Select::belongs_to_many`] does.
     pub fn belongs_to_many<R, Q, T>(_relation: R, title: T) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -257,6 +263,17 @@ impl<M> CheckboxList<M, RelatedKeys> {
         T::Value: Searchable,
     {
         Self::for_relation(relation_name::<R>(), RecordOptions::new(title.name(), OPTIONS_LIMIT))
+    }
+
+    /// Shows at most the first `limit` records, rather than [`OPTIONS_LIMIT`].
+    ///
+    /// # Panics
+    ///
+    /// When `limit` is 0, so that the panel fails to boot.
+    #[track_caller]
+    pub fn options_limit(mut self, limit: u64) -> Self {
+        self.options_mut().set_limit(limit);
+        self
     }
 }
 

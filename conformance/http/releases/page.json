@@ -1,0 +1,57 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A page with a form of its own has a field for the latest release's version. It loads and saves its own value beside the version that the page's save checks, and a conflict holds it among the values to merge.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/releases/latest" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "record": { "version": "1.0", "$version": { "$capture": "read" }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/releases/latest",
+                "headers": { "if-match": "{read}" },
+                "inertia": true,
+                "from": "/releases/latest",
+                "json": { "version": "2.0" }
+            },
+            "response": { "status": 303, "redirect": "/releases/latest" }
+        },
+        {
+            "request": { "method": "GET", "path": "/releases/latest", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": { "record": { "version": "2.0", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/releases/latest",
+                "headers": { "if-match": "{read}" },
+                "inertia": true,
+                "from": "/releases/latest",
+                "json": { "version": "3.0" }
+            },
+            "response": { "status": 303, "redirect": "/releases/latest" }
+        },
+        {
+            "request": { "method": "GET", "path": "/releases/latest", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "flash": { "conflict": { "version": "$any", "theirs": { "version": "2.0" } } },
+                "props": { "record": { "version": "2.0", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

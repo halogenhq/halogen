@@ -1,4 +1,4 @@
-import { forgetUserStorage, type Action, type IconAlias, type MessageKey } from '@halogenhq/core';
+import { forgetUserStorage, type Action, type IconAlias, type MessageKey, type Appearance } from '@halogenhq/core';
 import { router } from '@inertiajs/svelte';
 import type { LucideIcon } from '@lucide/svelte';
 import MonitorIcon from '@lucide/svelte/icons/monitor';
@@ -6,7 +6,6 @@ import MoonIcon from '@lucide/svelte/icons/moon';
 import SunIcon from '@lucide/svelte/icons/sun';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { usePanel } from '@/lib/panel-context.svelte';
-import type { Appearance } from '@/lib/use-appearance.svelte';
 
 export const APPEARANCES: { value: Appearance; label: MessageKey; alias: IconAlias; icon: LucideIcon }[] = [
     { value: 'light', label: 'layout.user_menu.theme.light', alias: 'themeSwitcherLightButton', icon: SunIcon },

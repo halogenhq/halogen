@@ -51,7 +51,6 @@ function serves(string $own, Resource $sample): void
 beforeEach(fn () => Gate::policy(Order::class, Policies\OrderPolicy::class));
 
 it('declares what a panel can serve', function (string $class) {
-    /** @var Halogen\Resource<Order> $resource */
     $resource = app()->make($class);
     app(Declarations::class)->checkWithSchema([$resource, new CustomerResource]);
 
@@ -68,7 +67,6 @@ it('asks for the code that the preview shows', function (string $action, string 
     /** @var class-string<Action<Customer, Forms\ConfirmPhoneInput>> $action */
     actingAs(member(Role::Admin))->get('/admin/customers');
     $bound = BoundActions::of([$action], Customer::class, app())->all()[0];
-    /** @var array{form: mixed} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene($id))));
 
     expect($bound->problems())->toBe([])
@@ -201,7 +199,6 @@ it('lets an admin alone cancel an order', function () {
 });
 
 it('adds up the lines of an order as they are typed', function () {
-    /** @var array<string, Form> $samples */
     $samples = require dirname(__DIR__).'/docs/forms/repeater.php';
     serves(OrderResource::class, new SampleResource($samples['forms/expressions/running-total']));
     $lines = [['product_id' => 1, 'quantity' => 3, 'unit_price' => '19.90'], ['product_id' => null, 'quantity' => null, 'unit_price' => null], ['product_id' => 2, 'quantity' => '2', 'unit_price' => 0.1]];
@@ -212,7 +209,6 @@ it('adds up the lines of an order as they are typed', function () {
 });
 
 it("gives a customer's country to the addresses without one", function () {
-    /** @var array<string, Form> $samples */
     $samples = require dirname(__DIR__).'/docs/forms/repeater.php';
     serves(CustomerResource::class, new SampleResource($samples['forms/expressions/fill-items']));
     $addresses = [['label' => 'Home', 'street' => 'Unter den Linden 1', 'city' => 'Berlin', 'country' => 'Austria'], ['label' => 'Office', 'street' => '', 'city' => '', 'country' => '']];
@@ -220,4 +216,17 @@ it("gives a customer's country to the addresses without one", function () {
     actingAs(member(Role::Staff))->postJson('/admin/customers/form-state', ['action' => 'create', 'field' => 'country', 'state' => ['country' => 'Germany', 'addresses' => $addresses]])
         ->assertOk()
         ->assertExactJson(['state' => ['addresses.1.country' => 'Germany']]);
+});
+
+it("starts an order at the products of the customer's last one, unless it has one", function () {
+    /** @var array<string, Form> $samples */
+    $samples = require dirname(__DIR__).'/docs/forms/repeater.php';
+    serves(OrderResource::class, new SampleResource($samples['forms/expressions/add-items']));
+    $last = Order::query()->latest('placed_at')->firstOrFail();
+    $change = fn (array $lines) => actingAs(member(Role::Staff))->postJson('/admin/orders/form-state', ['action' => 'create', 'field' => 'customer_id', 'state' => ['customer_id' => $last->customer_id, 'items' => $lines]])->assertOk();
+    $blank = ['product_id' => null, 'quantity' => 1, 'unit_price' => null];
+
+    $filled = $change([$blank])->assertJsonPath('items.items', $last->items->map(fn () => null)->all());
+    expect($filled->json('state'))->toMatchArray(['items.0.product_id' => $last->items->firstOrFail()->product_id]);
+    $change([$blank, ['product_id' => 1] + $blank])->assertExactJson(['items' => ['items' => [1]]]);
 });

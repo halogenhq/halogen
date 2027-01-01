@@ -1,13 +1,14 @@
+use laravel::http::HeaderMap;
 use laravel::prelude::*;
-use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use super::resources::ROW;
 use crate::form::options::FieldOptions;
 use crate::resource::pages::table_schema;
-use crate::resource::{Update, Write, WriteKind};
+use crate::resource::{Update, Write, WriteKind, asked_text};
 use crate::schema::{self, BuiltinColumn, Status};
 use crate::tenancy::Segments;
+use crate::version::ExpectedVersion;
 use crate::{Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
 
@@ -16,6 +17,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, column))): Params<Segments<(String, String, String)>>,
+    headers: HeaderMap,
     Json(mut update): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = &panel.list_at(&user, &slug).await?;
@@ -27,18 +29,15 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     if access.is_locked(&column) {
         return Err(laravel::abort(403));
     }
-    if let Some(BuiltinColumn::SelectColumn(select)) = &written.cell
-        && !is_option(select, update.get("value").unwrap_or(&Value::Null))
-    {
-        let label = select.column.label.to_lowercase();
-        let mut errors = InvalidInput::new();
-        errors.add(
-            &column,
-            crate::form::with_attribute(&crate::form::word("validation.in").await, &label),
-        );
-        return Err(errors.into());
-    }
     let value = update.remove("value").unwrap_or_default();
+    let refusal = match &written.cell {
+        Some(BuiltinColumn::SelectColumn(select)) if !is_option(select, &value) => {
+            let label = select.column.label.to_lowercase();
+            let message = crate::form::with_attribute(&crate::form::word("validation.in").await, &label);
+            Some((column.clone(), message))
+        }
+        _ => None,
+    };
     let mut values = Map::from_iter([(column.clone(), value)]);
     // A record that moves on the calendar takes its end along.
     if let (Some(end), Some(value)) = (written.end, update.remove("end")) {
@@ -47,7 +46,14 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         }
         values.insert(end, value);
     }
-    let write = Write::new(WriteKind::Cell(column), values, update.remove("version"));
+    let write = Write {
+        refusal,
+        ..Write::new(
+            WriteKind::Cell(column),
+            values,
+            ExpectedVersion::of_request(&headers, &key),
+        )
+    };
     let related = panel.related_resources(&**resource);
     let updated = resource
         .writes()
@@ -113,7 +119,7 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
     let query = |name: &str| {
         form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
             .find(|(key, _)| key == name)
-            .map(|(_, value)| value.trim().to_owned())
+            .map(|(_, value)| asked_text(&value))
             .filter(|value| !value.is_empty())
     };
     options.set_search(query("search").as_deref());

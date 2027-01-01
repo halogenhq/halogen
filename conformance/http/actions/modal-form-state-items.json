@@ -1,0 +1,77 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin invites the staff whom a mail was sent to, and pastes its addresses into one row. The modal's form-state gives each address a row: the answer names the rows by the places that they had, or null for an added one, which starts at its defaults, and sets them by their places after the change. The blank row goes. A modal holds ten colleagues, so the last row keeps the addresses beyond. An address alone changes nothing. Nothing is written.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/settings" },
+            "response": { "status": 200, "component": "Halogen/Pages/Show", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/website/settings/actions/invite-staff/form-state",
+                "json": {
+                    "field": "staff",
+                    "state": {
+                        "staff": [
+                            { "name": "", "email": "", "role": "author" },
+                            { "name": "", "email": "Hoa Pham <hoa@theforge.test>, \"Nam Do\" <nam@theforge.test>; kim@theforge.test", "role": "editor" }
+                        ]
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "set-cookie": null },
+                "json": {
+                    "items": { "staff": [1, null, null] },
+                    "state": {
+                        "staff.0.name": "Hoa Pham",
+                        "staff.0.email": "hoa@theforge.test",
+                        "staff.1.name": "Nam Do",
+                        "staff.1.email": "nam@theforge.test",
+                        "staff.2.email": "kim@theforge.test"
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/website/settings/actions/invite-staff/form-state",
+                "json": {
+                    "field": "staff",
+                    "state": {
+                        "staff": [
+                            { "name": "An", "email": "a1@theforge.test", "role": "author" },
+                            { "name": "An", "email": "a2@theforge.test", "role": "author" },
+                            { "name": "An", "email": "a3@theforge.test", "role": "author" },
+                            { "name": "An", "email": "a4@theforge.test", "role": "author" },
+                            { "name": "An", "email": "a5@theforge.test", "role": "author" },
+                            { "name": "An", "email": "a6@theforge.test", "role": "author" },
+                            { "name": "An", "email": "a7@theforge.test", "role": "author" },
+                            { "name": "An", "email": "a8@theforge.test", "role": "author" },
+                            { "name": "", "email": "hoa@theforge.test, nam@theforge.test, kim@theforge.test", "role": "author" }
+                        ]
+                    }
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "items": { "staff": [0, 1, 2, 3, 4, 5, 6, 7, 8, null] },
+                    "state": { "staff.8.email": "hoa@theforge.test", "staff.9.email": "nam@theforge.test, kim@theforge.test" }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/website/settings/actions/invite-staff/form-state",
+                "json": { "field": "staff", "state": { "staff": [{ "name": "", "email": "hoa@theforge.test", "role": "author" }] } }
+            },
+            "response": { "status": 200, "json": {} }
+        }
+    ]
+}

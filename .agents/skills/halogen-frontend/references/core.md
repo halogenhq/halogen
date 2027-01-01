@@ -20,14 +20,14 @@ What `packages/core` exports and what a host registers.
 | `components.ts`, `custom.ts`, `elements.ts`, `host-form.ts` | `isBuiltin`, `isLayout` and their like, `placement`, `unreachable`, what an operation shows, the props that a host's component or element gets, and the form that it reads and writes |
 | `form-*.ts`, `field-text.ts`, `expr.ts`, `mask.ts` | [Forms](forms.md), the assistant's suggestions among them |
 | `page-parts.ts` | Which chunks start early, of the renderer's own `import()` maps: a page's by its props (`pageStarter`) and a form's by its components (`startControls`) |
-| `part-load-error.ts`, `report-failure.ts`, `focus-first-empty.ts`, `relation-managers.ts` | A part whose code didn't arrive and its retry, a host component's failure as the window's `error` event, the field that a dialog's form focuses, the prop of a related table |
+| `part-load-error.ts`, `report-failure.ts`, `focus-first-empty.ts`, `page-props.ts` | A part whose code didn't arrive and its retry, a host component's failure as the window's `error` event, the field that a dialog's form focuses, the props of a related table and a widget |
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](lists.md) |
 | `writes.ts`, `errors.ts`, `undo.ts`, `cache-tags.ts` | Requests, their failures and what they invalidate |
 | `navigation.ts`, `slow-visits.ts`, `toast.ts`, `toast-options.ts`, `session-ended.ts`, `panel-update.ts`, `leaving.ts`, `stuck.ts`, `scroll-edges.ts`, `login.ts`, `member.ts` | The shell's rules |
 | `assistant-context.ts` | What a page offers to share with the assistant's message, and the suggestions that come back to a shared form |
 | `user-storage.ts`, `remember.ts`, `remembered-query.ts` | What the browser keeps, by user, tenant and path |
-| `key-bindings.ts`, `breakpoint.ts` | The shortcuts that a user leaves on, and the media query of a theme's breakpoint |
-| `i18n.ts`, `format.ts`, `color-map.ts`, `css-hooks.ts`, `width.ts`, `csp.ts`, `url.ts`, `search-fold.ts`, `json.ts` | Messages, values, looks and small rules |
+| `key-bindings.ts`, `appearance.ts`, `breakpoint.ts` | The shortcuts that a user leaves on and the appearance that they choose, as stores that a renderer subscribes to, and the media query of a theme's breakpoint |
+| `i18n.ts`, `format.ts`, `color-map.ts`, `css-hooks.ts`, `render-hooks.ts`, `width.ts`, `csp.ts`, `url.ts`, `search-fold.ts`, `json.ts` | Messages, values, looks and small rules |
 
 | Entry | What it holds |
 |---|---|
@@ -35,7 +35,7 @@ What `packages/core` exports and what a host registers.
 | `./form-session`, `./form-layout`, `./page-cards`, `./grid`, `./sortable` | A form's session, which of its layouts hide and what they count, its cards, grids and reordering |
 | `./realtime` | The panel's connection, a record's presence and its live form |
 | `./upload`, `./image`, `./rich-content`, `./date-time`, `./number-input`, `./phone`, `./collaboration` | What one kind of field needs |
-| `./form-control`, `./choices`, `./list-fields`, `./markdown-edit` | A control's props and the focus after an error, the options of a tree, a repeater's and a builder's items, the edits of a Markdown toolbar |
+| `./form-control`, `./choices`, `./list-fields`, `./markdown-edit` | A control's props and the focus after an error, a select's choice and the options of a tree, a repeater's and a builder's items, the edits of a Markdown toolbar |
 | `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts, with the places of a card's columns in `./table` |
 | `./rich-editor` | The rich editor's extensions, tools, triggers and value, on TipTap |
 | `./rich-editor-collaboration` | A collaborative editor's shared document and carets, which load Yjs |
@@ -44,7 +44,7 @@ What `packages/core` exports and what a host registers.
 | `./record-summaries` | The summaries that a client-side table adds up over the records that it holds |
 | `./action-run` | The actions of a page: their modal and their runs |
 | `./password-confirmation` | The question before an action that requires a confirmation: when to ask, and what the renderer's dialog shows |
-| `./action-items` | The actions that a header and a row show, their words, how a trigger and its button look, and a record's runs |
+| `./action-items` | The actions that a header and a row show, their words, how a trigger and its button look, a record's runs, and the key bindings of an action |
 | `./action-link` | An action's modal that a page's address asks for, as `?action=publish&record=12`, which the page opens once as it shows and then drops from the address. A tool's answer links there for a run that only the page's form can finish |
 | `./assistant` | The assistant's conversation: its requests, its stream and its session |
 | `./assistant-context` | What a page offers to share with a message, which the shell's button, a form and a list's selection offer and the composer reads, out of the shell's entry |

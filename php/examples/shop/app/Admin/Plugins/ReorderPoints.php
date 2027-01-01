@@ -27,7 +27,6 @@ final class ReorderPoints extends RelatedValue
 
     public function load(Collection $records): iterable
     {
-        /** @var iterable<int, int> */
         return DB::table('stock_alert_reorder_points')
             ->whereIn('product_id', $records->modelKeys())
             ->pluck('reorder_below', 'product_id');

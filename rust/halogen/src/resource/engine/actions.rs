@@ -28,6 +28,7 @@ use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, SavedRecord, Write
 use crate::schema::BuiltinActionName;
 use crate::table::option_text;
 use crate::trace::Trace;
+use crate::version::ExpectedVersion;
 use crate::{Notification, PanelUser, Resource, ResourcePage};
 
 /// A record action's run by a user: the action, with what the resource that shows it brings to the
@@ -101,7 +102,7 @@ trait RecordRun: Send + Sync {
 
     fn leaves_transactions(&self) -> bool;
 
-    fn check_version<'a>(&'a self, sent: Option<&'a str>, current: Option<&'a Value>) -> BoxFuture<'a, ()>;
+    fn check_version<'a>(&'a self, expected: &'a ExpectedVersion, current: Option<&'a Value>) -> BoxFuture<'a, ()>;
 
     // What `DeleteAction::delete_with` deletes the record with, in place of the action's run.
     fn delete_write(&self) -> Option<DeleteWrite<'_>>;
@@ -163,10 +164,10 @@ impl<U: PanelUser> RecordRun for ActionRun<'_, U> {
         self.action.leaves_transactions()
     }
 
-    fn check_version<'a>(&'a self, sent: Option<&'a str>, current: Option<&'a Value>) -> BoxFuture<'a, ()> {
+    fn check_version<'a>(&'a self, expected: &'a ExpectedVersion, current: Option<&'a Value>) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             let label = self.resource.identity().model_label();
-            self.action.check_version(sent, current, &label).await
+            self.action.check_version(expected, current, &label).await
         })
     }
 
@@ -208,7 +209,7 @@ pub fn run_action<'a, U: PanelUser>(
     run: ActionRun<'a, U>,
     key: &'a str,
     input: RunInput,
-    version: Option<&'a str>,
+    version: &'a ExpectedVersion,
     database_transactions: bool,
 ) -> BoxFuture<'a, ActionResult> {
     Box::pin(async move { run_on_key(&*engine, &run, key, input, version, database_transactions).await })
@@ -222,7 +223,7 @@ pub fn run_related_action<'a, U: PanelUser>(
     run: ActionRun<'a, U>,
     key: &'a str,
     input: RunInput,
-    version: Option<&'a str>,
+    version: &'a ExpectedVersion,
     database_transactions: bool,
 ) -> BoxFuture<'a, ActionResult> {
     Box::pin(async move { run_on_related(&*engine, &run, key, input, version, database_transactions).await })
@@ -233,7 +234,7 @@ async fn run_on_key(
     run: &dyn RecordRun,
     key: &str,
     input: RunInput,
-    version: Option<&str>,
+    version: &ExpectedVersion,
     database_transactions: bool,
 ) -> laravel::Result<ActionResult> {
     let trace = Trace::new(engine.slug(), run.name());
@@ -255,7 +256,7 @@ async fn run_on_key(
     let input = replica.input(values, &record);
     let write = Write {
         check,
-        ..Write::new(WriteKind::Replica, input, None)
+        ..Write::unversioned(WriteKind::Replica, input)
     };
     let source = Copied {
         record: &record,
@@ -271,7 +272,7 @@ async fn run_on_related(
     run: &dyn RecordRun,
     key: &str,
     input: RunInput,
-    version: Option<&str>,
+    version: &ExpectedVersion,
     database_transactions: bool,
 ) -> laravel::Result<ActionResult> {
     let name = run.name();
@@ -307,6 +308,10 @@ async fn run_on_related(
         trace.authorize(run.authorize(&record)).await?;
         if dissociates {
             refuse_locked(engine, &record).await?;
+        }
+        if run.requires_version() || version.is_compared() {
+            let current = engine.edit_form().version_beside(&record, version).await?;
+            run.check_version(version, current.as_ref()).await?;
         }
         if deletes {
             let writer = run.writer();
@@ -360,7 +365,7 @@ async fn run_locked(
     run: &dyn RecordRun,
     key: &str,
     mut input: RunInput,
-    version: Option<&str>,
+    version: &ExpectedVersion,
     database_transactions: bool,
 ) -> laravel::Result<ActionResult> {
     let trace = Trace::new(engine.slug(), run.name());
@@ -373,7 +378,7 @@ async fn run_locked(
     transaction(engine.source(), database_transactions, async || {
         let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
         authorize(engine, run, trace, &record).await?;
-        if run.requires_version() || version.is_some() {
+        if run.requires_version() || version.is_compared() {
             let current = engine.edit_form().version_beside(&record, version).await?;
             run.check_version(version, current.as_ref()).await?;
         }
@@ -607,8 +612,8 @@ impl<U: PanelUser> BulkRun<'_, U> {
             return Ok(false);
         }
         if self.requires_version() {
-            let sent = self.sent_version(key);
-            let current = engine.edit_form().version_beside(&record, sent).await?;
+            let expected = self.expected_version(key);
+            let current = engine.edit_form().version_beside(&record, expected).await?;
             self.check_version(key, current.as_ref()).await?;
         }
         if let Some(reason) = dissociate_lock(engine, self.name(), &record).await? {
@@ -702,8 +707,8 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
             }
             if together {
                 if self.is_all_records() && self.requires_version() {
-                    let sent = self.sent_version(key);
-                    let current = running.engine.edit_form().version_beside(record, sent).await?;
+                    let expected = self.expected_version(key);
+                    let current = running.engine.edit_form().version_beside(record, expected).await?;
                     if let Err(stale) = self.check_version(key, current.as_ref()).await {
                         return Ok(Attempt::Ran(Err(stale)));
                     }
@@ -743,8 +748,8 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
                     continue;
                 }
                 if self.requires_version() {
-                    let sent = self.sent_version(key);
-                    let current = engine.edit_form().version_beside(&record, sent).await?;
+                    let expected = self.expected_version(key);
+                    let current = engine.edit_form().version_beside(&record, expected).await?;
                     if self.is_stale(key, current.as_ref()) {
                         continue;
                     }
@@ -772,8 +777,8 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
 pub struct Selected<'a> {
     /// The route keys of the records.
     pub keys: &'a [String],
-    /// The rows' versions as the list showed them, by route key.
-    pub versions: BTreeMap<String, String>,
+    /// The versions that the run is for, by route key.
+    pub versions: BTreeMap<String, ExpectedVersion>,
     /// The input of the action's modal.
     pub input: RunInput,
 }

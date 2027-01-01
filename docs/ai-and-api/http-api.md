@@ -95,7 +95,7 @@ These methods belong to the API itself:
 
 ::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/http-api/settings]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-By default, each user may send 120 requests per minute with all their tokens together, and 30 of those may write or run an action. To change these numbers, use :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`]:php[`writeRateLimit`]. One network may send 600 requests per minute, and you can't change that limit.
+By default, each user may send 120 requests per minute with all their tokens together, and 30 of those may write or run an action. To change these numbers, use :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`]:php[`writeRateLimit`]. One network may send 600 requests per minute. If you let a user send more than that, one network may send as many as the user.
 
 The :rust[`search`]:go[`Search`]:php[`search`] method opens the panel's [global search](../resources/global-search.md) at `/admin/api/search?search=anna`. It is off by default, and allows 60 searches per minute for each user. It leaves out resources that hide fields from the API:php[ or that have a `representation`].
 
@@ -191,6 +191,8 @@ curl -X PATCH https://shop.example.com/admin/api/orders/10263 \
 ```
 
 If the version is out of date, the answer is a `412` with the current version, and with the current record if the token may read it. Without the header, it is a `428`. To write whatever the version is, send `If-Match: *`. If the resource [doesn't check versions](../resources/editing-records.md), you don't need the header at all.
+
+Some proxies and CDNs change the `ETag` when they compress an answer: `"x"` becomes `W/"x"` or `"x-gzip"`. Halogen doesn't accept such a version, so your script gets a `412` for a record that nobody changed. If this happens, turn off compression for the API's path in your proxy, or send `Accept-Encoding: identity` when you read the record.
 
 :::rust
 If the items of a JSON list have a password, the answer leaves it out and gives each item a `_key`. To keep the passwords, send the list back with the keys. To clear one, send the item without its key and with `null` as the password. A list that would lose a password by mistake answers with a `422`.

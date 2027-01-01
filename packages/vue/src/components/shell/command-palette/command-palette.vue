@@ -24,6 +24,7 @@ import {
     rememberedUrl,
     trim,
     type SavedViewLink,
+    pageKeyBindings,
 } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/vue3';
@@ -55,7 +56,7 @@ import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
 import { useGlobalSearch } from '@/lib/use-global-search';
-import { pageKeyBindings, useRegisteredKeyBindings } from '@/lib/use-key-bindings';
+import { useRegisteredKeyBindings } from '@/lib/use-key-bindings';
 import { useListAnnouncement } from '@/lib/use-list-announcement';
 import { cn } from '@/lib/cn';
 import KeyHints from './key-hints.vue';
@@ -107,9 +108,11 @@ function select(run: () => void) {
     pending = run;
     open.value = false;
 }
+// A list opens as the user left it.
+const addressOf = (url: string) => (isPanelUrl(url, panel.value.path) ? rememberedUrl(owner(), url) : url);
 function go(url: string, newTab = false) {
     if (newTab) window.open(url, '_blank', 'noopener,noreferrer');
-    else if (isPanelUrl(url, panel.value.path)) router.visit(rememberedUrl(owner(), url));
+    else if (isPanelUrl(url, panel.value.path)) router.visit(addressOf(url));
     else window.location.assign(url);
 }
 const visit = (url: string, newTab?: boolean) => select(() => go(url, newTab));
@@ -208,6 +211,7 @@ function searchStatus(shown: number): string {
                         :value="`recent:${record.slug}/${record.key}`"
                         :label="record.title"
                         :keywords="[record.label]"
+                        :href="recentRecordUrl(panel.path, record)"
                         @select="() => visit(recentRecordUrl(panel.path, record))"
                     >
                         <HistoryIcon />
@@ -220,6 +224,7 @@ function searchStatus(shown: number): string {
                         v-if="!panel.homeUrl"
                         :value="`page:${panel.path}`"
                         :label="homeLabel"
+                        :href="addressOf(panel.path || '/')"
                         @select="() => visit(panel.path || '/')"
                     >
                         <AliasedIcon alias="dashboardNavigationItem" :fallback="LayoutGridIcon" />
@@ -230,6 +235,7 @@ function searchStatus(shown: number): string {
                         :key="item.url"
                         :item="item"
                         :place="place"
+                        :href="addressOf(item.url)"
                         @select="() => visit(item.url, item.openUrlInNewTab)"
                     />
                 </CommandGroup>
@@ -254,6 +260,7 @@ function searchStatus(shown: number): string {
                         :key="resource.url"
                         :value="`create:${resource.url}`"
                         :label="resource.label"
+                        :href="resource.url"
                         @select="() => create(resource.url)"
                     >
                         <PlusIcon />

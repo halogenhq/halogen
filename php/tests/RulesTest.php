@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\CustomField;
+use Halogen\Form\DatePicker;
+use Halogen\Form\DateRangePicker;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Field;
 use Halogen\Form\Form;
@@ -219,6 +221,28 @@ it('compares a date with another, with today and with now', function (Closure $r
     [fn (DateTimePicker $field) => $field->withoutTime()->afterDate(RelativeDate::Now), '2026-03-10', 'The starts at field must be a date after now.'],
     [fn (DateTimePicker $field) => $field->withoutTime()->beforeDate(RelativeDate::Now), '2026-03-10', null],
 ]);
+
+it('compares the days of dates that have a time behind them', function (Closure $rule, string $value, bool $passes) use ($booking) {
+    $field = $rule(DatePicker::make($booking->starts_at));
+    assert($field instanceof Field);
+
+    expect(errorsOf([$field, DatePicker::make($booking->closes_at)], ['starts_at' => $value, 'closes_at' => '2026-03-20T16:05:00Z']) === [])->toBe($passes);
+})->with([
+    [fn (DateTimePicker $field) => $field->afterOrEqual($booking->closes_at), '2026-03-20', true],
+    [fn (DateTimePicker $field) => $field->after($booking->closes_at), '2026-03-20T18:00:00Z', false],
+    [fn (DateTimePicker $field) => $field->before($booking->closes_at), '2026-03-20', false],
+    [fn (DateTimePicker $field) => $field->before($booking->closes_at), '2026-03-19', true],
+    [fn (DateTimePicker $field) => $field->same($booking->closes_at), '2026-03-20', true],
+    [fn (DateTimePicker $field) => $field->different($booking->closes_at), '2026-03-20', false],
+    [fn (DateTimePicker $field) => $field->different($booking->closes_at), '2026-03-21', true],
+]);
+
+it('takes a range that ends on the day it starts, whatever the time behind either', function () use ($booking) {
+    $fields = DateRangePicker::make($booking->starts_at, $booking->closes_at)->withoutTime()->fields();
+
+    expect(errorsOf($fields, ['starts_at' => '2026-03-20T16:05:00Z', 'closes_at' => '2026-03-20']))->toBe([])
+        ->and(errorsOf($fields, ['starts_at' => '2026-03-20T16:05:00Z', 'closes_at' => '2026-03-19']))->toHaveKey('closes_at');
+});
 
 it('names the field for a member of its value', function (array $place) use ($booking) {
     $field = CustomField::make($booking->tags, 'MapPicker')->rules([

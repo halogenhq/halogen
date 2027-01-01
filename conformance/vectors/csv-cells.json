@@ -1,0 +1,33 @@
+{
+    "description": "What an export writes in a cell of a CSV file, before the quotes that the format asks for. A spreadsheet runs text that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula, but for a signed number, so a single quote goes before it. One also goes before text that has such a quote already, so that an import, which takes one off, reads each cell as its text.",
+    "cases": [
+        { "text": "=HYPERLINK(\"https://example.com\")", "written": "'=HYPERLINK(\"https://example.com\")" },
+        { "text": "+cmd", "written": "'+cmd" },
+        { "text": "-2+3", "written": "'-2+3" },
+        { "text": "@SUM(A1)", "written": "'@SUM(A1)" },
+        { "text": "\tx", "written": "'\tx" },
+        { "text": "\rx", "written": "'\rx" },
+        { "text": "-inf", "written": "'-inf" },
+        { "text": "+NaN", "written": "'+NaN" },
+        { "text": "-", "written": "'-" },
+        { "text": "'=1+1", "written": "''=1+1" },
+        { "text": "'-5", "written": "''-5" },
+        { "text": "'@ann", "written": "''@ann" },
+        { "text": "''=1", "written": "'''=1" },
+        { "text": "'\nx", "written": "''\nx" },
+        { "text": "", "written": "" },
+        { "text": "Hello", "written": "Hello" },
+        { "text": "a=b", "written": "a=b" },
+        { "text": "-5", "written": "-5" },
+        { "text": "+42", "written": "+42" },
+        { "text": "-4.2", "written": "-4.2" },
+        { "text": "+.5", "written": "+.5" },
+        { "text": "-1e3", "written": "-1e3" },
+        { "text": "-2E-7", "written": "-2E-7" },
+        { "text": "42", "written": "42" },
+        { "text": " =x", "written": " =x" },
+        { "text": "'t Hooft", "written": "'t Hooft" },
+        { "text": "'", "written": "'" },
+        { "text": "''", "written": "''" }
+    ]
+}

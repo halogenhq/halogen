@@ -16,6 +16,7 @@ import {
     shownTab,
     shownView,
     withoutTools,
+    levelUnder,
 } from '@halogenhq/core/table';
 import { announce } from '@ui-sdk/core';
 import { memo, useMemo, useRef, useState } from 'react';
@@ -43,7 +44,7 @@ import {
 } from '@/components/table/data-table-props';
 import { DataTableScroll } from '@/components/table/data-table-scroll';
 import { SummariesContext, TabCountsContext } from '@/components/table/late-props';
-import { levelUnder, ListCardBand, ListFrame } from '@/components/table/list-frame';
+import { ListCardBand, ListFrame } from '@/components/table/list-frame';
 import { listFilters } from '@/components/table/list-filters';
 import { CardsLoading } from '@/components/table/list-cards';
 import { ListRows } from '@/components/table/list-rows';
@@ -232,8 +233,6 @@ export function ListTable({
         records.data.length > 0 &&
         (hasRowHooks ||
             records.data.some((record) => rowActions.some((action) => recordActions[key(record)]?.[action.name])));
-    const filters = query.filters;
-    const labels = useFilterLabels(resource.table.filters, filters, filtersUrl);
     const listRunner = useActionRunner({
         slug: resource.slug,
         resourceUrl: base,
@@ -259,9 +258,13 @@ export function ListTable({
         queryProps,
         embedded,
         load: embedded?.source?.visit,
+        loading: embedded?.source?.loading,
     });
     const { loading: visiting, pending, searched } = useSnapshot(session, (snapshot) => snapshot);
     const loading = embedded?.source?.loading ?? visiting;
+    const filters = query.filters;
+    const askedFilters = pending.filters ?? filters;
+    const labels = useFilterLabels(resource.table.filters, askedFilters, filtersUrl);
 
     const { table, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
         resource,
@@ -373,7 +376,7 @@ export function ListTable({
         {
             table: toolbarResource.table,
             layout: filtersLayout,
-            values: filters,
+            values: askedFilters,
             labels,
             forms: filterForms ?? undefined,
             optionsUrl: filtersUrl,

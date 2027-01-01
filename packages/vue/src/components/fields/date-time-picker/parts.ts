@@ -32,7 +32,7 @@ export function usePickerParts(
     });
 
     const change = (next: Parts) => {
-        const written = wireOf(next, component(), zone());
+        const written = wireOf(next, component(), zone(), shown);
         parts.value =
             next.date !== null && next.time === null && !component().withoutTime ? { ...next, time: MIDNIGHT } : next;
         if ((written ?? '') === shown) return;
@@ -54,17 +54,6 @@ export function useZoneNote(component: () => DateTimePicker, parts: () => Parts,
         }
         return { offset, zoneId: `${id()}-time-zone` };
     });
-}
-
-export function calendarProps(component: DateTimePicker, zone: string) {
-    return {
-        min: component.minDate ?? undefined,
-        max: component.maxDate ?? undefined,
-        unavailable: component.disabledDates?.length ? component.disabledDates : undefined,
-        weekStartsOn: component.firstDayOfWeek ?? undefined,
-        closeOnSelect: true,
-        timeZone: component.withoutTime || component.withoutTimezone ? undefined : zone,
-    };
 }
 
 // The date's input is as wide as its container lets it, up to the field's `inputWidth`, which fits a date at 14 px. On a

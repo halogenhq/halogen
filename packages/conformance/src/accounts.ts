@@ -346,7 +346,7 @@ export function runAccounts({ mount }: AccountsOptions): void {
 
         const settings = {
             page: { slug: 'settings', title: 'Settings', submit: true, form: { columns: {}, components: [siteName] } },
-            record: { site_name: 'The Forge', version: 'v1' },
+            record: { site_name: 'The Forge', $version: '"v1"' },
             fileUrls: {},
             downloadUrls: {},
             entryUrls: {},
@@ -376,26 +376,29 @@ export function runAccounts({ mount }: AccountsOptions): void {
 
             it('asks which value to keep once another save came first, and saves it on that version', async () => {
                 await write('The Anvil');
-                expect((await sent()).data).toEqual({ site_name: 'The Anvil', version: 'v1' });
-                await accept({ conflict: { theirs: { site_name: 'The Kiln' }, version: 'v2' } });
+                expect((await sent()).data).toEqual({ site_name: 'The Anvil' });
+                expect((await sent()).options.headers).toEqual({ 'If-Match': '"v1"' });
+                await accept({ conflict: { theirs: { site_name: 'The Kiln' }, version: '"v2"' } });
                 const dialog = await get('alertdialog', 'Someone else saved changes first');
                 await scene.audit();
                 await click(within(dialog).getByRole('radio', { name: 'Use theirs' }));
                 await click(within(dialog).getByRole('button', { name: 'Save' }));
-                expect((await sent(2)).data).toEqual({ site_name: 'The Kiln', version: 'v2' });
+                expect((await sent(2)).data).toEqual({ site_name: 'The Kiln' });
+                expect((await sent(2)).options.headers).toEqual({ 'If-Match': '"v2"' });
             });
 
-            it('says that a save the network dropped was not saved, and sends it again', async () => {
+            it('says that the server gave a save no answer, and sends it again as the user asks', async () => {
                 await write('The Anvil');
                 const { options } = await sent();
                 options.onStart?.({} as never);
                 await find({ text: 'Saving…' });
                 expect(options.onNetworkError?.(new Error('dropped') as never)).toBe(false);
                 options.onFinish?.({} as never);
-                await waitFor(() => expect(screen.getAllByRole('alert').map(said).join()).toContain('Not saved'));
+                await waitFor(() => expect(screen.getAllByRole('alert').map(said).join()).toContain("didn't answer"));
                 await scene.audit();
                 await click(await get('button', 'Try again'));
-                expect((await sent(2)).data).toEqual({ site_name: 'The Anvil', version: 'v1' });
+                expect((await sent(2)).data).toEqual({ site_name: 'The Anvil' });
+                expect((await sent(2)).options.headers).toEqual({ 'If-Match': '"v1"' });
                 expect(document.activeElement).toBe(await get('button', 'Save changes'));
             });
         });

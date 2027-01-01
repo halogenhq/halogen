@@ -1,0 +1,235 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A section that an editor creates comes last among those under its parent, or last at the top, and so does one that they put under another parent in its form. The others keep their places.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "slug": "news",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "releases",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "industry",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "tutorials",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "databases",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "web",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "opinion",
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "recordParents": {
+                        "releases": "news",
+                        "industry": "news",
+                        "databases": "tutorials",
+                        "web": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": {
+                    "name": "Testing",
+                    "slug": "testing",
+                    "parent_id": 4
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/categories"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": {
+                    "name": "Interviews",
+                    "slug": "interviews",
+                    "parent_id": null
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/categories"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "slug": "news",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "releases",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "industry",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "tutorials",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "databases",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "web",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "opinion",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "testing",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "interviews",
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "recordParents": {
+                        "releases": "news",
+                        "industry": "news",
+                        "databases": "tutorials",
+                        "web": "tutorials",
+                        "testing": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/categories/releases",
+                "headers": { "if-match": "*" },
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": {
+                    "name": "Releases",
+                    "slug": "releases",
+                    "parent_id": 4
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/categories"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "slug": "news",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "industry",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "tutorials",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "databases",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "web",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "opinion",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "testing",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "releases",
+                                "$etc": true
+                            },
+                            {
+                                "slug": "interviews",
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "recordParents": {
+                        "industry": "news",
+                        "databases": "tutorials",
+                        "web": "tutorials",
+                        "testing": "tutorials",
+                        "releases": "tutorials"
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

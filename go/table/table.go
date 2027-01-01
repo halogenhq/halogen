@@ -5,16 +5,20 @@
 //
 // The columns and what goes with them, by what they are for:
 //
-//   - Text, numbers and dates: [NewTextColumn], and [NewComputedTextColumn] for what no column holds.
+//   - Text, numbers and dates: [NewTextColumn], [NewComputedTextColumn] for what no column holds, and
+//     [NewLoadedTextColumn] for what another service holds.
 //   - Icons, images and colors: [NewIconColumn], [NewImageColumn] and [NewColorColumn].
 //   - Progress and trends: [NewProgressColumn] and [NewSparklineColumn].
 //   - Editing in the list: [NewTextInputColumn], [NewSelectColumn], [NewToggleColumn] and [NewCheckboxColumn].
 //   - Relations: [NewRelationshipTextColumn], [NewCountTextColumn], [NewExistsIconColumn], [NewSumTextColumn],
-//     [NewAvgTextColumn], [NewMaxTextColumn] and [NewMinTextColumn].
+//     [NewAvgTextColumn], [NewMaxTextColumn], [NewMinTextColumn], [NewCountProgressColumn] and [NewJoinRowTextColumn].
+//   - Values that a plugin keeps in rows of its own: [NewRelatedTextColumn], [NewRelatedImageColumn] and
+//     [NewRelatedCustomColumn].
 //   - Filters: [NewSelectFilter], [NewTernaryFilter], [NewDateFilter], [NewRelationshipSelectFilter],
-//     [NewTrashedFilter], [NewQueryFilter] and [NewQueryBuilder].
+//     [NewTrashedFilter], [NewUntranslatedFilter], [NewFormQueryFilter] and [NewQueryBuilder], and [NewQueryFilter],
+//     [NewQuerySelectFilter] and [NewQueryTernaryFilter] over a query of the application's.
 //   - Tabs, sorts and groups of records: [NewTab], [NewNamedSort], [NewGroup] and [NewDateGroup].
-//   - Summaries: [NewSum], [NewAverage], [NewCount] and [NewRange].
+//   - Summaries: [NewSum], [NewAverage], [NewCount], [NewRange] and [NewCustomSummary].
 //   - Layout: [NewColumnGroup], [NewSplit], [NewStack], [NewPanel], [NewBoard] and [NewCalendar].
 //   - Of the application's own: [NewCustomColumn] and [NewCustomFilter].
 package table

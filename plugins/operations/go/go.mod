@@ -1,6 +1,6 @@
 module github.com/halogenhq/halogen-operations/go
 
-go 1.27
+go 1.27.5
 
 require (
 	github.com/spatie/laravel-schedule-monitor-go v0.1.3

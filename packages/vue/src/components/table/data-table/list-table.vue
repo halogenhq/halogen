@@ -35,6 +35,7 @@ import {
     shownTab,
     shownView,
     withoutTools,
+    levelUnder,
 } from '@halogenhq/core/table';
 import { announce } from '@ui-sdk/core';
 import { computed, inject, nextTick, provide, ref, shallowRef, watch, type ComponentPublicInstance } from 'vue';
@@ -53,7 +54,7 @@ import type { DataTableSlots, ListProps } from '@/components/table/data-table-pr
 import DataTableScroll from '@/components/table/data-table-scroll.vue';
 import { SUMMARIES } from '@/components/table/late-props';
 import { CardsLoading } from '@/components/table/list-cards';
-import { levelUnder, ListCardBand, ListFrame } from '@/components/table/list-frame';
+import { ListCardBand, ListFrame } from '@/components/table/list-frame';
 import ListRows from '@/components/table/list-rows.vue';
 import ListToolbar from '@/components/table/list-toolbar.vue';
 import { SELECTION_PLACE } from '@/components/table/selection-place';
@@ -167,11 +168,6 @@ const showsActions = computed(() => {
         return actions.some((action) => states?.[action.name]);
     });
 });
-const labels = useFilterLabels(() => ({
-    filters: schema.value.filters,
-    values: props.query.filters,
-    optionsUrl: filtersUrl.value,
-}));
 const runner = useActionRunner(() => ({
     slug: resource.value.slug,
     resourceUrl: base.value,
@@ -217,11 +213,18 @@ const session = useListSession(() => ({
     queryProps: props.queryProps,
     embedded: props.embedded,
     load: props.embedded?.source?.visit,
+    loading: props.embedded?.source?.loading,
 }));
 const pending = useSnapshot(session, (snapshot) => snapshot.pending);
 const searched = useSnapshot(session, (snapshot) => snapshot.searched);
 const visiting = useSnapshot(session, (snapshot) => snapshot.loading);
 const loading = computed(() => props.embedded?.source?.loading ?? visiting.value);
+const askedFilters = computed(() => pending.value.filters ?? props.query.filters);
+const labels = useFilterLabels(() => ({
+    filters: schema.value.filters,
+    values: askedFilters.value,
+    optionsUrl: filtersUrl.value,
+}));
 
 const pinning = computed(() => columns.value.pinning);
 const { table, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable(props, {
@@ -345,7 +348,7 @@ const side = computed(() => (beside.value ? sidebarSide(filtersLayout.value) : n
 const filters = computed(() => ({
     table: toolbarResource.value.table,
     layout: filtersLayout.value,
-    values: props.query.filters,
+    values: askedFilters.value,
     labels: labels.value,
     forms: props.filterForms ?? undefined,
     optionsUrl: filtersUrl.value,

@@ -139,6 +139,37 @@ export function runPalette({ mount }: PaletteOptions): void {
             expect(await choose(/^Articles/)).toBe('/admin/posts?search=rust');
         });
 
+        it('leaves a click with a modifier on what it leads to for the browser, which opens a tab', async () => {
+            // Whether the panel left the click, which ends here, since jsdom opens no tab.
+            const left = async (name: string | RegExp, modifier: MouseEventInit) => {
+                let isLeft = false;
+                const end = (event: Event) => {
+                    isLeft = !event.defaultPrevented;
+                    event.preventDefault();
+                };
+                window.addEventListener('click', end, { once: true });
+                await click(await option(name), modifier);
+                return isLeft;
+            };
+            const address = async (name: string | RegExp) => (await option(name)).getAttribute('href');
+            answers(() => [releases]);
+            rememberQuery('list', { auth: { user: member } }, '/admin/posts', 'search=rust');
+            await show({ creatableResources, globalSearch: { debounce: 20, keyBindings: 'mod+k' } }, { user: member });
+            await open();
+            expect(await address(/^Articles/), 'the list as the user left it').toBe('/admin/posts?search=rust');
+            expect(await address('Create post')).toBe('/admin/posts/create');
+            await find('zig');
+            expect(await address(/^Zig 1\.0/)).toBe('/admin/posts/7');
+            expect(await address('View on blog: Zig 1.0')).toBe('https://theforge.example/zig');
+            const { length } = visits;
+            for (const modifier of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }]) {
+                expect(await left(/^Zig 1\.0/, modifier), JSON.stringify(modifier)).toBe(true);
+            }
+            await get('dialog');
+            expect(visits, 'the page stays').toHaveLength(length);
+            expect(await choose(/^Zig 1\.0/)).toBe('/admin/posts/7');
+        });
+
         it("offers the records that the user opened last, and none of another user's", async () => {
             await show({}, { page: 'view', user: member });
             await get('heading', 'Rust in production');

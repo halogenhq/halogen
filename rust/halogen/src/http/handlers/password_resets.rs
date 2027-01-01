@@ -117,7 +117,7 @@ where
     let input: Map<String, Value> = request.parse()?;
     let (data, values) = validate(
         &request_password_reset_form::<Q>(panel),
-        Write::sent(WriteKind::Form, input, Precognition::current()),
+        Write::unversioned(WriteKind::Form, input).asking(Precognition::current()),
     )
     .await?;
     let email = validated_email(&values).await?;
@@ -204,7 +204,7 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
         return Err(laravel::abort(422));
     };
     // The email is read-only, so the form keeps none: it is the link's, as the token was made for it.
-    let write = Write::sent(WriteKind::Form, input.clone(), Precognition::current());
+    let write = Write::unversioned(WriteKind::Form, input.clone()).asking(Precognition::current());
     let (data, _) = validate(&reset_password_form::<R>(&panel), write).await?;
     let email = validated_email(&input).await?;
     R::authenticate(data, &request).await?;

@@ -19,7 +19,8 @@
 //		table.Binary("state")
 //		table.BigInteger("version")
 //		table.Timestamps()
-//		table.Unique("panel", "resource", "record_key", "field")
+//		table.Unique("panel", "resource", "record_key", "field").
+//			Name("halogen_collaboration_drafts_record_field_unique")
 //		table.Index("panel", "updated_at")
 //	})
 //

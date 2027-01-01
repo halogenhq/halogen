@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { headerSlots, rowSlots } from './action-slots';
-import type { Action } from './contract.gen';
+import { headerSlots, rowSlots, menusOf } from './action-slots';
+import type { Action, ActionGroup } from './contract.gen';
+import { menuPlacement, quietItem } from './action-look';
 
 const action = (name: string, rest: Partial<Action> = {}): Action => ({
     name,
@@ -61,4 +62,27 @@ describe('rowSlots', () => {
         expect(rowSlots([group], true)).toEqual({ menu: group });
         expect(rowSlots([joined, group], true)).toEqual({ primary: joined, menu: group });
     });
+});
+
+describe('a menu of actions', () => {
+    it('is the group itself, or each section of a joined one', () => {
+        const group = { group: [edit] } as ActionGroup;
+        const joined = { buttonGroup: true, group: [archive, group] } as ActionGroup;
+        expect(menusOf(edit)).toEqual([]);
+        expect(menusOf(group)).toEqual([group]);
+        expect(menusOf(joined)).toEqual([group]);
+    });
+
+    it('opens under the end of its trigger, or where the group says', () => {
+        expect(menuPlacement(null)).toEqual({ side: 'bottom', align: 'end' });
+        expect(menuPlacement('top-start')).toEqual({ side: 'top', align: 'start' });
+        expect(menuPlacement('left')).toEqual({ side: 'left', align: 'center' });
+    });
+});
+
+it("draws a row's one button as a link without a color, unless the action sets its view", () => {
+    expect(quietItem({ ...edit, color: 'danger' })).toEqual({ ...edit, view: 'link', size: 'md', color: undefined });
+    expect(quietItem({ ...edit, size: 'sm' })).toMatchObject({ size: 'sm' });
+    const button = { ...edit, view: 'button' as const };
+    expect(quietItem(button)).toBe(button);
 });

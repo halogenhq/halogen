@@ -37,7 +37,7 @@ export function usePickerParts(
         },
         change: (next: Parts) => {
             const before = wire;
-            const written = wireOf(next, component(), zone());
+            const written = wireOf(next, component(), zone(), before);
             picked = {
                 wire: written ?? '',
                 parts:
@@ -72,17 +72,6 @@ export function useZoneNote(
         get current() {
             return note;
         },
-    };
-}
-
-export function calendarProps(component: DateTimePicker, zone: string) {
-    return {
-        min: component.minDate ?? undefined,
-        max: component.maxDate ?? undefined,
-        unavailable: component.disabledDates?.length ? component.disabledDates : undefined,
-        weekStartsOn: component.firstDayOfWeek ?? undefined,
-        closeOnSelect: true,
-        timeZone: component.withoutTime || component.withoutTimezone ? undefined : zone,
     };
 }
 

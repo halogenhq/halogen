@@ -30,7 +30,7 @@ function saved(string $programme): ?string
 
 it('stores the content without what could run in it', function () {
     expect(saved('<p onclick="steal()">Read <strong>this</strong>.</p><script>steal()</script><iframe src="https://evil.test"></iframe><p><a href="javascript:steal()">Win</a></p>'))
-        ->toBe('<p>Read <strong>this</strong>.</p><p><a rel="noopener noreferrer nofollow">Win</a></p>')
+        ->toBe('<p>Read <strong>this</strong>.</p><p><a rel="noopener noreferrer">Win</a></p>')
         ->and(saved('<p>  </p>'))->toBe('');
 });
 
@@ -128,4 +128,16 @@ it('shows the content as sanitized HTML, with its blocks and a signed URL for ea
 
     $festival->forceFill(['programme' => '<p></p>'])->save();
     expect(get("/festival/festivals/{$festival->id}")->inertiaProps('record.programme'))->toBeNull();
+});
+
+it('leaves a content that the save did not change as it is stored', function () {
+    $stored = '<p>Read <mark data-tone="loud">this</mark>.</p><video src="/stage.mp4"></video>';
+    $festival = festival(['programme' => $stored]);
+    $path = "/festival/festivals/{$festival->id}";
+
+    patchJson($path, ['title' => 'Harvest', 'programme' => $stored])->assertRedirect();
+    expect($festival->refresh()->only(['title', 'programme']))->toBe(['title' => 'Harvest', 'programme' => $stored]);
+
+    patchJson($path, ['title' => 'Harvest', 'programme' => "{$stored}<p>More</p>"])->assertRedirect();
+    expect($festival->refresh()->programme)->toBe('<p>Read <mark>this</mark>.</p><p>More</p>');
 });

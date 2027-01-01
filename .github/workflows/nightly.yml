@@ -2,10 +2,11 @@ name: nightly
 
 # An ordinary night on main tests what the pushes to it don't: the oldest version of each engine, the frameworks' other
 # versions, the browser suite, the first installs and the packages. A push to `release/X.Y.Z`, and a run by hand with
-# `full`, add ci.yml's jobs, the newest engines and the browser suite on every Forge with every renderer (D97).
-# A release waits for `ci`, which joins the jobs but a report's: WebKit, the frameworks' next minor, the upgrade from the
-# last release and the links on the web. A red job of the report leaves the run green, but for WebKit's, since a job that
-# calls a workflow takes no `continue-on-error`.
+# `full`, add ci.yml's jobs, the newest engines, what breaks an application and the browser suite on every Forge with
+# every renderer (D97).
+# A release waits for `ci`, which joins the jobs but a report's: WebKit, Firefox, the frameworks' next minor, the upgrade
+# from the last release and the links on the web. A red job of the report leaves the run green, but for the browsers',
+# since a job that calls a workflow takes no `continue-on-error`.
 # By hand on any branch: `gh workflow run nightly.yml --ref <branch>`, with `-f full=true` for all of it.
 
 on:
@@ -144,11 +145,12 @@ jobs:
 
       - if: matrix.language == 'go'
         uses: ./.github/actions/setup-go
+      # On SQLite each of The Forge's cases migrates and seeds a database, which takes a package past Go's 10 minutes.
       - if: matrix.language == 'go'
         run: |
           status=0
           (cd shop && go test ./tests/smoke) || status=1
-          (cd demo && go test ./...) || status=1
+          (cd demo && go test -timeout 30m ./...) || status=1
           (cd demo/plugins/redirects && go test ./...) || status=1
           for module in ../../plugins/*/go; do (cd "$module" && go test ./...) || status=1; done
           exit "$status"
@@ -157,7 +159,7 @@ jobs:
           DATABASE_URL: ${{ matrix.url }}
       # The assistant's run answers from several goroutines.
       - if: ${{ !cancelled() && matrix.language == 'go' && matrix.engine == 'SQLite' }}
-        run: go test -race ./tests/assistant
+        run: go test -race -timeout 30m ./tests/assistant
         working-directory: go/examples/demo
         env:
           DATABASE_URL: ${{ matrix.url }}
@@ -312,7 +314,7 @@ jobs:
           status=0
           go test ./... || status=1
           for module in "${modules[@]}"; do
-            (cd "$module" && DATABASE_URL='sqlite::memory:' go test ./...) || status=1
+            (cd "$module" && DATABASE_URL='sqlite::memory:' go test -timeout 30m ./...) || status=1
           done
           exit "$status"
         working-directory: go
@@ -417,6 +419,7 @@ jobs:
   breaking:
     name: breaking changes (${{ matrix.api }})
     needs: copies
+    if: startsWith(github.ref, 'refs/heads/release/') || inputs.full
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -529,16 +532,37 @@ jobs:
         env:
           RELEASE: ${{ steps.release.outputs.tag }}
 
+  # The docs' samples are more than a hundred packages, which take golangci-lint longer than a push may wait.
+  go-shop-lint:
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+        with:
+          name: nightly-copies
+      - uses: ./.github/actions/setup-go
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version-file: .golangci-lint-version
+          install-only: true
+          skip-cache: true
+      - run: golangci-lint run ./...
+        working-directory: go/examples/shop
+
   # The crates on the oldest toolchain that their `rust-version` promises, then packaged together, so that each verifies
-  # against the others of this commit, and the dependencies' advisories, which a day may add with no push.
+  # against the others of this commit, and every language's advisories, which a day may add with no push.
   packages:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
     env:
-      # Where ci.yml's jobs run, they check the other languages' advisories.
-      ADVISORIES: ${{ !(startsWith(github.ref, 'refs/heads/release/') || inputs.full) }}
       CRATES: --workspace --exclude halogen-demo --exclude halogen-forge-theme --exclude halogen-redirects --exclude halogen-shop*
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -559,19 +583,19 @@ jobs:
         uses: ./.github/actions/setup-node
       - if: ${{ !cancelled() }}
         run: npm audit
-      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+      - if: ${{ !cancelled() }}
         run: cargo deny check advisories
         working-directory: rust
-      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+      - if: ${{ !cancelled() }}
         uses: ./.github/actions/setup-go
-      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+      - if: ${{ !cancelled() }}
         run: |
           for module in go go/examples/shop go/examples/demo go/examples/demo/plugins/redirects plugins/*/go; do
             (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" govulncheck ./...) || exit 1
           done
-      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+      - if: ${{ !cancelled() }}
         uses: ./.github/actions/setup-php
-      - if: ${{ !cancelled() && env.ADVISORIES == 'true' }}
+      - if: ${{ !cancelled() }}
         run: for directory in php php/examples/demo php/examples/shop plugins; do composer audit --working-dir "$directory" || exit 1; done
 
   # The repositories that each language's `make:halogen-plugin` writes from its Shop's console, outside both, on this
@@ -718,6 +742,18 @@ jobs:
       parts: '["1/1"]'
       copies: nightly-copies
 
+  # The layout's specs once more, as a report. They read what a renderer draws, which is the same on every Forge.
+  firefox:
+    needs: copies
+    permissions:
+      contents: read
+    uses: ./.github/workflows/browser.yml
+    with:
+      languages: '["rust"]'
+      browser: firefox
+      parts: '["1/1"]'
+      copies: nightly-copies
+
   # The links on the web and to the repository's files. A report: a site that is down for a night fails nothing.
   links:
     continue-on-error: true
@@ -746,7 +782,7 @@ jobs:
   # The check that the release workflow reads before it publishes, named as ci.yml's.
   ci:
     if: always()
-    needs: [checks, copies, engines, newest-engines, laravel, first-install, breaking, packages, plugin, browser]
+    needs: [checks, copies, engines, newest-engines, laravel, first-install, breaking, go-shop-lint, packages, plugin, browser]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
@@ -754,4 +790,4 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: ${{ !(startsWith(github.ref, 'refs/heads/release/') || inputs.full) && 'checks, newest-engines' || '' }}
+          allowed-skips: ${{ !(startsWith(github.ref, 'refs/heads/release/') || inputs.full) && 'checks, newest-engines, breaking' || '' }}

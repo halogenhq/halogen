@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\I18n\Catalogs;
 use Halogen\I18n\Translations;
 use Illuminate\Database\Eloquent\Model;
 
@@ -47,7 +48,7 @@ trait TakesText
     /** Requires a value in each of these languages, in place of the first. */
     public function requiredLocales(string $locale, string ...$others): static
     {
-        $this->neededLocales = [$locale, ...array_values($others)];
+        $this->neededLocales = array_map(Catalogs::tag(...), [$locale, ...array_values($others)]);
 
         return $this;
     }
@@ -263,6 +264,12 @@ trait TakesText
         }
 
         return $this->cleaned($value);
+    }
+
+    /** @internal Whether the field writes a text whose length nothing limits. */
+    public function takesAnyLength(): bool
+    {
+        return $this->maxLength === null && ! $this->isWriteOnly();
     }
 
     /** @return list<string|Closure> */

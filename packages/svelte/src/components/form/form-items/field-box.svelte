@@ -10,8 +10,8 @@
 
 <script lang="ts">
     import type { FieldState, FormField } from '@halogenhq/core';
+    import { inlineLabel } from '@halogenhq/core/form-control';
     import { untrack, type Snippet } from 'svelte';
-    import { inlineLabel } from '@/components/form/form-field';
     import Suspense from '@/components/suspense.svelte';
     import { cn } from '@/lib/cn';
     import { useFormSelector } from '@/lib/use-form-store.svelte';

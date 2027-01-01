@@ -128,13 +128,14 @@ func (c *Chart) YAxis(format schema.NumberFormat) *Chart {
 }
 
 // Locale formats the chart's dates and values in locale, a BCP 47 tag,
-// rather than the user's. A tag that isn't one, such as vi_VN, fails the
-// widget's request with the problem.
+// rather than the user's. Any other fails the widget's request with the
+// problem.
 func (c *Chart) Locale(locale string) *Chart {
-	if err := localize.CheckTag(locale); err != nil {
+	tag, err := localize.Tag(locale)
+	if err != nil {
 		c.problems = append(c.problems, fmt.Errorf("the chart's locale: %w", err))
 	}
-	c.chart.Locale = &locale
+	c.chart.Locale = &tag
 
 	return c
 }

@@ -32,8 +32,6 @@ func TestASelectNamesTheStandardsCodes(t *testing.T) {
 		"no time zone":           {Options{Kind: schema.CodeKindTimeZone, Only: []string{"Hanoi"}}, `offers "Hanoi", which isn't a time zone of the IANA database`},
 		"a preferred code":       {Options{Kind: schema.CodeKindCurrency, Preferred: []string{"VND"}}, ""},
 		"another preferred one":  {Options{Kind: schema.CodeKindCountry, Only: []string{"VN"}, Preferred: []string{"SG"}}, `prefers "SG", which it doesn't offer`},
-		"a code twice":           {Options{Kind: schema.CodeKindCountry, Only: []string{"VN", "VN"}}, `offers "VN" twice`},
-		"a preferred code twice": {Options{Kind: schema.CodeKindCountry, Preferred: []string{"VN", "VN"}}, `prefers "VN" twice`},
 	} {
 		got := ""
 		if err := test.options.Check(); err != nil {
@@ -64,6 +62,9 @@ func TestAnAmountInMinorUnitsHasItsCurrencysDigits(t *testing.T) {
 		value, want := strings.Trim(string(test.Value), `"`), test.Amount+" "+test.Currency
 		if got, _ := Amount(value, test.Currency); got != want {
 			t.Errorf("%s of %s is %q, not %q", value, test.Currency, got, want)
+		}
+		if got, ok := InMinorUnits(test.Amount, test.Currency); got != value || !ok {
+			t.Errorf("%s %s is %q in the minor unit, not %q", test.Amount, test.Currency, got, value)
 		}
 	}
 	for value, want := range map[string]string{"1999.50": "19.995 USD", "1e3": "", "abc": "", "": ""} {

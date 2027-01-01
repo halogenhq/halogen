@@ -72,7 +72,8 @@ func (d *FormData[M]) Get[V any](field *V) (V, bool) {
 }
 
 // Set sets the field of Record that field points to to value, which the
-// write takes when a field of the form writes its column.
+// write takes when a field of the form writes its column or a reorderable
+// list keeps its order there.
 func (d *FormData[M]) Set[V any](field *V, value V) {
 	_, values := d.Held()
 	column, err := values.Probe.ResolveWriteOnly(field)

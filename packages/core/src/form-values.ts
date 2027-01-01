@@ -4,7 +4,7 @@ import { derive, derivedFrom } from './derive';
 import { isTranslatable } from './form-locales';
 import { readDigits } from './format';
 import type { Translator } from './i18n';
-import { isObject, keyValuePairs, sameJson } from './json';
+import { holdsNested, isObject, keyValuePairs, sameJson } from './json';
 import { isBlankText } from './whitespace';
 import type {
     ColorPicker,
@@ -128,7 +128,9 @@ export function runTransform(
         }
         case 'copy': {
             const value = form.values[transform.field];
-            void navigator.clipboard.writeText(value == null ? '' : String(value)).then(
+            // A page without HTTPS has no clipboard, and a browser may write to it only as the click runs.
+            const write = async () => navigator.clipboard.writeText(value == null ? '' : String(value));
+            void write().then(
                 () => form.copied(true),
                 () => form.copied(false),
             );
@@ -204,7 +206,10 @@ export function initialValue(component: FormField, value: unknown): FormDataConv
             if (component.multiple) return Array.isArray(json) ? json : [];
             return typeof json === 'string' && json !== '' ? json : null;
         case 'KeyValue':
-            if (component.reorderable) return keyValuePairs(json);
+            if (component.reorderable) {
+                if (!holdsNested(json)) return keyValuePairs(json);
+                return isObject(json) ? Object.entries(json) : json;
+            }
             return isObject(json) ? json : {};
         case 'RichEditor':
             if (component.json) return isObject(json) ? json : null;

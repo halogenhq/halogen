@@ -68,6 +68,27 @@ pub(crate) fn amount(value: &str, currency: &str) -> Option<String> {
     Some(format!("{sign}{major}{point}{decimals} {currency}"))
 }
 
+// `amount`, a plain number such as "19.99", in the minor unit of `currency`, such as "1999", or none for what is no exact
+// amount of it.
+pub(crate) fn in_minor_units(amount: &str, currency: &str) -> Option<String> {
+    let (sign, digits) = amount.strip_prefix('-').map_or(("", amount), |digits| ("-", digits));
+    let (whole, decimals) = match digits.split_once('.') {
+        Some((_, "")) => return None,
+        Some((whole, decimals)) => (whole, decimals.trim_end_matches('0')),
+        None => (digits, ""),
+    };
+    let places = usize::from(minor_units(currency));
+    let is_digits = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
+    if whole.is_empty() || !is_digits(whole) || !is_digits(decimals) || decimals.len() > places {
+        return None;
+    }
+    let value = format!("{whole}{decimals:0<places$}");
+    Some(match value.trim_start_matches('0') {
+        "" => "0".to_owned(),
+        value => format!("{sign}{value}"),
+    })
+}
+
 // The day that the calendars of a formatting locale start a week on: that of its region, or of the likely region of its
 // language.
 pub(crate) fn week_start(locale: &str) -> Weekday {
@@ -98,6 +119,17 @@ pub(crate) fn week_start(locale: &str) -> Weekday {
 
 fn weekday(day: i8) -> Weekday {
     Weekday::from_sunday_zero_offset(day).unwrap_or(Weekday::Monday)
+}
+
+/// `codes` in their order, each once.
+pub(crate) fn unique<C: Into<String>>(codes: impl IntoIterator<Item = C>) -> Vec<String> {
+    let mut unique = Vec::new();
+    for code in codes.into_iter().map(Into::into) {
+        if !unique.contains(&code) {
+            unique.push(code);
+        }
+    }
+    unique
 }
 
 /// The codes of a standard that a select offers: all of them, or those that the host names.
@@ -158,19 +190,6 @@ impl CodeOptions {
         })
     }
 
-    /// The first code that `only` or `preferred` names twice, with the setter's name.
-    pub(crate) fn repeated(&self) -> Option<(&'static str, &String)> {
-        let lists = [
-            ("only", self.only().unwrap_or_default()),
-            ("preferred", &self.preferred),
-        ];
-        lists.into_iter().find_map(|(setter, codes)| {
-            let mut named = codes.iter().enumerate();
-            let (_, code) = named.find(|(index, code)| codes[..*index].contains(code))?;
-            Some((setter, code))
-        })
-    }
-
     pub(crate) fn preferred(&self) -> &[String] {
         &self.preferred
     }
@@ -215,7 +234,7 @@ mod tests {
 
     use serde_json::Value;
 
-    use super::{amount, week_start};
+    use super::{amount, in_minor_units, week_start};
 
     #[test]
     fn a_locale_may_name_its_own_first_day() {
@@ -234,6 +253,7 @@ mod tests {
                 .as_str()
                 .map_or_else(|| case["value"].to_string(), str::to_owned);
             assert_eq!(amount(&value, currency), Some(format!("{expected} {currency}")));
+            assert_eq!(in_minor_units(expected, currency), Some(value));
         }
         assert_eq!(amount("1999.50", "USD").as_deref(), Some("19.995 USD"));
         assert_eq!(amount("1e3", "USD"), None);

@@ -226,8 +226,10 @@ You may refuse a value that another record already has using :rust[`unique`]:go[
 When your team edits a product, it may keep its own code.
 
 :::warning
-Also add a unique index to the column. Two people may save the same value at the same moment, and only the database can refuse the second one.
+Also add a unique index to the column. Two people may save the same value at the same moment, and only the database can refuse the second one. The form then shows the error under the field, as if the first save had come earlier.
 :::
+
+An index may also cover something that no field checks, such as two columns together. If it refuses a save, or the restore of a deleted record, nothing changes and the user reads that another record already has these values. In a panel with [tenants](../users/tenancy.md#checking-unique-values), the message only says that these values can't be saved, because the other record may belong to another tenant.
 
 You may compare with some of the records only, using :rust[`unique_where`]:go[`UniqueWhere`]:php[`uniqueWhere`]. Here a category can't take the name of a top-level one:
 
@@ -236,6 +238,26 @@ You may compare with some of the records only, using :rust[`unique_where`]:go[`U
 ::include[../../go/examples/shop/docs/forms/validation/admin/categories.go#forms/validation/4]{meta='title="admin/categories.go"'}
 
 ::include[../../php/examples/shop/docs/forms/validation.php#forms/validation/4]{meta='title="app/Admin/CategoryResource.php"'}
+
+### Values of deleted records [#values-in-the-trash]
+
+If your resource keeps a [trash](../resources/deleting-records.md), the records in it still count. A product in the trash keeps its SKU, so your team can restore it at any time. The error for a second product says that the SKU is taken. It doesn't mention the trash, since not everyone may see it.
+
+To let your team use the SKU of a deleted product again, leave the trash out using :rust[`unique_where`]:go[`UniqueWhere`]:php[`uniqueWhere`]:
+
+::include[../../rust/examples/shop/docs/forms/src/validation.rs#forms/validation/unique-outside-trash]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/forms/validation/admin/products.go#forms/validation/unique-outside-trash]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/forms/validation.php#forms/validation/unique-outside-trash]{meta='title="app/Admin/ProductResource.php"'}
+
+A unique index on the column counts the trash too, so it has to leave out the same records. On PostgreSQL and SQLite, replace it with a partial index:
+
+```sql
+create unique index products_sku_unique on products (sku) where deleted_at is null
+```
+
+MySQL and MariaDB have no partial indexes, so let deleted records keep their values there. Once another product has taken the SKU of a deleted one, the database refuses to restore the deleted one.
 
 ### Checking another table
 

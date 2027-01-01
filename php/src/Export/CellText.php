@@ -10,6 +10,7 @@ use Halogen\Schema\DateFormat;
 use Halogen\Schema\NumberFormat;
 use Halogen\Schema\ValueLabel;
 use Halogen\Support\Codes;
+use Halogen\Support\ListCell;
 use Illuminate\Support\Facades\Date;
 use Stringable;
 use Throwable;
@@ -30,7 +31,7 @@ final readonly class CellText
         $separator = $own->separator ?? ', ';
         $value ??= $column->text?->default instanceof Absent ? null : $column->text?->default;
         $text = match (true) {
-            is_array($value) && array_is_list($value) => implode($separator, array_map(fn (mixed $item): string => $this->item($column, $item, $separator, $currency), $value)),
+            is_array($value) && array_is_list($value) => ListCell::join(array_map(fn (mixed $item): string => $this->item($column, $item, $separator, $currency), $value), $separator),
             default => $this->item($column, $value, $separator, $currency),
         };
         $isAmount = is_int($value) || is_float($value) || $column->isNumeric() && is_string($value) && preg_match('/^-?\d+(\.\d+)?$/D', $value) === 1;
@@ -94,7 +95,7 @@ final readonly class CellText
             is_bool($value) => $value ? 'true' : 'false',
             is_scalar($value), $value instanceof Stringable => (string) $value,
             $value === null => '',
-            is_array($value) && array_is_list($value) => implode($separator, array_map(fn (mixed $item): string => self::plain($item, $separator), $value)),
+            is_array($value) && array_is_list($value) => ListCell::join(array_map(fn (mixed $item): string => self::plain($item, $separator), $value), $separator),
             default => trim((string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), '"'),
         };
     }

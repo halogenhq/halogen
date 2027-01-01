@@ -11,6 +11,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/issues/6",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/issues/6/edit",
                 "json": {
@@ -37,6 +38,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/issues/6",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/issues/6/edit",
                 "json": {

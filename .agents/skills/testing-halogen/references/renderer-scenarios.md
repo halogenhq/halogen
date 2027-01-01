@@ -8,7 +8,7 @@
 |---|---|
 | What a user sees, does or hears in the panel | A suite in `packages/conformance/src/` |
 | How a built-in draws in one state | A case in `conformance/corpus/v1/` |
-| A hook, a store, a chunk, a count of renders or a class name | The renderer's own test, beside the component |
+| A hook, a store, a chunk or a count of renders | The renderer's own test, beside the component |
 | Drag, scroll, layout, contrast, a real caret or a real server | `conformance/browser/` |
 
 Look for the scenario in the suites first. Add to it before you write another.

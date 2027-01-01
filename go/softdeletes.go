@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -219,7 +220,7 @@ func (r *resource) restore(ctx context.Context, record any) error {
 		return err
 	}
 	if err = r.model.Update(ctx, record, db.Values{r.trash.column: nil}); err != nil {
-		return err
+		return cmp.Or(rejection(ctx, err), err)
 	}
 	title, err := r.reportedTitle(ctx, record)
 	if err != nil {
@@ -250,10 +251,19 @@ func (r *resource) forceDelete(ctx context.Context, record any) error {
 }
 
 func (pg *resourcePages) recoverRecord(r *web.Request, a *bind.Action, record any) *web.Response {
-	err := db.Transaction(r, func(ctx context.Context) error {
+	version, err := pg.namedVersion(r, a, record)
+	if err != nil {
+		return web.Fail(err)
+	}
+	err = db.Transaction(r, func(ctx context.Context) error {
 		current, err := pg.resource.lockRecord(ctx, record)
 		if err != nil {
 			return err
+		}
+		if version != "" {
+			if err := pg.sameRun(ctx, a, current, version); err != nil {
+				return err
+			}
 		}
 		return pg.runRecovery(ctx, a, current, "")
 	})
@@ -297,9 +307,9 @@ func (pg *resourcePages) lockForRun(a *bind.Action) bool {
 	return a.Undoable || requiresVersion(a) || pg.resource != nil && pg.resource.hasSoftDeletes() && (a.Builtin == bind.BuiltinDelete || a.Builtin == bind.BuiltinRestore || a.Builtin == bind.BuiltinForceDelete)
 }
 
-func (pg *resourcePages) deleteLocked(r *web.Request, writes *resource, action *bind.Action, record any) error {
-	return pg.runTransaction(r, action, pg.lockForRun(action), func(r *web.Request) error {
-		current, err := pg.current(r, action, record, "")
+func (pg *resourcePages) deleteLocked(r *web.Request, writes *resource, action *bind.Action, record any, version string) error {
+	return pg.runTransaction(r, action, version != "" || pg.lockForRun(action), func(r *web.Request) error {
+		current, err := pg.current(r, action, record, version)
 		if err != nil {
 			return err
 		}

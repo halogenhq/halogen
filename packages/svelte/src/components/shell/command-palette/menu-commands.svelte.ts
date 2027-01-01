@@ -1,4 +1,4 @@
-import { localeName, type Icon, type IconAlias, type MenuItem } from '@halogenhq/core';
+import { localeName, type Icon, type IconAlias, type MenuItem, updateAppearance } from '@halogenhq/core';
 import type { LucideIcon } from '@lucide/svelte';
 import Building2Icon from '@lucide/svelte/icons/building-2';
 import LanguagesIcon from '@lucide/svelte/icons/languages';
@@ -6,7 +6,7 @@ import LogOutIcon from '@lucide/svelte/icons/log-out';
 import SettingsIcon from '@lucide/svelte/icons/settings';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context.svelte';
-import { useAppearance } from '@/lib/use-appearance.svelte';
+import { useAppearance } from '@/lib/use-appearance';
 import { useTenantMenu, useTenants } from '@/lib/use-tenant-menu.svelte';
 import { APPEARANCES, useUserMenu } from '@/lib/use-user-menu.svelte';
 
@@ -28,7 +28,7 @@ export function useMenuCommands(isSearching: () => boolean, go: (url: string, ne
     const t = useTranslator();
     const panel = usePanel();
     const auth = useAuth();
-    const theme = useAppearance();
+    const appearance = useAppearance();
     const account = useUserMenu();
     const place = useTenantMenu();
     const tenant = $derived(panel.current.tenant);
@@ -78,8 +78,8 @@ export function useMenuCommands(isSearching: () => boolean, go: (url: string, ne
                         label: t(label),
                         detail: t('layout.user_menu.appearance'),
                         icon: { alias, fallback: icon },
-                        isCurrent: value === theme.appearance,
-                        run: () => theme.updateAppearance(value),
+                        isCurrent: value === appearance.current,
+                        run: () => updateAppearance(value),
                     })),
                     ...(locales.length > 1 ? locales : []).map((locale) => ({
                         value: `locale:${locale}`,

@@ -44,24 +44,27 @@ pub enum ActivityReach {
     Gone,
 }
 
-const CHUNK: u64 = 100;
+pub(super) const CHUNK: u64 = 100;
+
+/// What an entry of the page's own export is about.
+pub(crate) const SLUG: &str = "activity";
 
 const LOGINS: [&str; 2] = ["logged_in", "logged_out"];
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct ActivityRow {
-    id: String,
-    created_at: String,
-    actor: Option<String>,
+    pub(super) id: String,
+    pub(super) created_at: String,
+    pub(super) actor: Option<String>,
     user_id: Option<String>,
-    resource: Option<String>,
+    pub(super) resource: Option<String>,
     // The record's title, or its key, or else the resource or the page that the entry is about.
-    record: Option<String>,
+    pub(super) record: Option<String>,
     record_kind: Option<String>,
-    record_key: Option<String>,
+    pub(super) record_key: Option<String>,
     event: String,
-    label: String,
-    entry: schema::ActivityEntry,
+    pub(super) label: String,
+    pub(super) entry: schema::ActivityEntry,
 }
 
 #[allow(non_upper_case_globals)]
@@ -240,15 +243,7 @@ pub(crate) async fn table<U: PanelUser>(
                 .searches_server(),
             SelectFilter::new(ActivityRow::resource)
                 .label(trans("activity.column.resource"))
-                .options(
-                    resources
-                        .iter()
-                        .map(|resource| {
-                            let schema = resource.schema().declared();
-                            (names::name_of(panel, &***resource), schema.navigation_label)
-                        })
-                        .chain(pages.iter().map(|page| (page.slug().to_owned(), page.title()))),
-                )
+                .options(labels(panel, &resources, &pages))
                 .multiple(),
             SelectFilter::new(ActivityRow::event)
                 .label(trans("activity.column.event"))
@@ -270,6 +265,39 @@ pub(crate) async fn table<U: PanelUser>(
         .empty_state_heading(panel.trans("activity.empty", &[]))
         .paginated([25, 50, 100])
         .into())
+}
+
+/// What the page calls each place that an entry may be about, by the name that the entry keeps of it.
+pub(super) async fn place_labels<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+) -> laravel::Result<Vec<(String, String)>> {
+    Ok(labels(
+        panel,
+        &listed(panel, user).await?,
+        &listed_pages(panel, user).await?,
+    ))
+}
+
+fn labels<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    resources: &[&Arc<dyn Resource<U>>],
+    pages: &[&Arc<dyn AnyPage<U>>],
+) -> Vec<(String, String)> {
+    let exports = panel
+        .features
+        .activity_log
+        .as_ref()
+        .is_some_and(|log| log.export.is_some());
+    resources
+        .iter()
+        .map(|resource| {
+            let schema = resource.schema().declared();
+            (names::name_of(panel, &***resource), schema.navigation_label)
+        })
+        .chain(pages.iter().map(|page| (page.slug().to_owned(), page.title())))
+        .chain(exports.then(|| (SLUG.to_owned(), panel.trans("activity.title", &[]))))
+        .collect()
 }
 
 async fn listed<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &U) -> laravel::Result<Vec<&'a Arc<dyn Resource<U>>>> {
@@ -396,6 +424,18 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
     const FILTERABLE: &'static [&'static str] = &["user_id", "resource", "event", "logins", "created_at", "record_key"];
 
     async fn records(&self, asked: &SourceQuery, user: &U) -> laravel::Result<SourcePage<ActivityRow>> {
+        self.read(asked, user, None).await
+    }
+}
+
+impl<U: PanelUser> ActivitySource<U> {
+    /// The page that `asked` names of the entries that the user sees, of those older than the entry `before`.
+    pub(super) async fn read(
+        &self,
+        asked: &SourceQuery,
+        user: &U,
+        before: Option<String>,
+    ) -> laravel::Result<SourcePage<ActivityRow>> {
         let resources = listed(&self.panel, user).await?;
         let pages = listed_pages(&self.panel, user).await?;
         let mut query = ActivityQuery {
@@ -404,12 +444,14 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                 .iter()
                 .map(|resource| names::name_of(&self.panel, &***resource))
                 .chain(pages.iter().map(|page| page.slug().to_owned()))
+                .chain([SLUG.to_owned()])
                 .collect(),
             without_record: true,
             tenant: crate::tenancy::current_key(),
             shared_resources: crate::tenancy::shared_resources(&self.panel),
             search: asked.search.clone(),
             limit: CHUNK,
+            before,
             ..ActivityQuery::default()
         };
         let record_key = asked.filters.get("record_key").and_then(FilterValue::as_str);

@@ -33,6 +33,7 @@ it('shows an admin alone what a role gives a colleague', function () {
     expect(get($path)->assertOk()->inertiaProps('record.abilities'))->toMatchArray([
         'The Forge · Gate::view_panel' => 'Allowed',
         'The Forge · Gate::view_activity' => 'Denied',
+        'The Forge · Gate::export_activity' => 'Denied',
         'posts · PostPolicy::create' => 'Allowed',
         'posts · PostPolicy::update' => 'Depends on the record',
         'staff · UserPolicy::view_access' => 'Depends on the record',

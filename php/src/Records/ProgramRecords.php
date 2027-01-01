@@ -214,9 +214,9 @@ final readonly class ProgramRecords
      */
     public function create(Exposed $at, array $sent): Model
     {
-        [$at, $values] = $this->creating($at, $sent);
+        $at = $this->creating($at);
 
-        return $this->writer->create($at->resource, $values);
+        return $this->writer->create($at->resource, fn (): array => $this->checked($at, $sent));
     }
 
     /**
@@ -228,7 +228,8 @@ final readonly class ProgramRecords
      */
     public function checkCreate(Exposed $at, array $sent): WritePreview
     {
-        [$at, $values] = $this->creating($at, $sent);
+        $at = $this->creating($at);
+        $values = $this->checked($at, $sent);
 
         return new WritePreview($at, null, $this->writer->preview($at->resource, null, $values), $values);
     }
@@ -269,17 +270,21 @@ final readonly class ProgramRecords
         return [$at, $this->writable($at, $record)];
     }
 
-    /**
-     * @param  array<string, mixed>  $sent
-     * @return array{Exposed, array<string, mixed>}
-     */
-    private function creating(Exposed $at, array $sent): array
+    private function creating(Exposed $at): Exposed
     {
         $this->gate->authorize($at, ProgramOperation::Create);
         $this->access->authorizeSave($at->resource, null);
-        $at = $at->saving(null);
 
-        return [$at, $this->form->validate($this->written($at, null, $sent), $at->resource, null)];
+        return $at->saving(null);
+    }
+
+    /**
+     * @param  array<string, mixed>  $sent
+     * @return array<string, mixed>
+     */
+    private function checked(Exposed $at, array $sent): array
+    {
+        return $this->form->validate($this->written($at, null, $sent), $at->resource, null);
     }
 
     /**
@@ -293,7 +298,7 @@ final readonly class ProgramRecords
     {
         [$at, $sent, $version] = $this->updating($at, $record, $sent, $matches);
         try {
-            return $this->writer->update($at->resource, $record, $version === null ? $sent : [...$sent, 'version' => $version]);
+            return $this->writer->update($at->resource, $record, $sent, fn (): ?string => $version === null ? null : (string) $version);
         } catch (StaleRecord) {
             throw new StaleVersion($at, $this->find($at, self::key($record)));
         }
@@ -536,7 +541,7 @@ final readonly class ProgramRecords
     {
         $fields = array_values(array_filter($this->form->fields($at->resource, $record), fn (Field $field): bool => $at->address !== null || ! $field instanceof FileUpload || $field->storage()->isPublic()));
         if ($at->access->withheld === []) {
-            $values = array_diff_key($this->values->form($at->resource, $record, $fields)->attributes, $at->isVersioned() ? ['version' => true] : []);
+            $values = $this->values->form($at->resource, $record, $fields)->attributes;
             if ($at->address !== null) {
                 return $this->programFiles->ofForm($at, $record, $fields, $values);
             }
