@@ -23,6 +23,11 @@ final readonly class WebhookCallPolicy
         return $this->viewAny($user);
     }
 
+    public function delete(Authenticatable $user): bool
+    {
+        return false;
+    }
+
     public function sendAgain(Authenticatable $user): Response
     {
         return $this->manage($user);

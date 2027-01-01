@@ -5,12 +5,16 @@ use std::sync::Arc;
 
 use halogen::action::{Actions, BulkActions, Fail, Skip, ViewAction};
 use halogen::ai::AiAccess;
+use halogen::cluster::ClusterInfo;
 use halogen::entries::{CodeEntry, Infolist, KeyValueEntry, TextEntry};
 use halogen::i18n::Label;
 use halogen::schema::Language;
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SelectFilter, SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn};
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, HasColor, HasLabel, HasOptions, Icon, Placement};
+use halogen::{
+    Action, ActionDefinition, ActionResult, BulkAction, HasColor, HasLabel, HasOptions, Icon, Placement,
+    ResourceConfiguration,
+};
 use laravel::auth::Access;
 use laravel::db::{self, Condition, Json, col};
 use laravel::lang;
@@ -78,6 +82,10 @@ impl Sender {
 
     pub(crate) fn title(&self) -> String {
         self.label.as_ref().map_or_else(|| self.name.clone(), Label::text)
+    }
+
+    pub(crate) fn is_searchable(&self) -> bool {
+        !self.searchable_at.is_empty()
     }
 
     fn matches(&self, search: &str) -> Option<Condition> {
@@ -230,11 +238,29 @@ impl<U: WebhooksUser> RecordStore<U> for ReceivedCalls {
     }
 }
 
+/// Where the panel files the Received calls page, and whether a sender names a place that its search looks in.
+#[derive(Clone, Default)]
+pub struct CallsPlacement {
+    pub(crate) placement: Placement,
+    pub(crate) is_searchable: bool,
+}
+
+impl ResourceConfiguration for CallsPlacement {
+    fn cluster(&self) -> Option<ClusterInfo> {
+        // `Placement` has a builder of each name too.
+        ResourceConfiguration::cluster(&self.placement)
+    }
+
+    fn navigation_group(&self) -> Option<Label> {
+        ResourceConfiguration::navigation_group(&self.placement)
+    }
+}
+
 #[halogen::resource(
     store = ReceivedCalls,
     slug = "received-webhooks",
     policy = WebhookCallPolicy,
-    configuration = Placement,
+    configuration = CallsPlacement,
     model_label = "received call",
     plural_model_label = "received calls",
     navigation_label = "Received calls",
@@ -287,6 +313,16 @@ impl<U: WebhooksUser> halogen::StoreHooks for ReceivedCallResource<U> {
             .empty_state_description("A call from a sender shows here as soon as your application stores it.")
             .empty_state_icon(Icon::Inbox)
             .paginated([25, 50, 100])
+    }
+
+    fn configured_table(table: Table<ReceivedCall>, configuration: &CallsPlacement) -> Table<ReceivedCall> {
+        let table = Self::table(table);
+        // `ReceivedCalls` looks in the senders' places. A searchable column gives the list its search.
+        if configuration.is_searchable {
+            table.searchable((ReceivedCall::sender,))
+        } else {
+            table
+        }
     }
 
     fn infolist(infolist: Infolist<ReceivedCall>) -> Infolist<ReceivedCall> {

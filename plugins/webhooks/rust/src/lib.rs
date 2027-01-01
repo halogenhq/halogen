@@ -39,6 +39,7 @@ use serde::{Deserialize, Serialize};
 pub use spatie_laravel_webhook_client;
 pub use spatie_laravel_webhook_server;
 
+use self::calls::CallsPlacement;
 pub use self::calls::{
     ProcessAgain, ProcessSelectedAgain, ReceivedCall, ReceivedCallResource, ReceivedCallStatus, ReceivedCalls, Sender,
 };
@@ -247,7 +248,10 @@ impl<U: WebhooksUser, P: PanelId> Plugin<U, P> for Webhooks {
         if self.senders.is_empty() {
             panel
         } else {
-            panel.configured_resource(ReceivedCallResource::<U>::with_configuration(self.placement.clone()))
+            panel.configured_resource(ReceivedCallResource::<U>::with_configuration(CallsPlacement {
+                placement: self.placement.clone(),
+                is_searchable: self.senders.iter().any(Sender::is_searchable),
+            }))
         }
     }
 
