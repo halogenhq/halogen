@@ -14,7 +14,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// All are loaded at once, with the parent that each sits under.
+// They load at once, with the parent that each sits under.
 const treeOptionsLimit = 1000
 
 // TreeSelect is a field that chooses a record of a related model whose
@@ -24,6 +24,7 @@ type TreeSelect struct {
 
 	expanded     bool
 	ignoreRecord bool
+	optionsLimit int
 	narrowed     bind.Narrowed
 	source       func(probe *bind.Probe, column bind.Field) (selectSource, error)
 	tree         func() (*bind.Tree, error)
@@ -37,13 +38,14 @@ type TreeSelect struct {
 //
 //	form.NewTreeSelect(&c.ParentID, &c.Parent, &c.Parent.Name, &c.Parent.ParentID)
 //
-// The options come from the field-options endpoint, every one of them with
-// its parent, within the scope of the related model's resource in the
-// panel, and a write chooses one of them, or keeps the record's value.
+// The options come from the field-options endpoint, each with its parent,
+// within the scope of the related model's resource in the panel, and a write
+// chooses one of them, or keeps the record's value. The tree loads the first
+// 1,000 by title unless OptionsLimit sets another number.
 func NewTreeSelect[V, R, T, P any](field *V, relation **R, title *T, parent *P) *TreeSelect {
 	titleColumn, titleErr := bind.ColumnIn(*relation, title)
 	parentColumn, parentErr := bind.ColumnIn(*relation, parent)
-	t := &TreeSelect{}
+	t := &TreeSelect{optionsLimit: treeOptionsLimit}
 	t.field = newField(t, field)
 	t.source = func(probe *bind.Probe, column bind.Field) (selectSource, error) {
 		if err := errors.Join(titleErr, parentErr); err != nil {
@@ -59,7 +61,7 @@ func NewTreeSelect[V, R, T, P any](field *V, relation **R, title *T, parent *P) 
 		if t.ignoreRecord && reflect.TypeFor[R]() != probe.Type() {
 			return selectSource{}, fmt.Errorf("the %s tree select leaves out the record being edited, which isn't among its options of another model, %s: drop IgnoreRecord", column.Column, reflect.TypeFor[R]())
 		}
-		choices := bind.Choices{Model: rows.ModelOf[R](), Title: titleColumn}
+		choices := bind.Choices{Model: rows.ModelOf[R](), Title: titleColumn, Limit: max(t.optionsLimit, 1)}
 		if err := t.narrowed.CheckRelated("the "+column.Column+" tree select's", "the relationship's", reflect.TypeFor[R]()); err != nil {
 			return selectSource{}, err
 		}
@@ -117,6 +119,17 @@ func (t *TreeSelect) Scope[R any](scope func(query *model.Builder[R]) *model.Bui
 // its user, as [Select.QueryFunc] does.
 func (t *TreeSelect) QueryFunc[R any, U any](narrow func(ctx context.Context, query *model.Builder[R], user *U) (*model.Builder[R], error)) *TreeSelect {
 	t.narrowed.Query = bind.QueryOf(narrow)
+
+	return t
+}
+
+// OptionsLimit loads at most the first limit records by title, rather than
+// 1,000.
+func (t *TreeSelect) OptionsLimit(limit int) *TreeSelect {
+	if limit < 1 {
+		t.problems = append(t.problems, fmt.Errorf("a tree select loads %d records: it loads one at least", limit))
+	}
+	t.optionsLimit = limit
 
 	return t
 }
@@ -202,7 +215,7 @@ func treeOptions(choices bind.Choices, records bind.Records, parentColumn string
 		if choices.Narrow != nil {
 			offered = choices.Narrow(ctx, offered)
 		}
-		found, err := bind.OrderByTitle(ctx, offered, choices.Model.New(), choices.Title).Limit(treeOptionsLimit).Get(ctx)
+		found, err := bind.OrderByTitle(ctx, offered, choices.Model.New(), choices.Title).Limit(choices.Limit).Get(ctx)
 		if err != nil {
 			return nil, err
 		}

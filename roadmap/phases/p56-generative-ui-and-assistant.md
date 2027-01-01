@@ -46,7 +46,7 @@ Panel::new(AdminPolicy::view_panel)
             .action::<PurgeCache>()
             .widget::<PostsPerWeek>()
             .share_screens_for(AdminPolicy::share_screens)
-            .rate_limit(Limit::per_minute(10))
+            .rate_limit(10)
             .daily_token_budget(1_000_000)
             .retention(90.days()),
     )
@@ -64,7 +64,7 @@ halogen.NewPanel("admin", policies.ViewPanel).
 		Action[PurgeCache]().
 		Widgets(halogenwidgets.New(widgets.PostsPerWeek{})).
 		ShareScreensFor(policies.ShareScreens).
-		RateLimit(rate.PerMinute(10)).
+		RateLimit(10).
 		DailyTokenBudget(1_000_000).
 		Retention(90 * 24 * time.Hour))
 ```

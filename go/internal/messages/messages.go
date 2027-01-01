@@ -93,11 +93,11 @@ func (t *Translator) Add(locale string, catalog []byte) error {
 	return nil
 }
 
-// Declare lets the panel show locale when no catalog holds it or its language,
-// whose messages the application's lang files may have.
-func (t *Translator) Declare(locale string) {
-	if _, ok := t.Negotiate(locale); !ok && localize.CheckTag(locale) == nil {
-		t.catalogs[locale] = map[string]string{}
+// Declare lets the panel show the locale tag when no catalog holds it or its
+// language, whose messages the application's lang files may have.
+func (t *Translator) Declare(tag string) {
+	if _, ok := t.Negotiate(tag); !ok {
+		t.catalogs[tag] = map[string]string{}
 	}
 }
 

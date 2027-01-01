@@ -9,7 +9,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
-	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
@@ -40,7 +39,7 @@ func withDesk() laravel.Options {
 	options.Packages = append(options.Packages, halogen.NewPanel("desk", editors).
 		Renderer(halogentest.NewFixtureRenderer()).
 		AccessTokens(admin.AccessTokens).OAuth(admin.OAuth).MCP(mcp.New()).
-		API(api.New().RateLimit(rate.PerMinute(3)).WriteRateLimit(rate.PerMinute(1))))
+		API(api.New().RateLimit(3).WriteRateLimit(1)))
 
 	return options
 }

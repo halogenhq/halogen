@@ -322,6 +322,25 @@ mod tests {
     }
 
     #[test]
+    fn a_panel_takes_a_locale_as_a_lang_file_spells_it() {
+        let panel = admin()
+            .locale("pt_BR")
+            .locales(["pt_BR", "en"])
+            .formatting_locale("de_DE")
+            .content_locale("zh_TW", "Chinese")
+            .erased();
+        let localization = &panel.localization;
+        assert_eq!(localization.locale, "pt-BR");
+        assert_eq!(localization.translator.offered(), ["pt-BR", "en"]);
+        assert_eq!(localization.formatting_locale.as_deref(), Some("de-DE"));
+        assert_eq!(localization.content_locales[0].code, "zh-TW");
+        assert!(
+            super::locale::problems(&panel).is_empty(),
+            "a language without messages boots"
+        );
+    }
+
+    #[test]
     fn two_panels_of_one_user_type_mount_at_their_own_paths() {
         let panels = Panels::default();
         panels.mount(admin().erased()).unwrap();

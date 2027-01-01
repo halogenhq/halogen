@@ -19,7 +19,7 @@ import (
 )
 
 func uncapped(unpacked int64) imports.Limits {
-	return imports.Limits{Rows: math.MaxInt, Columns: math.MaxInt, CellBytes: math.MaxInt, Unpacked: unpacked}
+	return imports.Limits{Rows: math.MaxInt, Columns: math.MaxInt, Unpacked: unpacked}
 }
 
 // write fills the first of two sheets.
@@ -90,16 +90,11 @@ func TestTheFirstSheetReadsAsRowsOfText(t *testing.T) {
 }
 
 func TestASheetIsRefusedAtTheFirstCapThatItReaches(t *testing.T) {
-	limits := imports.Limits{Rows: 1, Columns: 2, CellBytes: 4, Unpacked: math.MaxInt64}
+	limits := imports.Limits{Rows: 1, Columns: 2, Unpacked: math.MaxInt64}
 	wide := workbook(t, func(file *excelize.File, sheet string) { set(t, file, sheet, "C1", "C") })
 	_, err := Reader{}.ReadWorkbook(wide, limits)
 	if got := refusalOf(t, err); got.Reason != "too_many_columns" {
 		t.Errorf("a wide sheet is refused as %s", got.Reason)
-	}
-	long := workbook(t, func(file *excelize.File, sheet string) { set(t, file, sheet, "A1", "Email") })
-	_, err = Reader{}.ReadWorkbook(long, limits)
-	if got := refusalOf(t, err); got.Reason != "cell_too_long" || got.Row != 1 {
-		t.Errorf("a long cell is refused as %s in row %d", got.Reason, got.Row)
 	}
 	tall := workbook(t, func(file *excelize.File, sheet string) {
 		set(t, file, sheet, "A1", "A")
@@ -134,6 +129,23 @@ func TestAWorkbookWhoseSharedStringsUnpackPastTheCapIsRefusedBeforeTheyAreRead(t
 	}
 }
 
+func TestTheTextOfEveryCellCountsAsUnpacked(t *testing.T) {
+	text := strings.Repeat("a", 32_000)
+	data := workbook(t, func(file *excelize.File, sheet string) {
+		for row := range 8 {
+			set(t, file, sheet, "A"+strconv.Itoa(row+1), text)
+		}
+	})
+	_, err := Reader{}.ReadWorkbook(data, uncapped(128<<10))
+	if got := refusalOf(t, err); got.Reason != "too_large_unpacked" {
+		t.Errorf("the workbook is refused as %s", got.Reason)
+	}
+	rows, err := Reader{}.ReadWorkbook(data, uncapped(512<<10))
+	if err != nil || len(rows) != 8 {
+		t.Errorf("the workbook reads %d rows, %v", len(rows), err)
+	}
+}
+
 // Excel writes such cells for a border or a fill that runs across a sheet.
 func TestBlankCellsInAFarColumnTakeNoMemory(t *testing.T) {
 	sheet := strings.Builder{}
@@ -148,7 +160,7 @@ func TestBlankCellsInAFarColumnTakeNoMemory(t *testing.T) {
 
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	rows, err := Reader{}.ReadWorkbook(data, imports.Limits{Rows: 10_000, Columns: 200, CellBytes: 64, Unpacked: math.MaxInt64})
+	rows, err := Reader{}.ReadWorkbook(data, imports.Limits{Rows: 10_000, Columns: 200, Unpacked: math.MaxInt64})
 	runtime.ReadMemStats(&after)
 	if err != nil || !slices.EqualFunc(rows, [][]string{{"Seats"}, {"12"}}, slices.Equal) {
 		t.Errorf("the workbook reads %v, %v", rows, err)

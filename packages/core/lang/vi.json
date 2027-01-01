@@ -643,7 +643,6 @@
     "imports.file.too_large_unpacked": "Tệp lớn hơn :max MB sau khi mở. Chia nhỏ tệp.",
     "imports.file.too_many_rows": "Tệp có hơn :max dòng. Chia nhỏ rồi nhập từng phần.",
     "imports.file.too_many_columns": "Tệp có hơn :max cột. Bỏ bớt cột.",
-    "imports.file.cell_too_long": "Một ô ở dòng :row quá dài. Rút ngắn lại.",
     "imports.file.running": "Lần nhập trước chưa xong. Đợi xong rồi nhập tiếp.",
     "imports.mapping.required": "Chọn cột của tệp cho :column",
     "imports.mapping.repeated": "Tệp có nhiều cột \":header\". Đổi tên để chỉ còn một cột.",

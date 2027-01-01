@@ -33,6 +33,7 @@ type Board struct {
 	site     callsite.Site
 	choice   *SelectColumn
 	hasOnes  bool
+	limit    *int
 	colors   []schema.ValueColor
 	icons    []schema.ValueIcon
 	canMove  func(field bind.Field) func(ctx context.Context, record any, to jsontext.Value) error
@@ -59,12 +60,20 @@ func (b *Board) Columns[E i18n.Labeled[T], T i18n.Words](values ...E) *Board {
 
 // Relationship shows a column for each record of a belongs-to relationship,
 // headed by title, a pointer to a column of it, as in
-// Relationship(&p.Stage, &p.Stage.Name): the first 50 by title of the related
-// model's resource in the panel, in its query scope, for a user whom it
-// allows to ViewAny.
+// Relationship(&p.Stage, &p.Stage.Name): the first 50 by title, unless
+// OptionsLimit sets another number, of the related model's resource in the
+// panel, in its query scope, for a user whom it allows to ViewAny.
 func (b *Board) Relationship[R, V any](relation **R, title *V) *Board {
 	b.choice.Relationship(relation, title)
 	b.hasOnes = true
+
+	return b
+}
+
+// OptionsLimit shows a column for at most the first limit records of a
+// relationship, rather than 50.
+func (b *Board) OptionsLimit(limit int) *Board {
+	b.limit = &limit
 
 	return b
 }
@@ -160,6 +169,13 @@ func (b *Board) bind(probe *bind.Probe, table *bind.Table) error {
 	if err != nil {
 		return callsite.Within("its Board", err)
 	}
+	switch {
+	case b.limit == nil:
+	case column.editable.Relationship == nil:
+		return errors.New("its Board calls OptionsLimit, which counts related records: call Relationship")
+	case *b.limit < 1:
+		return fmt.Errorf("its Board shows %d related records: it shows one at least", *b.limit)
+	}
 	field := column.source.field
 	choice := column.builtin.SelectColumn
 	shown := &schema.Board{Column: field.Column}
@@ -177,7 +193,7 @@ func (b *Board) bind(probe *bind.Probe, table *bind.Table) error {
 		}
 		shown.Columns = append(shown.Columns, lane)
 	}
-	bound := &bind.Board{Column: field.Column, Editable: *column.editable, Nullable: field.Type.Kind() == reflect.Pointer}
+	bound := &bind.Board{Column: field.Column, Editable: *column.editable, Nullable: field.Type.Kind() == reflect.Pointer, Limit: b.limit}
 	bound.Editable.Label, bound.Editable.Message = column.base.Label, bind.MessageOf(column.label)
 	if b.canMove != nil {
 		if b.moves != field.Type {

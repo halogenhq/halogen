@@ -762,6 +762,7 @@ async fn update_or_preview(
     let mut record = trace.query(find(engine, key)).await?;
     authorize_update(engine, &record, trace).await?;
     if expected == ExpectedVersion::Missing {
+        authorize_cell(engine, &edit, &record, &write)?;
         return Err(VersionMissing::error());
     }
     let related = edit.related_access(writer, Some(&record)).await?;
@@ -790,6 +791,7 @@ async fn update_or_preview(
             record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
             authorize_update(engine, &record, trace).await?;
         }
+        authorize_cell(engine, &edit, &record, &write)?;
         let mut checked = None;
         if expected.is_compared() && !edit.is_own_version(&record, &expected, &write.values).await? {
             let theirs = edit.edit_values(&record, true).await?;
@@ -800,22 +802,10 @@ async fn update_or_preview(
                 return conflict(engine, writer, &record, theirs).await;
             }
         }
-        if let WriteKind::Cell(column) = &write.kind
-            && engine.table().is_cell_disabled(column, &record)
-        {
-            return Err(laravel::abort(403));
-        }
         if let Some((field, message)) = write.refusal.take() {
             let mut errors = InvalidInput::new();
             errors.add(&field, message);
             return Err(errors.into());
-        }
-        if let WriteKind::Cell(column) = &write.kind
-            && let Some(board) = engine.table().board.as_deref().filter(|board| board.column() == column)
-            && let Some(to) = write.values.get(column)
-        {
-            let from = edit.record.attribute(&record, column)?;
-            board.access(&record, from, to, engine.viewer().user())?.authorize()?;
         }
         if let WriteKind::Cell(column) = &write.kind
             && let Some((start, end)) = engine.table().calendar.and_then(|calendar| calendar.span_of(column))
@@ -951,6 +941,29 @@ async fn update_or_preview(
         }
         updated => updated,
     }
+}
+
+// Refuses the write of a cell that is disabled on `record`, and a move of a card that the board's rule does.
+fn authorize_cell(
+    engine: &dyn ResourceEngine,
+    edit: &EditForm<'_>,
+    record: &ErasedRecord<'_>,
+    write: &Write,
+) -> laravel::Result<()> {
+    let WriteKind::Cell(column) = &write.kind else {
+        return Ok(());
+    };
+    if engine.table().is_cell_disabled(column, record) {
+        return Err(laravel::abort(403));
+    }
+    if write.refusal.is_none()
+        && let Some(board) = engine.table().board.as_deref().filter(|board| board.column() == column)
+        && let Some(to) = write.values.get(column)
+    {
+        let from = edit.record.attribute(record, column)?;
+        board.access(record, from, to, engine.viewer().user())?.authorize()?;
+    }
+    Ok(())
 }
 
 // What the database refused of a write, in the catalog's words.

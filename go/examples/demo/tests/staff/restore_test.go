@@ -40,7 +40,7 @@ func TestAnAdminRestoresAMembersNameAndNeverTheirPassword(t *testing.T) {
 	restore := strings.TrimPrefix(*entries[at].RestoreURL, "http://example.com")
 	chief.GetJSON(restore + "?field=password").AssertUnprocessable().AssertInvalid("password")
 
-	chief.From(record).PostJSON(restore, map[string]any{"fields": []string{"name"}}).AssertFlash("toasts.0.status", "success")
+	chief.From(record).WithHeader("If-Match", "*").PostJSON(restore, map[string]any{"fields": []string{"name"}}).AssertFlash("toasts.0.status", "success")
 	if member := c.Find[models.User](author.ID); member.Name != author.Name {
 		t.Errorf("the restore left the name %q", member.Name)
 	}

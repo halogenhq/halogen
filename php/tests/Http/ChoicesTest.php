@@ -6,12 +6,15 @@ use Halogen\Action\Definition;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordUpdated;
+use Halogen\Form\CheckboxList;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
+use Halogen\Form\TreeSelect;
 use Halogen\Icons\IconDrawings;
 use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Tests\Fixtures\Models\Meetup;
 use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
@@ -158,6 +161,35 @@ it('offers a tree of the open tenant, with what each record stands under', funct
     ]);
     expect(offeredBy("/newsroom/forge/series/fields/parent_id/options?record={$forge->series->id}"))->toBe(asKeys([$child]))
         ->and(offeredBy('/newsroom/anvil/series/fields/parent_id/options'))->toBe(asKeys([$anvil->series]));
+});
+
+it('loads as many records as the limit of a list or a tree', function () {
+    app()->bind(SeriesResource::class, fn () => new class extends SeriesResource
+    {
+        public function form(Columns $series): Form
+        {
+            return Form::make([
+                TreeSelect::relationship($series->parent->title, $series->parent->parent_id)->nullable()->optionsLimit(2),
+                CheckboxList::belongsToMany($series->editors->name)->optionsLimit(51),
+            ]);
+        }
+    });
+    [$forge] = newsrooms();
+    foreach (range(1, 60) as $at) {
+        Series::query()->create(['publication_id' => $forge->publication->id, 'title' => "Part {$at}"]);
+        Editor::query()->forceCreate(['name' => "Editor {$at}", 'email' => "{$at}@example.com", 'password' => 'x', 'role' => 'editor'])->publications()->attach($forge->publication);
+    }
+
+    expect(offeredBy('/newsroom/forge/series/fields/parent_id/options'))->toHaveCount(2)
+        ->and(offeredBy('/newsroom/forge/series/fields/editors/options'))->toHaveCount(51);
+});
+
+it('names a limit that loads nothing, or counts no related record', function () {
+    $series = new Columns(Series::class);
+
+    expect(TreeSelect::relationship($series->parent->title, $series->parent->parent_id)->optionsLimit(0)->problems())->toBe(['loads no options: give `optionsLimit()` one at least.'])
+        ->and(CheckboxList::belongsToMany($series->editors->name)->optionsLimit(0)->problems())->toBe(['loads no options: give `optionsLimit()` one at least.'])
+        ->and(CheckboxList::make((new Columns(Meetup::class))->rooms)->options([1 => 'First floor'])->optionsLimit(5)->problems())->toContain('shows no related record, which `optionsLimit()` counts: start it with `CheckboxList::belongsToMany()`.');
 });
 
 it("refuses another tenant's record in every field that chooses one", function () {

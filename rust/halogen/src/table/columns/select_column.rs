@@ -149,6 +149,10 @@ impl<M, V: FormValue> SelectColumn<M, V> {
 }
 
 impl<M, V> SelectColumn<M, V> {
+    pub(in crate::table) fn relationship_mut(&mut self) -> Option<&mut RecordOptions> {
+        self.spec.relationship.as_mut()
+    }
+
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
         self.spec.column.set_sortable();

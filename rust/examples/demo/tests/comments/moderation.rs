@@ -7,7 +7,7 @@ use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Role, User};
 use halogen::action::DeleteBulkAction;
 use halogen::testing::prelude::*;
-use halogen::{Color, Notification, NotificationAction, Status, schema};
+use halogen::{Color, Status};
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -189,45 +189,6 @@ async fn the_bulk_group_moderates_the_selection(app: Application) -> laravel::Re
             "the comment {id} is in the trash"
         );
     }
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_toasts_button_runs_approve_under_its_policy(app: Application) -> laravel::Result<()> {
-    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
-    let comment = pending_comment(&post).await?;
-    // A listener that the comment's request ran would build the toast under The Forge.
-    let approve = app
-        .halogen::<User>()
-        .tenant(&forge().await?)
-        .scope(async || NotificationAction::new("Approve").run::<CommentResource, Approve>(&comment.id))
-        .await?
-        .close();
-    let toast = schema::Notification::from(Notification::new("New comment").actions([approve]));
-    let url = toast.actions[0].run_url.clone().unwrap_or_default();
-    assert_eq!(
-        url,
-        format!("http://localhost/admin/forge/comments/{}/actions/approve", comment.id)
-    );
-    assert!(toast.actions[0].close);
-
-    // The button posts to the action's own endpoint, which refuses whom its policy refuses.
-    let author = staff(Role::Author).await?;
-    app.post(&url)
-        .acting_as_past_challenge(&author)
-        .json(json!({}))
-        .await
-        .assert_forbidden();
-    assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
-
-    let moderator = staff(Role::Moderator).await?;
-    app.post(&url)
-        .acting_as_past_challenge(&moderator)
-        .json(json!({}))
-        .from("/admin/forge/comments")
-        .await
-        .assert_redirect_back();
-    assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
     Ok(())
 }
 

@@ -77,17 +77,7 @@ This file has the `one` and the `other` of a message, as English does. If your l
 
 If a message is missing, the user sees it in English. If a key doesn't exist, :rust[the application doesn't start]:go[the application doesn't start]:php[the panel's test fails], so you notice a typing mistake.
 
-:::rust
-The application also doesn't start if a language of the panel has no messages at all.
-:::
-
-:::go
-If a language of the panel has no messages at all, `halogen:doctor` tells you.
-:::
-
-:::php
-The test also fails if a language of the panel has no messages at all.
-:::
+If a language of the panel has no messages at all, the whole panel is in English, and [`halogen:doctor`](../production/health-checks.md#settings) tells you.
 
 ### Languages written from right to left
 

@@ -207,6 +207,10 @@ impl<U: Send + Sync + 'static> Footer<U> {
     }
 }
 
+pub(crate) fn requires_version<R, A: ActionOf<R>>() -> bool {
+    A::definition(ActionDefinition::new()).spec.requires_version
+}
+
 /// The name of an action on the wire: its type's name in kebab case, such as `publish-selected`
 /// for `PublishSelected`. `#[derive(halogen::Action)]` implements it, so a renamed action shows in
 /// the schema.

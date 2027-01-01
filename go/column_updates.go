@@ -126,10 +126,21 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 		}
 		sent.values[column.End] = end
 	}
+	offered := !column.Choice || isChoice(r, column, value)
+	// The board's rule answers before the version does.
+	authorizeMove := func(r *web.Request, record any) error {
+		if board := pg.resource.resolved.list.Board; offered && board != nil && board.Column == name && board.CanMove != nil {
+			return board.CanMove(r, record, value)
+		}
+		return nil
+	}
+	if err := authorizeMove(r, record); err != nil {
+		return web.Fail(err)
+	}
 	if sent, err = writes.atVersion(r, record, sent); err != nil {
 		return web.Fail(err)
 	}
-	if column.Choice && !isChoice(r, column, value) {
+	if !offered {
 		var invalid validation.Errors
 		invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
 		return web.Fail(&web.InputError{Fields: invalid})
@@ -144,10 +155,8 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 		if column.Disabled != nil && column.Disabled(current) {
 			return web.Errorf(http.StatusForbidden, "Forbidden")
 		}
-		if board := pg.resource.resolved.list.Board; board != nil && board.Column == name && board.CanMove != nil {
-			if err := board.CanMove(r, current, value); err != nil {
-				return err
-			}
+		if err := authorizeMove(r, current); err != nil {
+			return err
 		}
 		if err := pg.resource.checkSpan(r, current, sent.values); err != nil {
 			return err

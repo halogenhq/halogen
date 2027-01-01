@@ -28,13 +28,13 @@ final readonly class Codes
     /** @param list<string> $codes */
     public function only(array $codes): self
     {
-        return new self($this->kind, $codes, $this->preferred);
+        return new self($this->kind, array_values(array_unique($codes)), $this->preferred);
     }
 
     /** @param list<string> $codes */
     public function preferred(array $codes): self
     {
-        return new self($this->kind, $this->only, $codes);
+        return new self($this->kind, $this->only, array_values(array_unique($codes)));
     }
 
     public function offersAll(): bool
@@ -84,9 +84,7 @@ final readonly class Codes
 
         return [
             ...array_map(fn (string $code): string => "offers [{$code}], which isn't {$standard}.", array_values(array_filter($only, fn (string $code): bool => ! $isKnown($code)))),
-            ...array_map(fn (string $code): string => "offers [{$code}] twice.", self::repeated($only)),
             ...array_map(fn (string $code): string => "prefers [{$code}], which it doesn't offer.", array_values(array_diff($this->preferred, $this->offered()))),
-            ...array_map(fn (string $code): string => "prefers [{$code}] twice.", self::repeated($this->preferred)),
         ];
     }
 
@@ -104,15 +102,6 @@ final readonly class Codes
 
         return in_array($language, self::lists()['languages'], true)
             || in_array(substr($language, 1), explode(' ', self::lists()['longerLanguages'][$language[0]] ?? ''), true);
-    }
-
-    /**
-     * @param  list<string>  $codes
-     * @return list<string>
-     */
-    private static function repeated(array $codes): array
-    {
-        return array_keys(array_filter(array_count_values($codes), fn (int $count): bool => $count > 1));
     }
 
     /** The digits of the minor unit that ISO 4217 gives a currency. */

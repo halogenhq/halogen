@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -43,7 +42,7 @@ const (
 //	panel.Conversations(store).Assistant(assistant.New().VisibleFor(policies.UseAssistant))
 func New() *Assistant {
 	a := &Assistant{settings: bind.Assistant{
-		KeyBindings: []string{"mod+j"}, RateLimit: rate.PerMinute(10), DailyTokenBudget: new(int64(defaultDailyTokenBudget)),
+		KeyBindings: []string{"mod+j"}, RateLimit: 10, DailyTokenBudget: new(int64(defaultDailyTokenBudget)),
 		MaxSteps: defaultMaxSteps, Retention: defaultRetention,
 	}}
 	a.assistantBinding = a.bindAssistant

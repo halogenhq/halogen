@@ -153,7 +153,6 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 |---|---|
 | `disk` … `doesn't have` | Add the disk to your application, or choose one it has. |
 | `a public disk` | Choose a private disk. If anyone may download the files, call `AllowPublicFilesDisk`. |
-| `locale` … `has no messages` | Add the language with `Translations`. |
 | `translations name messages` | Remove or correct the keys that Halogen doesn't have. |
 | `isn't a time zone` | Use a name such as `Asia/Ho_Chi_Minh`. |
 | `isn't a BCP 47 language tag` | Use a dash, as in `vi-VN`. |

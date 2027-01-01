@@ -16,6 +16,8 @@ pub(crate) fn read(bytes: &[u8], caps: Caps, unpacked: u64) -> Result<Vec<Vec<St
         .worksheet_cells_reader(&sheet)
         .map_err(|_| Refused::Unreadable)?;
     let mut sheet_rows: Vec<(u32, Vec<String>)> = Vec::new();
+    // Many cells may show one shared string, which the archive holds once.
+    let mut left = unpacked;
     while let Some(cell) = cells.next_cell().map_err(|_| Refused::Unreadable)? {
         let text = text(cell.get_value());
         if text.trim().is_empty() {
@@ -28,7 +30,7 @@ pub(crate) fn read(bytes: &[u8], caps: Caps, unpacked: u64) -> Result<Vec<Vec<St
             caps.check_row(sheet_rows.len())?;
             sheet_rows.push((row, Vec::new()));
         }
-        caps.check_cell(&text, sheet_rows.len() - 1)?;
+        left = left.checked_sub(text.len() as u64).ok_or(Refused::TooLargeUnpacked)?;
         let (_, cells) = sheet_rows.last_mut().expect("a row was pushed");
         cells.resize(column, String::new());
         cells.push(text);
@@ -109,19 +111,11 @@ mod tests {
 
     #[test]
     fn a_sheet_is_refused_at_the_first_cap_that_it_reaches() {
-        let caps = Caps {
-            rows: 1,
-            columns: 2,
-            cell_bytes: 4,
-        };
+        let caps = Caps { rows: 1, columns: 2 };
         let wide = workbook(|sheet| {
             sheet.write_string(0, 2, "C").unwrap();
         });
         assert_eq!(read(&wide, caps, u64::MAX), Err(Refused::TooManyColumns));
-        let long = workbook(|sheet| {
-            sheet.write_string(0, 0, "Email").unwrap();
-        });
-        assert_eq!(read(&long, caps, u64::MAX), Err(Refused::CellTooLong(1)));
         let tall = workbook(|sheet| {
             sheet.write_string(0, 0, "A").unwrap();
             sheet.write_string(1, 0, "B").unwrap();
@@ -141,5 +135,17 @@ mod tests {
         assert!(bytes.len() < 64 << 10, "the workbook packs {} bytes", bytes.len());
         assert_eq!(read(&bytes, Caps::NONE, 128 << 10), Err(Refused::TooLargeUnpacked));
         assert_eq!(read(&bytes, Caps::NONE, u64::MAX).map(|rows| rows.len()), Ok(8));
+    }
+
+    #[test]
+    fn the_text_of_every_cell_counts_as_unpacked() {
+        let text = "a".repeat(32_000);
+        let bytes = workbook(|sheet| {
+            for row in 0..8 {
+                sheet.write_string(row, 0, &text).unwrap();
+            }
+        });
+        assert_eq!(read(&bytes, Caps::NONE, 128 << 10), Err(Refused::TooLargeUnpacked));
+        assert_eq!(read(&bytes, Caps::NONE, 512 << 10).map(|rows| rows.len()), Ok(8));
     }
 }

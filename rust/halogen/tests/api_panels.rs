@@ -292,7 +292,7 @@ fn api_only() -> Panel<User> {
         .without_ui()
         .resource::<BookResource>()
         .access_tokens::<AccessTokens>()
-        .api(Api::new().rate_limit(Limit::per_minute(3)))
+        .api(Api::new().rate_limit(3))
 }
 
 /// A panel with pages and an API beside them, which runs the desk's reindex.
@@ -367,6 +367,21 @@ fn an_api_that_accepts_no_credential_fails_to_boot() {
 }
 
 #[test]
+fn a_server_that_takes_no_calls_fails_to_boot() {
+    let report = boot_report(
+        &api_only()
+            .api(Api::new().rate_limit(0))
+            .mcp(Mcp::new().write_rate_limit(0)),
+    );
+    for problem in [
+        "its API takes 0 calls a minute from a user: let it take 1 or more",
+        "its MCP server takes 0 writes a minute from a user: let it take 1 or more",
+    ] {
+        assert!(report.contains(problem), "{report}");
+    }
+}
+
+#[test]
 fn a_resource_that_the_api_s_own_path_shadows_fails_to_boot() {
     let report = boot_report(&api_only().resource::<SearchResource>());
     assert!(
@@ -431,12 +446,14 @@ fn an_assistant_refuses_limits_that_no_run_fits_and_a_share_of_screens_that_the_
         &api_only().assistant(
             Assistant::new()
                 .max_steps(51)
+                .rate_limit(0)
                 .daily_token_budget(0)
                 .share_screens_for(BookPolicy::create),
         ),
     );
     for problem in [
         "its assistant takes 51 steps at most, and a run takes from 1 to 50",
+        "its assistant takes 0 messages a minute from a user: let it take 1 or more",
         "its assistant's daily token budget is 0, which no message fits: raise it",
         "its assistant's `share_screens_for` shares the saved screens, and the panel keeps none",
     ] {
@@ -542,6 +559,29 @@ async fn a_user_over_their_limit_gets_a_429_problem(app: Application) {
     }
     let refused = api.openapi().await;
     refused.assert_problem_status(429).assert_header_present("retry-after");
+}
+
+#[laravel::test]
+async fn a_network_makes_as_many_calls_as_the_panel_gives_a_user() {
+    for (panel, most) in [
+        (api_only().mcp(Mcp::new()), "600"),
+        (
+            api_only()
+                .api(Api::new().rate_limit(1_000))
+                .mcp(Mcp::new().rate_limit(1_000)),
+            "1000",
+        ),
+    ] {
+        let app = support::create(panel);
+        app.get("/admin/api/books")
+            .await
+            .assert_status(401)
+            .assert_header("x-ratelimit-limit", most);
+        app.post("/admin/mcp")
+            .await
+            .assert_status(401)
+            .assert_header("x-ratelimit-limit", most);
+    }
 }
 
 #[laravel::test(app = api_in_vietnamese_app)]

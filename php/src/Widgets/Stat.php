@@ -9,6 +9,7 @@ use DateTimeInterface;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Moments;
 use Halogen\Http\SafeUrl;
+use Halogen\I18n\Catalogs;
 use Halogen\I18n\Timezone;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Color;
@@ -277,13 +278,13 @@ final class Stat
             throw new InvalidArgumentException("The [{$this->label}] stat has the currency [{$currency}], which isn't an ISO 4217 code.");
         }
 
-        return $this->format(new NumberFormat(currency: $currency, locale: $locale ?? Absent::Property));
+        return $this->format(new NumberFormat(currency: $currency, locale: $locale === null ? Absent::Property : Catalogs::tag($locale)));
     }
 
     /** @return $this */
     public function numeric(?int $decimalPlaces = null, ?string $locale = null): self
     {
-        return $this->format(new NumberFormat(decimalPlaces: $decimalPlaces ?? Absent::Property, locale: $locale ?? Absent::Property));
+        return $this->format(new NumberFormat(decimalPlaces: $decimalPlaces ?? Absent::Property, locale: $locale === null ? Absent::Property : Catalogs::tag($locale)));
     }
 
     /**
