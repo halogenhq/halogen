@@ -176,13 +176,17 @@ it('lets an admin see a writer\'s panel, and nobody another admin\'s', function 
     actingAs(persona(Role::Editor));
     postJson("/admin/forge/staff/{$an->id}/actions/impersonate")->assertForbidden();
     $second = User::query()->where('role', Role::Viewer)->firstOrFail();
-    $second->forceFill(['role' => Role::Admin])->save();
+    $second->forceFill(['role' => Role::Admin, 'locale' => 'en'])->save();
 
     actingAs($admin);
     postJson("/admin/forge/staff/{$second->id}/actions/impersonate")->assertForbidden();
     get((string) postJson("/admin/forge/staff/{$an->id}/actions/impersonate")->assertRedirect()->headers->get('Location'))->assertRedirect('/admin');
     expect(Auth::id())->toBe($an->id);
     get('/admin/forge/staff/create')->assertForbidden();
+
+    $admin->delete();
+    actingAs($second);
+    expect(get('/admin/forge/activity?filter[event][]=authorization_denied')->assertOk()->inertiaProps('records.data.0.actor'))->toBe('An Pham (Author), by another user');
 });
 
 it('changes a colleague\'s role once the admin confirms with their app', function () {

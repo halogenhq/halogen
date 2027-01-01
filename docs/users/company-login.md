@@ -60,8 +60,6 @@ Add the provider to your panel, and turn off the password form using :rust[`with
 
 The login page then only has the button "Continue with Acme". [Logging in without a password](login.md#logging-in-without-a-password) explains what else changes.
 
-If someone is still logged in at Okta, the button lets them in without a password. If several people share a computer, [send `prompt=login`](social-login.md#choosing-an-account), so that Okta asks the user to log in each time.
-
 ## Giving each group a role
 
 Halogen asks your user model who an account belongs to. This is also the place to read the groups, which are in :rust[`profile.raw`]:go[`profile.Raw`]:php[`$account->raw`] with everything else that the provider sent.
@@ -88,6 +86,12 @@ Only read groups from a provider that your company runs. If the panel also has a
 Your [access rule](index.md#panel-access) and your [policies](policies.md) then use the role as they always do.
 
 If an address passes from one colleague to the next, the login of the second one fails, because the address still belongs to the first. Change the address of the old user, and the login works.
+
+## Logging out of a shared computer
+
+Logging out of the panel, or being [logged out as idle](login.md#idle-timeout), ends the login of the panel and not the one at your provider. On a computer that several people use, ask them to log out at the provider too. Otherwise "Continue with Acme" may log the next person in with the account of the last one.
+
+You may also [send `prompt=login`](social-login.md#choosing-an-account), so that Okta asks for a login each time.
 
 ## Removing someone
 

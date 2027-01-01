@@ -652,7 +652,7 @@ impl Format {
         };
         match value {
             Value::Null => String::new(),
-            Value::Array(items) => {
+            Value::Array(items) if !list_cell::is_nested(items) => {
                 let items = items
                     .iter()
                     .map(|item| Self::item(column, item, zone, separator, currency));
@@ -716,7 +716,9 @@ fn raw(value: &Value, separator: &str) -> String {
     match value {
         Value::Null => String::new(),
         Value::String(text) => text.clone(),
-        Value::Array(items) => list_cell::join(items.iter().map(|item| raw(item, separator)), separator),
+        Value::Array(items) if !list_cell::is_nested(items) => {
+            list_cell::join(items.iter().map(|item| raw(item, separator)), separator)
+        }
         value => value.to_string(),
     }
 }
@@ -847,6 +849,22 @@ mod tests {
         );
         let record = json!({ "title": "gone", "views": 2.5, "rating": 1500, "tags": [], "created_at": null });
         assert_eq!(row(&sheet, &record), "gone,~2.50 views,1500,,\r\n");
+    }
+
+    #[test]
+    fn a_list_of_lists_is_json_in_every_language() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../../../../conformance/vectors/list-cells.json")).unwrap();
+        let cases = cases["nested"].as_array().unwrap();
+        assert!(!cases.is_empty());
+        let table =
+            Table::<Post>::new().columns((TextColumn::new(Post::TAGS), IconColumn::new(Post::PUBLISHED).boolean()));
+        let sheet = sheet(table, Vec::<ExportColumn<Post>>::new());
+        for case in cases {
+            for column in &sheet.columns {
+                assert_eq!(column.text(&case["list"], &TimeZone::UTC, None), case["cell"]);
+            }
+        }
     }
 
     #[test]

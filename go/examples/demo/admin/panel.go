@@ -283,6 +283,7 @@ func Panel() *halogen.Panel[models.User] {
 		panel.WithoutDevices()
 	} else {
 		panel.IdleTimeout(30 * time.Minute).
+			LoginLifetime(12 * time.Hour).
 			MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 				App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).Passkeys(accounts.NewPasskeyAuthentication()).
 				RequiredFor(policies.RequiresMultiFactorAuthentication)).

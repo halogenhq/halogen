@@ -69,6 +69,14 @@
         "one": ":count Datei hinzugefügt",
         "other": ":count Dateien hinzugefügt"
     },
+    ":count items added to :label": {
+        "one": ":count Element zu :label hinzugefügt",
+        "other": ":count Elemente zu :label hinzugefügt"
+    },
+    ":count items removed from :label": {
+        "one": ":count Element aus :label entfernt",
+        "other": ":count Elemente aus :label entfernt"
+    },
     ":count messages": {
         "one": ":count Nachricht",
         "other": ":count Nachrichten"
@@ -209,6 +217,8 @@
     ":name via the API": ":name über die API",
     ":name via the assistant": ":name über den Assistenten",
     ":name, :current of :total": ":name, :current von :total",
+    ":name, by :impersonator": ":name, durch :impersonator",
+    ":name, by another user": ":name, durch einen anderen Benutzer",
     ":names weren't notified, because they can't see this": {
         "one": ":names wurde nicht benachrichtigt, weil der Zugriff fehlt",
         "other": ":names wurden nicht benachrichtigt, weil der Zugriff fehlt"
@@ -243,8 +253,9 @@
     ":type Tags": ":type-Schlagwörter",
     ":type tags": ":type-Schlagwörter",
     ":value of :max": ":value von :max",
+    ":width by :height pixels": ":width mal :height Pixel",
+    ":width by :height pixels, :x from the left and :y from the top": ":width mal :height Pixel, :x von links und :y von oben",
     "`:language` isn't a language tag, such as `en` or `pt-BR`.": "`:language` ist kein gültiges Sprachkürzel wie `en` oder `pt-BR`.",
-    "A field creates the tags, and the page renames them.": "Die Schlagwörter entstehen über ein Feld und werden auf dieser Seite umbenannt.",
     "A flag shows here once the application defines it.": "Ein Flag erscheint hier, sobald die Anwendung es definiert.",
     "a former user": "einem ehemaligen Benutzer",
     "A job comes here once it has used up its tries.": "Ein Job erscheint hier, sobald alle seine Versuche aufgebraucht sind.",
@@ -528,6 +539,7 @@
     "Crop": "Zuschnitt",
     "Crop :label": ":label zuschneiden",
     "Crop :name": ":name zuschneiden",
+    "crop area": "Zuschnittbereich",
     "Cropped": "Zugeschnitten",
     "Cropping :label": ":label wird zugeschnitten",
     "CSV or Excel (.xlsx), up to :max rows": "CSV oder Excel (.xlsx), bis zu :max Zeilen",
@@ -692,6 +704,7 @@
     "failed job": "Job mit Fehler",
     "Failed jobs": "Fehlgeschlagene Jobs",
     "failed jobs": "Jobs mit Fehler",
+    "Failed the second step of a login": "Zweiter Schritt der Anmeldung fehlgeschlagen",
     "Failing": "Fehlerhaft",
     "feature flag": "Feature-Flag",
     "Feature flags": "Feature-Flags",
@@ -904,6 +917,7 @@
     "Log out your other devices?": "Ihre anderen Geräte abmelden?",
     "Logged in": "Angemeldet",
     "Logged out": "Abgemeldet",
+    "Logged out at the time limit of their login": "Nach der maximalen Sitzungsdauer abgemeldet",
     "Logged out because they weren't active": "Wegen Inaktivität abgemeldet",
     "Logged out their other devices": "Andere Geräte abgemeldet",
     "Login cancelled": "Anmeldung abgebrochen",
@@ -1259,6 +1273,7 @@
     "Reset their password": "Passwort zurückgesetzt",
     "Reset this dashboard?": "Dieses Dashboard zurücksetzen?",
     "Reset your password": "Passwort zurücksetzen",
+    "resize handle": "Ziehpunkt zum Ändern der Größe",
     "Resize the side panel": "Breite des Seitenbereichs ändern",
     "Resource": "Ressource",
     "Restore": "Wiederherstellen",
@@ -1686,6 +1701,7 @@
     "The notifications couldn't be updated. Try again.": "Die Benachrichtigungen konnten nicht aktualisiert werden. Versuchen Sie es erneut.",
     "The oldest backup is too recent.": "Das älteste Backup ist zu neu.",
     "The oldest was queued :oldest.": "Der älteste wurde :oldest eingereiht.",
+    "The page changes a tag's names alone.": "Diese Seite ändert nur die Namen eines Schlagworts.",
     "The page couldn't load. Check your connection and try again.": "Die Seite konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "The page expired, so nothing was saved. Try again.": "Die Seite ist abgelaufen, daher wurde nichts gespeichert. Versuchen Sie es erneut.",
     "The panel couldn't read the app's details at :host. Ask the people who make the app.": "Das Adminpanel konnte die Angaben der App unter :host nicht lesen. Wenden Sie sich an den Hersteller der App.",
@@ -1711,6 +1727,7 @@
     "The selected :attribute is invalid.": "Der gewählte Wert für :attribute ist ungültig.",
     "The selected record is invalid.": "Der gewählte Datensatz ist ungültig.",
     "The server didn't answer. Check whether it was saved before you try again.": "Der Server hat nicht geantwortet. Prüfen Sie, ob gespeichert wurde, bevor Sie es erneut versuchen.",
+    "The server didn't answer. Try again in a moment.": "Der Server hat nicht geantwortet. Versuchen Sie es gleich noch einmal.",
     "The setup key didn't load. Try again.": "Der Einrichtungsschlüssel wurde nicht geladen. Versuchen Sie es erneut.",
     "The token couldn't be created. Try again.": "Das Token konnte nicht erstellt werden. Versuchen Sie es erneut.",
     "The user stopped it": "Vom Benutzer gestoppt",
@@ -1757,6 +1774,7 @@
     "This page": "Diese Seite",
     "This page didn't load": "Diese Seite wurde nicht geladen",
     "This page is hidden from you.": "Diese Seite ist für Sie ausgeblendet.",
+    "This page is out of date, so nothing was changed. Reload it and try again.": "Diese Seite ist veraltet, daher wurde nichts geändert. Laden Sie sie neu und versuchen Sie es erneut.",
     "This page stopped working": "Diese Seite funktioniert nicht mehr",
     "This part didn't load. Check your connection and try again.": "Dieser Teil wurde nicht geladen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "This part didn't load. Reload the page.": "Dieser Teil wurde nicht geladen. Laden Sie die Seite neu.",
@@ -1964,6 +1982,7 @@
         "one": "Sie wurden abgemeldet, weil Sie :count Minute lang nicht aktiv waren.",
         "other": "Sie wurden abgemeldet, weil Sie :count Minuten lang nicht aktiv waren."
     },
+    "You were logged out because your login reached its time limit.": "Sie wurden abgemeldet, weil Ihre Sitzung die maximale Dauer erreicht hat.",
     "You'll be logged out everywhere, and your access tokens and passkeys stop working. This can't be undone.": "Sie werden überall abgemeldet, und Ihre Zugriffstoken und Passkeys funktionieren nicht mehr. Das lässt sich nicht rückgängig machen.",
     "You'll be logged out in :count seconds.": {
         "one": "Sie werden in :count Sekunde abgemeldet.",
@@ -1988,6 +2007,7 @@
     "Your login code": "Ihr Anmeldecode",
     "Your login details are wrong. Check them and try again.": "Ihre Anmeldedaten sind falsch. Prüfen Sie sie und versuchen Sie es erneut.",
     "Your login has expired. Log in again.": "Ihre Anmeldung ist abgelaufen. Melden Sie sich erneut an.",
+    "Your login is about to end": "Ihre Sitzung endet gleich",
     "Your other devices were logged out": "Ihre anderen Geräte wurden abgemeldet",
     "Your password has been reset. You can log in with it now.": "Ihr Passwort wurde zurückgesetzt. Sie können sich jetzt damit anmelden.",
     "Your password is right, but the panel's access rule refuses you. Outside debug mode, this reads as a wrong password.": "Ihr Passwort stimmt, aber die Zugriffsregel des Adminpanels lässt Sie nicht zu. Außerhalb des Debug-Modus wird dies als falsches Passwort gemeldet.",

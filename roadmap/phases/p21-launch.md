@@ -60,7 +60,7 @@
 **T21.6 notes**
 - **`CHANGELOG.md`'s `[1.0.0]`** describes every package that 1.0 publishes, the Go module among them.
 - **`upgrade/1-0`** takes a host from the last 0.x release to 1.0 in each language, with its row in `docs/prologue/upgrade/meta.json`, and `upgrade/index` lists it.
-- **The support terms** that `docs/prologue/support-policy.md` gives from 1.0 on (features on the latest major, bug fixes for it and its predecessor, security fixes for the predecessor for a year after its successor ships) are confirmed by the maintainer and the page is rewritten whole for 1.0; `SECURITY.md`'s supported versions follow.
+- **The support terms** that `docs/prologue/support-policy.md` gives from 1.0 on are D105's, and the page is rewritten whole for 1.0; `SECURITY.md`'s supported versions follow.
 - **Compatibility (D60, D68).** AI access, the panel's MCP server, the assistant, dev-time MCP and the HTTP API are stable at 1.0 in every language. So is the assistant's provider layer, which moves onto Laravel's AI SDKs before then (P84 T84.59).
 
 **T21.7 notes**

@@ -13,7 +13,7 @@ use halogen::accounts::social::Provider;
 use halogen::accounts::{HasSocialLogin, NewAccount, Registration};
 use halogen::action::{PageAction, PageActions, PanelAction};
 use halogen::events::{
-    AuthorizationDenied, Lockout, LoggedIn, LoggedOutForInactivity, LoginFailed, LoginFailure,
+    AuthorizationDenied, Lockout, LoggedIn, LoggedOutForInactivity, LoginExpired, LoginFailed, LoginFailure,
     PasswordConfirmationFailed, PasswordConfirmed, PasswordResetRequested,
 };
 use halogen::form::{Form, TextInput, field};
@@ -1134,6 +1134,75 @@ async fn a_member_whom_a_test_acts_as_is_never_idle(app: Application) {
         .await
         .assert_ok();
     app.get("/admin").with_cookies_from(&sam).await.assert_ok();
+}
+
+fn with_a_login_lifetime() -> Application {
+    configure(admin().login_lifetime(60.minutes())).create()
+}
+
+#[laravel::test(app = with_a_login_lifetime)]
+async fn a_login_ends_after_its_lifetime_however_active_the_user_is(app: Application) {
+    app.freeze_time();
+    let events = event::fake();
+    let logged_in = login(&app, "ada", "password").await;
+    for _ in 0..59 {
+        app.travel(1.minute());
+        app.get("/admin").with_cookies_from(&logged_in).await.assert_ok();
+    }
+    let ask = async || {
+        app.get("/admin/idle")
+            .with_cookies_from(&logged_in)
+            .header("accept", "application/json")
+            .await
+    };
+    ask()
+        .await
+        .assert_ok()
+        .assert_exact_json(json!({ "loginSecondsLeft": 60 }));
+    app.get("/admin")
+        .with_cookies_from(&logged_in)
+        .await
+        .assert_halogen()
+        .equals("panel.loginSecondsLeft", 60)
+        .missing("panel.reportsActivity");
+
+    app.travel(1.minute());
+    ask()
+        .await
+        .assert_status(401)
+        .assert_exact_json(json!({ "message": "Unauthenticated.", "reason": "idle" }));
+    events.assert_not_dispatched::<LoginExpired>();
+
+    let left = app.get("/admin").with_cookies_from(&logged_in).await;
+    left.assert_redirect_to("/admin/login").assert_guest();
+    let ended = events.dispatched::<LoginExpired>();
+    assert_eq!(ended.len(), 1);
+    assert_eq!((ended[0].panel.as_str(), &ended[0].actor), ("/admin", &json!(1)));
+    events.assert_not_dispatched::<LoggedOutForInactivity>();
+
+    app.get("/admin/login")
+        .with_cookies_from(&left)
+        .await
+        .assert_see_html("your login reached its time limit.</p>")
+        .assert_dont_see_html(r#"name="remember""#)
+        .assert_halogen()
+        .equals("hasExpired", true)
+        .missing("idleTimeout");
+}
+
+#[laravel::test(app = with_a_login_lifetime)]
+async fn a_login_lifetime_refuses_a_remembered_login_and_leaves_a_test_alone(app: Application) {
+    let (_, cookie) = remember(&app, "ada").await;
+    app.get("/admin")
+        .cookie("remember_web", &cookie)
+        .await
+        .assert_redirect_to("/admin/login")
+        .assert_guest();
+
+    let ada = Member::new(1, "ada");
+    app.get("/admin").acting_as(&ada).await.assert_ok();
+    app.travel(90.minutes());
+    app.get("/admin").acting_as(&ada).await.assert_ok();
 }
 
 #[laravel::test(app = create)]

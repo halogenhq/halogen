@@ -61,6 +61,16 @@ final class Snippets
         // #endregion users-and-access/login/idle-timeout
     }
 
+    public static function loginLifetime(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region users-and-access/login/login-lifetime
+            ->loginLifetime(8 * 3600);
+        // #endregion users-and-access/login/login-lifetime
+    }
+
     public static function username(): Panel
     {
         return Panel::make('admin')

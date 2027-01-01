@@ -1,0 +1,3 @@
+kind: Added
+body: A panel may end every login after a set time, however busy the user is, with `login_lifetime` in Rust, `LoginLifetime` in Go and `loginLifetime` in PHP. It warns the user a minute before.
+time: 2027-01-01T21:25:00.000000+07:00

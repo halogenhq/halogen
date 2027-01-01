@@ -76,7 +76,7 @@ pub trait ActivityLogStore<U>: Send + Sync + 'static {
 pub struct NewActivity {
     /// The actor's key, as JSON: `null` without one.
     pub user: Value,
-    /// Where the write comes from: the panel's pages, or a client that acts as the actor.
+    /// Where the write comes from: the panel's pages, or a client or another user that acts as the actor.
     pub origin: Origin,
     /// The panel's path, such as `/admin`.
     pub panel: String,
@@ -243,6 +243,8 @@ pub struct StoredActivity<U> {
     pub actor: Option<U>,
     /// Where it comes from.
     pub origin: Origin,
+    /// The user who acted as the actor in an impersonation, when they still exist.
+    pub impersonator: Option<U>,
     /// The resource or the page that it happened on, by slug, as [`NewActivity`] names it.
     pub resource: Option<String>,
     /// The record's primary key, as text.
@@ -272,6 +274,7 @@ impl<U> StoredActivity<U> {
             id: id.into(),
             actor: None,
             origin: Origin::Panel,
+            impersonator: None,
             resource: None,
             record_key: None,
             record_title: None,

@@ -46,6 +46,7 @@ pub(crate) struct Auth<U> {
     pub(crate) account_deletion: Option<AccountDeletion<U>>,
     pub(crate) guest_access: bool,
     pub(crate) idle_timeout: Option<i64>,
+    pub(crate) login_lifetime: Option<i64>,
     pub(crate) password_confirmation_timeout: i64,
     pub(crate) timebox: Duration,
     pub(crate) revealable_passwords: bool,
@@ -84,6 +85,7 @@ impl<U: PanelUser> Default for Auth<U> {
             account_deletion: None,
             guest_access: false,
             idle_timeout: None,
+            login_lifetime: None,
             password_confirmation_timeout: confirmation::DEFAULT_TIMEOUT_SECONDS,
             timebox: timebox::DEFAULT_BUDGET,
             revealable_passwords: true,
@@ -115,6 +117,7 @@ impl<U> Clone for Auth<U> {
             account_deletion: self.account_deletion.clone(),
             guest_access: self.guest_access,
             idle_timeout: self.idle_timeout,
+            login_lifetime: self.login_lifetime,
             password_confirmation_timeout: self.password_confirmation_timeout,
             timebox: self.timebox,
             revealable_passwords: self.revealable_passwords,
@@ -129,9 +132,9 @@ impl<U> Clone for Auth<U> {
 }
 
 impl<U> Auth<U> {
-    // A remembered login would outlast the panel's limit.
+    // A remembered login would outlast the panel's limits.
     pub(crate) fn remembers(&self, asked: bool) -> bool {
-        asked && self.idle_timeout.is_none()
+        asked && self.idle_timeout.is_none() && self.login_lifetime.is_none()
     }
 }
 
@@ -437,6 +440,30 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         );
         self.checks.host_only("idle_timeout");
         self.auth.idle_timeout = Some(i64::try_from(limit.as_secs()).unwrap_or(i64::MAX));
+        self
+    }
+
+    /// Logs a user out once their login has lasted for `limit`, whatever they do, as in
+    /// `.login_lifetime(12.hours())`.
+    ///
+    /// The panel warns them a minute before, and the login page then says why they were logged out. The
+    /// time counts from the login, as [`idle_timeout`](Self::idle_timeout)'s does, and confirming their
+    /// password doesn't start it again. The login page has no "Remember me", and a login that a remember
+    /// cookie made is refused. Each panel of the application ends the login after its own limit. Only the
+    /// host sets it: the panel fails to boot when a plugin does.
+    ///
+    /// # Panics
+    ///
+    /// When `limit` is shorter than two minutes, so that the panel fails to build.
+    #[track_caller]
+    pub fn login_lifetime(mut self, limit: impl Into<ExactDuration>) -> Self {
+        let limit = *limit.into();
+        assert!(
+            limit.as_secs() >= idle::SHORTEST_SECONDS,
+            "the login lifetime of {limit:?} is under two minutes, and the panel warns the user a minute before"
+        );
+        self.checks.host_only("login_lifetime");
+        self.auth.login_lifetime = Some(i64::try_from(limit.as_secs()).unwrap_or(i64::MAX));
         self
     }
 
