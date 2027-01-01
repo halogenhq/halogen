@@ -11,6 +11,7 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
+use Halogen\Form\KeyValue;
 use Halogen\Http\Catalog;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordWriter;
@@ -212,6 +213,12 @@ final readonly class RowImport
     {
         $source = $offered->column->column;
         $cast = $source instanceof RelatedColumn ? null : $source->cast();
+        // An export writes pairs as JSON, and any other object.
+        $holdsPairs = $offered->field instanceof KeyValue;
+        $json = ModelCast::isJson($cast) && ($holdsPairs || $text[0] === '{') ? json_decode($text, true) : null;
+        if ($json !== null || $holdsPairs) {
+            return $json ?? $text;
+        }
         if ($offered->column->separator !== null || ModelCast::isJson($cast)) {
             return array_map($cell->read(...), ListCell::split($text, $offered->column->separator ?? ','));
         }
