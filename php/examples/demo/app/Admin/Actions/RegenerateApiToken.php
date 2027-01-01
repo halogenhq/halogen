@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Admin\Actions;
 
 use App\Models\User;
-use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\FormAction;
 use Halogen\Eloquent\Columns;
@@ -38,7 +37,8 @@ final class RegenerateApiToken extends FormAction
             ->modalDescription(__('Apps that use the current token stop working once you save'));
     }
 
-    public function handle(FormState $state, Columns $columns): ?ActionResult
+    /** @param Columns<User> $columns */
+    public function handle(FormState $state, Columns $columns): null
     {
         $state->set($columns->api_token, Str::random(40));
 

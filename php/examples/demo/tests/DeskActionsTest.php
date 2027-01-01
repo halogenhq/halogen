@@ -103,7 +103,7 @@ it("prints, keeps and emails a writer's fee statement of a month", function () {
     postJson("/admin/forge/staff/{$writer->id}/actions/email-fee-statement", ['key' => $key, 'to' => $writer->email])->assertRedirect()->assertSessionHasNoErrors();
     Mail::assertQueued(FeeStatementMail::class, fn (FeeStatementMail $mail): bool => $mail->hasTo($writer->email));
     $kept = KeptDocument::query()->sole();
-    expect($kept->version)->toBe(1)->and($kept->made_by)->toStartWith($admin->name);
+    expect($kept->version)->toBe(1)->and(str_starts_with((string) $kept->made_by, $admin->name))->toBeTrue();
 
     actAs(Role::Editor);
     postJson("/admin/forge/staff/{$writer->id}/actions/open-fee-statement", ['key' => $key])->assertForbidden();

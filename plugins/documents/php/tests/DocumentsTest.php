@@ -9,6 +9,7 @@ use Halogen\Action\Definition;
 use Halogen\Documents\DocumentResource;
 use Halogen\Documents\Documents;
 use Halogen\Documents\DocumentSend;
+use Halogen\Documents\EmailInput;
 use Halogen\Documents\KeptDocument;
 use Halogen\Documents\KeptDocuments;
 use Halogen\Events\ActionRan;
@@ -16,6 +17,7 @@ use Halogen\Events\BulkActionRan;
 use Halogen\Schema\Status;
 use Halogen\Testing\ResourceTester;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -235,19 +237,21 @@ final class DocumentsTest extends TestCase
     {
         $kept = $this->keep($this->order());
         $this->travel(364)->days();
-        $this->artisan('halogen:prune')->assertSuccessful();
+        $this->assertSame(0, Artisan::call('halogen:prune'));
         $this->assertModelExists($kept);
         $this->travel(2)->days();
-        $this->artisan('halogen:prune')->assertSuccessful();
+        $this->assertSame(0, Artisan::call('halogen:prune'));
         $this->assertModelMissing($kept);
         Storage::disk('local')->assertMissing($kept->path);
     }
 
     public function test_a_document_that_misses_what_an_action_needs_says_so(): void
     {
+        /** @var Definition<Order, EmailInput> $definition */
+        $definition = new Definition;
         foreach (['has no mailUsing()' => EmailStatement::class, 'keeps no file' => RemakeStatement::class] as $problem => $action) {
             try {
-                app($action)->definition(new Definition);
+                app($action)->definition($definition);
                 $this->fail("[{$action}] is taken.");
             } catch (LogicException $refused) {
                 $this->assertStringContainsString($problem, $refused->getMessage());
