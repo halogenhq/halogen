@@ -143,20 +143,32 @@ def environment(mode):
         return {**COMMON, 'DB_CONNECTION': 'postgres', 'DATABASE_URL': url('forge_rust'), 'DB_MAX_CONNECTIONS': str(WORKERS)}
     if mode == 'go':
         return {**COMMON, 'DATABASE_URL': url('forge_go'), 'DB_MAX_CONNECTIONS': str(WORKERS)}
-    return {**COMMON, 'DB_CONNECTION': 'pgsql', 'DB_URL': url('forge_php'), 'PHP_INI_SCAN_DIR': f':{HERE / "php"}'}
+    return {**COMMON, 'DB_CONNECTION': 'pgsql', 'DB_URL': url('forge_php'),
+            'PHP_INI_SCAN_DIR': f':{HERE / "php"}' + (f':{HERE / "php-jit"}' if mode.endswith('-jit') else '')}
 
 
 def database_of(mode):
     return {'rust': 'forge_rust', 'go': 'forge_go'}.get(mode, 'forge_php')
 
 
-DIRECTORY = {'rust': RUST, 'go': GO, 'fpm': PHP, 'octane': OCTANE}
+# What a reader would ask PHP to try: its JIT, and half the workers.
+VARIANTS = ['fpm-jit', 'octane-jit', 'fpm-4', 'octane-4']
+DIRECTORY = {'rust': RUST, 'go': GO, 'fpm': PHP, 'octane': OCTANE, 'fpm-jit': PHP, 'fpm-4': PHP, 'octane-jit': OCTANE, 'octane-4': OCTANE}
+
+
+def workers(mode):
+    return 4 if mode.endswith('-4') else WORKERS
+
+
+def base(mode):
+    return mode.split('-')[0]
+
 BINARY = {'rust': ROOT / 'rust/target/release/halogen-demo', 'go': GO / 'forge'}
 
 
-def configured(name):
+def configured(name, mode):
     text = (HERE / name).read_text()
-    for key, value in {'out': OUT, 'tmp': TMP, 'app': PHP, 'workers': WORKERS}.items():
+    for key, value in {'out': OUT, 'tmp': TMP, 'app': PHP, 'workers': workers(mode)}.items():
         text = text.replace('{' + key + '}', str(value))
     path = TMP / name
     path.write_text(text)
@@ -166,9 +178,9 @@ def configured(name):
 def commands(mode):
     if mode in BINARY:
         return [[BINARY[mode], 'serve', '--port=8001']]
-    if mode == 'fpm':
-        return [['php-fpm8.6', '--nodaemonize', '--fpm-config', configured('php-fpm.conf')], ['nginx', '-p', TMP, '-c', configured('nginx.conf'), '-g', 'daemon off;']]
-    return [['php', 'artisan', 'octane:start', '--server=frankenphp', '--host=127.0.0.1', '--port=8001', f'--workers={WORKERS}', '--log-level=error']]
+    if base(mode) == 'fpm':
+        return [['php-fpm8.6', '--nodaemonize', '--fpm-config', configured('php-fpm.conf', mode)], ['nginx', '-p', TMP, '-c', configured('nginx.conf', mode), '-g', 'daemon off;']]
+    return [['php', 'artisan', 'octane:start', '--server=frankenphp', '--host=127.0.0.1', '--port=8001', f'--workers={workers(mode)}', '--log-level=error']]
 
 
 class Server:
@@ -481,8 +493,8 @@ def probe(mode):
 def load(server, stat, mode, page, users, seconds, label):
     out = TMP / 'k6.json'
     out.unlink(missing_ok=True)
-    env = {**os.environ, 'SESSIONS': str(TMP / f'sessions-{mode}.json'), 'USERS': str(users), 'DURATION': f'{seconds}s', 'OUT': str(out),
-           'PATHNAME': results['probe'][mode]['paths'][page], 'K6_NO_USAGE_REPORT': 'true'}
+    env = {**os.environ, 'SESSIONS': str(TMP / f'sessions-{base(mode)}.json'), 'USERS': str(users), 'DURATION': f'{seconds}s', 'OUT': str(out),
+           'PATHNAME': results['probe'][base(mode)]['paths'][page], 'K6_NO_USAGE_REPORT': 'true'}
     cpu, database, started = server.cpu(), database_cpu(stat), time.monotonic()
     k6 = subprocess.Popen(['taskset', '-c', LOAD_CPUS, 'k6', 'run', '--quiet', '--no-usage-report', str(HERE / 'load.js')], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     memory = []
@@ -506,11 +518,13 @@ def turn(round_, mode, stat):
     try:
         for page in ('list', 'edit'):
             # One answer of each page, and then no work.
-            sessions = json.loads((TMP / f'sessions-{mode}.json').read_text())
-            status, headers, _ = request('GET', results['probe'][mode]['paths'][page], {'Cookie': sessions['cookies'][0], 'X-Inertia': 'true', 'X-Inertia-Version': sessions['version']})
+            sessions = json.loads((TMP / f'sessions-{base(mode)}.json').read_text())
+            status, headers, _ = request('GET', results['probe'][base(mode)]['paths'][page], {'Cookie': sessions['cookies'][0], 'X-Inertia': 'true', 'X-Inertia-Version': sessions['version']})
             if status != 200:
                 raise RuntimeError(f'{page} answered {status} {headers}')
         time.sleep(3)
+        if base(mode) in ('fpm', 'octane'):
+            results.setdefault('opcache', {})[mode] = json.loads(request('GET', '/opcache-check.php')[2])
         entry = {'round': round_, 'mode': mode, 'ready_ms': server.ready_ms, 'first_page_ms': server.first_page_ms, 'memory_rest': server.memory(), 'loads': []}
         for page in ('list', 'edit'):
             load(server, stat, mode, page, WORKERS, 5, 'warm')
@@ -551,6 +565,8 @@ def main():
     guarded('seed go', seed_one, 'go', [BINARY['go']])
     guarded('seed php', seed_one, 'fpm', ['php', 'artisan'])
     guarded('build php', build_php)
+    for directory in (PHP, OCTANE):
+        shutil.copy(HERE / 'opcache-check.php', directory / 'public')
     for mode in ('go', 'fpm', 'octane'):
         guarded(f'probe {mode}', probe, mode)
     if results['errors']:
@@ -565,8 +581,12 @@ def main():
             break
         for mode in order:
             guarded(f'turn {round_ + 1} {mode}', turn, round_ + 1, mode, stat)
+    for mode in VARIANTS:
+        if elapsed() < 50 * 60:
+            guarded(f'turn 0 {mode}', turn, 0, mode, stat)
+    say('opcache', json.dumps(results.get('opcache')))
     for mode in MODES:
-        if elapsed() < 53 * 60:
+        if elapsed() < 54 * 60:
             guarded(f'starts {mode}', starts, mode)
     say('errors', results['errors'])
 
