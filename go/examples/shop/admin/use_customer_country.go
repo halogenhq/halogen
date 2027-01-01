@@ -40,7 +40,7 @@ func (UseCustomerCountry) Authorize(ctx context.Context, user *models.User, orde
 }
 
 // Handle sets the shipping country to the chosen customer's.
-func (UseCustomerCountry) Handle(ctx context.Context, state *form.State, o *models.Order, _ *models.User) (*action.Result, error) {
+func (UseCustomerCountry) Handle(ctx context.Context, state *form.State, o *models.Order, _ *models.User, _ struct{}) (*action.Result, error) {
 	noCustomer := web.Errorf(http.StatusUnprocessableEntity, "Choose the customer first.")
 	id, chosen := state.Get(&o.CustomerID)
 	if !chosen {

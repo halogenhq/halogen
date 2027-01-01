@@ -4,6 +4,10 @@
     "persona": "admin",
     "steps": [
         {
+            "request": { "method": "GET", "path": "/admin/forge/staff" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
             "request": {
                 "method": "POST", "path": "/admin/forge/staff/actions/download-all-fee-statements",
                 "inertia": true, "from": "/admin/forge/staff",

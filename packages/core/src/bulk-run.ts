@@ -3,7 +3,7 @@ import { isDestructive } from './action-slots';
 import { actionLabel } from './action-words';
 import { builtinLabel, builtinName } from './builtin-actions';
 import { bulkSelection, isInSelection } from './bulk-actions';
-import type { Action, BulkActionNames, Records, Resource } from './contract.gen';
+import type { Action, BulkActionNames, RecordActionState, Records, Resource } from './contract.gen';
 import type { Translator } from './i18n';
 import { optimisticRows } from './optimistic-rows';
 import { recordsTotal } from './table-pagination';
@@ -87,6 +87,32 @@ export function offeredBulkActions({ table }: Resource, allowed: BulkActionNames
     return [...offered.filter((action) => !isDestructive(action)), ...offered.filter(isDestructive)];
 }
 
+// The contract's limit of a run on the queue, which the table's own doesn't change.
+const MAX_QUEUED_RECORDS = 100_000;
+
+const NO_STATE: RecordActionState = {};
+
+// Of the selected records that the bulk `action` runs on. An export streams as many as match.
+function limitOf(action: Action, { table }: Resource): number {
+    if (builtinName(action) === 'export') return Infinity;
+    return action.queued ? MAX_QUEUED_RECORDS : table.maxSelectableRecords;
+}
+
+// Why the bulk `action` can't run on the records `shown`: one that requires versions runs only on rows that a page
+// showed, and any other on as many as its limit.
+export function bulkActionState(
+    action: Action,
+    shown: SelectionSnapshot,
+    { resource, total, t }: { resource: Resource; total: number | null; t: Translator },
+): RecordActionState {
+    if (shown.allMatching && action.requiresVersion) {
+        return { disabled: true, tooltip: t('table.selection.rows_only') };
+    }
+    const limit = limitOf(action, resource);
+    if (selectionCount(shown, total) <= limit) return NO_STATE;
+    return { disabled: true, tooltip: t('table.selection.over_limit', { count: limit }) };
+}
+
 export type SelectionWords = {
     count: string;
     // What the bar offers to select beyond the selection, if anything.
@@ -100,12 +126,15 @@ export function selectionWords(
     {
         resource,
         records,
+        actions,
         offersPage,
         t,
         locale,
     }: {
         resource: Resource;
         records: Records;
+        // The bar's (`offeredBulkActions`).
+        actions: Action[];
         offersPage?: boolean;
         t: Translator;
         locale: string;
@@ -130,9 +159,11 @@ export function selectionWords(
         const onSelect = () => selection.togglePage(true);
         return { ...words, selectAll: { label: t('table.selection.select_shown', { count: pageCount }), onSelect } };
     }
-    // The bar offers every matching record only when a bulk action may run on that many.
+    // The bar offers every matching record only when one of its actions may run on that many.
     const { selectCurrentPageOnly, maxSelectableRecords } = resource.table;
-    if (selectCurrentPageOnly || total === null || total <= pageCount || total > maxSelectableRecords) return words;
+    const queued = actions.filter((action) => action.queued && !action.requiresVersion);
+    const limit = Math.max(maxSelectableRecords, ...queued.map((action) => limitOf(action, resource)));
+    if (selectCurrentPageOnly || total === null || total <= pageCount || total > limit) return words;
     const onSelect = selection.selectAll;
     return { ...words, selectAll: { label: t('table.selection.select_all', { count: total }), onSelect } };
 }

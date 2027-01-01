@@ -125,7 +125,9 @@ pub struct Action {
     /// records when the action runs on a row, as "Copy category to selected" reads them.
     pub selected_records_field: Option<String>,
     /// Whether the action runs on the queue rather than during the request: its run answers at once,
-    /// and the shared `queuedRuns` prop reports its progress until a notification sums it up.
+    /// and the shared `queuedRuns` prop reports its progress until a notification sums it up. A
+    /// queued bulk action runs on up to 100,000 records, whatever the table's
+    /// `maxSelectableRecords` is.
     #[serde(default, skip_serializing_if = "is_false")]
     pub queued: bool,
     /// Whether a run answers with a file. It stays on the server.

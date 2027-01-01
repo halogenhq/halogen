@@ -25,6 +25,7 @@ These plugins are made with Halogen and released with it, so each has the same v
 |---|---|
 | [Backup](https://halogenhq.dev/plugins/backup) | A page with your backups, where an admin downloads them or makes one. |
 | [Barcodes](https://halogenhq.dev/plugins/barcodes) | Codes in a form and a list, a Scan button that opens a record by its code, and sheets of labels. |
+| [Documents](https://halogenhq.dev/plugins/documents) | PDF documents of your records, such as invoices, which your team opens, keeps and sends by email. |
 | [Email texts](https://halogenhq.dev/plugins/email-texts) | The subject and the body of your application's emails, which your team writes in each language. |
 | [Feature flags](https://halogenhq.dev/plugins/feature-flags) | Pages that show whom each feature flag is on for, and turn it on and off. |
 | [Health](https://halogenhq.dev/plugins/health) | A page with the results of your application's health checks. |
@@ -37,6 +38,7 @@ These plugins are made with Halogen and released with it, so each has the same v
 | [Signature](https://halogenhq.dev/plugins/signature) | A signature on a record, drawn or typed on your colleague's device. |
 | [Tags](https://halogenhq.dev/plugins/tags) | Tags in a form, in a list, on a record's page and in a filter. |
 | [Translatable](https://halogenhq.dev/plugins/translatable) | Forms for models that keep each text in several languages. |
+| [Webhooks](https://halogenhq.dev/plugins/webhooks) | Webhooks that your application sends to addresses your team adds, and the calls that it receives. |
 
 The [plugin directory](https://halogenhq.dev/plugins) also lists the plugins that others have published.
 

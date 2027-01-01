@@ -9,6 +9,6 @@ use Halogen\Attributes\Navigation;
 use Halogen\Cluster;
 use Halogen\Schema\Icon;
 
-/** The work behind the panel: the queues, what failed in them and the schedule. */
+/** The work behind the panel: the queues, what failed in them, the schedule, and the calls to and from other services. */
 #[Navigation(icon: Icon::ServerCog, group: Desk::Administration)]
 final class OperationsCluster extends Cluster {}

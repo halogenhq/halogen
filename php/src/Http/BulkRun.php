@@ -26,9 +26,4 @@ final readonly class BulkRun
         public ?UndoLog $undo = null,
         public bool $isLink = false,
     ) {}
-
-    public function isDownload(): bool
-    {
-        return $this->action->own()->isDownload ?? false;
-    }
 }

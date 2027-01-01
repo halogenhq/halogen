@@ -1319,6 +1319,26 @@ export function runTable({ mount }: TableOptions): void {
                 expect(await offered(['restore', 'force-delete'])).toEqual(names);
             });
 
+            it('offers as many records as a queued action takes, past which the others say why they wait', async () => {
+                const archive = { name: 'archive', label: 'Archive', requiresConfirmation: false, queued: true };
+                const names = ['delete', 'archive'];
+                await show(
+                    { toolbarActions: [remove, archive], maxSelectableRecords: 1000 },
+                    {
+                        paginator: page({ total: 1204, last_page: 121 }),
+                        page: { bulkActions: { '1': names, '2': names, '3': names } },
+                    },
+                );
+                await click(await get('checkbox', 'Select page'));
+                await push('Select all 1204');
+                const button = async (name: string) => within(await bar()).getByRole('button', { name });
+                const late = await button('Delete');
+                expect(late.getAttribute('aria-disabled')).toBe('true');
+                expect(described(late)).toContain('At most 1000 records at a time');
+                expect((await button('Archive')).getAttribute('aria-disabled')).not.toBe('true');
+                await scene.audit();
+            });
+
             it('asks to type the count before a permanent delete of every matching record, and of no fewer', async () => {
                 const destroy = { ...remove, requiresConfirmation: true, color: 'danger' };
                 await show(

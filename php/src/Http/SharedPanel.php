@@ -43,6 +43,7 @@ use Halogen\Tenancy\HasCurrentTenantLabel;
 use Halogen\Tenancy\HasTenantAvatar;
 use Halogen\Tenancy\Membership;
 use Halogen\Tenancy\Tenant;
+use Halogen\UserNames;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -295,20 +296,19 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
 
     public function user(Authenticatable $user): PanelUser
     {
-        $id = RecordKey::of($user->getAuthIdentifier());
-        $attribute = fn (string $name): ?string => $user instanceof Model && is_string($value = $user->getAttribute($name)) ? $value : null;
-
-        $accounts = $this->panel->accounts;
-        $avatar = $accounts->userAvatar === null ? null : ($accounts->userAvatar)($user);
+        $userAvatar = $this->panel->accounts->userAvatar;
+        $avatar = $userAvatar === null ? null : $userAvatar($user);
         if ($avatar !== null && ! SafeUrl::isSafe($avatar)) {
             throw new LogicException('userAvatarUsing() can give only a relative URL, or one whose scheme is http or https.');
         }
 
+        $email = $user instanceof Model ? $user->getAttribute('email') : null;
+
         return new PanelUser(
             avatarUrl: $avatar,
-            email: $attribute('email'),
-            id: $id,
-            name: $accounts->userName !== null ? ($accounts->userName)($user) : $attribute('name') ?? $attribute($accounts->loginField) ?? (string) $id,
+            email: is_string($email) ? $email : null,
+            id: RecordKey::of($user->getAuthIdentifier()),
+            name: (new UserNames($this->panel))->of($user),
         );
     }
 

@@ -84,7 +84,7 @@ runPluginElements({
                 },
             },
             expect: [
-                { role: 'textbox', name: 'Alternative text' },
+                { role: 'textbox', name: 'Texts Alternative text' },
                 { role: 'checkbox', name: labels.decorative },
                 { role: 'textbox', name: 'Caption' },
                 { role: 'textbox', name: 'Credit' },
@@ -119,7 +119,7 @@ runPluginElements({
                 error: 'Alternative text (English) of stage.jpg is required.',
             },
             expect: [
-                { role: 'textbox', name: 'Alternative text (English)' },
+                { role: 'textbox', name: 'Texts Alternative text (English)' },
                 { role: 'textbox', name: 'Alternative text (Vietnamese)' },
                 { text: labels.notEditable },
             ],

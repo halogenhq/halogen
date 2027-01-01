@@ -1,0 +1,5 @@
+kind: Feature
+body: The [Documents plugin](https://halogenhq.dev/plugins/documents) prints PDF documents of your records, such as invoices. You write the view, in HTML and CSS, and your team opens the document over the page, emails it or opens those of several records in one file. A document that you keep stays as it was first made, with each later version beside it, and the Documents page lists them all.
+custom:
+  Title: Documents plugin
+time: 2027-01-01T22:20:00+07:00

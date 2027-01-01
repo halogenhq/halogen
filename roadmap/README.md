@@ -56,7 +56,7 @@ A release's round compares Rust, Go, PHP and the contract with the last release,
 
 0.11.0 is the port to Laravel Rust 1.0 and Laravel Go 1.0 ([P82](phases/p82-laravel-0-5-and-1-0.md) T82.12). Laravel PHP stays at 13.
 
-Laravel Rust 1.0 and Laravel Go 1.0 are due on [January 7](https://laravel-news.com/community/laravel-rust-and-laravel-go-10-will-be-tagged-on-january-7th-20827). Seven of the Rust plugins wait for Spatie's crates.
+Laravel Rust 1.0 and Laravel Go 1.0 are due on [January 7](https://laravel-news.com/community/laravel-rust-and-laravel-go-10-will-be-tagged-on-january-7th-20827). Eight of the Rust plugins wait for Spatie's crates.
 
 The first tasks of [P84](phases/p84-plan-of-2027-01.md) go in too. The port doesn't wait for them, and P84's next ones are 0.12.0.
 

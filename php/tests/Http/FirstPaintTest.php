@@ -39,6 +39,34 @@ it('paints the title and the width of a page where a prop holds them', function 
     yield 'a page of the host' => ['Reports/Show', ['title' => 'Reports', 'view' => 2], '', '6xl'];
 });
 
+it('paints the title of a record\'s page by its record', function (array $props, string $title) {
+    /** @var array<string, mixed> $props */
+    $resource = ['recordTitleAttribute' => 'title', 'recordRouteKeyName' => 'id'];
+    $paint = new FirstPaint('Halogen/Resources/Edit', ['resource' => $resource, ...$props], Catalog::current());
+
+    expect($paint->title)->toBe($title);
+})->with([
+    'the title\'s column' => [['record' => ['id' => 7, 'title' => 'Phở']], 'Phở'],
+    'the title it gives' => [['record' => ['id' => 7, 'title' => 'Phở', '$title' => 'Phở, the post']], 'Phở, the post'],
+    'its key' => [['record' => ['id' => 7]], '7'],
+    'no title' => [['record' => ['id' => 7, 'title' => null]], ''],
+    'the page\'s own header' => [['record' => ['id' => 7], 'heading' => ['title' => 'The cover']], 'The cover'],
+]);
+
+it('gives a page the width of a form that stands alone', function (string $component, array $props, array $painted) {
+    /** @var array<string, mixed> $props */
+    $paint = new FirstPaint($component, ['panel' => ['maxContentWidth' => '6xl'], 'record' => ['$title' => 'Phở'], ...$props], Catalog::current());
+
+    expect([$paint->title, $paint->width, $paint->formWidth, $paint->hangsOnForm])->toBe($painted);
+})->with([
+    'a form whose cards say how wide it is' => ['Halogen/Resources/View', ['resource' => ['form' => []]], ['Phở', '6xl', '', true]],
+    'a narrow form' => ['Halogen/Resources/View', ['resource' => ['form' => ['maxWidth' => 'xl']]], ['Phở', '6xl', 'xl', false]],
+    'a form wider than the page' => ['Halogen/Resources/View', ['resource' => ['form' => ['maxWidth' => '7xl']]], ['Phở', '6xl', '', false]],
+    'a table beside the form' => ['Halogen/Resources/Edit', ['resource' => ['form' => ['maxWidth' => 'xl']], 'relationManagers' => ['comments'], 'headerWidgets' => []], ['Phở', '6xl', '', false]],
+    'an infolist' => ['Halogen/Resources/View', ['resource' => ['form' => ['maxWidth' => 'xl'], 'infolist' => ['components' => []]]], ['', '6xl', '', false]],
+    'a page with a table' => ['Halogen/Pages/Show', ['page' => ['title' => 'Reports', 'maxContentWidth' => 'full', 'form' => []], 'table' => ['columns' => []]], ['Reports', 'full', '', false]],
+]);
+
 it('paints the title of a list before the bundle runs', function () {
     actingAs(user('admin'));
 

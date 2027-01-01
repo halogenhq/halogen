@@ -74,7 +74,7 @@ type Visit = { method: 'post' | 'patch'; url: string; data: Record<string, unkno
 type Ask = {
     config: HttpRequestConfig;
     answer: (body: object) => Promise<void>;
-    refuse: (status: number, message: string) => Promise<void>;
+    refuse: (status: number, message: string, errors?: Record<string, string[]>) => Promise<void>;
     drop: () => Promise<void>;
 };
 
@@ -116,8 +116,8 @@ beforeEach(() => {
                         resolve({ status: 200, data: JSON.stringify(body), headers: {} });
                         await settled();
                     },
-                    refuse: async (status, message) => {
-                        const response = { status, data: JSON.stringify({ message }), headers: {} };
+                    refuse: async (status, message, errors) => {
+                        const response = { status, data: JSON.stringify({ message, errors }), headers: {} };
                         reject(new HttpResponseError('Failed', response));
                         await settled();
                     },
@@ -1693,6 +1693,85 @@ describe("a session's actions", () => {
         await asked[0].answer({ state: { status: 'published' } });
         expect(visits).toHaveLength(1);
         expect(visits[0].data).toEqual({ title: 'Hello', slug: '', status: 'published' });
+    });
+
+    it("runs one with its modal's input, whose errors go to the modal", async () => {
+        const { session, form } = open({
+            components: fields,
+            actions: { url: '/admin/posts/form-actions', action: 'create', states: { quote: {} } },
+        });
+        const { session: modal } = open({ components: [text('hours')] });
+        const onDone = vi.fn();
+        const quote = { name: 'quote', schema: [text('hours')] } as FormAction;
+        const { signal } = new AbortController();
+        const run = () => session.runAction(quote, { form: modal, signal, onDone });
+
+        run();
+        expect(asked[0].config.data).toMatchObject({ action: 'create', input: { hours: '' } });
+        expect(modal.getSnapshot().processing).toBe(true);
+        await asked[0].refuse(422, 'Invalid.', { hours: ['Enter the hours.'] });
+        expect(modal.getSnapshot()).toMatchObject({ processing: false, errors: { hours: 'Enter the hours.' } });
+        expect(notify).not.toHaveBeenCalled();
+
+        modal.setValue('hours', '3');
+        run();
+        await asked[1].refuse(422, 'Name the post first.', { title: ['Name the post first.'] });
+        expect(notify).toHaveBeenCalledExactlyOnceWith({ status: 'danger', title: 'Name the post first.' });
+        expect(onDone).not.toHaveBeenCalled();
+
+        run();
+        expect(asked[2].config.data).toMatchObject({ input: { hours: '3' } });
+        await asked[2].answer({ state: { title: '3 hours' } });
+        expect(onDone).toHaveBeenCalledOnce();
+        expect(form().values.title).toBe('3 hours');
+        expect(modal.getSnapshot().processing).toBe(false);
+    });
+
+    it("shows an error of the page's own field beside those of the modal", async () => {
+        const { session } = open({
+            components: fields,
+            actions: { url: '/admin/posts/form-actions', action: 'create', states: { quote: {} } },
+        });
+        const { session: modal } = open({ components: [text('hours')] });
+        const { signal } = new AbortController();
+        session.runAction({ name: 'quote' } as FormAction, { form: modal, signal, onDone: vi.fn() });
+        await asked[0].refuse(422, 'Invalid.', { hours: ['Enter the hours.'], title: ['Name the post first.'] });
+        expect(modal.getSnapshot().errors).toEqual({ hours: 'Enter the hours.' });
+        expect(notify).toHaveBeenCalledExactlyOnceWith({ status: 'danger', title: 'Name the post first.' });
+    });
+
+    it('runs what a modal submits during a save once the save lands, unless the modal has closed', async () => {
+        const { session } = open({
+            components: fields,
+            actions: { url: '/admin/posts/form-actions', action: 'create', states: { quote: {} } },
+        });
+        const { session: modal } = open({ components: [text('hours')] });
+        const closing = new AbortController();
+        const run = () =>
+            session.runAction({ name: 'quote' } as FormAction, {
+                form: modal,
+                signal: closing.signal,
+                onDone: vi.fn(),
+            });
+        const save = () => {
+            session.submit('post', '/admin/posts');
+            visits.at(-1)!.options.onStart?.({} as never);
+        };
+
+        save();
+        run();
+        expect(asked).toHaveLength(0);
+        expect(modal.getSnapshot().processing).toBe(true);
+        drop(visits[0]);
+        expect(asked).toHaveLength(1);
+        await asked[0].answer({ state: {} });
+
+        save();
+        run();
+        closing.abort();
+        drop(visits[1]);
+        expect(asked).toHaveLength(1);
+        expect(modal.getSnapshot().processing).toBe(false);
     });
 
     describe('that requires a confirmation', () => {

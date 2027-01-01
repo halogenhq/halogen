@@ -12,6 +12,7 @@ pub struct UseCustomerCountry;
 
 impl FormAction<Order> for UseCustomerCountry {
     type User = User;
+    type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
@@ -30,6 +31,7 @@ impl FormAction<Order> for UseCustomerCountry {
     async fn handle(
         state: &mut FormState<Order>,
         _user: &User,
+        _: (),
     ) -> laravel::Result<ActionResult> {
         let customer = match state.get(Order::customer_id) {
             Some(id) => Customer::find(id).await?,

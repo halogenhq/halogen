@@ -407,6 +407,14 @@
         "writer": "author"
     },
     {
+        "source": "plugins/documents/rust/lang/vi.json",
+        "targets": {
+            "go": "plugins/documents/go/lang/vi.json",
+            "php": "plugins/documents/php/lang/vi.json"
+        },
+        "writer": "author"
+    },
+    {
         "source": "plugins/feature-flags/rust/lang/vi.json",
         "targets": { "go": "plugins/feature-flags/go/lang/vi.json" },
         "writer": "author"
@@ -424,6 +432,11 @@
     {
         "source": "plugins/tags/rust/lang/vi.json",
         "targets": { "go": "plugins/tags/go/lang/vi.json" },
+        "writer": "author"
+    },
+    {
+        "source": "plugins/webhooks/rust/lang/vi.json",
+        "targets": { "go": "plugins/webhooks/go/lang/vi.json" },
         "writer": "author"
     }
 ]

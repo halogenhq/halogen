@@ -272,9 +272,35 @@ func (u User) CanDownloadBackups() bool {
 	return u.IsAdmin()
 }
 
+// CanViewDocuments reports whether the staff member sees the Documents plugin's
+// page, which lists the writers' fee statements: the admins, who see what the
+// magazine pays.
+func (u User) CanViewDocuments() bool {
+	return u.IsAdmin()
+}
+
+// CanManageDocuments reports whether the staff member emails a kept statement
+// again and deletes one.
+func (u User) CanManageDocuments() bool {
+	return u.IsAdmin()
+}
+
 // CanViewOperations reports whether the staff member sees the Operations
 // plugin's queued work: the editors, who send the issues, and the admins.
 func (u User) CanViewOperations() bool {
+	return u.Role.CanEdit()
+}
+
+// CanViewWebhooks reports whether the staff member sees the Webhooks plugin's
+// partners and deliveries, and the newsletter provider's calls: the editors,
+// who deal with the partners, and the admins.
+func (u User) CanViewWebhooks() bool {
+	return u.Role.CanEdit()
+}
+
+// CanManageWebhooks reports whether the staff member adds a partner, sends to
+// it again and processes a call again.
+func (u User) CanManageWebhooks() bool {
 	return u.Role.CanEdit()
 }
 

@@ -142,6 +142,7 @@ pub struct SendTestEmail;
 
 impl FormAction<Settings> for SendTestEmail {
     type User = User;
+    type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
@@ -163,7 +164,7 @@ impl FormAction<Settings> for SendTestEmail {
         Ok(editors(user))
     }
 
-    async fn handle(state: &mut FormState<Settings>, user: &User) -> laravel::Result<ActionResult> {
+    async fn handle(state: &mut FormState<Settings>, user: &User, _: ()) -> laravel::Result<ActionResult> {
         let from = state.get(Settings::contact_email).unwrap_or_default();
         Rules::new()
             .field(

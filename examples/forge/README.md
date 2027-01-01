@@ -93,7 +93,7 @@ Writers work for one title. The editor, the moderator and the board work for bot
 | Newsroom | Posts, Categories, Archived posts, New post, Comments and Media. A post links to its Comments, Tags and SEO preview |
 | Events | Meetups and Venues, with the Tags plugin's Topics and the Media library plugin's Photos |
 | Audience | The community team's Overview, Subscribers and Issues |
-| Administration | Staff, Backups, Roles, Website, Health, Operations, Analytics, Activity and Search Console. Website holds Settings, Redirects and Missing pages. Operations holds Queues, Failed jobs, Finished jobs, Batches, Workflows, Schedule and Tasks |
+| Administration | Staff, Backups, Roles, Documents, Website, Health, Operations, Analytics, Activity and Search Console. Website holds Settings, Redirects and Missing pages. Operations holds Queues, Failed jobs, Finished jobs, Batches, Workflows, Schedule, Tasks, Webhooks, Deliveries and Received calls |
 
 You see only the pages that your role may open. On **Roles**, Linh narrows what a role may do. The seed has her take Activity from the viewers.
 
@@ -110,6 +110,7 @@ The seed writes the same records in the same order in every language. Dates coun
 - Four venues host eight meetups, three of them still to come.
 - The Forge has 500 subscribers and six issues. The Anvil has six posts, 60 subscribers and two issues.
 - The activity log holds what the staff did in the last week, 23 entries of four colleagues over both titles. The newest entry of a field says what its record holds.
+- The Forge has two syndication partners, one of them off after its site was down, and The Anvil one. The newsletter's provider reported two readers whose mail came back.
 - Bao has an access token that he forgot, for an admin to revoke.
 
 ## What this directory holds

@@ -289,6 +289,7 @@ These functions tell you more about the request:
 
 :::php
 - `CurrentPanel::id()` returns the ID of the open panel, and `CurrentPanel::is('admin')` compares it.
+- The `of` method of `UserNames` returns the name of a user, as the panel shows it.
 - `app()->getLocale()` returns the language of the page.
 - The `of` method of `RecordLinks` returns the title and the page of records that the user may see, from the type and the keys of a polymorphic relation. Show the record that a file or a comment belongs to with it.
 - The `get` method of `CurrentTenant` returns the open [tenant](../users/tenancy.md), or `null` if there is none. Name `CurrentTenant` as a parameter to receive it.
@@ -737,7 +738,7 @@ If an action of your plugin changes your own tables, the activity log can't see 
 
 To follow the actions that run in the background, listen for `QueuedActionStarted` and `QueuedActionEnded`. Both hold the [run's ID, its tenant and its user](../reference/events.md#queued-action-events). :rust[The jobs themselves have names that begin with `halogen.actions.`, so a list of the application's jobs can leave them out.]:go[The jobs themselves have names that begin with `halogen.actions.`, so a list of the application's jobs can leave them out.]:php[The jobs themselves are classes of the `Halogen\Runs` namespace, so a list of the application's jobs can leave them out.]
 
-If an action calls another service, :rust[use `without_database_transactions` on its definition]:go[use `WithoutDatabaseTransactions` on its definition]:php[leave the call to a queued job that starts after the action]. The database then doesn't stay locked while you wait for an answer. [Actions](../actions/index.md#call-a-service) shows how.
+If an action calls another service, :rust[use `without_database_transactions` on its definition]:go[use `WithoutDatabaseTransactions` on its definition]:php[use `withoutDatabaseTransactions` on its definition]. The database then doesn't stay locked while you wait for an answer. [Actions](../actions/index.md#call-a-service) shows how.
 
 ## Testing the plugin [#test-the-plugin]
 

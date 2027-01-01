@@ -5,6 +5,8 @@ parameters:
         - backup/php/tests
         - barcodes/php/src
         - barcodes/php/tests
+        - documents/php/src
+        - documents/php/tests
         - email-texts/php/src
         - email-texts/php/tests
         - feature-flags/php/src
@@ -29,9 +31,13 @@ parameters:
         - tags/php/tests
         - translatable/php/src
         - translatable/php/tests
+        - webhooks/php/src
+        - webhooks/php/tests
         - WordsTest.php
     excludePaths:
+        - documents/php/tests/migrations
         - operations/php/tests/migrations
+        - webhooks/php/tests/migrations
     ignoreErrors:
         # laravel-translatable names its methods in a trait alone, which no type says that a model uses.
         -

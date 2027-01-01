@@ -23,6 +23,9 @@ use App\Admin\PersonaRoles;
 use App\Admin\PostResource;
 use App\Admin\Widgets\PostsPerWeek;
 use App\Admin\Widgets\WriterFees;
+use App\Documents\FeeStatement;
+use App\Events\PostPublished;
+use App\Events\PostWithdrawn;
 use App\ForgeRenderer;
 use App\Models\Post;
 use App\Models\Publication;
@@ -40,6 +43,7 @@ use Halogen\Backup\Backup;
 use Halogen\Barcodes\Barcodes;
 use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
+use Halogen\Documents\Documents;
 use Halogen\EmailTexts\EmailTexts;
 use Halogen\Form\FormDefaults;
 use Halogen\HeadlineNotice\HeadlineNotice;
@@ -64,6 +68,8 @@ use Halogen\Schema\SubNavigationPosition;
 use Halogen\Tags\TagsPlugin;
 use Halogen\ThemeColor;
 use Halogen\Translatable\Translatable;
+use Halogen\Webhooks\Sender;
+use Halogen\Webhooks\Webhooks;
 use Illuminate\Http\Request;
 use Laravel\Ai\Ai;
 use Laravel\Ai\Contracts\Providers\TextProvider;
@@ -212,7 +218,15 @@ final class AdminPanelProvider extends PanelProvider
                 Health::make()->navigationGroup(Desk::Administration->name),
                 Backup::make()->timeout(1800)->navigationGroup(Desk::Administration->name),
                 Operations::make()->cluster(OperationsCluster::class)->queues(['backups'])->finishedJobs()->tasks([RebuildSearchIndex::class])->scheduleMonitor(),
+                // One provider sends the newsletter of both titles, and the same editors run both, so either one's see all its calls.
+                Webhooks::make()
+                    ->events([PostPublished::class, PostWithdrawn::class])
+                    ->senders([Sender::make('newsletter')->label('Newsletter provider')->eventAt('type')->searchableAt(['email'])])
+                    ->acrossTenants()
+                    ->cluster(OperationsCluster::class),
                 Permissions::make()->superAdmin(PersonaRoles::EDITOR_IN_CHIEF)->navigationGroup(Desk::Administration->name),
+                // The writers' fee statements that the admins opened or sent, each as the writer got it.
+                Documents::make()->documents([FeeStatement::class])->navigationGroup(Desk::Administration->name),
                 // Both titles share the meetups, so they share the photos and the topics too.
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->properties(MeetupResource::photoTexts())->acrossTenants(),
                 // The community team words the email that confirms a reader's address, for each title.

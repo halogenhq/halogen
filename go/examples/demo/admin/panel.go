@@ -247,20 +247,23 @@ func Panel() *halogen.Panel[models.User] {
 		// edits and the website reads, are in the Settings plugin's table.
 		// The admins' backups have an item of their own at the desk, so that
 		// the sidebar counts a destination that missed its night's archive,
-		// and the queued work is the Operations cluster's. The meetups'
+		// and the queued work is the Operations cluster's, with the webhooks
+		// of the syndication partners and the newsletter provider's calls. The meetups'
 		// topics in English and Vietnamese are the editors' to keep on a page
 		// of the Events desk, and so are the photos that the community team
 		// adds to the meetups. The community team words the email that
 		// confirms a reader's address for each title at the Audience desk. The
 		// venues are on OpenStreetMap, where the organisers pin them. The
 		// editor-in-chief narrows what each persona may do on the Roles page,
-		// beside the staff.
+		// beside the staff. The writers' fee statements that the admins opened
+		// or sent are on the Documents page.
 		Plugins(
 			websiteRedirects(),
 			headlinenotice.New(posts).NavigationGroup(deskAdministration),
 			websiteHealth(),
 			nightlyBackups(),
 			queuedWork(),
+			partnerWebhooks(),
 			topicsPlugin(),
 			photosPlugin(),
 			emailsPlugin(),
@@ -272,6 +275,7 @@ func Panel() *halogen.Panel[models.User] {
 			// as the rest of the newsroom's code reads them.
 			translatable.New[models.User](),
 			staffRoles(),
+			statements(),
 		).
 		// The editor-in-chief's assistant and AI clients say who may do what.
 		// Every other plugin's records stay closed to AI.

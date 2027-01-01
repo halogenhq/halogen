@@ -1,0 +1,5 @@
+kind: Feature
+body: The [Webhooks plugin](https://halogenhq.dev/plugins/webhooks) sends your application's events to the addresses that your team adds, each with its own secret. Every delivery shows its body, its tries and the answer, and one click sends it again. A webhook that keeps failing goes off, and the sidebar says so. The calls that your application receives through Spatie's webhook client have a page too, to search and to process again.
+custom:
+  Title: Webhooks plugin
+time: 2027-01-01T22:10:00+07:00

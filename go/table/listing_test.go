@@ -353,7 +353,7 @@ func (widen) Authorize(context.Context, *staff, *span) error {
 	return nil
 }
 
-func (widen) Handle(context.Context, *form.State, *span, *staff) (*action.Result, error) {
+func (widen) Handle(context.Context, *form.State, *span, *staff, struct{}) (*action.Result, error) {
 	return action.None(), nil
 }
 

@@ -49,7 +49,11 @@ final class EmailText
     /** @var list<string> */
     private array $html = [];
 
-    /** @internal */
+    /**
+     * @internal
+     *
+     * @var view-string|null
+     */
     public private(set) ?string $view = null;
 
     /** @var (Closure(): DefaultText)|null */
@@ -103,7 +107,11 @@ final class EmailText
         return $this;
     }
 
-    /** The view around the body, in place of Laravel's mail layout. It shows `$body`, and may read `$subject`. */
+    /**
+     * The view around the body, in place of Laravel's mail layout. It shows `$body`, and may read `$subject`.
+     *
+     * @param  view-string  $name
+     */
     public function view(string $name): self
     {
         $this->view = $name;

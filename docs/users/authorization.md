@@ -219,7 +219,7 @@ The macro takes the last two parts of the path. A function or a closure that you
 :::
 
 :::go
-A plain function has no name, so a role can't grant it. A policy's owner is the model's name followed by `Policy`, and you may set another with the `Owner` field. A page with a form takes the name of the ability that you pass to it. If you pass a plain function, or want another name, call `AccessAbility` on the page. An action already has a name, such as `MarkAsShipped::authorize`.
+A plain function has no name, so a role can't grant it. A policy's owner is the model's name followed by `Policy`, and you may set another with the `Owner` field. A page with a form takes the name of the ability that you pass to it. If you pass a plain function, or want another name, call `AccessAbility` on the page. An action already has a name, such as `MarkAsShipped::authorize`. Actions of one generic type share that name, so give each its own with `AbilityOwner` in its definition.
 :::
 
 Two different checks can't share a name. If they do, :rust[the panel fails to boot]:go[the panel fails to boot]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on]. The message says which ones.

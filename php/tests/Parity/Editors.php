@@ -9,6 +9,7 @@ use Halogen\Form\Form;
 use Halogen\Form\MarkdownEditor;
 use Halogen\Form\RichEditor;
 use Halogen\Form\RichEditorNode;
+use Halogen\Form\Slot;
 use Halogen\Form\ToolbarButtonGroup;
 use Halogen\RichContent\TextColor;
 use Halogen\Schema\MarkdownEditorTool;
@@ -50,7 +51,8 @@ final class Editors
                         ])
                         ->floatingToolbar(RichEditorNode::Table, Tool::TableAddRowAfter, Tool::TableDeleteRow)
                         ->textColors(TextColor::make('brand', '#b45309', '#fbbf24')->label('Brand'))
-                        ->minHeight('16rem')->maxHeight('40rem')->withoutStickyToolbar(),
+                        ->minHeight('16rem')->maxHeight('40rem')->withoutStickyToolbar()
+                        ->minLength(10)->maxLength(300)->belowContent(Slot::characterCount()),
                 ]),
             ],
             'markdown-editor' => [

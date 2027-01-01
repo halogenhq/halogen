@@ -1,0 +1,3 @@
+kind: Added
+body: An action of a generic Go type names its own ability with `AbilityOwner`, which a role then grants apart from the type's other actions.
+time: 2027-01-01T21:57:00.000000+07:00

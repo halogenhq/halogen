@@ -14,6 +14,7 @@ import { linkedOnNone } from '@halogenhq/core/action-items';
 import { actionsOf, linkedAction } from '@halogenhq/core/action-run';
 import { offerContext, sharedPlace } from '@halogenhq/core/assistant-context';
 import {
+    bulkActionState,
     bulkActionUrl,
     bulkExport,
     bulkRun,
@@ -77,8 +78,6 @@ const emit = defineEmits<{
     // Moves the focus once an action's success clears the selection, since the bar that it ran from is gone.
     deselected: [];
 }>();
-
-const NO_STATE: RecordActionState = {};
 
 const t = useTranslator();
 const panel = usePanel();
@@ -160,13 +159,18 @@ useActionLink((link) => {
 });
 const isRunning = (action: Action) =>
     action.resourceAction ? resourceActions.isRunning(action) : runner.running.value === urlOf(action);
-const selectedState = (action: Action): RecordActionState =>
-    shown.value.allMatching && action.requiresVersion
-        ? { disabled: true, tooltip: t('table.selection.rows_only') }
-        : NO_STATE;
+const selectedState = (action: Action) => bulkActionState(action, shown.value, { resource, total: total.value, t });
 
+const offered = computed(() => offeredBulkActions(resource, allowed));
 const words = computed(() =>
-    selectionWords(selection, shown.value, { resource, records, offersPage, t, locale: panel.value.locale }),
+    selectionWords(selection, shown.value, {
+        resource,
+        records,
+        actions: offered.value,
+        offersPage,
+        t,
+        locale: panel.value.locale,
+    }),
 );
 
 type Item = { key: string; action: Action; group?: undefined } | { key: string; group: ActionGroup; actions: Action[] };
@@ -183,9 +187,7 @@ const items = computed(() =>
     }),
 );
 const runningIn = (group: ActionGroup) => actionsOf(group.group).find(isRunning)?.name;
-const bulkActions = computed(() =>
-    offeredBulkActions(resource, allowed).map((action) => ({ key: action.name, action })),
-);
+const bulkActions = computed(() => offered.value.map((action) => ({ key: action.name, action })));
 // A toolbar's action is a button of the row's height, and a bulk action small text in the table's header, whose
 // confirmation is what fills the danger color.
 const sized = (action: Action, size: 'sm' | 'md') => ({ ...action, size: action.size ?? size });

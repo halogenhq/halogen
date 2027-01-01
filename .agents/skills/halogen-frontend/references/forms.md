@@ -61,7 +61,7 @@ The session owns both timers. A renderer passes `draftKey` and `autosave`, and d
 
 ## Live fields and form actions
 
-A live field sends the form's state on change, on blur or after its debounce, and takes back patches and values. Only the latest answer applies, and never to a field that the user edited since. A form action posts the same state to `form-actions`, and the form takes its answer the same way. A `transform` runs in the browser alone.
+A live field sends the form's state on change, on blur or after its debounce, and takes back patches and values. Only the latest answer applies, and never to a field that the user edited since. A form action posts the same state to `form-actions`, with what its modal collected as `input`, and the form takes its answer the same way. Its modal is `ActionModal` with the form's store in `options.form`, and its fields send no request of their own. A `transform` runs in the browser alone.
 
 ## The assistant's suggestions
 
