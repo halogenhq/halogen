@@ -665,9 +665,6 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
     let panel = run.workplace.authorize(user).await?;
     laravel::context::add_hidden(RUNNING, true);
     crate::activity_log::runs::enter_batch(run.id.clone());
-    if cache::add(&format!("halogen.queued-run.{}.running", run.id), true, LIFETIME).await? {
-        dispatch_reported(run.started(&panel.path)).await;
-    }
     // laravel-rust sets a job's timeout by its type alone (laravel/rust-framework#1292), so each run keeps its action's.
     let timeout = run.options.timeout.unwrap_or(DEFAULT_TIMEOUT);
     let ended = Arc::new(Ended {
@@ -693,15 +690,21 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
 }
 
 async fn outcomes_of<U: PanelUser>(panel: &AnyPanel<U>, user: &U, run: &QueuedRun) -> laravel::Result<Outcomes> {
-    if run.kind == QueuedKind::Page {
+    let resource = match run.kind {
+        QueuedKind::Page => None,
+        _ => Some(reach(panel, user, &run.resource, run.manager.as_ref(), &run.action).await?),
+    };
+    if cache::add(&format!("halogen.queued-run.{}.running", run.id), true, LIFETIME).await? {
+        dispatch_reported(run.started(&panel.path)).await;
+    }
+    let Some(resource) = resource else {
         let (_, toast) = ran_once(panel, run_on_page(panel, user, run).await)?;
         return Ok(Outcomes {
             records: Vec::new(),
             toast: toast.map(Into::into),
             running: None,
         });
-    }
-    let resource = reach(panel, user, &run.resource, run.manager.as_ref(), &run.action).await?;
+    };
     let resource: &dyn Resource<U> = &*resource;
     run_on_resource(panel, user, resource, run, &run.kind).await
 }
