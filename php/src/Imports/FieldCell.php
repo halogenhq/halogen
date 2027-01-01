@@ -66,6 +66,14 @@ final readonly class FieldCell
         return filter_var($text, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $text;
     }
 
+    /** @return array<array-key, mixed>|string The pairs that the text holds as JSON, or the text. */
+    public static function pairs(string $text): array|string
+    {
+        $pairs = json_decode($text, true);
+
+        return is_array($pairs) ? $pairs : $text;
+    }
+
     private function time(DateTimePicker $field, string $text): string
     {
         if (preg_match('/^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d)(:\d\d)?(Z|[+-]\d\d:\d\d)?)?$/D', $text, $parts) !== 1) {
