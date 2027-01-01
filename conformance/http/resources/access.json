@@ -71,6 +71,13 @@
                         "/props/record/abilities/Dashboard · Gate::view_panel": "Allowed",
                         "/props/record/abilities/Dashboard · Gate::view_sections": "Allowed",
                         "/props/record/abilities/Dashboard · CategoryPolicy::view_any": "$absent",
+                        "/props/record/abilities/email texts · EmailTextsPolicy::send_test": "Denied",
+                        "/props/record/abilities/email texts · EmailTextsPolicy::update": "Denied",
+                        "/props/record/abilities/email texts · EmailTextsPolicy::view": "Denied",
+                        "/props/record/abilities/email texts · EmailTextsPolicy::create": "$absent",
+                        "/props/record/abilities/email texts · EmailTextsPolicy::delete": "$absent",
+                        "/props/record/abilities/email texts · ResetText::authorize": "$absent",
+                        "/props/record/abilities/email texts · SendTest::authorize": "$absent",
                         "/props/record/abilities/failed jobs · OperationsPolicy::delete": "Denied",
                         "/props/record/abilities/failed jobs · OperationsPolicy::retry": "Denied",
                         "/props/record/abilities/failed jobs · OperationsPolicy::view": "Denied",
@@ -256,7 +263,7 @@
                         "/props/record/abilities/workflow runs · OperationsPolicy::view_any": "$absent",
                         "/props/record/abilities/workflow runs · RetryRun::authorize": "$absent"
                     },
-                    "note": "A check in PHP is an ability of the Gate, of a model's policy or of a plugin's, so a page, a dashboard and an action name the one that they ask for in place of an authorize or a policy of their own. Two that ask for the same one are one check, and an export or an import without an ability of its own isn't one. The policies of The Forge's topics, photos and images have their models' names. The meetup's topics list the ability to create a topic. A meetup's photos list the abilities that offer a file of the Media page. Laravel has no workflow runs, and Backup's, Operations' and Redirects' policies ask for the user alone."
+                    "note": "A check in PHP is an ability of the Gate, of a model's policy or of a plugin's, so a page, a dashboard and an action name the one that they ask for in place of an authorize or a policy of their own. Two that ask for the same one are one check, and an export or an import without an ability of its own isn't one. The policies of The Forge's topics, photos and images have their models' names. The meetup's topics list the ability to create a topic. A meetup's photos list the abilities that offer a file of the Media page. Laravel has no workflow runs, and Backup's, Email texts', Operations' and Redirects' policies ask for the user alone."
                 },
                 "props": {
                     "record": {
@@ -359,6 +366,13 @@
                             "deliveries · DeliveryPolicy::update": "Depends on the record",
                             "deliveries · DeliveryPolicy::view": "Depends on the record",
                             "deliveries · DeliveryPolicy::view_any": "Allowed",
+                            "email texts · EmailTextsPolicy::create": "Denied",
+                            "email texts · EmailTextsPolicy::delete": "Depends on the record",
+                            "email texts · EmailTextsPolicy::update": "Depends on the record",
+                            "email texts · EmailTextsPolicy::view": "Depends on the record",
+                            "email texts · EmailTextsPolicy::view_any": "Denied",
+                            "email texts · ResetText::authorize": "Depends on the record",
+                            "email texts · SendTest::authorize": "Depends on the record",
                             "failed jobs · OperationsPolicy::create": "Denied",
                             "failed jobs · OperationsPolicy::delete": "Depends on the record",
                             "failed jobs · OperationsPolicy::update": "Depends on the record",

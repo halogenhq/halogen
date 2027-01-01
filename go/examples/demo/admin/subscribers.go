@@ -2,15 +2,12 @@ package admin
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"unicode/utf8"
 
 	"go.laravel.com/db"
 	"go.laravel.com/lang"
-	"go.laravel.com/mail"
 	"go.laravel.com/model"
-	"go.laravel.com/urls"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -259,19 +256,6 @@ func masked(email string) string {
 	return name[:first] + "•••@" + domain
 }
 
-// mailConfirmation queues the email with the link that confirms a pending reader's address, as the website sends it.
-func mailConfirmation(ctx context.Context, subscriber *models.Subscriber) error {
-	link, err := urls.SignedRoute(ctx, "subscriptions.confirm", subscriber.ID)
-	if err != nil {
-		return err
-	}
-
-	return mail.To(mail.Addr(subscriber.Email)).Queue(ctx, mail.Message{
-		Subject: "Confirm your subscription to The Forge",
-		Text:    fmt.Sprintf("Hi %s,\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n%s\n\nIf you didn't sign up for it, ignore this email and you won't get the newsletter.", subscriber.FirstName, link),
-	})
-}
-
 // RemindPendingReaders mails the link that confirms their address again to
 // every reader of the title who hasn't opened the first. A list of a big
 // title takes longer than a request, so it runs on the mail queue's worker,
@@ -303,11 +287,10 @@ func (RemindPendingReaders) Handle(ctx context.Context, _ *models.User, _ struct
 	if err != nil {
 		return nil, err
 	}
-	for i := range pending {
-		if err := mailConfirmation(ctx, &pending[i]); err != nil {
-			return nil, err
-		}
+	if err := AskToConfirm(ctx, publication, pending...); err != nil {
+		return nil, err
 	}
+
 	return action.Success(lang.Choice(ctx, len(pending), "One pending reader was reminded", ":count pending readers were reminded")), nil
 }
 
@@ -315,7 +298,7 @@ func sendConfirmation(ctx context.Context, subscriber *models.Subscriber) error 
 	if subscriber.Status != models.SubscriberStatusPending || !form.Extra[SubscriberInput](ctx).SendConfirmation {
 		return nil
 	}
-	if err := mailConfirmation(ctx, subscriber); err != nil {
+	if err := AskToConfirm(ctx, subscriber.PublicationID, *subscriber); err != nil {
 		return err
 	}
 

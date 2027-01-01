@@ -199,6 +199,8 @@ To keep a value as it is, use :rust[`disabled_when`]:go[`DisabledWhen`]:php[`dis
 
 The server ignores a value sent for a disabled field, so the record keeps its own. On the create page, the column uses its default. If the column needs a value and has no default, set it in a [hook](../resources/lifecycle-hooks.md).
 
+A condition follows the values in the form, so someone who may change the status can open the field again. To keep a field from some users, [decide who may change it](fields.md#deciding-who-may-see-or-change-a-field) instead.
+
 ### Locking the whole form
 
 You may also call :rust[`disabled_when`]:go[`DisabledWhen`]:php[`disabledWhen`] on the form. In this example, nobody can edit an order that was delivered or cancelled:
