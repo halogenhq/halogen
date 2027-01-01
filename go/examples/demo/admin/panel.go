@@ -73,6 +73,7 @@ func Panel() *halogen.Panel[models.User] {
 	subscribers.HeaderWidgets(
 		halogenwidgets.New(widgets.AudienceGrowth{}).On(halogenwidgets.PageIndex),
 		halogenwidgets.New(widgets.SubscribersByStatus{Subscribers: subscribers, Statuses: subscriberStatuses}).On(halogenwidgets.PageIndex),
+		halogenwidgets.New(widgets.SignUps{}).On(halogenwidgets.PageIndex),
 	)
 	agenda := AgendaItems(meetups).HeaderWidgets(halogenwidgets.New(widgets.AgendaOverview{}).On(halogenwidgets.PageIndex))
 	// A meetup's pages: its details, its logistics, and its programme, whose

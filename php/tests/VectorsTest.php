@@ -30,6 +30,7 @@ use Halogen\Table\DecimalAverage;
 use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Contract\Definitions;
 use Halogen\Tests\Contract\Reader;
+use Halogen\Widgets\StatDays;
 use Halogen\Widgets\StatRange;
 use Illuminate\Support\Arr;
 
@@ -160,6 +161,21 @@ it('compares the periods of a range', function (array $case) {
         'days' => $range->length($now),
     ])->toBe($case);
 })->with(vectorCases('stat-ranges', 'cases', 'range'));
+
+it('compares given days with as many before them', function (array $case) {
+    /** @var array{now: string, timezone: string, from: string, to: string} $case */
+    $days = StatDays::between(CarbonImmutable::parse($case['from']), CarbonImmutable::parse($case['to']), CarbonImmutable::parse($case['now'])->setTimezone($case['timezone']));
+
+    expect([
+        'now' => $case['now'],
+        'timezone' => $case['timezone'],
+        'from' => $case['from'],
+        'to' => $case['to'],
+        'previous' => moments(...$days->previous),
+        'current' => moments(...$days->current),
+        'days' => $days->length,
+    ])->toBe($case);
+})->with(vectorCases('stat-ranges', 'between', 'from'));
 
 it('gives the days of a named range', function (array $case) {
     /** @var array{now: string, timezone: string, locale: string, range: string, from: ?string, until: ?string} $case */

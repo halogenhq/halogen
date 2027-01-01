@@ -1,9 +1,9 @@
 // Dates in a browser: the calendar's arrows are clear of its month and year; a date years away is two choices and a day;
-// the dashboard's Days say that To is empty when only From is typed; and the comments' date filter names both ends and
+// the audience's Days say that To is empty when only From is typed; and the comments' date filter names both ends and
 // opens the calendar from either. It changes no data.
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
-import { expect, openDashboard, staff, test } from './support';
+import { dashboardReady, expect, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -13,10 +13,21 @@ async function box(locator: Locator) {
     return found;
 }
 
-test("the calendar's next month is clear of its year", async ({ page }) => {
-    await openDashboard(page);
+/** Opens the filters of the audience's dashboard. */
+async function audienceFilters(page: Page) {
+    await page.goto('/admin/forge/audience');
+    await dashboardReady(page);
+    // A table of the dashboard has filters too.
     await page
-        .getByRole('form', { name: 'Filters' })
+        .locator('[data-slot="page-actions"]')
+        .getByRole('button', { name: /^Filters/ })
+        .click();
+    return page.getByRole('dialog', { name: 'Filters' });
+}
+
+test("the calendar's next month is clear of its year", async ({ page }) => {
+    const filters = await audienceFilters(page);
+    await filters
         .getByRole('button', { name: /^Choose a date for/ })
         .first()
         .click();
@@ -37,15 +48,11 @@ test('a date years away is two choices and a day', async ({ page }) => {
     await expect(page.getByRole('grid', { name: 'September 2031' })).toBeVisible();
 });
 
-test("a range says which end is empty", async ({ page }) => {
-    await openDashboard(page);
-    const filters = page.getByRole('form', { name: 'Filters' });
+test('a range says which end is empty', async ({ page }) => {
+    const filters = await audienceFilters(page);
     await filters.getByRole('textbox', { name: 'From' }).fill('12/01/2026');
-    await filters.getByRole('button', { name: 'Apply' }).click();
-    await expect(
-        filters.getByText('Enter both dates: To is empty'),
-        'Apply with From alone says that To is empty',
-    ).toBeVisible();
+    await filters.getByRole('textbox', { name: 'From' }).blur();
+    await expect(filters.getByText('Enter both dates: To is empty'), 'From alone says that To is empty').toBeVisible();
     await expect(filters.getByRole('textbox', { name: 'To' })).toHaveAttribute('aria-invalid', 'true');
 });
 

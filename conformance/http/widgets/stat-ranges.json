@@ -1,15 +1,15 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A stat covers the range that the viewer picks: an editor opens the dashboard, whose new subscribers count the last 30 days against the 30 before them and offer 7, 30 or 90 days and the month and the quarter so far, then reloads the overview alone with each range in the widget's query key, as the picker does, and gets the stat over that range, compared over as many days before it, or over the same days of the month or the quarter before. A range that the stat doesn't offer covers its default.",
-    "persona": "editor",
+    "description": "A stat covers the range that the viewer picks: a moderator opens the subscribers, whose new ones count the last 30 days against the 30 before them and offer 7, 30 or 90 days and the month and the quarter so far, then reloads that widget alone with each range in its query key, as the picker does, and gets the stat over that range, compared over as many days before it, or over the same days of the month or the quarter before. A range that the stat doesn't offer covers its default.",
+    "persona": "moderator",
     "steps": [
         {
-            "request": { "method": "GET", "path": "/admin/forge" },
+            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
             "response": {
                 "status": 200,
-                "component": "Halogen/Dashboard",
+                "component": "Halogen/Resources/Index",
                 "props": {
-                    "widget:audience-overview": {
+                    "widget:sign-ups": {
                         "stats": {
                             "$contains": [
                                 {
@@ -31,16 +31,16 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge",
-                "query": { "audience-overview[range]": "7d" },
+                "path": "/admin/forge/subscribers",
+                "query": { "sign-ups[range]": "7d" },
                 "inertia": true,
-                "partial": { "component": "Halogen/Dashboard", "only": ["widget:audience-overview"] }
+                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:sign-ups"] }
             },
             "response": {
                 "status": 200,
-                "component": "Halogen/Dashboard",
+                "component": "Halogen/Resources/Index",
                 "props": {
-                    "widget:audience-overview": {
+                    "widget:sign-ups": {
                         "stats": {
                             "$contains": [
                                 {
@@ -61,16 +61,16 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge",
-                "query": { "audience-overview[range]": "30d" },
+                "path": "/admin/forge/subscribers",
+                "query": { "sign-ups[range]": "30d" },
                 "inertia": true,
-                "partial": { "component": "Halogen/Dashboard", "only": ["widget:audience-overview"] }
+                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:sign-ups"] }
             },
             "response": {
                 "status": 200,
-                "component": "Halogen/Dashboard",
+                "component": "Halogen/Resources/Index",
                 "props": {
-                    "widget:audience-overview": {
+                    "widget:sign-ups": {
                         "stats": {
                             "$contains": [
                                 {
@@ -91,16 +91,16 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge",
-                "query": { "audience-overview[range]": "90d" },
+                "path": "/admin/forge/subscribers",
+                "query": { "sign-ups[range]": "90d" },
                 "inertia": true,
-                "partial": { "component": "Halogen/Dashboard", "only": ["widget:audience-overview"] }
+                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:sign-ups"] }
             },
             "response": {
                 "status": 200,
-                "component": "Halogen/Dashboard",
+                "component": "Halogen/Resources/Index",
                 "props": {
-                    "widget:audience-overview": {
+                    "widget:sign-ups": {
                         "stats": {
                             "$contains": [
                                 {
@@ -121,16 +121,16 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge",
-                "query": { "audience-overview[range]": "mtd" },
+                "path": "/admin/forge/subscribers",
+                "query": { "sign-ups[range]": "mtd" },
                 "inertia": true,
-                "partial": { "component": "Halogen/Dashboard", "only": ["widget:audience-overview"] }
+                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:sign-ups"] }
             },
             "response": {
                 "status": 200,
-                "component": "Halogen/Dashboard",
+                "component": "Halogen/Resources/Index",
                 "props": {
-                    "widget:audience-overview": {
+                    "widget:sign-ups": {
                         "stats": {
                             "$contains": [
                                 {
@@ -151,16 +151,16 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge",
-                "query": { "audience-overview[range]": "qtd" },
+                "path": "/admin/forge/subscribers",
+                "query": { "sign-ups[range]": "qtd" },
                 "inertia": true,
-                "partial": { "component": "Halogen/Dashboard", "only": ["widget:audience-overview"] }
+                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:sign-ups"] }
             },
             "response": {
                 "status": 200,
-                "component": "Halogen/Dashboard",
+                "component": "Halogen/Resources/Index",
                 "props": {
-                    "widget:audience-overview": {
+                    "widget:sign-ups": {
                         "stats": {
                             "$contains": [
                                 {
@@ -181,16 +181,16 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge",
-                "query": { "audience-overview[range]": "ytd" },
+                "path": "/admin/forge/subscribers",
+                "query": { "sign-ups[range]": "ytd" },
                 "inertia": true,
-                "partial": { "component": "Halogen/Dashboard", "only": ["widget:audience-overview"] }
+                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:sign-ups"] }
             },
             "response": {
                 "status": 200,
-                "component": "Halogen/Dashboard",
+                "component": "Halogen/Resources/Index",
                 "props": {
-                    "widget:audience-overview": {
+                    "widget:sign-ups": {
                         "stats": {
                             "$contains": [
                                 {

@@ -145,7 +145,11 @@ func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation
 			}
 			return aggregated{groups: values, format: format}, nil
 		case asked.date != "" && asked.days > 0:
-			value, comparison, err := rows.Compared(r, a, schema.StatRangeDays(asked.days), func(from, to time.Time) rows.Source {
+			spans, err := rows.Spans(schema.StatRangeDays(asked.days), date.Now(r).In(i18n.Timezone(r)))
+			if err != nil {
+				return aggregated{}, err
+			}
+			value, comparison, err := rows.Compared(r, a, spans, func(from, to time.Time) rows.Source {
 				if ofDays {
 					zone := i18n.Timezone(r)
 					return dated.Within(rows.FirstDay(from, zone), rows.FirstDay(to, zone))
