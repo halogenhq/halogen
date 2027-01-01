@@ -25,7 +25,7 @@ abstract class TestCase extends Testbench
      */
     protected function getPackageProviders($app): array
     {
-        return [InertiaServiceProvider::class, HalogenServiceProvider::class, BarcodesServiceProvider::class, AdminPanelProvider::class];
+        return [InertiaServiceProvider::class, HalogenServiceProvider::class, BarcodesServiceProvider::class, AdminPanelProvider::class, CameraPanelProvider::class];
     }
 
     protected function defineDatabaseMigrations(): void

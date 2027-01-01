@@ -284,6 +284,34 @@ func TestAScanAnswersTheRecordsThatTheUserMayView(t *testing.T) {
 	}
 }
 
+func TestTheCameraReachesTheInputAndTheScanButton(t *testing.T) {
+	for _, hasCamera := range []bool{false, true} {
+		t.Run(strconv.FormatBool(hasCamera), func(t *testing.T) {
+			resource := products()
+			plugin := barcodes.New[user]().Opens(resource, barcodeOf)
+			if hasCamera {
+				plugin.Camera()
+			}
+			client := newApp(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Resources(resource).Plugins(plugin))
+
+			page := client.ActingAs(&ada).Get("/admin/products/create").AssertOK()
+			halogentest.AssertCustomProps(t, "BarcodesInput", componentSchema(t, "barcodes-input"), page.Prop[any]("resource"))
+			input, err := json.Marshal(page.Prop[any]("resource"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			scan, _ := halogentest.AssertRenderHookProps(t, page, "BarcodesScan", componentSchema(t, "barcodes-scan")).(map[string]any)
+			if strings.Contains(string(input), "Use the camera") != hasCamera || (scan["camera"] != nil) != hasCamera {
+				t.Errorf("with Camera %t, the input gets %s and the button %v", hasCamera, input, scan["camera"])
+			}
+			scripts := regexp.MustCompile(`script-src [^;]*`).FindString(page.Header.Get("Content-Security-Policy"))
+			if strings.Contains(scripts, "'wasm-unsafe-eval'") != hasCamera {
+				t.Errorf("with Camera %t, the policy allows %s", hasCamera, scripts)
+			}
+		})
+	}
+}
+
 func TestAnAbilityHidesTheScanButtonAndThePage(t *testing.T) {
 	resource := products()
 	client := newApp(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Resources(resource).
@@ -359,7 +387,7 @@ func TestADeclarationRefuses(t *testing.T) {
 func TestTheWordsAreInVietnamese(t *testing.T) {
 	ctx := lang.WithLocale(newApp(t, panel()).Context(), "vi")
 	words := regexp.MustCompile(`(?:lang\.Get\(ctx, |Label\(|LabelOf\()"([^"]+)"`)
-	for _, name := range []string{"plugin.go", "format.go", "barcode.go", "labels.go"} {
+	for _, name := range []string{"plugin.go", "format.go", "barcode.go", "labels.go", "camera.go"} {
 		source, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)

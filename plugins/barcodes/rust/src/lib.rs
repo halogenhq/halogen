@@ -22,6 +22,7 @@
 //! ```
 
 mod barcode;
+mod camera;
 mod format;
 mod labels;
 mod scan;
@@ -32,8 +33,8 @@ use std::sync::{Arc, OnceLock};
 
 use halogen::custom::{BoxFuture, CustomPage, PageHandler};
 use halogen::{
-    AnyPanel, AssetModule, CustomElements, HoldsValue, HookRegistration, IntoAbility, ModelColumn, ModelResource,
-    Panel, PanelId, PanelUser, Plugin, RenderHook,
+    AnyPanel, AssetModule, CustomElements, Directive, HoldsValue, HookRegistration, IntoAbility, ModelColumn,
+    ModelResource, Panel, PanelId, PanelUser, Plugin, RenderHook,
 };
 use laravel::auth::{Ability, Access};
 use laravel::container::Registrar;
@@ -60,6 +61,7 @@ const LABELS: &str = "BarcodesLabels";
 #[derive(Clone, Default)]
 pub struct Barcodes {
     lookups: Vec<Lookup>,
+    has_camera: bool,
     // A `Visibility` of the panel's user.
     visibility: Option<Arc<dyn Any + Send + Sync>>,
     // The labels' page in the panel that added this value.
@@ -82,6 +84,15 @@ impl Barcodes {
         self
     }
 
+    /// Reads a code with the camera of a phone or a computer too, in [`Barcode::input`] and behind Scan. The reader is
+    /// WebAssembly, so this adds `'wasm-unsafe-eval'` to the `script-src` of the panel's Content Security Policy.
+    ///
+    /// The browser gives the camera to a page over HTTPS alone, and to none that answers `Permissions-Policy: camera=()`.
+    pub fn camera(mut self) -> Self {
+        self.has_camera = true;
+        self
+    }
+
     /// Keeps the Scan button and the page of the labels to the users whom `ability` allows. Everyone in the panel has
     /// them by default, since a record and a label ask the resource's own policy.
     pub fn visible_for<U, M>(mut self, ability: impl IntoAbility<U, (), M>) -> Self
@@ -91,6 +102,10 @@ impl Barcodes {
     {
         self.visibility = Some(Arc::new(Visibility::<U>::new(ability)));
         self
+    }
+
+    pub(crate) fn has_camera(&self) -> bool {
+        self.has_camera
     }
 
     pub(crate) fn lookups(&self) -> &[Lookup] {
@@ -157,6 +172,11 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for Barcodes {
                     .schema(1),
             )
             .custom_page::<LabelsPage<U>>();
+        let panel = if self.has_camera {
+            panel.content_security_policy(Directive::ScriptSrc, ["'wasm-unsafe-eval'"])
+        } else {
+            panel
+        };
         if self.lookups.is_empty() {
             return panel;
         }

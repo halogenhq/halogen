@@ -74,7 +74,9 @@ func (b *Barcode[M]) Input(probe *M) *form.CustomField {
 		panic("barcodes: no field holds a computed barcode, so it has no input: declare it with NewBarcode")
 	}
 
-	return b.field(probe).Label(b.label).Props(inputProps{Format: b.format}).Rules(ValidBarcode(b.format))
+	return b.field(probe).Label(b.label).PropsFunc(func(ctx context.Context) (any, error) {
+		return inputProps{Format: b.format, Camera: cameraLabelsIn(ctx)}, nil
+	}).Rules(ValidBarcode(b.format))
 }
 
 // Column returns a column named name of the code as a picture.
@@ -101,7 +103,8 @@ func (b *Barcode[M]) drawn() imageProps {
 }
 
 type inputProps struct {
-	Format Format `json:"format"`
+	Format Format        `json:"format"`
+	Camera *cameraLabels `json:"camera"`
 }
 
 type imageProps struct {

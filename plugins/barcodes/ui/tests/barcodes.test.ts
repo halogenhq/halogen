@@ -84,7 +84,11 @@ describe('BarcodesInput', () => {
         const form = document.body.appendChild(document.createElement('form'));
         const submit = vi.fn((event: Event) => event.preventDefault());
         form.addEventListener('submit', submit);
-        const element = await mount('barcodes-input', { props: { format: 'code_128' }, controlId: 'code' }, form);
+        const element = await mount(
+            'barcodes-input',
+            { props: { format: 'code_128', camera: null }, controlId: 'code' },
+            form,
+        );
         form.insertAdjacentHTML('beforeend', '<button>Save</button><input type="hidden"><input id="name">');
         const control = element.querySelector('input')!;
         const changes: unknown[] = [];
@@ -102,7 +106,11 @@ describe('BarcodesInput', () => {
 
     it('stays where it is as the last input, and never goes to a button', async () => {
         const form = document.body.appendChild(document.createElement('form'));
-        const element = await mount('barcodes-input', { props: { format: 'ean_13' }, value: '4006381333931' }, form);
+        const element = await mount(
+            'barcodes-input',
+            { props: { format: 'ean_13', camera: null }, value: '4006381333931' },
+            form,
+        );
         form.insertAdjacentHTML('beforeend', '<button>Save</button>');
         const control = element.querySelector('input')!;
         control.focus();

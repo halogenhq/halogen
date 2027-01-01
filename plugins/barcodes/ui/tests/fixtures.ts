@@ -1,6 +1,17 @@
 import type { BarcodesLabelsProps } from '../resources/js/halogen/barcodes-labels.schema';
 import type { BarcodesScanProps } from '../resources/js/halogen/barcodes-scan.schema';
 
+export const camera: NonNullable<BarcodesScanProps['camera']> = {
+    use: 'Use the camera',
+    hint: 'Hold the code in front of the camera.',
+    light: 'Light',
+    stop: 'Stop the camera',
+    refused: "The browser lets this page use no camera. Allow it in the page's settings, or type the code.",
+    missing: 'This device has no camera. Type the code.',
+    busy: 'Another application uses the camera. Close it, or type the code.',
+    failed: "The camera can't read codes now. Type the code.",
+};
+
 export const scan: BarcodesScanProps = {
     url: '/admin/barcodes/scan',
     labels: {
@@ -13,6 +24,7 @@ export const scan: BarcodesScanProps = {
         failed: 'The search failed. Scan the code again.',
         close: 'Close',
     },
+    camera: null,
 };
 
 export const sheet: BarcodesLabelsProps['sizes'][number] = {

@@ -19,7 +19,7 @@ runPluginElements({
             component: 'BarcodesInput',
             label: 'Barcode',
             helperText: 'The digits under the bars.',
-            props: { props: { format: 'ean_13' }, value: '4006381333931' },
+            props: { props: { format: 'ean_13', camera: null }, value: '4006381333931' },
             input: { value: '96385074', detail: '96385074' },
         },
         {
@@ -27,7 +27,7 @@ runPluginElements({
             kind: 'field',
             component: 'BarcodesInput',
             label: 'Barcode',
-            props: { props: { format: 'code_128' }, value: 'ORD-1042' },
+            props: { props: { format: 'code_128', camera: null }, value: 'ORD-1042' },
             input: { value: '', detail: null },
         },
         {
@@ -35,7 +35,12 @@ runPluginElements({
             kind: 'field',
             component: 'BarcodesInput',
             label: 'Barcode',
-            props: { props: { format: 'code_128' }, value: null, disabled: true, error: 'The code is taken.' },
+            props: {
+                props: { format: 'code_128', camera: null },
+                value: null,
+                disabled: true,
+                error: 'The code is taken.',
+            },
         },
         {
             name: "a record's code",

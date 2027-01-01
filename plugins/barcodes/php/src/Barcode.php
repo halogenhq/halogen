@@ -84,7 +84,7 @@ final class Barcode
 
         return CustomField::make($column, Barcodes::INPUT)
             ->label($this->shownLabel())
-            ->props(['format' => $this->format->value])
+            ->props(['format' => $this->format->value, 'camera' => app(Barcodes::class)->cameraWords()])
             ->rules([new ValidBarcode($this->format)]);
     }
 

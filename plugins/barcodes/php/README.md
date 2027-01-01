@@ -115,6 +115,21 @@ The top bar gets a Scan button. Press it, scan, and the record opens. Several re
 
 `Ctrl+K` searches by name.
 
+## Scan with the camera
+
+The camera of a phone or a computer reads a code too:
+
+```php
+Barcodes::make()->camera()
+```
+
+The field gets a camera button, and the window of Scan gets "Use the camera". The field reads its own format, and Scan reads all nine. The code goes into the field, or opens the record.
+
+- The panel needs HTTPS, or the browser gives it no camera.
+- A server that answers `Permissions-Policy: camera=()` turns the camera off.
+- The browser reads the pictures itself. The plugin keeps none and sends none.
+- The reader is WebAssembly, so the plugin adds `'wasm-unsafe-eval'` to the `script-src` of the panel's Content Security Policy. Leave `camera()` out and the policy stays as it is.
+
 ## Print labels
 
 Write a bulk action that says what a label holds:
@@ -219,4 +234,4 @@ Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report
 
 ## License
 
-[MIT](../LICENSE). The codes are drawn by [bwip-js](https://github.com/metafloor/bwip-js), whose MIT license is in [`dist/licenses.md`](dist/licenses.md).
+[MIT](../LICENSE). The codes are drawn by [bwip-js](https://github.com/metafloor/bwip-js), whose MIT license is in [`dist/licenses.md`](dist/licenses.md) with those of [barcode-detector](https://github.com/Sec-ant/barcode-detector) and [zxing-wasm](https://github.com/Sec-ant/zxing-wasm). They read the camera with [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp), under Apache 2.0, whose text is in [`dist/zxing-cpp-license.txt`](dist/zxing-cpp-license.txt).

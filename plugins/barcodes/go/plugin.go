@@ -56,9 +56,10 @@ const (
 // Plugin draws the codes of [Barcode] and the page of their labels in the
 // panels whose users are U.
 type Plugin[U auth.Authenticatable] struct {
-	lookups  []lookup
-	ability  func() auth.Ability[U]
-	problems []error
+	lookups   []lookup
+	ability   func() auth.Ability[U]
+	hasCamera bool
+	problems  []error
 }
 
 // New returns the plugin.
@@ -80,6 +81,18 @@ func (p *Plugin[U]) Opens[M any, V Text](resource *halogen.Resource[M, U], field
 		p.problems = append(p.problems, fmt.Errorf("Opens: the field of %s is no column of it", reflect.TypeFor[M]()))
 	}
 	p.lookups = append(p.lookups, lookup{slug: resource.Labels().Slug, find: finder(resource, column, field)})
+
+	return p
+}
+
+// Camera reads a code with the camera of a phone or a computer too, in
+// [Barcode.Input] and behind Scan. The reader is WebAssembly, so this adds
+// 'wasm-unsafe-eval' to the script-src of the panel's Content Security Policy.
+//
+// The browser gives the camera to a page over HTTPS alone, and to none that
+// answers Permissions-Policy: camera=().
+func (p *Plugin[U]) Camera() *Plugin[U] {
+	p.hasCamera = true
 
 	return p
 }
@@ -120,6 +133,9 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	panel.AssetModules(module).CustomPages(
 		halogen.NewCustomPage(page).WithoutNavigation().MaxContentWidth(schema.WidthFull).Handler(findByCode[U]{lookups: p.lookups}),
 	)
+	if p.hasCamera {
+		panel.ContentSecurityPolicy(halogen.DirectiveScriptSrc, "'wasm-unsafe-eval'")
+	}
 	if len(p.lookups) == 0 {
 		return
 	}
@@ -130,7 +146,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 				return nil, err
 			}
 
-			return scanProps{URL: url, Labels: scanLabelsIn(ctx)}, nil
+			return scanProps{URL: url, Labels: scanLabelsIn(ctx), Camera: cameraLabelsIn(ctx)}, nil
 		})
 	if p.ability != nil {
 		hook.VisibleFor(p.ability)
@@ -180,8 +196,9 @@ func columnOf[M any, V Text](probe *M, field *V) string {
 }
 
 type scanProps struct {
-	URL    string     `json:"url"`
-	Labels scanLabels `json:"labels"`
+	URL    string        `json:"url"`
+	Labels scanLabels    `json:"labels"`
+	Camera *cameraLabels `json:"camera"`
 }
 
 type scanLabels struct {

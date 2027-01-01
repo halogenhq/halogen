@@ -18,6 +18,7 @@ use laravel::Application;
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
 use laravel::model::model;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -169,6 +170,10 @@ fn create_for_ada() -> Application {
     application(panel(opens_products().visible_for(ProductPolicy::use_barcodes)))
 }
 
+fn create_with_camera() -> Application {
+    application(panel(opens_products().camera()))
+}
+
 fn create_without_products() -> Application {
     application(
         Panel::new(any_user::<Member>)
@@ -299,6 +304,53 @@ async fn a_scan_answers_the_records_that_the_user_may_view(app: Application) -> 
     Ok(())
 }
 
+/// What the page's only input of a code gets as its `camera`.
+fn camera_of_the_input(page: &TestResponse) -> Option<Value> {
+    fn find(value: &Value) -> Option<&Value> {
+        match value {
+            Value::Object(members) => members.get("camera").or_else(|| members.values().find_map(find)),
+            Value::Array(items) => items.iter().find_map(find),
+            _ => None,
+        }
+    }
+    page.assert_halogen().prop("resource").and_then(find).cloned()
+}
+
+#[laravel::test(app = create)]
+async fn a_panel_has_no_camera_unless_it_asks(app: Application) -> laravel::Result<()> {
+    let page = app.get("/admin/products/create").acting_as(&ADA).await;
+    page.assert_ok();
+    let policy = page.header("content-security-policy").unwrap_or_default();
+    assert!(!policy.contains("'wasm-unsafe-eval'"), "{policy}");
+    assert_eq!(camera_of_the_input(&page), Some(Value::Null));
+    Ok(())
+}
+
+#[laravel::test(app = create_with_camera)]
+async fn the_camera_reaches_the_input_and_the_scan_button(app: Application) -> laravel::Result<()> {
+    let page = app.get("/admin/products/create").acting_as(&ADA).await;
+    page.assert_ok();
+    let policy = page.header("content-security-policy").unwrap_or_default();
+    let scripts = policy
+        .split(';')
+        .find(|directive| directive.trim_start().starts_with("script-src "));
+    assert!(
+        scripts.is_some_and(|sources| sources.contains("'wasm-unsafe-eval'")),
+        "{policy}"
+    );
+    let labels = camera_of_the_input(&page).unwrap_or_default();
+    assert_eq!(labels["use"], "Use the camera");
+    let scan = page
+        .assert_halogen()
+        .assert_render_hook_props(
+            "BarcodesScan",
+            include_str!("../resources/js/halogen/barcodes-scan.schema.json"),
+        )
+        .await;
+    assert_eq!(scan["camera"], labels);
+    Ok(())
+}
+
 #[laravel::test(app = create_for_ada)]
 async fn an_ability_hides_the_scan_button_and_the_page(app: Application) -> laravel::Result<()> {
     let scan = async |user: &Member| {
@@ -411,6 +463,7 @@ fn the_words_are_in_vietnamese() {
     let words: BTreeMap<String, String> = serde_json::from_str(include_str!("../lang/vi.json")).unwrap();
     let source = [
         include_str!("../src/barcode.rs"),
+        include_str!("../src/camera.rs"),
         include_str!("../src/format.rs"),
         include_str!("../src/labels.rs"),
         include_str!("../src/scan.rs"),

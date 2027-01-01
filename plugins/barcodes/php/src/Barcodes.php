@@ -11,6 +11,7 @@ use Halogen\Panel;
 use Halogen\PanelInfo;
 use Halogen\Plugin;
 use Halogen\Schema\RenderHook;
+use Halogen\Security\Directive;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
@@ -42,6 +43,8 @@ final class Barcodes implements Plugin
      */
     public private(set) array $lookups = [];
 
+    private bool $hasCamera = false;
+
     public static function make(): self
     {
         return new self;
@@ -56,6 +59,19 @@ final class Barcodes implements Plugin
     public function opens(Column $column): self
     {
         $this->columns[] = $column;
+
+        return $this;
+    }
+
+    /**
+     * Reads a code with the camera of a phone or a computer too, in `Barcode::input()` and behind Scan. The reader is
+     * WebAssembly, so this adds `'wasm-unsafe-eval'` to the `script-src` of the panel's Content Security Policy.
+     *
+     * The browser gives the camera to a page over HTTPS alone, and to none that answers `Permissions-Policy: camera=()`.
+     */
+    public function camera(): self
+    {
+        $this->hasCamera = true;
 
         return $this;
     }
@@ -78,12 +94,15 @@ final class Barcodes implements Plugin
                 ->pages([self::LABELS])
                 ->stylesheets(['barcodes.css']),
         ])->pages([LabelsPage::class]);
+        if ($this->hasCamera) {
+            $panel->contentSecurityPolicy(Directive::ScriptSrc, ["'wasm-unsafe-eval'"]);
+        }
         if ($this->columns === []) {
             return;
         }
         $panel->renderHooks([
             HookComponent::make(RenderHook::TopbarEnd, self::SCAN)
-                ->propsUsing(fn (): array => ['url' => LabelsPage::handlerUrl('scan'), 'labels' => self::words()])
+                ->propsUsing(fn (): array => ['url' => LabelsPage::handlerUrl('scan'), 'labels' => self::words(), 'camera' => $this->cameraWords()])
                 ->visibleFor(self::ABILITY),
         ])->onBoot($this->boot(...));
     }
@@ -102,6 +121,25 @@ final class Barcodes implements Plugin
 
             return [$column, $resource];
         }, $this->columns);
+    }
+
+    /**
+     * @internal
+     *
+     * @return array<string, string>|null
+     */
+    public function cameraWords(): ?array
+    {
+        return $this->hasCamera ? [
+            'use' => __('Use the camera'),
+            'hint' => __('Hold the code in front of the camera.'),
+            'light' => __('Light'),
+            'stop' => __('Stop the camera'),
+            'refused' => __("The browser lets this page use no camera. Allow it in the page's settings, or type the code."),
+            'missing' => __('This device has no camera. Type the code.'),
+            'busy' => __('Another application uses the camera. Close it, or type the code.'),
+            'failed' => __("The camera can't read codes now. Type the code."),
+        ] : null;
     }
 
     /** @return array<string, string> */

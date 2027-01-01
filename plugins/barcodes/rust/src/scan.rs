@@ -10,6 +10,7 @@ use serde::Serialize;
 
 use crate::SCAN;
 use crate::barcode::text_in;
+use crate::camera::CameraLabels;
 use crate::format::is_digits;
 use crate::labels::LabelsPage;
 
@@ -155,6 +156,7 @@ impl HookComponent for ScanButton {
 pub(crate) struct ScanProps {
     url: String,
     labels: ScanLabels,
+    camera: Option<CameraLabels>,
 }
 
 #[derive(Serialize)]
@@ -183,6 +185,7 @@ impl ScanProps {
                 failed: lang::get!("The search failed. Scan the code again."),
                 close: lang::get!("Close"),
             },
+            camera: CameraLabels::of_the_panel(),
         }
     }
 }

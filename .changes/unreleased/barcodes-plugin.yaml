@@ -1,5 +1,5 @@
 kind: Feature
-body: The Barcodes plugin takes a code from a hand scanner or the keyboard, checks its digits, and shows it as a picture in a list and on a record's page. Scan in the top bar opens the record of a code, and a bulk action prints labels for the selected records on Avery paper, a roll or a size of your own. It draws EAN, UPC, ITF-14, Code 128, Code 39, QR Code and Data Matrix. See [Barcodes](https://halogenhq.dev/plugins/barcodes).
+body: The Barcodes plugin takes a code from a hand scanner or the keyboard, checks its digits, and shows it as a picture in a list and on a record's page. Scan in the top bar opens the record of a code, the camera of a phone or a computer can read one if you turn it on, and a bulk action prints labels for the selected records on Avery paper, a roll or a size of your own. It draws EAN, UPC, ITF-14, Code 128, Code 39, QR Code and Data Matrix. See [Barcodes](https://halogenhq.dev/plugins/barcodes).
 time: 2027-01-01T20:30:00.000000+07:00
 custom:
     Title: Barcodes and labels

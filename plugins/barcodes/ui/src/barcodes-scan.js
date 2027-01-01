@@ -1,15 +1,18 @@
 import { HALOGEN_VISIT, requestJson } from '@halogenhq/core';
 import { html, LitElement, nothing } from 'lit';
 import { ScanBarcode } from 'lucide-static';
+import { hasCamera, loadCamera } from './camera.js';
 import { icon } from './icons.js';
 import { BUTTON, OUTLINE } from './parts.js';
 import { translator } from './words.js';
 
+const FORMATS = ['code_128', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf_14', 'code_39', 'qr_code', 'data_matrix'];
+
 let count = 0;
 
 /**
- * The button of the top bar whose window takes a code from a hand scanner and opens the record that has it. The input
- * keeps the focus, so the next code works after one that finds nothing.
+ * The button of the top bar whose window takes a code from a hand scanner, or from the camera where the panel has it,
+ * and opens the record that has it. The input keeps the focus, so the next code works after one that finds nothing.
  * @typedef {import('../resources/js/halogen/barcodes-scan.schema').BarcodesScanProps} Props
  * @typedef {import('../resources/js/halogen/barcodes-scan.schema').ScannedRecord} ScannedRecord
  */
@@ -20,6 +23,7 @@ class BarcodesScan extends LitElement {
         _found: { state: true },
         _isBusy: { state: true },
         _hasFailed: { state: true },
+        _isCameraOn: { state: true },
     };
 
     #id = `halogen-barcodes-scan-${++count}`;
@@ -36,6 +40,7 @@ class BarcodesScan extends LitElement {
         this._found = [];
         this._isBusy = false;
         this._hasFailed = false;
+        this._isCameraOn = false;
     }
 
     // The panel's stylesheet and its tokens reach the light DOM alone.
@@ -59,6 +64,7 @@ class BarcodesScan extends LitElement {
     render() {
         if (!this.props) return nothing;
         const t = translator(this.props.labels);
+        const camera = hasCamera() ? this.props.camera : null;
         return html`
             <button
                 type="button"
@@ -93,6 +99,17 @@ class BarcodesScan extends LitElement {
                         aria-describedby="${this.#id}-status"
                     />
                 </form>
+                ${
+                    camera && this._isCameraOn
+                        ? html`<barcodes-camera
+                              class="block"
+                              .labels=${camera}
+                              .formats=${FORMATS}
+                              @barcodes-read=${({ detail }) => this.#take(detail)}
+                              @barcodes-stop=${this.#closeCamera}
+                          ></barcodes-camera>`
+                        : nothing
+                }
                 <p
                     id="${this.#id}-status"
                     role="status"
@@ -109,6 +126,18 @@ class BarcodesScan extends LitElement {
                         : nothing
                 }
                 <div class="-mx-4 -mb-4 flex justify-end gap-2 rounded-b-xl border-t border-border bg-muted/50 p-4">
+                    ${
+                        camera && !this._isCameraOn
+                            ? html`<button
+                                  type="button"
+                                  class="${BUTTON} ${OUTLINE}"
+                                  data-camera
+                                  @click=${this.#openCamera}
+                              >
+                                  ${camera.use}
+                              </button>`
+                            : nothing
+                    }
                     <button type="button" class="${BUTTON} ${OUTLINE}" @click=${() => this.#dialog.close()}>
                         ${t('close')}
                     </button>
@@ -150,6 +179,23 @@ class BarcodesScan extends LitElement {
         this.#input.focus();
     }
 
+    async #openCamera() {
+        await loadCamera();
+        this._isCameraOn = this.#dialog.open;
+    }
+
+    #take(code) {
+        void this.#find(code);
+        void this.#closeCamera();
+    }
+
+    // The button that opens it takes the focus, so the next code needs one press.
+    async #closeCamera() {
+        this._isCameraOn = false;
+        await this.updateComplete;
+        this.querySelector('[data-camera]')?.focus();
+    }
+
     #clear() {
         this.#searches += 1;
         this.#input.value = '';
@@ -157,6 +203,7 @@ class BarcodesScan extends LitElement {
         this._found = [];
         this._isBusy = false;
         this._hasFailed = false;
+        this._isCameraOn = false;
     }
 
     #submit(event) {
@@ -173,6 +220,7 @@ class BarcodesScan extends LitElement {
         this._found = [];
         this._hasFailed = false;
         this._isBusy = true;
+        this._isCameraOn = false;
         /** @type {ScannedRecord[] | undefined} */
         const found = await requestJson({ method: 'post', url: this.props.url, data: { code } }).then(
             ({ records }) => records,

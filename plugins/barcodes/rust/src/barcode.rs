@@ -5,8 +5,10 @@ use halogen::i18n::Label;
 use halogen::table::Computed;
 use laravel::db::Value;
 use laravel::model::{Column, Model};
-use serde::{Deserialize, Serialize};
+use serde::ser::SerializeStruct;
+use serde::{Deserialize, Serialize, Serializer};
 
+use crate::camera::CameraLabels;
 use crate::{BarcodeFormat, IMAGE, INPUT, ValidBarcode};
 
 pub(crate) type Code<M> = Box<dyn Fn(&M) -> String + Send + Sync>;
@@ -141,9 +143,18 @@ impl CustomEntry for Image {
     type Value = String;
 }
 
-#[derive(Serialize)]
 struct InputProps {
     format: BarcodeFormat,
+}
+
+// They serialize for each request, whose panel has a camera or not.
+impl Serialize for InputProps {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut props = serializer.serialize_struct("InputProps", 2)?;
+        props.serialize_field("format", &self.format)?;
+        props.serialize_field("camera", &CameraLabels::of_the_panel())?;
+        props.end()
+    }
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]

@@ -10,10 +10,11 @@ Show, scan and print barcodes and QR codes in your [Halogen](https://halogenhq.d
 - A field that takes a code from a hand scanner or the keyboard, and checks its digits.
 - The code as a picture in a list and on the record's page.
 - A Scan button in the top bar that opens the record of a code.
+- The camera of a phone or a computer as a scanner, if you turn it on.
 - A sheet of labels for the selected records, on Avery paper, a roll or a size of your own.
 - EAN-13, EAN-8, UPC-A, UPC-E, ITF-14, Code 128, Code 39, QR Code and Data Matrix.
 
-The browser draws the codes. The plugin sends nothing anywhere else.
+The browser draws and reads the codes. The plugin sends nothing anywhere else.
 
 ## Install
 
@@ -33,4 +34,4 @@ This plugin is developed in [`plugins/barcodes`](https://github.com/halogenhq/ha
 
 ## License
 
-[MIT](LICENSE). The codes are drawn by [bwip-js](https://github.com/metafloor/bwip-js), whose MIT license each package carries in `dist/licenses.md`.
+[MIT](LICENSE). The codes are drawn by [bwip-js](https://github.com/metafloor/bwip-js), and the camera reads them with [barcode-detector](https://github.com/Sec-ant/barcode-detector) and [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), all under the MIT license, over [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp), under Apache 2.0. Each package carries the licenses in `dist/licenses.md` and `dist/zxing-cpp-license.txt`.

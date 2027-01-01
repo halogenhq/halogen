@@ -122,6 +122,20 @@ final class BarcodesTest extends TestCase
         $this->products()->callBulkAction(PrintProductLabels::class, [$this->product('Ink')])->assertNotified(Status::Danger, 'None of these records has a code that fits.');
     }
 
+    public function test_the_camera_reaches_the_input_and_the_scan_button_of_its_panel_alone(): void
+    {
+        $this->actingAs(Member::named('Ada'));
+        foreach (['admin' => false, 'camera' => true] as $id => $hasCamera) {
+            $page = $this->panel($id)->resource(ProductResource::class)->create()->assertCustomProps('BarcodesInput', self::SCHEMAS.'/barcodes-input.schema.json');
+            $scan = $this->panel($id)->assertRenderHookProps('BarcodesScan', self::SCHEMAS.'/barcodes-scan.schema.json', 'products');
+            $policy = (string) $this->get("/{$id}/products/create")->assertOk()->headers->get('Content-Security-Policy');
+
+            $this->assertSame($hasCamera, str_contains((string) json_encode($page->prop('resource')), 'Use the camera'));
+            $this->assertSame($hasCamera, $scan['camera'] !== null);
+            $this->assertSame($hasCamera ? 1 : 0, preg_match("/script-src [^;]*'wasm-unsafe-eval'/", $policy));
+        }
+    }
+
     public function test_the_words_are_in_vietnamese(): void
     {
         app()->setLocale('vi');
