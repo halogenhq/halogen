@@ -169,7 +169,7 @@ final class NavigationProblems
             return null;
         }
 
-        return "{$at} asks for the ability [{$ability}], which no gate".($model === null ? '' : " and no policy of {$model}").' has.';
+        return "{$at} asks for the ability [{$ability}], which ".($model === null ? 'no gate has. Define it with `Gate::define()`.' : "no policy of {$model} and no gate has. Add it to the policy.");
     }
 
     private function groupOf(string $class): ?string

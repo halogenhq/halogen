@@ -37,7 +37,7 @@ final class ForgetUserCommand extends Command
         }
         $user = $this->argument('id');
         try {
-            $forgotten = is_a($models[0], Model::class, true) && is_string($user) ? $data->forget($models[0], $user) : [];
+            $forgotten = is_a($models[0], Model::class, true) && (is_string($user) || is_int($user)) ? $data->forget($models[0], $user) : [];
         } catch (InvalidArgumentException $refused) {
             $this->components->error($refused->getMessage());
 

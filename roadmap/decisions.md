@@ -647,6 +647,8 @@ Why: one person maintains three languages and three renderers, so an old line ne
 
 Each Halogen minor names its Laravel minor, and the two numbers have nothing else in common.
 
+After 0.11, at most one minor a month breaks the public API. The minor before the latest gets security fixes for 30 days.
+
 Why: Halogen's features don't wait for a Laravel release that has no date.
 
 ### D98: Halogen 0.7.0 ships on Laravel 0.5 with PHP, Vue and Svelte
