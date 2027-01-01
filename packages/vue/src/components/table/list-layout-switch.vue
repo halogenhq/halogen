@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ListLayout, Table } from '@halogenhq/core';
-import { CalendarDaysIcon, KanbanIcon, Rows3Icon } from '@lucide/vue';
+import { CalendarDaysIcon, ChartNoAxesGanttIcon, KanbanIcon, Rows3Icon } from '@lucide/vue';
 import { computed, useId } from 'vue';
 import { Segment, Segmented } from '@/components/patterns/segmented';
 import { NameTip } from '@/components/patterns/tip';
@@ -10,7 +10,7 @@ import { useTranslator } from '@/lib/i18n';
 const ROWS = 'rows';
 
 const { table, compact = false } = defineProps<{
-    table: Pick<Table, 'board' | 'calendar'>;
+    table: Pick<Table, 'board' | 'calendar' | 'planner'>;
     // None for the rows.
     layout?: ListLayout;
     // A toolbar's switch shows the icons alone, whose tooltips name them.
@@ -28,6 +28,12 @@ const choices = computed(() =>
             label: t('table.list_layout.calendar'),
             icon: CalendarDaysIcon,
             isOffered: !!table.calendar,
+        },
+        {
+            value: 'planner',
+            label: t('table.list_layout.planner'),
+            icon: ChartNoAxesGanttIcon,
+            isOffered: !!table.planner,
         },
     ].filter((choice) => choice.isOffered),
 );

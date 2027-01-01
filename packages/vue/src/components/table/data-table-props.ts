@@ -4,6 +4,7 @@ import type {
     BulkActionNames,
     FilterForm,
     FilterIndicator,
+    PlannerRow,
     RecordAbilities,
     RecordActionState,
     RecordActionStates,
@@ -77,6 +78,7 @@ export type ListProps = {
     query: TableQuery;
     groups?: RecordGroup[] | null;
     boardColumns?: BoardColumnRecords[] | null;
+    plannerRows?: PlannerRow[] | null;
     recordParents?: RecordParents | null;
     filterForms?: Record<string, FilterForm> | null;
     filterIndicators?: Record<string, FilterIndicator[]> | null;
