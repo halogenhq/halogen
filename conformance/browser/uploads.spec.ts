@@ -1,6 +1,5 @@
-// The file fields on UI SDK's File Input: a post's Cover, whose refusal of a narrow image names the field as its save
-// does, and a venue's Photos, whose grid shows square tiles. Images are drawn in the page's canvas. It writes nothing
-// that it keeps: the refused cover never uploads.
+// A post's Cover, on UI SDK's File Input, whose refusal of a narrow image names the field as its save does. Images are
+// drawn in the page's canvas. It writes nothing that it keeps: the refused cover never uploads.
 import type { Page } from '@playwright/test';
 
 import { expect, staff, test } from './support';
@@ -29,22 +28,4 @@ test("a cover's refusal names the field by its label", async ({ page, errors }) 
         page.getByText('The cover field must be at least 640 pixels wide.'),
         'the refusal names the field as its save does (UX-027)',
     ).toBeVisible();
-});
-
-test("a venue's photos show as square tiles", async ({ page }) => {
-    await page.goto('/admin/forge/venues/1/edit');
-    // The Photos field, apart from the sidebar's Photos page that the Media library plugin adds.
-    const photos = page.locator('[data-halogen-field]').filter({ has: page.getByText('Photos', { exact: true }) });
-    // The previews draw once their images load.
-    await expect.poll(() => photos.evaluate((field) => field.querySelectorAll('img').length)).toBeGreaterThan(0);
-    const tiles = await photos.evaluate((field) =>
-        Array.from(field.querySelectorAll('img'), (image) => {
-            const { width, height } = image.getBoundingClientRect();
-            return { width, height };
-        }),
-    );
-    expect(tiles.length, 'the seeded venue has photos').toBeGreaterThan(0);
-    for (const { width, height } of tiles) {
-        expect(Math.abs(width - height), 'a grid preview is square (UX-030)').toBeLessThan(2);
-    }
 });

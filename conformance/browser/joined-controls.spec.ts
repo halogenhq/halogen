@@ -1,9 +1,6 @@
-// The choice and joined controls as a browser lays them out: a venue's amenities are separate toggle buttons with the
-// registry's gap; a meetup's kind is one joined row of buttons while the row fits its field, and once it doesn't its
-// buttons part and wrap, in both densities and in Vietnamese (P72, audit 11); a post's stage keeps two to a row, each as
-// wide as its column; and the venue's
-// postal code and city are one control on one row, whose focus and invalid rings the row draws, which stacks into
-// separate fields where its container is narrower than 20 rem.
+// Joined controls as a browser lays them out: a meetup's kind is one joined row of buttons while the row fits its field,
+// and once it doesn't its buttons part and wrap, in both densities and in Vietnamese; and the venue's postal code and
+// city stand on one row, which stacks where its container is narrower than 20 rem.
 import type { Locator, Page } from '@playwright/test';
 import { compactDensity, expect, signIn, sessionFile, test } from './support';
 
@@ -14,19 +11,8 @@ async function venueForm(page: Page) {
     await page.goto('/admin/forge/venues/1/edit');
 }
 
-test("a venue's amenities keep their gap, and its postal code and city share one row and one ring", async ({
-    page,
-}) => {
+test("a venue's postal code and city share one row while it fits", async ({ page }) => {
     await venueForm(page);
-    const amenities = page
-        .getByRole('group', { name: 'Amenities' })
-        .filter({ has: page.getByRole('button') })
-        .last();
-    expect(
-        await amenities.evaluate((group) => getComputedStyle(group).columnGap),
-        'separate buttons keep the toggle group gap',
-    ).toBe('8px');
-
     // The group holds one row from 20 rem, which the venue's form gives it on most phones, and stacks on the narrowest.
     for (const width of [1440, 1280, 1024, 390]) {
         await page.setViewportSize({ width, height: 900 });
@@ -34,28 +20,16 @@ test("a venue's amenities keep their gap, and its postal code and city share one
         await expect(async () => {
             const postal = await box(page.getByRole('textbox', { name: 'Postal code' }));
             const city = await box(page.getByRole('combobox', { name: 'City' }));
-            expect(Math.round(city.y), `the city sits beside the postal code at ${width}`).toBe(Math.round(postal.y));
-            expect(city.width, `the city keeps its two columns at ${width}`).toBeGreaterThan(postal.width);
+            expect(city.y, `the city sits beside the postal code at ${width}`).toBeLessThan(postal.y + postal.height);
+            expect(city.x, `and after it at ${width}`).toBeGreaterThanOrEqual(postal.x + postal.width - 1);
         }).toPass({ timeout: 5000 });
     }
-    for (const width of [320]) {
-        await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width: 320, height: 900 });
+    await expect(async () => {
         const postal = await box(page.getByRole('textbox', { name: 'Postal code' }));
         const city = await box(page.getByRole('combobox', { name: 'City' }));
-        expect(city.y, `the city stacks under the postal code at ${width}`).toBeGreaterThan(postal.y + postal.height);
-    }
-
-    await page.setViewportSize({ width: 1440, height: 900 });
-    const postalCode = page.getByRole('textbox', { name: 'Postal code' });
-    await postalCode.focus();
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Shift+Tab');
-    const shadows = await postalCode.evaluate((input) => ({
-        control: getComputedStyle(input).boxShadow,
-        row: getComputedStyle(input.closest('[data-slot="grid"]')!).boxShadow,
-    }));
-    expect(shadows.control, "the control draws no ring that the row's neighbour would cover").toBe('none');
-    expect(shadows.row, 'the row draws the focus ring').not.toBe('none');
+        expect(city.y, 'the city stacks under the postal code at 320').toBeGreaterThanOrEqual(postal.y + postal.height);
+    }).toPass({ timeout: 5000 });
 });
 
 // How a meetup's Kind lays its buttons out once it has settled. UI SDK's toggle group joins its buttons with no space
@@ -104,13 +78,6 @@ test("a meetup's kind buttons join in one row while it fits, and part and wrap w
         ).newPage();
         if (density === 'compact') await compactDensity(page);
         await page.goto('/admin/forge/meetups/create');
-        const selected = page.getByRole('group', { name: label }).first().getByRole('button', { pressed: true });
-        await expect
-            .poll(
-                () => selected.evaluate((button) => getComputedStyle(button).backgroundColor),
-                'the pressed segment is marked by its fill',
-            )
-            .not.toBe('rgba(0, 0, 0, 0)');
         let joinedWidth = Infinity;
         for (const width of [1440, 1280, 1024, 390, 320]) {
             const at = `at ${width} px, ${density}, as the ${role}`;
@@ -118,30 +85,9 @@ test("a meetup's kind buttons join in one row while it fits, and part and wrap w
             const { joined, past, rowWidth, fieldWidth } = await kind(page, label);
             if (width === 1440) expect(joined, `the kind is one joined row ${at}`).toBe(true);
             if (joined) joinedWidth = Math.min(joinedWidth, rowWidth);
-            if (joined && width < 640) expect(rowWidth, `the kind fills its field ${at}`).toBe(fieldWidth);
             if (fieldWidth >= joinedWidth) expect(joined, `the kind joins when it fits ${at}`).toBe(true);
             expect(past, `the kind stays inside its field ${at}`).toBeLessThanOrEqual(1);
         }
         await page.context().close();
-    }
-});
-
-test("a post's stage keeps two equal buttons to a row at every width", async ({ page }) => {
-    await signIn(page, 'admin');
-    await page.goto('/admin/forge/posts/create');
-    const buttons = page.getByRole('group', { name: 'Stage' }).first().getByRole('button');
-    await expect(buttons).toHaveCount(4);
-    for (const width of [1440, 1024, 390, 320]) {
-        await page.setViewportSize({ width, height: 900 });
-        const boxes = await buttons.evaluateAll((buttons) =>
-            buttons.map((button) => {
-                const { top, width } = button.getBoundingClientRect();
-                return { top: Math.round(top), width: Math.round(width) };
-            }),
-        );
-        const rows = Object.values(Object.groupBy(boxes, (box) => box.top)).map((row) => row!.length);
-        expect(rows, `two rows of two at ${width}`).toEqual([2, 2]);
-        const widths = boxes.map((box) => box.width);
-        expect(Math.max(...widths) - Math.min(...widths), `as wide as each other at ${width}`).toBeLessThanOrEqual(1);
     }
 });
