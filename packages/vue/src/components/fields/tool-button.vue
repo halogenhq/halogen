@@ -4,10 +4,7 @@ import { cn } from '@/lib/cn';
 
 // Dimmed while the tool is unavailable. On a coarse pointer a tool is a target high, and keeps its width, at which a
 // phone's toolbar still shows its first group of tools.
-export const toolClass = cn(
-    toggleVariants({ size: 'sm' }),
-    'focus-visible:ring-ring/50 aria-disabled:opacity-50 pointer-coarse:h-11',
-);
+export const toolClass = cn(toggleVariants({ size: 'sm' }), 'aria-disabled:opacity-50 pointer-coarse:h-11');
 </script>
 
 <script setup lang="ts">

@@ -24,7 +24,7 @@ import CardPart from './card-part.vue';
 import CardPlaces from './card-places.vue';
 
 const LINE =
-    'rounded-none border-x-0 border-t-0 px-4 py-3 last:border-b-0 data-[state=selected]:border-border data-[state=selected]:bg-muted focus-visible:ring-inset';
+    'rounded-none border-x-0 border-t-0 px-4 py-3 last:border-b-0 data-[state=selected]:border-border data-[state=selected]:bg-muted focus-visible:ring-ring focus-visible:ring-inset';
 
 // The main action beside the menu, in a box as high as the menu's button, however high its own is. In the narrowest list
 // a label would leave the title no room for its words, so it ends the card on a line of its own.

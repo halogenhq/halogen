@@ -17,7 +17,7 @@ note: required by a bound in `halogen::form::Toggle::<M>::new`
  --> src/form/fields/toggle.rs
   |
   | impl<M> Toggle<M> {
-  |     /// A toggle that writes `column`, labelled from the column's name unless `label` sets another.
+...
   |     pub fn new<C>(column: C) -> Self
 ...
   |         C::Value: Boolean,
@@ -42,7 +42,7 @@ note: required by a bound in `halogen::form::Checkbox::<M>::new`
   --> src/form/fields/checkbox.rs
    |
    | impl<M> Checkbox<M> {
-   |     /// A checkbox that writes `column`, labelled from the column's name unless `label` sets another.
+...
    |     pub fn new<C>(column: C) -> Self
 ...
    |         C::Value: Boolean,
@@ -67,7 +67,7 @@ note: required by a bound in `halogen::form::Checkbox::<M>::new`
   --> src/form/fields/checkbox.rs
    |
    | impl<M> Checkbox<M> {
-   |     /// A checkbox that writes `column`, labelled from the column's name unless `label` sets another.
+...
    |     pub fn new<C>(column: C) -> Self
 ...
    |         C::Value: Boolean,

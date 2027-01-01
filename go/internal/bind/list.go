@@ -1041,8 +1041,9 @@ func (s Searched) relevance(d db.Dialect, search string) []orderTerm {
 		return nil
 	}
 	scores := &orderJoin{alias: rankedAlias, key: rankedKey, column: s.Table + "." + s.Key}
-	switch matched := db.Table(s.Table).Select(s.Table + "." + s.Key + " as " + rankedKey); {
-	case d == db.SQLite:
+	matched := db.Table(s.Table).Select(s.Table + "." + s.Key + " as " + rankedKey)
+	switch d {
+	case db.SQLite:
 		fts := fulltext.Table(s.Table)
 		// Distinct, a no-op on rowids, keeps SQLite from flattening the scores into the join, which would run the match
 		// once per record.
@@ -1051,7 +1052,7 @@ func (s Searched) relevance(d db.Dialect, search string) []orderTerm {
 			SelectRaw("rank as "+rankedScore).
 			WhereRaw(d.Quote(fts)+" match ?", found.args...).
 			Distinct()
-	case d == db.Postgres:
+	case db.Postgres:
 		scores.sub = found.where(matched).SelectRaw(fulltext.VectorScore(s.vector(d), s.Language)+" as "+rankedScore, found.args...)
 	default:
 		scores.sub = found.where(matched).SelectRaw(fulltext.Score(d, found.fullText.Columns)+" as "+rankedScore, found.fullText.Terms)
