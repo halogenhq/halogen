@@ -10,7 +10,7 @@ use laravel::http::{HeaderValue, Method, Middleware, Next};
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use super::{BlockSession, is_held, request_user, unauthenticated};
+use super::{BlockSession, is_held, request_user, tab_answers, unauthenticated};
 use crate::PanelUser;
 use crate::accounts::{idle, impersonation};
 use crate::macro_support::boxed;
@@ -199,7 +199,9 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
             }
             if !request.prefetch() {
                 let acting = idle::acting(&request);
+                let tab = tab_answers::take(&request, &session);
                 let response = next.run(request).await;
+                tab_answers::leave(tab, &session, &response);
                 idle::start::<U>(&session, acting);
                 if has_ended {
                     // The next to log in here may be someone else.

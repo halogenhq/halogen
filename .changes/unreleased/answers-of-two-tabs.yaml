@@ -1,0 +1,3 @@
+kind: Fixed
+body: When two tabs of one browser save or run an action at the same time, each shows its own message, file, one-time value or errors, where one tab could show them all and the other none.
+time: 2027-01-02T12:00:00.000000+07:00

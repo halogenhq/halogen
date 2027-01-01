@@ -58,6 +58,7 @@ Each rule names the one class that does a job. Go through it from every page, pr
 - **Send a page's widgets through `WidgetProps`,** which leaves out the name and the data of one that the user may not see, on every reload. A widget reads records through `Context::scope()`, which keeps them to the tenant and the resource.
 - **Read a dashboard's filters through `DashboardFilters`,** which checks them as a form's values and takes them from the URL's query alone.
 - **Send each icon's drawing** with what names it, through `IconDrawings::in()`. The browser draws no other.
+- **Flash an answer through Inertia or the validator.** `TabAnswers` keeps both for the tab that sent the write, while another tab's request saves the session.
 - **Refuse with an exception.** `Failure` answers it with the error page, or with a toast on the page that sent the write.
 - **Inject into a controller only what its route fixes.** Laravel keeps the controller on its route, so read a record from the request.
 - **Take the page's zone from `Timezone::current()`,** and a message of Halogen's from `Catalog::current()`. The panel leaves the application's own locale as it was once the request ends.

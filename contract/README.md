@@ -157,6 +157,19 @@ A panel with an `idleTimeout` logs a member out after that many seconds without 
 - The renderer sends `POST {path}/idle` at once, or a minute after the last one, so a login may end up to a minute after the `idleTimeout`. Nothing moves the other limit.
 - An impersonation ends with the login of the user who started it.
 
+## Answer the tab that asked
+
+A write answers with a redirect, and the page that it leads to carries the answer: the `Flash` or the errors. The session holds it in between, and every tab of the browser shares that session. So a renderer names its tab in `X-Halogen-Tab` with each visit, and the browser sends the header again with the redirect.
+
+| Request | The answer to a write of tab `a` |
+|---|---|
+| A visit of tab `a` | On its page, once |
+| A visit or a write of another tab, or a page that loads whole and names no tab | Waits for tab `a` a minute at most, and ends with the session |
+| The page that loads whole after an `X-Inertia-Location`, as it can't name its tab | On that page |
+| A request that only reads the session | Stays as it is |
+
+Without the header, the next page that saves the session takes the answer. The name is any text that two tabs don't share, and a reload of the document keeps it.
+
 ## Encode a table query
 
 Query keys are snake_case and nest in brackets. The table of a widget or of a relation manager puts its name before its keys, as in `posts[search]` and `posts[filter][status]`. The keys here aren't URL encoded.

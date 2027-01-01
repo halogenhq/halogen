@@ -22,6 +22,8 @@ Mount tenant resources and pages inside tenant identification. Name resource rou
 
 Use `reading(route)` for JSON reads, uploads, broadcast channel authorization and conversation streams. A read can overlap a write. It leaves flash, toasts and the session expiry alone. A mutation during a read fails in tests and debug mode. In middleware shared by both kinds of request, check `halogen.IsSessionReadOnly` before writing.
 
+`panelsession.Loaded` keeps what a write flashed for the tab that `X-Halogen-Tab` names, a minute at most, while another tab's request saves the session (`answers.go`).
+
 Precognition and partial reloads normally only read the session. A user-driven filter visit can send `X-Halogen-Save-Session` to persist a change. Full visits age the flash. Use `precognitive(route)` for a panel endpoint that offers validation as the user types. The throttle allows 60 checks per minute. An unsupported route rejects a precognitive request with 400. A host registers its own validating routes with Laravel's `Precognitive`.
 
 ## Account flows

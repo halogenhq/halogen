@@ -351,8 +351,14 @@ describe('trackVisits', () => {
 });
 
 describe('visitOptions', () => {
-    beforeAll(() => config.set('visitOptions', visitOptions));
-    afterAll(() => config.set('visitOptions', undefined));
+    beforeAll(() => {
+        sessionStorage.setItem('halogen:tab', '4-2');
+        config.set('visitOptions', visitOptions);
+    });
+    afterAll(() => {
+        sessionStorage.clear();
+        config.set('visitOptions', undefined);
+    });
 
     // The headers of the visit that `start` gives Inertia's router, which goes no further.
     const headersOf = (start: () => void) => {
@@ -366,7 +372,8 @@ describe('visitOptions', () => {
         return headers;
     };
     const sent = (options: VisitOptions) => headersOf(() => router.visit('/admin/posts', options));
-    const saves = { 'X-Halogen-Save-Session': 'true' };
+    const named = { 'X-Halogen-Tab': '4-2' };
+    const saves = { ...named, 'X-Halogen-Save-Session': 'true' };
 
     it('saves the session with a write and with a visit that the user starts on the page', () => {
         expect(sent({ method: 'patch' })).toEqual(saves);
@@ -377,9 +384,23 @@ describe('visitOptions', () => {
     });
 
     it('leaves the reloads that the page sends by itself, and a whole page as its prefetch', () => {
-        expect(sent({ only: ['records'], async: true }), 'a poll').toEqual({});
-        expect(sent({}), 'a whole page').toEqual({});
-        expect(headersOf(() => router.prefetch('/admin/posts'))).toEqual({ Purpose: 'prefetch' });
+        expect(sent({ only: ['records'], async: true }), 'a poll').toEqual(named);
+        expect(sent({}), 'a whole page').toEqual(named);
+        expect(headersOf(() => router.prefetch('/admin/posts'))).toEqual({ ...named, Purpose: 'prefetch' });
+    });
+
+    it('names each tab apart, and a tab the same once its document reloads', async () => {
+        const open = async () => {
+            vi.resetModules();
+            const { visitOptions: ofDocument } = await import('./writes');
+            return ofDocument('/admin/posts', {}).headers?.['X-Halogen-Tab'];
+        };
+        sessionStorage.clear();
+        const name = await open();
+        expect(name).toBeTruthy();
+        expect(await open()).toBe(name);
+        sessionStorage.clear();
+        expect(await open()).not.toBe(name);
     });
 });
 
