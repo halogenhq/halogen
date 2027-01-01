@@ -29,7 +29,7 @@ impl Action for HandBackRoom {
             .label("Hand back the room")
             .past_label("Handed back the room")
             .icon(Icon::Signature)
-            .schema([room_return().input(HandBackRoomInput::room_return)])
+            .schema([room_return().input(HandBackRoomInput::room_return).required()])
             .visible_with(Meetup::has_used_its_room)
     }
 

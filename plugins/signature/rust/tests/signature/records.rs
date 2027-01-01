@@ -23,7 +23,7 @@ use crate::{
     ParcelResource, STATEMENT, create, create_with_ulids, create_with_uuids, receipt,
 };
 
-const UNACCEPTED: &str = "Accept the signature before you save, or clear the name and the box.";
+const UNACCEPTED: &str = "Accept the signature first, or clear the name and the box.";
 const MISNAMED: &str = "Type the signer's name, in at most 255 characters.";
 const TAKEN: &str = "The record is already signed.";
 const UNCLEAR: &str = "You may not clear this signature.";

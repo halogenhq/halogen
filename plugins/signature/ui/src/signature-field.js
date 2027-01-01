@@ -117,7 +117,7 @@ class SignatureField extends LitElement {
         const statementId = statement && this.controlId ? `${this.controlId}-statement` : undefined;
         const describedBy = [this.describedBy, statementId].filter(Boolean).join(' ');
         return html`
-            <div class="flex flex-col items-start gap-3 text-sm">
+            <div class="@container flex flex-col items-start gap-3 text-sm">
                 <input
                     type="text"
                     id=${this.controlId || nothing}
@@ -187,7 +187,7 @@ class SignatureField extends LitElement {
                 >
                     <canvas class="block size-full cursor-crosshair" role="img" aria-label=${t('canvas')}></canvas>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2 @max-md:w-full">
                     <button type="button" class=${OUTLINE} data-action="undo" @click=${this.#undo}>${t('undo')}</button>
                     <button type="button" class=${OUTLINE} data-action="clear" @click=${this.#clear}>
                         ${t('clear')}
@@ -195,7 +195,12 @@ class SignatureField extends LitElement {
                     <button type="button" class=${OUTLINE} data-action="name" @click=${this.#useName}>
                         ${t('useName')}
                     </button>
-                    <button type="button" class=${SECONDARY} data-action="accept" @click=${this.#accept}>
+                    <button
+                        type="button"
+                        class="${SECONDARY} @max-md:w-full"
+                        data-action="accept"
+                        @click=${this.#accept}
+                    >
                         ${t('accept')}
                     </button>
                     ${

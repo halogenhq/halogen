@@ -10,7 +10,13 @@
                 "component": "Halogen/Resources/View",
                 "props": {
                     "headerActions": [
-                        { "name": "hand-back-room", "label": "Trả phòng", "icon": "signature", "$etc": true }
+                        {
+                            "name": "hand-back-room",
+                            "label": "Trả phòng",
+                            "icon": "signature",
+                            "schema": [{ "name": "room_return", "required": true, "$etc": true }],
+                            "$etc": true
+                        }
                     ],
                     "actionStates": { "hand-back-room": "$any", "$etc": true },
                     "record": { "room_return": null, "$etc": true },

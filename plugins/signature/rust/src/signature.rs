@@ -474,9 +474,7 @@ impl SignatureValue {
     fn problem(&self) -> Option<String> {
         let signer = self.signer.trim();
         if self.method.is_none() || self.upload.as_deref().is_none_or(str::is_empty) {
-            return Some(lang::get!(
-                "Accept the signature before you save, or clear the name and the box."
-            ));
+            return Some(lang::get!("Accept the signature first, or clear the name and the box."));
         }
         (signer.is_empty() || signer.chars().count() > LONGEST_SIGNER)
             .then(|| lang::get!("Type the signer's name, in at most 255 characters."))
