@@ -6,10 +6,11 @@ mod records;
 
 use halogen::accounts::HasImpersonation;
 use halogen::action::{Actions, DeleteAction, ReplicateAction};
-use halogen::ai::Grant;
+use halogen::ai::{AccessTokenRow, Grant, PersonalAccessToken, TokenCredential};
 use halogen::api::{Api, ApiAccess};
 use halogen::entries::Infolist;
 use halogen::form::{Form, TextInput, Toggle};
+use halogen::store::AccessTokenStore;
 use halogen::table::{Table, TextColumn};
 use halogen::{Action, ActionDefinition, ActionResult, Input, Panel, any_user};
 use halogen_react::React;
@@ -19,7 +20,7 @@ use laravel::auth::{Access, Authenticatable, UserProvider};
 use laravel::db::{self, Json};
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
-use laravel::model::model;
+use laravel::model::{create, model};
 use laravel::str::{Ulid, Uuid};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -49,7 +50,6 @@ pub struct Pallet {
 }
 
 #[model(table = "halogen_access_tokens")]
-#[derive(halogen::AccessTokenStore)]
 pub struct AccessToken {
     pub id: Ulid,
     pub user_id: i64,
@@ -62,6 +62,77 @@ pub struct AccessToken {
     pub last_used_at: Option<Timestamp>,
     pub revoked_at: Option<Timestamp>,
     pub created_at: Timestamp,
+}
+
+// The derive finds the user in a table, and the members have none.
+impl AccessTokenStore<Member> for AccessToken {
+    async fn create(member: &Member, row: AccessTokenRow) -> laravel::Result<PersonalAccessToken> {
+        let AccessTokenRow {
+            panel,
+            name,
+            token_hash,
+            grant,
+            expires_at,
+            ..
+        } = row;
+        let (user_id, scopes) = (member.id, Json(grant));
+        let created = create!(AccessToken {
+            user_id,
+            panel,
+            name,
+            token_hash,
+            scopes,
+            expires_at
+        })
+        .await?;
+        Ok(personal(created))
+    }
+
+    async fn tokens(member: &Member, panel: &str) -> laravel::Result<Vec<PersonalAccessToken>> {
+        let tokens = AccessToken::query()
+            .filter(AccessToken::user_id.eq(member.id))
+            .filter(AccessToken::panel.eq(panel))
+            .get()
+            .await?;
+        Ok(tokens.into_iter().map(personal).collect())
+    }
+
+    async fn find(id: &str) -> laravel::Result<Option<TokenCredential<Member>>> {
+        let Ok(key) = id.parse::<Ulid>() else {
+            return Ok(None);
+        };
+        let Some(row) = AccessToken::query().filter(AccessToken::id.eq(key)).first().await? else {
+            return Ok(None);
+        };
+        let hash = row.token_hash.clone();
+        Ok(Staff
+            .find(&row.user_id)
+            .await?
+            .map(|member| TokenCredential::new(member, personal(row), hash)))
+    }
+
+    async fn touch(_id: &str) -> laravel::Result<()> {
+        Ok(())
+    }
+
+    async fn revoke(_member: &Member, _panel: &str, _id: &str) -> laravel::Result<()> {
+        Ok(())
+    }
+
+    async fn prune(_before: Timestamp) -> laravel::Result<u64> {
+        Ok(0)
+    }
+}
+
+fn personal(row: AccessToken) -> PersonalAccessToken {
+    PersonalAccessToken::new(
+        row.id.to_string(),
+        row.panel,
+        row.name,
+        row.scopes.0,
+        row.created_at,
+        row.expires_at,
+    )
 }
 
 /// A member of the staff. Ada clears a signature that isn't closed, Bao changes nothing, and Dan hands a delivery over.
