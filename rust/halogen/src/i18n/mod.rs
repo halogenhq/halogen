@@ -49,7 +49,7 @@ mod format;
 mod label;
 mod timezone;
 
-pub(crate) use files::written;
+pub(crate) use files::{is_translated, written};
 pub use format::formatting_locale;
 pub(crate) use format::{currency_of, is_currency, set_formatting_locale, tag_of};
 pub use label::Label;
@@ -113,16 +113,16 @@ pub(crate) fn is_shipped(locale: &str) -> bool {
 pub(crate) fn english_texts() -> BTreeMap<String, bool> {
     let translator = Translator::default();
     let english = translator.english();
-    english
-        .iter()
-        .filter_map(|(key, text)| {
-            let base = key.rsplit_once('.').map_or("", |(base, _)| base);
-            match plural_of(english, base).filter(|_| is_form_of(key, |known| known == base)) {
-                Some(_) => key.ends_with(".other").then(|| (text.clone(), true)),
-                None => Some((text.clone(), false)),
-            }
-        })
-        .collect()
+    let mut texts = BTreeMap::new();
+    for (key, text) in english {
+        let base = key.rsplit_once('.').map_or("", |(base, _)| base);
+        let is_form = is_form_of(key, |known| known == base) && plural_of(english, base).is_some();
+        if !is_form || key.ends_with(".other") {
+            // A text may be one message with a count and another without.
+            *texts.entry(text.clone()).or_default() |= is_form;
+        }
+    }
+    texts
 }
 
 // The form of `key` for `count` among `forms`, a locale's messages, as the renderer picks it: the key's own message,

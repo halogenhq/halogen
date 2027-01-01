@@ -11,19 +11,32 @@ uses(ScratchTestCase::class);
 
 it("adds Halogen's messages to a language file and keeps what it holds", function () {
     File::ensureDirectoryExists(lang_path());
-    File::put(lang_path('pt_BR.json'), '{"Zebra": "Zebra", "Save": "Salvar"}');
+    File::put(lang_path('sr_Latn.json'), '{"Zebra": "Zebra", "Save": "Sačuvaj"}');
 
-    ScratchTestCase::command('halogen:lang', ['locale' => 'pt-br'])->expectsOutputToContain('messages added to [lang/pt_BR.json]')->assertSuccessful();
+    ScratchTestCase::command('halogen:lang', ['locale' => 'sr-latn'])->expectsOutputToContain('messages added to [lang/sr_Latn.json]')->assertSuccessful();
 
-    $written = File::get(lang_path('pt_BR.json'));
-    $lines = File::json(lang_path('pt_BR.json'));
-    expect($lines)->toMatchArray(['Save' => 'Salvar', 'Zebra' => 'Zebra', 'Cancel' => ''])
+    $written = File::get(lang_path('sr_Latn.json'));
+    $lines = File::json(lang_path('sr_Latn.json'));
+    expect($lines)->toMatchArray(['Save' => 'Sačuvaj', 'Zebra' => 'Zebra', 'Cancel' => ''])
         ->and(array_keys($lines))->toContain(...app(Catalogs::class)->english())
         ->and(Str::before($written, '"Save"'))->toContain('"Cancel"')
-        ->and(app(Catalogs::class)->find(null, 'pt-BR')?->message('actions.save'))->toBe('Salvar');
+        ->and(app(Catalogs::class)->find(null, 'sr-Latn')?->message('actions.save'))->toBe('Sačuvaj');
 
-    ScratchTestCase::command('halogen:lang', ['locale' => 'pt_BR'])->expectsOutputToContain('No messages to add to [lang/pt_BR.json]')->assertSuccessful();
-    expect(File::get(lang_path('pt_BR.json')))->toBe($written);
+    ScratchTestCase::command('halogen:lang', ['locale' => 'sr_Latn'])->expectsOutputToContain('No messages to add to [lang/sr_Latn.json]')->assertSuccessful();
+    expect(File::get(lang_path('sr_Latn.json')))->toBe($written);
+});
+
+it("fills in the community's translations and keeps the application's own", function () {
+    File::ensureDirectoryExists(lang_path());
+    File::put(lang_path('es_MX.json'), '{"Save": "Grabar", "Cancel": ""}');
+
+    ScratchTestCase::command('halogen:lang', ['locale' => 'es-MX'])
+        ->expectsOutputToContain('messages added to [lang/es_MX.json]')
+        ->expectsOutputToContain('Nobody who reads the language has reviewed them.')
+        ->assertSuccessful();
+
+    expect(File::json(lang_path('es_MX.json')))->toMatchArray(['Save' => 'Grabar', 'Cancel' => 'Cancelar', '1 record' => ':count registro', ':count records' => ':count registros']);
+    ScratchTestCase::command('halogen:lang', ['locale' => 'es_MX'])->expectsOutputToContain('No messages to add')->assertSuccessful();
 });
 
 it('leaves a language that Halogen speaks and a file that it can\'t read', function () {

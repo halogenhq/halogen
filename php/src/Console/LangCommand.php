@@ -49,16 +49,25 @@ final class LangCommand extends Command implements PromptsForMissingInput
             return self::FAILURE;
         }
         $missing = array_diff_key(array_fill_keys($catalogs->english(), ''), $lines);
-        if ($missing === []) {
+        [$translations, $reviewers] = $catalogs->community($locale);
+        $filled = array_diff_key($translations, array_filter($lines, fn (mixed $line): bool => $line !== ''));
+        $added = count(array_diff_key($missing + $filled, $lines));
+        if ($added + count($filled) === 0) {
             $this->components->info("No messages to add to [{$shown}].");
 
             return self::SUCCESS;
         }
-        $lines += $missing;
+        $lines = array_replace($lines, $missing, $filled);
         uksort($lines, fn (int|string $a, int|string $b): int => [mb_strtolower((string) $a), (string) $a] <=> [mb_strtolower((string) $b), (string) $b]);
         $this->files->ensureDirectoryExists(dirname($path));
         $this->files->put($path, json_encode($lines, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
-        $this->components->info(count($missing).' '.Str::plural('message', count($missing))." added to [{$shown}].");
+        if ($added > 0) {
+            $this->components->info($added.' '.Str::plural('message', $added)." added to [{$shown}].");
+        }
+        if ($filled !== []) {
+            $reviewed = $reviewers === [] ? 'Nobody who reads the language has reviewed them.' : 'Reviewed by '.implode(', ', $reviewers).'.';
+            $this->components->info('Translated by the community: '.count($filled).". {$reviewed}");
+        }
 
         return self::SUCCESS;
     }
@@ -69,11 +78,8 @@ final class LangCommand extends Command implements PromptsForMissingInput
         return ['locale' => 'Which language do you translate into, such as es or pt_BR?'];
     }
 
-    // As the directory spells it, such as `pt_BR.json` for `pt-br`.
     private function file(string $locale): string
     {
-        $isIt = fn (string $file): bool => strcasecmp(Catalogs::tag(basename($file, '.json')), Catalogs::tag($locale)) === 0;
-
-        return array_find(glob($this->laravel->langPath('*.json')) ?: [], $isIt) ?? $this->laravel->langPath("{$locale}.json");
+        return Catalogs::file($this->laravel->langPath(), $locale) ?? $this->laravel->langPath("{$locale}.json");
     }
 }

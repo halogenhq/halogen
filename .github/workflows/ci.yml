@@ -64,6 +64,7 @@ jobs:
               - 'contract/**'
               - 'conformance/!(browser)/**'
               - 'examples/**'
+              - 'lang/**'
               - 'packages/**'
               - 'package.json'
               - 'package-lock.json'

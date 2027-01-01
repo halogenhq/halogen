@@ -1,0 +1,9 @@
+{
+    ":count records": {
+        "one": ":count registro",
+        "many": ":count de registros",
+        "other": ":count registros"
+    },
+    "Cancel": "Cancelar",
+    "Save": "Guardar"
+}

@@ -15,6 +15,11 @@ pub(super) fn translate(locale: &str, english: &str) -> Option<String> {
     (translated != english).then_some(translated)
 }
 
+/// Whether the `lang` files of the application or of a package translate the text into `locale`.
+pub(crate) fn is_translated(locale: &str, english: &str) -> bool {
+    translate(locale, english).is_some()
+}
+
 // With `:count` left for the caller to fill.
 pub(super) fn translate_count(locale: &str, one: &str, other: &str, count: impl Display) -> Option<String> {
     Context::current()?;

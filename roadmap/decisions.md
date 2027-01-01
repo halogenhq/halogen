@@ -911,4 +911,6 @@ Why: the catalog as a page prop weighed on each first document.
 
 Core and every official plugin ship complete catalogs in English and Vietnamese. A change to a message includes both, and CI checks that neither lacks a key. English is the fallback. `halogen:doctor` lists the words of an application or a plugin that a panel's locale leaves in English.
 
-Why: a locale that nobody checks falls behind.
+Other languages come from the community, in the files of `lang`. Halogen writes the first translation, and a language counts as not reviewed until somebody who reads it has reviewed it. None becomes official. A file may lack a message, and CI checks the ones it has: their English text exists, and no placeholder or plural form is lost. The packages carry the files without embedding them, and `halogen:lang` copies what an application needs into its own `lang` file.
+
+Why: a locale that nobody checks falls behind. An application's own file keeps working whatever becomes of the community's.

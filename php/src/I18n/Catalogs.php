@@ -186,6 +186,47 @@ final class Catalogs
         return array_values(array_unique(self::decode(self::path('en'))));
     }
 
+    /**
+     * The community's translations into a language, or into the one without its region, of the texts that the application
+     * shows, and who has reviewed them.
+     *
+     * @return array{array<string, string>, list<string>}
+     */
+    public function community(string $locale): array
+    {
+        $directory = dirname(self::path('en')).'/community';
+        $path = self::file($directory, $locale) ?? self::file($directory, self::language($locale));
+        if ($path === null) {
+            return [[], []];
+        }
+        /** @var array<string, string|array<string, string>> $community */
+        $community = app(JsonFiles::class)->read($path);
+        /** @var array<string, list<string>> $reviewers */
+        $reviewers = app(JsonFiles::class)->read("{$directory}/reviewers.json");
+        $english = self::decode(self::path('en'));
+        // A plugin has each of its texts in Vietnamese, so a text that isn't is one of a plugin that isn't there.
+        $translations = array_filter(array_intersect_key($community, $this->lines('vi')), is_string(...));
+        foreach ($english as $key => $text) {
+            // The community gives a plural's forms by the English of its `other`.
+            $isOne = str_ends_with($key, '.one');
+            $translation = $community[$isOne ? $english[substr($key, 0, -3).'other'] : $text] ?? null;
+            if (is_array($translation)) {
+                $translation = $translation[$isOne ? 'one' : 'other'] ?? $translation['other'];
+            }
+            if ($translation !== null) {
+                $translations[$text] = $translation;
+            }
+        }
+
+        return [$translations, $reviewers[basename($path, '.json')] ?? []];
+    }
+
+    /** The language's file in a directory, as the directory spells it, such as `pt_BR.json` for `pt-br`. */
+    public static function file(string $directory, string $locale): ?string
+    {
+        return array_find(glob("{$directory}/*.json") ?: [], fn (string $file): bool => strcasecmp(self::tag(basename($file, '.json')), self::tag($locale)) === 0);
+    }
+
     public static function tag(string $locale): string
     {
         return str_replace('_', '-', $locale);

@@ -614,3 +614,18 @@ func TestLangAddsHalogensMessagesAndKeepsTheTranslations(t *testing.T) {
 		t.Errorf("the file was rewritten:\n%s", got)
 	}
 }
+
+func TestLangFillsInTheCommunitysTranslations(t *testing.T) {
+	client, base := application(t)
+	if err := os.Mkdir(filepath.Join(base, "lang"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "lang/es_MX.json"), []byte(`{"Save": "Grabar", "Cancel": ""}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Command("halogen:lang es-mx").AssertSuccessful().
+		AssertErrorOutputContains("messages added to `lang/es_MX.json`.").
+		AssertErrorOutputContains("Nobody who reads the language has reviewed them.")
+	assertHolds(t, read(t, base, "lang/es_MX.json"), `"Save": "Grabar"`, `"Cancel": "Cancelar"`, `"other": ":count registros"`)
+}
