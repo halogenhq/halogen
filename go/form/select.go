@@ -486,12 +486,7 @@ func NewBelongsToManySelect[R, V any](relation *[]R, title func(record *R) *V) *
 		if err != nil {
 			return linked{}, err
 		}
-		link, err := linkTo(relation, titleColumn, nil)(probe)
-		if err != nil {
-			return linked{}, err
-		}
-		link.records, err = bind.NewRecords(choices)
-		return link, err
+		return linkTo(probe, relation, choices)
 	}
 	s.column = func(probe *bind.Probe) (bind.Field, error) {
 		link, err := s.link(probe)

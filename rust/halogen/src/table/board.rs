@@ -91,8 +91,9 @@ impl<M, V: FormValue> Board<M, V> {
     /// A board with a column for each record of a related model, `R`: `key` is this model's foreign key
     /// column and `title` the related model's text column that heads each column, as in
     /// `Board::relationship(Post::category_id, Category::name)`. The columns are the first
-    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) records by title of the related model's resource
-    /// in the panel, in its query scope, for a user whom it allows to `view_any`.
+    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) records by title, unless
+    /// [`options_limit`](Self::options_limit) sets another number, of the related model's resource in the
+    /// panel, in its query scope, for a user whom it allows to `view_any`.
     pub fn relationship<K, T, R>(key: K, title: T) -> Self
     where
         K: ModelColumn<M, Value = V>,
@@ -115,6 +116,22 @@ impl<M, V: FormValue> Board<M, V> {
                 typed: typed::<V>,
             },
         }
+    }
+
+    /// Shows a column for at most the first `limit` related records, rather than
+    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT).
+    ///
+    /// # Panics
+    ///
+    /// When `limit` is 0, or the board isn't of a [`relationship`](Self::relationship), so that the panel
+    /// fails to boot.
+    #[track_caller]
+    pub fn options_limit(mut self, limit: u64) -> Self {
+        match self.select.relationship_mut() {
+            Some(options) => options.set_limit(limit),
+            None => panic!("a board's `options_limit` counts related records: start it with `Board::relationship`"),
+        }
+        self
     }
 
     /// Shows a column for each of `values` alone, in this order, as in
@@ -417,6 +434,18 @@ mod tests {
         let lanes = board.lanes(vec![schema::SelectOption::new("7", "Ann")]);
         assert_eq!(lanes[0].label.as_deref(), Some("Ann"));
         assert_eq!(board.constraint(&lanes[0]), Constraint::Equals("id", json!(7)));
+    }
+
+    #[test]
+    fn a_board_by_a_relation_shows_as_many_columns_as_its_limit() {
+        let mut board = Board::relationship(Post::ID, User::NAME).options_limit(200);
+        assert_eq!(board.select.relationship_mut().unwrap().limit(), 200);
+    }
+
+    #[test]
+    #[should_panic(expected = "a board's `options_limit` counts related records")]
+    fn a_board_of_its_own_values_has_no_limit() {
+        let _ = Board::new(Stage).options_limit(5);
     }
 
     #[test]

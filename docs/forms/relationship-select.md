@@ -267,7 +267,7 @@ By default, the tree opens the branches that lead to the chosen record. You may 
 
 ::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/tree-selects-3]{meta='title="app/Admin/ProductResource.php"'}
 
-A tree loads its records at once, up to 1,000 of them, and it has no search. If you have more, use a relationship select.
+A tree loads its records at once and has no search. By default, it takes the first 1,000, in the order of their labels. You may change this number using the :rust[`options_limit`]:go[`OptionsLimit`]:php[`optionsLimit`] method. For a long list, use a relationship select.
 
 You may limit the records of a tree using :rust[`scope`]:go[`Scope`]:php[`queryUsing`]. If your query leaves out a record, the records below it don't appear either.
 
