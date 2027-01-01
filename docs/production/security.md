@@ -252,8 +252,8 @@ Before a company lets its staff use your panel, it may send you a list of questi
 | Can we limit it to our network? | Yes, with a [middleware](#network). |
 | Are guessed passwords slowed down? | Yes. By default, one network may fail [five times a minute](../users/login.md#limit-failed-logins). |
 | Does a login end when nobody is there? | Yes, after the [time you choose](../users/login.md#idle-timeout). |
-| Can a user log out a lost device? | Yes, from [their profile](../users/profile.md#devices). |
-| Is there an audit log? | Yes, once you turn on the [activity log](../resources/activity-log.md). It keeps who changed what, when, and the values before and after. |
+| Can a user log out a lost device? | Yes, from [their profile](../users/profile.md#devices), with their password. For a user without one, [you end the session](../users/company-login.md#removing-someone). |
+| Is there an audit log? | Yes, once you turn on the [activity log](../resources/activity-log.md). It keeps who changed what, when, and the values before and after. While an admin [acts as a colleague](../users/impersonation.md), a change is in the colleague's name, and the log also shows when that started and stopped. |
 | Can we export the log, and how long do you keep it? | It [exports to CSV](../resources/activity-log.md#exporting-the-entries). You choose [how long it stays](../resources/activity-log.md#deleting-old-entries). By default, it stays forever. |
 | Can you send events to our monitoring? | Yes. Listen to the [security events](../reference/events.md#security-events) and the [write events](../reference/events.md#write-events), and pass them on. |
 | Is our data apart from that of other customers? | With tenants, each customer only reaches its own records. They [share one database](../users/tenancy.md). |

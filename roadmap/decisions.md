@@ -539,7 +539,6 @@ The SDK owns the protocol and the transports. Halogen owns the tools, the polici
 
 Why: 1.0 promises both servers, so what they run on has to be stable. In Rust and Go a framework's server would be a second API to follow.
 
-
 ## Plugins and themes
 
 ### D61: A plugin platform and free official plugins in v1

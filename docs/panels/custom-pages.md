@@ -458,7 +458,7 @@ You may already have a page that needs nothing of the panel, such as a board for
 
 Your panel shares its users and sessions with your application, so someone who logged in to the panel opens this page without another login. The route asks for a login and then for the rule that opens the panel.
 
-Keep the address outside the panel's path, as in `/packing-board` and not `/admin/packing-board`. The panel opens every link below its path as one of its own pages. Then [add a link](navigation.md#adding-your-own-links) to the sidebar.
+Keep the address outside the panel's path, as in `/packing-board` and not `/admin/packing-board`. Unless a link opens in a new tab, the panel opens an address below its path as one of its own pages. Then [add a link](navigation.md#adding-your-own-links) to the sidebar.
 
 :::rust
 Add the routes to the web routes of your application. A guest goes to your application's login page. If only the panel has one, they get a `401` response.
@@ -475,8 +475,10 @@ A guest goes to the route named `login`. If only the panel has a login page, sen
 ::::
 
 :::warning
-This page has neither the panel's sidebar nor its [content security policy](../production/security.md#csp). A [second factor](../users/multi-factor-authentication.md) that the panel requires, a [verified email address](../users/registration.md#email-verification) and the [limit on idle users](../users/login.md#idle-timeout) don't protect it either. Show nothing on it that needs them.
+This page has neither the panel's sidebar nor its [content security policy](../production/security.md#csp). A [second factor](../users/multi-factor-authentication.md) that the panel requires, a [verified email address](../users/registration.md#email-verification) and the [limit on idle users](../users/login.md#idle-timeout) don't protect it either.
 :::
+
+If the page needs them, add its route to [the panel's own routes](index.md#adding-your-own-routes) instead. Then its address is below the panel's path, so open its link with :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`]. The panel's policy applies to this page too, so an inline script or a `<style>` element needs [the nonce](../production/security.md#adding-a-script-or-style-of-your-own).
 
 A page of your own may also send its content bit by bit, for a long report for example. Laravel calls this a :rust[[streamed response](https://laravel.com/rust/docs/0.x/responses#streamed-responses)]:go[[streamed response](https://laravel.com/go/docs/0.x/responses#streamed-responses)]:php[[streamed response](https://laravel.com/docs/responses#streamed-responses)].
 

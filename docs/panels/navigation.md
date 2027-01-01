@@ -116,7 +116,7 @@ These methods set where the link leads and who sees it:
 - :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`] keeps the panel open.
 - :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] shows the link to some users only. This only hides the link, so the page behind it needs a rule of its own.
 
-The panel opens an address below its own path as one of its pages. A [page of your own HTML](custom-pages.md#own-html) therefore needs an address outside it.
+Unless the link opens in a new tab, the panel opens an address below its own path as one of its pages. Give a [page of your own HTML](custom-pages.md#own-html) an address outside it, or open it in a new tab.
 
 These methods place the link and change how it looks:
 

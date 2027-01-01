@@ -59,7 +59,7 @@ func TestALoginToThePanelOpensAPageOfHTMLBesideIt(t *testing.T) {
 	user := client.Create(factories.User)
 	browser := client.Client.WithoutRedirects()
 
-	browser.NewBrowser().GetJSON("/packing-board").AssertUnauthorized()
+	browser.NewBrowser().Get("/packing-board").AssertUnauthorized()
 	browser.PostJSON("/admin/login", map[string]any{"email": user.Email, "password": "password"}).AssertFound()
 	page := browser.Get("/packing-board").AssertOK().AssertSee("Packing board")
 	if policy := page.Header.Get("Content-Security-Policy"); policy != "" {

@@ -169,7 +169,7 @@ The command palette and a [relationship select](../forms/relationship-select.md)
 
 ### Full-text search [#fulltext]
 
-Full-text search looks for words and puts the best matches first, until the user sorts the table. It finds whole words, so "head" doesn't find "headphones". On PostgreSQL it also knows the language, so "running" finds "run". You may set the language using :rust[`search_language`]:go[`SearchLanguage`]:php[`searchLanguage`]:
+Full-text search looks for words and puts the best matches first, until the user sorts the table. :rust[It finds]:go[It finds]:php[On PostgreSQL, MySQL and MariaDB, it finds] whole words, so "head" doesn't find "headphones". On PostgreSQL it also knows the language, so "running" finds "run". You may set the language using :rust[`search_language`]:go[`SearchLanguage`]:php[`searchLanguage`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/10]{meta='title="src/admin/resources/products.rs"'}
 
