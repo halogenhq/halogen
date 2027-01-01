@@ -107,7 +107,6 @@ function upload(string $list, string $file, array $options = []): TestResponse
 /** @return array<mixed> What the bell's message says. */
 function bell(): array
 {
-    /** @var array<mixed> */
     return member(Role::Admin)->notifications()->sole()->data;
 }
 
@@ -128,10 +127,8 @@ it('builds the dialogs that the previews show', function (string $id, string $sa
     /** @var TestCase $this */
     /** @var class-string<\Halogen\Resource<*>> $sample */
     transfers(new $sample);
-    /** @var array{resource: array{table: array<string, mixed>}, headerActions: list<array<string, mixed>>} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene($id))));
     $page = $this->panel()->resource($sample)->index();
-    /** @var array{table: array<string, mixed>} $shown */
     $shown = decoded($page->prop('resource'));
 
     $transfer = array_intersect_key($scene['resource']['table'], ['columns' => true, 'exporter' => true, 'importer' => true]);
@@ -199,7 +196,7 @@ it('writes a workbook and a queued file behind the bell', function (Resource $sa
 
     expect(bell())->toMatchArray(['title' => 'Export ready'])->and(Storage::disk($disk)->allFiles())->toHaveCount(1);
     $url = data_get(bell(), 'actions.0.url');
-    get(is_string($url) ? $url : '')->assertDownload();
+    get($url)->assertDownload();
 })->with([
     'a workbook' => [fn () => new Exports\Workbook\ProductResource, ['format' => 'xlsx'], 'local'],
     'every file' => [fn () => new Exports\Queued\ProductResource, [], 'exports'],
@@ -256,7 +253,7 @@ it('updates the customers that it knows and creates the others', function () {
         ->and(Customer::query()->where('email', 'sam@example.com')->sole()->phone)->toBe('555-0100')
         ->and(bell())->toMatchArray(['title' => 'Import finished', 'body' => '2 rows imported. 1 row failed.']);
     $url = data_get(bell(), 'actions.0.url');
-    $failures = (string) get(is_string($url) ? $url : '')->assertOk()->getContent();
+    $failures = (string) get($url)->assertOk()->getContent();
     expect($failures)->toContain('not an address')
         ->and(str_contains($failures, '555-0199'))->toBeFalse();
 });

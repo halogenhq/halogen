@@ -97,7 +97,6 @@ it('says what the previews show', function () {
 it('polls the list as the preview shows it', function () {
     /** @var TestCase $this */
     servesEach(Polling\ProductResource::class);
-    /** @var array{resource: array{table: array<string, mixed>}} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene('panels/realtime/live-data-5'))));
     $table = $scene['resource']['table'];
 

@@ -47,7 +47,6 @@ function serveTogether(Panel $panel, string $resource, Role $role, array $pages 
         OrderItem::class => OrderItemResource::class,
         Tag::class => TagResource::class,
     ];
-    /** @var \Halogen\Resource<*> $served */
     $served = app()->make($resource);
     $others = array_diff_key($shops, [$served->model() => true]);
     ServesPanel::serve($panel->resources([$resource, ...array_values($others)])->pages($pages));
@@ -57,7 +56,6 @@ function serveTogether(Panel $panel, string $resource, Role $role, array $pages 
 it('lets the admins write a description together until the product is archived', function (Closure $panel) {
     /** @var TestCase $this */
     Gate::policy(Product::class, Policies\ProductPolicy::class);
-    /** @var Panel $written */
     $written = $panel();
     serveTogether($written, Collaboration\Writing\ProductResource::class, Role::Admin);
     $products = $this->panel()->resource(Collaboration\Writing\ProductResource::class);
@@ -78,7 +76,6 @@ it('closes the discussion of an order that shipped', function (string $policy) {
     $open = Order::query()->where('status', OrderStatus::Pending)->firstOrFail();
     $shipped = Order::query()->where('status', OrderStatus::Shipped)->firstOrFail();
     $posted = $orders->postMessage($open, 'The customer called.')->assertCreated()->json('message.id');
-    assert(is_string($posted));
 
     $orders->postMessage($shipped, 'Where is it?')->assertForbidden();
     $orders->discussion($shipped)->assertOk()->assertJsonMissingPath('canPost');

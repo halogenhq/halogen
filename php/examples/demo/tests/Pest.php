@@ -45,7 +45,6 @@ function forge(TestCase $test): PanelTester
  */
 function formOf(string $path, array $changes = []): array
 {
-    /** @var array<string, mixed> $record */
     $record = get("{$path}/edit")->assertOk()->inertiaProps('record');
 
     return [...$record, ...$changes];
@@ -66,7 +65,7 @@ function meetupForm(Meetup $meetup): array
 /** What a list's lazy columns load after it, by record. */
 function lazyStates(string $path): mixed
 {
-    $version = get($path)->assertOk()->inertiaPage()['version'] ?? null;
+    $version = get($path)->assertOk()->inertiaPage()['version'];
 
-    return get($path, ['X-Inertia' => 'true', 'X-Inertia-Version' => is_string($version) ? $version : '', 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates'])->assertOk()->json('props.lazyStates');
+    return get($path, ['X-Inertia' => 'true', 'X-Inertia-Version' => $version, 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates'])->assertOk()->json('props.lazyStates');
 }

@@ -21,9 +21,7 @@ it('writes nothing when another save came first', function () {
 
     actingAs($sam);
     $page = $orders->edit($order);
-    /** @var array<string, mixed> $opened */
     $opened = $page->prop('record');
-    /** @var string $version */
     $version = $page->prop('record.$version');
 
     Session::flush();

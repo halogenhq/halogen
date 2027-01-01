@@ -91,7 +91,7 @@ it('shows the reorder points to those who keep the catalog', function (string $r
     $product = tagged($resource, $role);
     DB::table('stock_alert_reorder_points')->insert(['product_id' => $product->id, 'reorder_below' => 12]);
     expect((new ReorderPoints)->load($product->newCollection([$product])))->toHaveCount(1);
-    $record = (array) get("/admin/products/{$product->slug}")->assertOk()->inertiaProps('record');
+    $record = get("/admin/products/{$product->slug}")->assertOk()->inertiaProps('record');
     expect($record['reorder_below'] ?? null)->toBe($isShown ? 12 : null)->and(array_key_exists('reorder_below', $record))->toBe($isShown);
 })->with([ProductResource::class, ReorderedProductResource::class])->with([[Role::Admin, true], [Role::Staff, false]]);
 

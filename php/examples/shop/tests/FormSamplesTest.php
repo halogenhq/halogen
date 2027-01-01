@@ -51,7 +51,6 @@ function serves(string $own, Resource $sample): void
 beforeEach(fn () => Gate::policy(Order::class, Policies\OrderPolicy::class));
 
 it('declares what a panel can serve', function (string $class) {
-    /** @var Halogen\Resource<Order> $resource */
     $resource = app()->make($class);
     app(Declarations::class)->checkWithSchema([$resource, new CustomerResource]);
 
@@ -68,7 +67,6 @@ it('asks for the code that the preview shows', function (string $action, string 
     /** @var class-string<Action<Customer, Forms\ConfirmPhoneInput>> $action */
     actingAs(member(Role::Admin))->get('/admin/customers');
     $bound = BoundActions::of([$action], Customer::class, app())->all()[0];
-    /** @var array{form: mixed} $scene */
     $scene = decoded(json_decode((string) file_get_contents(scene($id))));
 
     expect($bound->problems())->toBe([])
@@ -201,7 +199,6 @@ it('lets an admin alone cancel an order', function () {
 });
 
 it('adds up the lines of an order as they are typed', function () {
-    /** @var array<string, Form> $samples */
     $samples = require dirname(__DIR__).'/docs/forms/repeater.php';
     serves(OrderResource::class, new SampleResource($samples['forms/expressions/running-total']));
     $lines = [['product_id' => 1, 'quantity' => 3, 'unit_price' => '19.90'], ['product_id' => null, 'quantity' => null, 'unit_price' => null], ['product_id' => 2, 'quantity' => '2', 'unit_price' => 0.1]];
@@ -212,7 +209,6 @@ it('adds up the lines of an order as they are typed', function () {
 });
 
 it("gives a customer's country to the addresses without one", function () {
-    /** @var array<string, Form> $samples */
     $samples = require dirname(__DIR__).'/docs/forms/repeater.php';
     serves(CustomerResource::class, new SampleResource($samples['forms/expressions/fill-items']));
     $addresses = [['label' => 'Home', 'street' => 'Unter den Linden 1', 'city' => 'Berlin', 'country' => 'Austria'], ['label' => 'Office', 'street' => '', 'city' => '', 'country' => '']];

@@ -55,12 +55,6 @@ follow_guide() {
   PAGES=$UPGRADE/${PAGES#*/released/}
   if [ "$(minor "$UPGRADE/released")" = "$(minor "$UPGRADE")" ] || [ ! -f "$PAGES/$guide.md" ]; then return; fi
   page "$guide" >"$scratch/guide.md"
-  case "$APP_LANGUAGE $guide" in
-    'rust prologue/upgrade/0-9')
-      sed -nE '/^pub (mentions|answer)/p' "$scratch/guide.md" >"$scratch/fields"
-      edit answer_read -e "/pub mentions: /{r $scratch/fields" -e 'd;}' src/models/discussion_message.rs
-      ;;
-  esac
   while read -r name; do
     artisan make:migration "$name"
     file=$(ls database/migrations/*_"$name".*)
@@ -111,12 +105,10 @@ upgrade() {
   artisan halogen:doctor --strict
   echo '::endgroup::'
 
-  # On a new database. A minor may change a snapshot, which a team reviews, so the first run writes it again.
   echo '::group::Test'
-  rm -rf tests/snapshots admin/testdata/snapshots
   case "$APP_LANGUAGE" in
-    rust) cargo test || cargo test ;;
-    go) go test ./... || go test ./... ;;
+    rust) cargo test ;;
+    go) go test ./... ;;
     php) php artisan test ;;
   esac
   echo '::endgroup::'

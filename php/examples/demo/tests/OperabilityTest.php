@@ -99,7 +99,7 @@ it('finds nothing wrong with The Forge', function () {
     $admin = data_get($report, 'panels.0');
 
     expect(data_get($report, 'problems'))->toBe(0)
-        ->and(array_column((array) data_get($admin, 'plugins'), 'id'))->toBe(['redirects', 'health', 'backup', 'operations', 'permissions', 'media-library', 'maps', 'tags'])
+        ->and(array_column(data_get($admin, 'plugins'), 'id'))->toBe(['redirects', 'health', 'backup', 'operations', 'permissions', 'media-library', 'maps', 'tags'])
         ->and(data_get($admin, 'plugins.0'))->toBe(['id' => 'redirects', 'name' => Redirects::class, 'version' => InstalledVersions::getPrettyVersion('halogen/redirects'), 'schema' => 1, 'assetModules' => [['module' => '/vendor/redirects/redirects.js', 'renderer' => null]]])
         ->and(data_get($admin, 'themes'))->toBe([['id' => 'forge-theme', 'contract' => 3]])
         ->and(data_get($admin, 'resources.0.policy.0'))->toBe(['ability' => 'view_any', 'method' => 'PostPolicy::view_any'])
@@ -109,7 +109,7 @@ it('finds nothing wrong with The Forge', function () {
 it('finds the unique index that the tags lack, which leaves the panel ready', function () {
     Schema::table('post_tags', fn (Blueprint $table) => $table->dropUnique(['publication_id', 'name']));
 
-    $tags = array_find((array) data_get(doctor(), 'panels.0.resources'), fn (mixed $resource): bool => data_get($resource, 'slug') === 'tags');
+    $tags = array_find(data_get(doctor(), 'panels.0.resources'), fn (mixed $resource): bool => data_get($resource, 'slug') === 'tags');
     expect(data_get($tags, 'findings'))->toBe(['[post_tags.name] is unique with no unique index on it alone or on (publication_id, name), so two saves at once can both pass the check.']);
     get('/admin/ready')->assertNoContent();
 })->skip(fn (): bool => ! in_array(DB::getDriverName(), ['sqlite', 'pgsql'], true), 'The database commits as it alters a table.');
@@ -124,9 +124,8 @@ function fillTags(int $rows): void
 /** @return list<string> */
 function growthOfTags(): array
 {
-    $tags = array_find((array) data_get(doctor(), 'panels.0.resources'), fn (mixed $resource): bool => data_get($resource, 'slug') === 'tags');
+    $tags = array_find(data_get(doctor(), 'panels.0.resources'), fn (mixed $resource): bool => data_get($resource, 'slug') === 'tags');
 
-    /** @var list<string> */
     return data_get($tags, 'growth', []);
 }
 
