@@ -1021,6 +1021,18 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Adds a part to `halogen:prune`. The closure deletes what is old and returns how many it deleted, and `$name` says what they are, as in `webhook deliveries`.
+     *
+     * @param  Closure(): int  $prune
+     */
+    public function onPrune(string $name, Closure $prune): self
+    {
+        $this->extensions->prune[] = [$name, $prune];
+
+        return $this;
+    }
+
     /** The disk where an upload waits for its form's save. It has to be private. The application's default, unless set. */
     public function filesDisk(string $disk): self
     {
