@@ -70,7 +70,7 @@ Each test starts from the seed, on SQLite in memory. `--parallel` starts a proce
 
 - `ConformanceTest` answers the [shared HTTP cases](../../../conformance/http). A case listed in `known-missing.json` that passes fails the run. `visits/icon-drawings` reads the icons that `npm run copies` writes to the package.
 - With `FORGE_OCTANE=1`, `ConformanceTest` answers the cases in one Octane worker, so whatever a request leaves behind reaches the next. The night runs it.
-- `HostTest`, `RolesTest`, `WebhooksTest`, `TopicsTest` and `MeetupPhotosTest` cover what The Forge takes from [the official plugins](../../../plugins), which Composer installs from their paths.
+- `HostTest`, `RolesTest`, `WebhooksTest`, `FeatureFlagsTest`, `TopicsTest`, `MeetupPhotosTest` and `RoomReturnTest` cover what The Forge takes from [the official plugins](../../../plugins), which Composer installs from their paths.
 - `UploadsTest` covers the magazine's files. Every test shares the seed's files, on fake disks.
 - `ActionsTest` and `DeskActionsTest` run the desks' actions, with the services that they call faked.
 - `OperabilityTest` runs `halogen:doctor` on the magazine and asks its readiness route.

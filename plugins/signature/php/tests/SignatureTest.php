@@ -6,6 +6,8 @@ namespace Halogen\Signature\Tests;
 
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
+use Halogen\Authorization\PanelAbilities;
+use Halogen\Authorization\PanelAbility;
 use Halogen\Schema\AiScope;
 use Halogen\Schema\Status;
 use Halogen\Signature\Signed;
@@ -123,6 +125,14 @@ final class SignatureTest extends TestCase
         $this->assertSame('Hanoi evening', $delivery->refresh()->title);
         $this->assertSame('Nguyễn Thị Ánh', Receipt::signature()->find($delivery)?->signer);
         $this->assertCount(1, $this->pictures());
+    }
+
+    public function test_a_role_can_hold_the_ability_to_clear(): void
+    {
+        $this->get('/admin/deliveries')->assertOk();
+
+        $ofDeliveries = array_filter(app(PanelAbilities::class)->all(), fn (PanelAbility $one): bool => $one->slug === 'deliveries');
+        $this->assertContains('CarriedPolicy::clear_signature', array_map(fn (PanelAbility $one): string => $one->ability->name, $ofDeliveries));
     }
 
     public function test_who_has_the_ability_clears_a_signature_and_signs_again(): void

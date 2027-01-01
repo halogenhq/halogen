@@ -27,6 +27,7 @@ use App\Documents\FeeStatement;
 use App\Events\PostPublished;
 use App\Events\PostWithdrawn;
 use App\ForgeRenderer;
+use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\Publication;
 use App\Models\User;
@@ -44,7 +45,9 @@ use Halogen\Barcodes\Barcodes;
 use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Documents\Documents;
+use Halogen\Eloquent\Columns;
 use Halogen\EmailTexts\EmailTexts;
+use Halogen\FeatureFlags\FeatureFlags;
 use Halogen\Form\FormDefaults;
 use Halogen\HeadlineNotice\HeadlineNotice;
 use Halogen\Health\Health;
@@ -65,6 +68,7 @@ use Halogen\ResourceAdditions;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconAlias;
 use Halogen\Schema\SubNavigationPosition;
+use Halogen\Signature\Signatures;
 use Halogen\Tags\TagsPlugin;
 use Halogen\ThemeColor;
 use Halogen\Translatable\Translatable;
@@ -224,6 +228,8 @@ final class AdminPanelProvider extends PanelProvider
                     ->senders([Sender::make('newsletter')->label('Newsletter provider')->eventAt('type')->searchableAt(['email'])])
                     ->acrossTenants()
                     ->cluster(OperationsCluster::class),
+                // What the editor-in-chief opens to the writers one at a time.
+                FeatureFlags::make()->featureScope((new Columns(User::class))->email)->cluster(OperationsCluster::class),
                 Permissions::make()->superAdmin(PersonaRoles::EDITOR_IN_CHIEF)->navigationGroup(Desk::Administration->name),
                 // The writers' fee statements that the admins opened or sent, each as the writer got it.
                 Documents::make()->documents([FeeStatement::class])->navigationGroup(Desk::Administration->name),
@@ -234,6 +240,9 @@ final class AdminPanelProvider extends PanelProvider
                 Maps::make(),
                 // The QR code on a meetup's page.
                 Barcodes::make(),
+                // The venue's caretaker signs on the organiser's tablet that the room is back in good order, and the picture stays
+                // on the private disk.
+                Signatures::make()->disk('local')->owner(Meetup::class),
                 TagsPlugin::make()->sharedTypes('topic'),
                 Translatable::make(),
             ])

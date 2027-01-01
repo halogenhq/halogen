@@ -4,11 +4,15 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/auth"
+	"go.laravel.com/feature"
+	"go.laravel.com/lang"
 	"go.laravel.com/urls"
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/features"
 	"demo/models"
 	"demo/policies"
 )
@@ -16,7 +20,8 @@ import (
 // SharePreview makes a signed link to an unpublished post that works for a
 // week, which its writer sends to whoever they interviewed to check their
 // quotes. The link shows once, in a dialog that copies it, and no log keeps
-// it: whoever holds it reads the post.
+// it: whoever holds it reads the post, so a writer makes one once the
+// editor-in-chief opened shared previews to them.
 type SharePreview struct{}
 
 // Definition shows the action on an unpublished post, and lets it reveal the
@@ -28,9 +33,21 @@ func (SharePreview) Definition(d *action.Definition[models.Post, struct{}]) *act
 		Reveals()
 }
 
-// Authorize lets whoever edits the post share it.
+// Authorize lets whoever edits the post share it, where the flag is on for
+// them.
 func (SharePreview) Authorize(ctx context.Context, user *models.User, post *models.Post) error {
-	return policies.UpdatePost(post)(ctx, user)
+	if err := policies.UpdatePost(post)(ctx, user); err != nil {
+		return err
+	}
+	open, err := feature.For(user).Active(ctx, features.SharedPreviews)
+	if err != nil {
+		return err
+	}
+	if !open {
+		return auth.Deny(lang.Get(ctx, "The editor-in-chief hasn't opened shared previews to you"))
+	}
+
+	return nil
 }
 
 // Handle makes the link.

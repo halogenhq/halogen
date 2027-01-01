@@ -1,0 +1,91 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The Feature flags plugin's page in the Operations cluster lists who may share the preview of a draft. The seed opened it to one writer, An Pham, whose draft offers the action. An editor reads the flags and changes none, and a writer is refused the page. Once the editor-in-chief turns the flag off for An Pham, the draft's page has no such action and a run is refused, and once it's on again the writer makes a link.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/operations/feature-flags", "persona": "editor" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 1,
+                        "data": [{ "id": "shared_previews", "name": "shared_previews", "state": "on", "on": 1, "off": 0, "$etc": true }],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/operations/feature-flags", "persona": "author" },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5", "persona": "author" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "actionStates": { "share-preview": "$any", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/operations/feature-flags/shared_previews/actions/turn-off-for",
+                "persona": "editor",
+                "json": { "holder": "0|3" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/operations/feature-flags/shared_previews/actions/turn-off-for",
+                "inertia": true,
+                "from": "/admin/forge/operations/feature-flags/shared_previews",
+                "json": { "holder": "0|3" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/operations/feature-flags/shared_previews" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5", "persona": "author" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "actionStates": { "share-preview": "$absent", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/share-preview",
+                "persona": "author",
+                "json": {}
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/operations/feature-flags/shared_previews/actions/turn-on-for",
+                "inertia": true,
+                "from": "/admin/forge/operations/feature-flags/shared_previews",
+                "json": { "holder": "0|3" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/operations/feature-flags/shared_previews" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/share-preview",
+                "persona": "author",
+                "inertia": true,
+                "from": "/admin/forge/posts/5",
+                "json": {}
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts/5" }
+        }
+    ]
+}

@@ -60,7 +60,7 @@ const PAGES = {
         ...['queues', 'failed-jobs', 'finished-jobs', 'batches', 'workflow-runs', 'schedule', 'operations-tasks'].map(
             (page) => `/operations/${page}`,
         ),
-        ...['webhooks', 'webhook-deliveries', 'received-webhooks'].map((page) => `/operations/${page}`),
+        ...['feature-flags', 'webhooks', 'webhook-deliveries', 'received-webhooks'].map((page) => `/operations/${page}`),
     ].filter(has),
     editor: [...SHARED, '/staff/{record}'].filter(has),
 };

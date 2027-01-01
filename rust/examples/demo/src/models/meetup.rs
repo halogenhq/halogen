@@ -180,6 +180,13 @@ pub struct Meetup {
     pub issues: MorphMany<Issue>,
 }
 
+impl Meetup {
+    /// Whether the evening took place in a venue's room, which the organisers hand back.
+    pub fn has_used_its_room(&self) -> bool {
+        self.venue_id.is_some() && self.cancelled_at.is_none() && self.starts_at <= Timestamp::now()
+    }
+}
+
 /// The community team organises meetups; everyone reads them. The agenda is the editors' (see
 /// `AgendaItemPolicy`), so a meetup goes only with a programme its deleter may remove.
 pub struct MeetupPolicy;
@@ -234,6 +241,11 @@ impl MeetupPolicy {
         } else {
             Access::deny("The editors name the topics.")
         }
+    }
+
+    /// A caretaker's signature stands. The editors clear one that was given for the wrong evening.
+    pub fn clear_room_return(user: &User, _meetup: &Meetup) -> bool {
+        user.role.can_edit()
     }
 }
 

@@ -20,6 +20,7 @@ import (
 	"demo/admin"
 	"demo/database/migrations"
 	"demo/database/seeders"
+	"demo/features"
 	"demo/handlers/login"
 	"demo/lang"
 	"demo/models"
@@ -53,6 +54,7 @@ func Options() laravel.Options {
 		Services:     laravel.BuildServices(services.New),
 		Packages:     []laravel.Package{console.New[models.User](), admin.MediaLibrary(), panel, admin.NewPersonas(panel), write.Panel(), newsletterCalls()},
 		Translations: lang.Files,
+		Features:     features.All,
 		Schedule:     tasks,
 		Listeners:    append(admin.Listeners(), laravel.Listen(login.WatchForGuesses)),
 		Jobs:         []any{admin.ReindexPost{}, admin.SendIssueEmail{}, login.WarnOfGuesses{}},

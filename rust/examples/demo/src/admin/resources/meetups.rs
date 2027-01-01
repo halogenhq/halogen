@@ -28,12 +28,13 @@ use laravel::time::{Dates, RoundMode, Timestamp, ToSpan, Unit, ZonedDateTimeRoun
 use laravel::validation::Rule;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, PasteAgenda, TestStream, UploadSlides};
+use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, HandBackRoom, PasteAgenda, TestStream, UploadSlides};
 use crate::admin::navigation::Desk;
 use crate::admin::photos::meetup_photos;
 use crate::admin::relation_managers::MeetupIssuesRelationManager;
 use crate::admin::resources::AgendaItemResource;
 use crate::admin::resources::venues::booking_form;
+use crate::admin::room_return::room_return;
 use crate::admin::topics::topics;
 use crate::models::{AgendaItem, Audience, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
@@ -310,6 +311,12 @@ impl halogen::ResourceHooks for MeetupResource {
                         // The night's photos, which the event page shows after the meetup, in the organiser's order.
                         MediaUpload::related("photos", meetup_photos()).label("Photos"),
                     )),
+                    // The caretaker signs on the meetup's page. Here an editor clears a signature given by mistake.
+                    Section::new("Room return")
+                        .description("The venue's caretaker signs once the evening is over")
+                        .hidden_on(Operation::Create)
+                        .visible_when(field(Meetup::online).is_true().not())
+                        .schema([room_return().field()]),
                 )),
                 Group::new().without_grow().schema((
                     Section::new("Seats and price").columns(Responsive::new(2)).schema((
@@ -439,6 +446,11 @@ impl halogen::ResourceHooks for MeetupResource {
             ImageEntry::related::<MediaCollection<Meetup>>("photos")
                 .square()
                 .wrap()
+                .column_span_full(),
+            // Who took the room back, should the venue ask later what state it was in.
+            room_return()
+                .entry()
+                .visible_with(Meetup::has_used_its_room)
                 .column_span_full(),
             // An organiser checks each deck, by its speaker's own name for it, before the event page links to it.
             FileEntry::new(Meetup::slides)
@@ -656,6 +668,10 @@ impl halogen::ResourceHooks for MeetupResource {
                 })
                 .add::<DeleteAction>(),
         )
+    }
+
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<HandBackRoom>()
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {

@@ -61,6 +61,8 @@ func NewOf(t testing.TB, options laravel.Options, with ...laraveltest.Option) *l
 		// The roles of each title are its own, which Spatie's teams keep
 		// apart.
 		"PERMISSION_TEAMS": "true",
+		// The seed opens a flag to a writer.
+		"FEATURE_STORE": "database",
 		// What the newsletter's provider signs its calls with.
 		"WEBHOOK_CLIENT_SECRET": "newsletter-secret",
 	}

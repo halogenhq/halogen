@@ -161,6 +161,13 @@ func Meetups() *Resource[models.Meetup] {
 							// meetup, in the organiser's order.
 							medialibrary.NewMediaUpload(&m.Photos, meetupPhotos()).Label("Photos"),
 						),
+						// The caretaker signs on the meetup's page. Here an editor
+						// clears a signature given by mistake.
+						form.NewSection("Room return").
+							Description("The venue's caretaker signs once the evening is over").
+							HiddenOn(schema.OperationCreate).
+							VisibleWhen(form.Field(&m.Online).IsTrue().Not()).
+							Schema(RoomReturn().Field(&m.RoomReturn)),
 					),
 					form.NewGroup().WithoutGrow().Schema(
 						form.NewSection("Seats and price").ResponsiveColumns(schema.NewResponsive(2)).Schema(
@@ -241,6 +248,7 @@ func Meetups() *Resource[models.Meetup] {
 		// one from this one: the same meetup a month later, without this
 		// month's slides.
 		RecordActions(action.NewRecordAction(AddSpeakers{}), action.NewRecordAction(UploadSlides{}), action.NewActionGroup(action.NewEditAction(), nextMonth(), action.NewDeleteAction())).
+		ViewHeaderActions(action.NewRecordAction(HandBackRoom{})).
 		ToolbarActions(action.NewBulkAction(AddSpeakersToSelected{}), action.NewDeleteBulkAction())
 }
 
@@ -314,6 +322,8 @@ func meetupInfolist(m *models.Meetup) *entries.Infolist {
 		entries.NewTextEntry(&m.Keywords).Separator(",").Badge().Color(schema.ColorGray).
 			Placeholder("No keywords"),
 		entries.NewRelatedImageEntry(&m.Photos).Square().Wrap().ColumnSpanFull(),
+		// Who took the room back, should the venue ask later what state it was in.
+		RoomReturn().Entry(&m.RoomReturn).VisibleFunc((*models.Meetup).HasUsedItsRoom).ColumnSpanFull(),
 		// An organiser checks each deck, by its speaker's own name for it,
 		// before the event page links to it.
 		entries.NewFileEntry(&m.Slides).Disk("public").FileNames(&m.SlideNames).Placeholder("No slides").ColumnSpanFull(),

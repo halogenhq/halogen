@@ -5,11 +5,13 @@ import (
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+	"go.laravel.com/feature"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/ai"
 
+	"demo/features"
 	"demo/models"
 )
 
@@ -109,7 +111,16 @@ func staff(ctx context.Context) error {
 		}
 	}
 
-	return forgottenToken(ctx)
+	if err := forgottenToken(ctx); err != nil {
+		return err
+	}
+	// The editor-in-chief opened the preview links to one writer so far.
+	writer, err := member(ctx, "author@example.com")
+	if err != nil {
+		return err
+	}
+
+	return feature.For(&writer).Activate(ctx, features.SharedPreviews)
 }
 
 // The SHA-256 of a secret that the seed never knew, so that no request authenticates with the token.

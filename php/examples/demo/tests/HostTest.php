@@ -13,7 +13,7 @@ use function Pest\Laravel\post;
 
 it('brings what the panel boots with, as each plugin of the host does', function (string $plugin) {
     TestCase::assertPluginConforms($plugin);
-})->with(['health', 'backup', 'operations', 'webhooks']);
+})->with(['health', 'backup', 'operations', 'webhooks', 'feature-flags']);
 
 it('shows an admin the last mornings\' checks, and runs them again', function () {
     actAs(Role::Admin);
@@ -49,6 +49,7 @@ it('opens the host\'s pages to those who keep it', function (string $page, array
     ['operations/batches', [Role::Admin, Role::Editor]],
     ['operations/schedule', [Role::Admin, Role::Editor]],
     ['operations/operations-tasks', [Role::Admin, Role::Editor]],
+    ['operations/feature-flags', [Role::Admin, Role::Editor]],
     ['operations/webhooks', [Role::Admin, Role::Editor]],
     ['operations/webhook-deliveries', [Role::Admin, Role::Editor]],
     ['operations/received-webhooks', [Role::Admin, Role::Editor]],

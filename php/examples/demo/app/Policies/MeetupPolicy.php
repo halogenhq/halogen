@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Admin\RoomReturn;
 use App\Models\Meetup;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -46,6 +47,24 @@ final class MeetupPolicy
     public function setProgramme(User $user): Response
     {
         return $user->role->canEdit() ? Response::allow() : Response::deny(__('The editors set the programme'));
+    }
+
+    /** The caretaker signs once. */
+    public function handBackRoom(User $user, Meetup $meetup): Response
+    {
+        $refused = $this->organises($user);
+
+        return match (true) {
+            $refused->denied() => $refused,
+            RoomReturn::signature()->isSigned($meetup) => Response::deny(__('The venue has its room back')),
+            default => Response::allow(),
+        };
+    }
+
+    /** A caretaker's signature stands. The editors clear one that was given for the wrong evening. */
+    public function clearRoomReturn(User $user, Meetup $meetup): bool
+    {
+        return $user->role->canEdit();
     }
 
     private function organises(User $user): Response

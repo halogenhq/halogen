@@ -4,13 +4,14 @@
 // events desk, the audience desk, the settings, the tables of Halogen's
 // activity log, notifications, saved views, dashboard layouts, imports,
 // collaborative drafts, discussions and their mutes, access tokens and OAuth
-// server, the indexes that the lists' searches read, and the schedule monitor's
-// tables.
+// server, the indexes that the lists' searches read, the schedule monitor's
+// tables, the feature flags' values and the signatures.
 package migrations
 
 import (
 	"go.laravel.com/cache"
 	"go.laravel.com/db"
+	"go.laravel.com/feature"
 	"go.laravel.com/queue"
 	"go.laravel.com/session"
 	"go.laravel.com/workflow"
@@ -52,4 +53,6 @@ var All = []db.Migration{
 	{Name: "2026_12_20_090000_create_deliveries_table", Run: createDeliveriesTable},
 	{Name: "2026_12_27_090000_create_dashboard_layouts_table", Run: createDashboardLayoutsTable},
 	{Name: "2027_01_01_090000_create_halogen_discussion_mutes_table", Run: createDiscussionMutesTable},
+	{Name: "2027_01_01_100000_create_features_table", Run: feature.CreateTable},
+	{Name: "2027_01_01_110000_create_halogen_signatures_table", Run: createSignaturesTable},
 }

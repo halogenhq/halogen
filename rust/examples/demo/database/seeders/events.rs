@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use halogen_media_library::spatie_medialibrary::{MediaLibrary, ModelRef};
 use halogen_tags::spatie_tags::{self, HasTags};
-use laravel::db::seeder;
+use laravel::db::{self, seeder, values};
 use laravel::model::create;
 use laravel::storage;
 use laravel::time::Timestamp;
@@ -10,6 +10,8 @@ use laravel::time::{ToSpan, civil};
 use serde_json::{Map, Value, json};
 
 use super::at;
+use super::staff::member;
+use crate::admin::room_return::STATEMENT;
 use crate::models::{AgendaItem, Amenity, Audience, Level, Meetup, MeetupKind, Post, Speaker, Venue};
 
 struct Place {
@@ -207,6 +209,12 @@ const PHOTOS: [(usize, &[Photo]); 2] = [
         }],
     ),
 ];
+
+/// The signature of The Forge Loft's caretaker, Quang Dinh, on the organiser's tablet.
+const ROOM_RETURN: (&str, &[u8]) = (
+    "signatures/quang-dinh.png",
+    include_bytes!("../../../../../examples/forge/media/signatures/quang-dinh.png"),
+);
 
 const MEETUPS: [Event; 8] = [
     Event {
@@ -436,7 +444,8 @@ const TOPICS: [(&str, &str); 10] = [
 ];
 
 /// The events desk: four venues with their photos, the meetups' topics, and eight meetups, five past and three
-/// upcoming, one online and one paid, with their topics, programmes, speakers, and the first two's photos.
+/// upcoming, one online and one paid, with their topics, programmes, speakers, the first two's photos, and the
+/// caretaker's signature for the first one's room. The community team has yet to hand back the next three.
 #[seeder]
 pub async fn events() -> laravel::Result<()> {
     let public = storage::disk("public")?;
@@ -547,6 +556,9 @@ pub async fn events() -> laravel::Result<()> {
                 .to_media_collection("photos", None)
                 .await?;
         }
+        if index == 0 {
+            room_return(&meetup).await?;
+        }
         let past = event.days < 0;
         for (position, (title, (hour, minute), minutes)) in (1..).zip(event.agenda) {
             create!(AgendaItem {
@@ -577,6 +589,27 @@ pub async fn events() -> laravel::Result<()> {
         post.update().content(Some(content)).await?;
     }
 
+    Ok(())
+}
+
+/// The caretaker signs at the end of the evening, as the Signature plugin stores it.
+async fn room_return(meetup: &Meetup) -> laravel::Result<()> {
+    let (path, picture) = ROOM_RETURN;
+    storage::disk("local")?.put(path, picture).await?;
+    db::table("halogen_signatures")
+        .insert(values! {
+            record_type: Meetup::META.morph,
+            record_id: meetup.id,
+            name: "room_return",
+            signer: "Quang Dinh",
+            method: "drawn",
+            statement: STATEMENT,
+            disk: "local",
+            path: path,
+            collected_by: member("moderator@example.com").await?.id.to_string(),
+            signed_at: meetup.ends_at.unwrap_or(meetup.starts_at),
+        })
+        .await?;
     Ok(())
 }
 

@@ -11,6 +11,8 @@ use App\Enums\MeetupKind;
 use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\Venue;
+use Halogen\Signature\Signed;
+use Halogen\Signature\SigningMethod;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 use Spatie\Tags\Tag;
@@ -214,6 +216,9 @@ final class EventSeeder extends Seeder
             foreach (self::PHOTOS[$index] ?? [] as $file => [$name, $texts]) {
                 $created->copyMedia(base_path("../../../examples/forge/media/meetups/{$file}"))->usingName($name)->withCustomProperties($texts)->toMediaCollection('photos');
             }
+            if ($index === 0) {
+                $this->handBack($created);
+            }
         }
 
         // The newsroom's latest post invites its readers to the next meetup.
@@ -221,6 +226,23 @@ final class EventSeeder extends Seeder
         $latest = Post::query()->latest()->firstOrFail();
         $latest->update([
             'content' => $latest->content."<div data-type=\"customBlock\" data-id=\"meetup-card\" data-config=\"{&quot;meetup_id&quot;:{$next->id}}\"></div>",
+        ]);
+    }
+
+    /** The caretaker of The Forge Loft signs at the end of the evening. MediaSeeder puts the picture on its disk. */
+    private function handBack(Meetup $meetup): void
+    {
+        Signed::query()->create([
+            'record_type' => $meetup->getMorphClass(),
+            'record_id' => $meetup->id,
+            'name' => 'room_return',
+            'signer' => 'Quang Dinh',
+            'method' => SigningMethod::Drawn,
+            'statement' => 'The room was returned in good order.',
+            'disk' => 'local',
+            'path' => 'signatures/quang-dinh.png',
+            'collected_by' => $this->member('moderator@example.com')->id,
+            'signed_at' => $meetup->ends_at,
         ]);
     }
 
