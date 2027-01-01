@@ -46,7 +46,7 @@ If your application uses [Laravel Boost](https://laravel.com/docs/boost), it fin
 php artisan boost:install
 ```
 
-Boost puts the skills where your agent looks for it, and adds a few lines about Halogen to the agent's guidelines. After you update Halogen, run `php artisan boost:update`.
+Boost puts the skills where your agent looks for them, and adds a few lines about Halogen to the agent's guidelines. After you update Halogen, run `php artisan boost:update`.
 
 Without Boost, pass `--agents` to Halogen's installer once you have [a panel](installation.md):
 
@@ -65,7 +65,7 @@ When your application keeps other skills in `.agents/skills`, the installer ends
 
 Ask your agent to upgrade Halogen. The skill `upgrading-halogen` takes it from one minor release to the next: it raises the versions, changes your code as the [upgrade guide](../prologue/upgrade/index.md) says and runs your checks. At the end, it lists what is left for you, such as the files that your team imports and the deployment.
 
-If you come from 0.10 or earlier, run the installer's command above first, since those releases don't have the skill.
+If you have 0.10 or earlier, your release doesn't have the skill, and its installer can't write it. Copy :rust[[SKILL.md](https://github.com/halogenhq/halogen/blob/main/rust/halogen/resources/agents/upgrading-halogen/SKILL.md)]:go[[SKILL.md](https://github.com/halogenhq/halogen/blob/main/go/console/agents/upgrading-halogen/SKILL.md)]:php[[SKILL.md](https://github.com/halogenhq/halogen/blob/main/php/resources/boost/skills/upgrading-halogen/SKILL.md)] to `.agents/skills/upgrading-halogen/` before you ask.
 
 ## Finding the docs of your version
 
