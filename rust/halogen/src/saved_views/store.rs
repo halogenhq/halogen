@@ -60,8 +60,8 @@ pub trait SavedViewStore<U>: Send + Sync + 'static {
     /// Deletes one of the user's views of the list.
     fn delete(user: &U, panel: &str, resource: &str, id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
 
-    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their views. It returns how many rows it deleted, or
-    /// `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their views. It returns how many rows
+    /// it deleted, or `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
     fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
         let _ = user;
         async { Ok(None) }
