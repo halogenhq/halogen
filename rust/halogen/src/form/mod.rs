@@ -40,7 +40,7 @@ pub(crate) use fields::file_upload::{
     FileStorage, KeptUpload, RecordFile, Rollback, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, UploadTarget,
     ViewableFiles, WaitingUpload, delete_paths, delete_record_files, delete_uploads, detach_files, disk, download_urls,
     file_details, file_urls, has_uploads, holds_private_files, is_older_than, keep_upload, kept_upload, opens_files,
-    pending_upload_bytes, record_files, store_files, upload_rules, uploads,
+    pending_upload_bytes, record_files, store_files, takes_uploads, upload_rules, uploads,
 };
 pub use fields::hidden::Hidden;
 pub use fields::icon_picker::IconPicker;
@@ -986,7 +986,10 @@ mod tests {
                 None => ready(form.spec.guest_access()).unwrap(),
             };
             let record = ErasedRecord::new("posts", &Post);
-            let shown = form.spec.entry_states(Operation::Edit, &record, &Map::new(), &access);
+            let shown = ready(
+                form.spec
+                    .entry_states(Operation::Edit, &record, &Map::new(), &access, true),
+            );
             let mut values = object(json!({ "title": "Own", "fee": 300 }));
             access.unseen().leave_out_of(&mut values);
             (serde_json::to_value(shown.unwrap()).unwrap(), Value::Object(values))

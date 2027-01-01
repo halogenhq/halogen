@@ -48,7 +48,8 @@
 //! The security events that have an actor are recorded too, without a record, once they are
 //! dispatched: [`LoggedIn`], [`LoggedOut`], [`AuthorizationDenied`], [`ExportDownloaded`],
 //! [`ImportStarted`] and [`ImportEnded`], and those that change a user's own way in:
-//! [`LoggedOutForInactivity`], [`PasswordReset`], [`PasswordChanged`], [`OtherDevicesLoggedOut`], [`SecondFactorChanged`],
+//! [`LoggedOutForInactivity`], [`LoginExpired`], [`PasswordReset`], [`PasswordChanged`],
+//! [`OtherDevicesLoggedOut`], [`SecondFactorChanged`],
 //! [`RecoveryCodesRegenerated`],
 //! [`EmailChangeRequested`], [`EmailChanged`], [`EmailChangeReverted`], [`ImpersonationStarted`],
 //! [`ImpersonationStopped`], [`AccessTokenCreated`], [`AccessTokenRevoked`], [`AiClientAuthorized`],
@@ -93,6 +94,7 @@
 //! [`PageActionRan`]: crate::events::PageActionRan
 //! [`PanelActionRan`]: crate::events::PanelActionRan
 //! [`LoggedOutForInactivity`]: crate::events::LoggedOutForInactivity
+//! [`LoginExpired`]: crate::events::LoginExpired
 //! [`PasswordReset`]: crate::events::PasswordReset
 //! [`PasswordChanged`]: crate::events::PasswordChanged
 //! [`OtherDevicesLoggedOut`]: crate::events::OtherDevicesLoggedOut

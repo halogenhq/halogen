@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toastTranslator, requestUrl } from '@halogenhq/core';
+import { toastTranslator, requestUrl, type MessageKey } from '@halogenhq/core';
 import { HttpNetworkError, type PendingVisit } from '@inertiajs/core';
 import { router } from '@inertiajs/vue3';
 import { WifiOffIcon } from '@lucide/vue';
@@ -11,6 +11,8 @@ import { useSnapshot } from '@/lib/use-snapshot';
 // A write that the network fails offers no Retry, since repeating one isn't always safe; a form handles its own save's
 // failure. A background reload, such as a poll's, fails quietly under the banner, and a prefetch is left to Inertia.
 // The toasts' code loads ahead, while the network is there.
+const { writeFailed = 'network.write_failed' } = defineProps<{ writeFailed?: MessageKey }>();
+
 const t = useTranslator();
 const online = useSnapshot(
     {
@@ -49,7 +51,7 @@ onMounted(() => {
             const t = toastTranslator();
             // Inertia sends an optimistic write as an async visit too.
             if (isWrite(visit)) {
-                void toast({ status: 'danger', title: t('network.write_failed') });
+                void toast({ status: 'danger', title: t(writeFailed) });
                 return false;
             }
             if (visit.async) return false;

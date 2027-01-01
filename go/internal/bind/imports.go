@@ -271,7 +271,8 @@ func (c ImportColumn) Value(text string, field schema.Component, zone *time.Loca
 		return encoded, true, nil
 	}
 	column := heldType(c.Type)
-	if isList(column) {
+	// A key-value field's pairs are one JSON value, in their order too.
+	if isList(column) && field.Component != "KeyValue" {
 		items := []jsontext.Value{}
 		for _, item := range SplitList(text, c.separator()) {
 			read, err := CellText(field, item, zone)

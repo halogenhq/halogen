@@ -191,22 +191,34 @@ func Sharing(entries []Entry, operation schema.Operation) []Entry {
 	return shared
 }
 
-// KeepFields takes out of values, the states of entries on operation's page,
-// the Markdown and HTML of the columns that a field of inputs shows there. The
-// field keeps its own value, which an edit saves, and the client shows the
-// entry as text.
-func KeepFields(values map[string]jsontext.Value, entries []Entry, inputs []Input, access Access, operation schema.Operation) {
+// KeepFields moves in values, the states of entries on operation's page, the
+// HTML of the columns that a field of inputs shows there under
+// schema.RecordHTML. The field keeps its own value, which an edit saves.
+func KeepFields(values map[string]jsontext.Value, entries []Entry, inputs []Input, access Access, operation schema.Operation) error {
 	if operation == schema.OperationView {
-		return
+		return nil
 	}
+	beside := map[string]jsontext.Value{}
 	for _, entry := range entries {
 		if !entry.RendersHTML || entry.IsHiddenOn(operation) || access.IsHidden(entry.Name) {
 			continue
 		}
-		if slices.ContainsFunc(inputs, func(input Input) bool { return input.Field.Column == entry.Name && ShownOn(operation)(input) }) {
-			delete(values, entry.Name)
+		at := slices.IndexFunc(inputs, func(input Input) bool { return input.Field.Column == entry.Name && ShownOn(operation)(input) })
+		if at < 0 {
+			continue
 		}
+		if html := values[entry.Name]; html.Kind() == '"' && !inputs[at].Translatable {
+			beside[entry.Name] = html
+		}
+		delete(values, entry.Name)
 	}
+	if len(beside) == 0 {
+		return nil
+	}
+	encoded, err := json.Marshal(beside, json.Deterministic(true))
+	values[schema.RecordHTML] = encoded
+
+	return err
 }
 
 // MarkupProblem says which of entries, those of owner, a form of its own

@@ -123,6 +123,14 @@ final readonly class FieldProblems
         }
     }
 
+    /** @return list<string> What is wrong with the field alone. */
+    public function own(Field $field): array
+    {
+        $hasNoTaker = $field instanceof CustomField && $field->takesFiles() && $field->related === null && ! $this->check->isOfAction;
+
+        return [...$field->misuses(), ...$field->problems(), ...($hasNoTaker ? ['uploads files, which only `CustomField::related()` has a class to take, or an action.'] : [])];
+    }
+
     /**
      * Whether the model has what the item reads, so that the item's own settings are worth a check.
      *
@@ -167,7 +175,7 @@ final readonly class FieldProblems
         }
         $this->upload($at, $resource, $item);
         if ($item instanceof Field && count($this->check->problems) === $before) {
-            array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$item->misuses(), ...$item->problems()]));
+            array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $this->own($item)));
             $this->others($at, $form, $resource->model(), $item);
             // The server alone writes the names of a file field's uploads.
             if (! $isRelated && ! array_any($form, fn (Field $field): bool => $field instanceof FileUpload && $field->names?->name() === $item->name())) {
@@ -240,7 +248,7 @@ final readonly class FieldProblems
             }
             $isOfPage = $resource instanceof PageResource;
             // A page keeps the path of an upload in its data, and its item or its text has none that it could serve.
-            $isTaken = ! $resource instanceof AccountResource && (! $isOfPage || $field === $item && $field instanceof FileUpload);
+            $isTaken = ! $resource instanceof AccountResource && (! $isOfPage || $field === $item && ! $field instanceof RichEditor);
             $this->check->hasUploads = $this->check->hasUploads || $isTaken;
             if ($isTaken || $field instanceof RichEditor && ! $field->offers(RichEditorTool::AttachFiles)) {
                 continue;
@@ -248,7 +256,7 @@ final readonly class FieldProblems
             $of = $field === $item ? $at : "{$at}: ".DeclarationCheck::kindOf($field)." [{$field->name()}]";
             $this->check->problems[] = match (true) {
                 $resource instanceof AccountResource => "{$of} uploads a file, which only a user who logged in can.",
-                $field instanceof FileUpload && $isOfPage => "{$of} uploads a file, which an item of a page's form doesn't take. Put the field beside the list.",
+                ! $field instanceof RichEditor && $isOfPage => "{$of} uploads a file, which an item of a page's form doesn't take. Put the field beside the list.",
                 default => "{$of} attaches images, which a page has no record to keep for. Leave the attachFiles tool out of its toolbarButtons().",
             };
         }
@@ -287,7 +295,7 @@ final readonly class FieldProblems
             $this->held($at, $field, $column);
         }
         $this->upload($at, $resource, $field);
-        array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$field->misuses(), ...$field->problems()]));
+        array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $this->own($field)));
         $this->others($at, $fields, $input, $field);
         foreach (array_unique(array_filter([...$field->abilities, $field->editableAbility])) as $ability) {
             $this->check->abilities->ability($at, AbilityProblems::gated($resource), $ability, takesRecord: false);

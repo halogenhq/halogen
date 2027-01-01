@@ -8,7 +8,6 @@ package bind
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"fmt"
 	"reflect"
 	"strings"
@@ -74,6 +73,7 @@ type Probe struct {
 	childrenAllowed  bool
 	relatedAllowed   bool
 	buttonsAllowed   bool
+	uploadsAllowed   bool
 	// The probe of the form around the items that p is of, its field that holds them, and the columns that the items
 	// read of p.
 	outer       *Probe
@@ -87,7 +87,7 @@ type Probe struct {
 type StepHook struct {
 	Step   string
 	Fields []string
-	Run    func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error)
+	Run    func(ctx context.Context, state FormState) (schema.FormStatePatch, error)
 }
 
 // AllowStepHooks lets the form that binds over the probe run its wizard
@@ -126,6 +126,19 @@ func (p *Probe) AllowSaveButtons() {
 // have save buttons.
 func (p *Probe) AllowsSaveButtons() bool {
 	return p.buttonsAllowed
+}
+
+// AllowUploads lets a custom field that binds over the probe, or over that of
+// its lists' items, take files without a related value to keep them, as an
+// action's modal does, whose run takes them.
+func (p *Probe) AllowUploads() {
+	p.uploadsAllowed = true
+}
+
+// AllowsUploads reports whether a custom field that binds over the probe may
+// take files without a related value.
+func (p *Probe) AllowsUploads() bool {
+	return p.uploadsAllowed || p.outer != nil && p.outer.AllowsUploads()
 }
 
 // AllowRelated lets a layout that binds over the probe edit one of the

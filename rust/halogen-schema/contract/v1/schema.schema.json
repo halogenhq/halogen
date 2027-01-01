@@ -5707,6 +5707,17 @@
                     "$ref": "./icons.schema.json#/$defs/IconNodes",
                     "description": "The drawings of the icons that the fields' options name."
                 },
+                "items": {
+                    "additionalProperties": {
+                        "items": {
+                            "minimum": 0,
+                            "type": ["integer", "null"]
+                        },
+                        "type": "array"
+                    },
+                    "description": "The lists that the hook added items to or removed some from, by field, or by the path of an\nitem's list. Each names its items in order, by the place that an item had in the state that the\nbrowser sent, or `null` for an added one. That one starts at its fields' defaults, as an item\nthat the user adds does. The paths here, in `state` and in `fields` name an item by the place it\nhas after the change.",
+                    "type": "object"
+                },
                 "state": {
                     "additionalProperties": true,
                     "description": "The values set, by field, or by the path of an item's field, as the fields submit them.",
@@ -6922,14 +6933,14 @@
             ]
         },
         "MergeTag": {
-            "description": "A merge tag, which the content stores by its name and the application replaces as it renders it.",
+            "description": "A merge tag of a rich editor or a text input, which the value holds by its name and the application replaces\nwith the tag's own value.",
             "properties": {
                 "label": {
-                    "description": "What the editor shows for it, written `{{ label }}`.",
+                    "description": "What the menu calls it. A rich editor shows it in the content too, written `{{ label }}`.",
                     "type": "string"
                 },
                 "name": {
-                    "description": "The name that the content stores.",
+                    "description": "The name that the value holds.",
                     "type": "string"
                 }
             },
@@ -9580,6 +9591,10 @@
                     "description": "The value of the option that this one sits under: in a tree, its parent's, or none at the tree's root,\nand among the option labels of a list's items, the type of a polymorphic relation's record, since\nrecords of two types may share a key.",
                     "type": "string"
                 },
+                "props": {
+                    "description": "What the option carries for a component of the host's own, such as a file's dimensions. No renderer draws it.",
+                    "tsType": "unknown"
+                },
                 "value": {
                     "description": "The value that the field submits.",
                     "type": "string"
@@ -11045,6 +11060,13 @@
                         "maxValue": {
                             "description": "The largest number a number input takes.",
                             "type": "number"
+                        },
+                        "mergeTags": {
+                            "description": "The merge tags that a menu beside the input inserts at the caret. The value holds a tag as the text\n`{{ name }}`, which the application fills, and a value with a tag that isn't listed is invalid.",
+                            "items": {
+                                "$ref": "#/$defs/MergeTag"
+                            },
+                            "type": "array"
                         },
                         "minLength": {
                             "description": "The fewest characters the value may have.",

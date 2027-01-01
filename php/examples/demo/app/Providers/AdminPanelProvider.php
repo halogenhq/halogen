@@ -59,7 +59,7 @@ use Halogen\Schema\IconAlias;
 use Halogen\Schema\SubNavigationPosition;
 use Halogen\Tags\TagsPlugin;
 use Halogen\ThemeColor;
-use Halogen\Translatable\TranslatableDriver;
+use Halogen\Translatable\Translatable;
 use Illuminate\Http\Request;
 use Laravel\Ai\Ai;
 use Laravel\Ai\Contracts\Providers\TextProvider;
@@ -67,6 +67,9 @@ use Themes\Forge\ForgeTheme;
 
 final class AdminPanelProvider extends PanelProvider
 {
+    /** What the assistant and the staff's AI clients read of how the newsroom works. */
+    private const string WORKFLOW = "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.";
+
     public function panel(): Panel
     {
         $renderer = ForgeRenderer::chosen();
@@ -112,6 +115,7 @@ final class AdminPanelProvider extends PanelProvider
             ->passkeyLogin()
             // Staff work in shared newsrooms, and leave their desks for interviews.
             ->idleTimeout(1800)
+            ->loginLifetime(12 * 3600)
             ->formDefaults(FormDefaults::make()->withoutSeconds())
             // The newsroom's zone. A colleague elsewhere reads their own.
             ->timezone('Asia/Ho_Chi_Minh')
@@ -122,7 +126,6 @@ final class AdminPanelProvider extends PanelProvider
             // The newsletter goes out in both.
             ->contentLocale('en', 'English')
             ->contentLocale('vi', 'Vietnamese')
-            ->translationDriver(TranslatableDriver::class)
             // A link to a post opens this list and not the archive's, so it comes before what the directory holds.
             ->resources([PostResource::class])
             ->discover(app_path('Admin'))
@@ -134,13 +137,13 @@ final class AdminPanelProvider extends PanelProvider
             // A script on a colleague's machine has no metadata document.
             ->oauth(OAuthServer::make()->dynamicClientRegistration())
             ->api(Api::make())
-            ->mcp(Mcp::make()->action(PurgeCache::class))
+            ->mcp(Mcp::make()->instructions(self::WORKFLOW)->action(PurgeCache::class))
             // Staff ask it about the newsroom in their own words, and approve each write that it proposes. Without a provider, the
             // script answers its few questions, so local runs and CI need no key.
             ->assistant(Assistant::make()
                 ->providerUsing(fn (User $user): TextProvider => is_string($name = config('services.assistant.provider')) ? Ai::textProvider($name) : ScriptGateway::provider($user->role))
                 ->suggestionsUsing(fn (User $user): array => array_map(__(...), Script::read()->suggestions($user->role)))
-                ->instructions("A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.")
+                ->instructions(self::WORKFLOW)
                 ->widget(PostsPerWeek::class)
                 // A screen shows the fees to the staff who may read them, as the dashboard does.
                 ->widget(WriterFees::make()->visibleFor('viewFee', Post::class), DashboardFilters::class)
@@ -209,6 +212,7 @@ final class AdminPanelProvider extends PanelProvider
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->acrossTenants(),
                 Maps::make(),
                 TagsPlugin::make()->sharedTypes('topic'),
+                Translatable::make(),
             ])
             ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions): ?ResourceAdditions => match (true) {
                 // The editor-in-chief's assistant and AI clients say who may do what. Every other plugin's records stay closed to AI.

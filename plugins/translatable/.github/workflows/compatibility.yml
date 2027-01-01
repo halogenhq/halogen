@@ -35,6 +35,5 @@ jobs:
     with:
       language: php
       package: halogen/translatable
-      plugin: Halogen\Translatable\CheckTranslatable::on
-      mode: panel
+      plugin: Halogen\Translatable\Translatable::make
       version: ${{ inputs.version }}

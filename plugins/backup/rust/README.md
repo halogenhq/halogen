@@ -65,7 +65,7 @@ Set `BACKUP_ARCHIVE_PASSWORD` to encrypt the archives. [Spatie's documentation](
 
 ## Run the queue
 
-**Back up now** runs on the `backups` queue, for up to six hours. Give it a worker of its own, so a long backup doesn't hold up your other jobs:
+**Back up now** runs on the `backups` queue, for up to six hours unless you set a [`timeout`](#options). Give it a worker of its own, so a long backup doesn't hold up your other jobs:
 
 ```shell
 laravel queue:work --queue=backups
@@ -101,6 +101,7 @@ The sidebar shows the number of unhealthy destinations. The page reads the disks
 |---|---|
 | `navigation_group("Administration")` | Puts the page in this sidebar group |
 | `cluster::<C>()` | Puts it in your cluster instead |
+| `timeout(30.minutes())` | Stops a **Back up now** that takes longer, in place of six hours |
 
 ## Roles
 

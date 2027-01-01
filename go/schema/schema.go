@@ -1029,6 +1029,11 @@ type FormStatePatch struct {
 	Fields map[string]FieldPatch `json:"fields,omitzero"`
 	// IconNodes is the drawings of the icons that the fields' options name.
 	IconNodes IconNodes `json:"iconNodes,omitzero"`
+	// Items is the lists that the hook added items to or removed some from, by field, or by the path
+	// of an item's list: each names its items in order, by the place that an item had before, or nil
+	// for an added one, which starts at its fields' defaults. The paths here, in State and in Fields
+	// name an item by its place after.
+	Items map[string][]*int `json:"items,omitzero"`
 	// State is the values set, by field, as the fields submit them.
 	State map[string]jsontext.Value `json:"state,omitzero"`
 }
@@ -1546,6 +1551,9 @@ type SelectOption struct {
 	// at the tree's root, and among the option labels of a list's items, the type of a polymorphic
 	// relationship's record, since records of two types may share a key.
 	Parent *string `json:"parent,omitzero"`
+	// Props is what the option carries for a component of the host's own, such as a file's dimensions.
+	// It marshals to JSON, for any user who finds the option to read. No renderer draws it.
+	Props any `json:"props,omitzero"`
 	// Value is the value that the field submits.
 	Value string `json:"value"`
 }
@@ -1995,6 +2003,10 @@ type TextInput struct {
 	MaxLength *int64 `json:"maxLength,omitzero"`
 	// MaxValue is the largest number a number input takes.
 	MaxValue *float64 `json:"maxValue,omitzero"`
+	// MergeTags is the merge tags that a menu beside the input inserts at the caret. The value holds a
+	// tag as the text `{{ name }}`, which the application fills, and a value with a tag that isn't
+	// listed is invalid.
+	MergeTags []MergeTag `json:"mergeTags,omitzero"`
 	// MinLength is the fewest characters the value may have.
 	MinLength *int64 `json:"minLength,omitzero"`
 	// MinValue is the smallest number a number input takes.

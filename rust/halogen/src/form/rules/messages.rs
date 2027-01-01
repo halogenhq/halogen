@@ -134,7 +134,8 @@ pub(crate) fn key_of(kind: RuleKind) -> Option<&'static str> {
         | RuleKind::DisabledDates
         | RuleKind::MinTime
         | RuleKind::MaxTime
-        | RuleKind::SliderBounds => return None,
+        | RuleKind::SliderBounds
+        | RuleKind::MergeTags => return None,
     })
 }
 

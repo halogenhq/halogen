@@ -15,6 +15,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Illuminate\Support\Testing\Fakes\PendingBatchFake;
 use Tests\TestCase;
 
@@ -26,8 +27,10 @@ it('sends an editor their own test of an issue, once it has a section', function
     Notification::fake();
     $editor = actAs(Role::Editor);
     $issue = Issue::query()->whereBelongsTo(magazine())->where('status', IssueStatus::Draft)->firstOrFail();
+    $issue->forceFill(['subject' => '{{ first_name }}, Rust 1.92 lands'])->save();
     postJson("/admin/forge/issues/{$issue->id}/actions/send-test-issue")->assertRedirect();
-    Notification::assertSentTo($editor, IssueEmail::class, fn (IssueEmail $email): bool => $email->issue->is($issue) && $email->toMail($editor)->subject === $issue->subject);
+    $subject = Str::before($editor->name, ' ').', Rust 1.92 lands';
+    Notification::assertSentTo($editor, IssueEmail::class, fn (IssueEmail $email): bool => $email->issue->is($issue) && $email->toMail($editor)->subject === $subject);
     Notification::assertCount(1);
     expect($issue->refresh()->status)->toBe(IssueStatus::Draft);
 

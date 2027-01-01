@@ -69,14 +69,16 @@ export function zoomBy(zoom: number, step: 1 | -1): number {
 }
 
 // An image without a URL is a file that has no picture, which shows as an icon.
-export type ShownImage = { url?: string; name?: string; file?: ShownFile };
+export type ShownImage = { url?: string; name?: string; caption?: string; file?: ShownFile };
 
 // An openable image that the server checked is its details, one that comes with its name is both, and any other its URL.
 export function imagesOf(value: unknown): ShownImage[] {
     return (Array.isArray(value) ? value : [value]).flatMap((image: unknown): ShownImage[] => {
         if (typeof image === 'string') return image === '' ? [] : [{ url: image }];
         if (!isFileDetails(image)) return [];
-        return canShow(image) ? [{ url: image.url, file: image }] : [{ url: image.url, name: image.name }];
+        if (canShow(image)) return [{ url: image.url, file: image }];
+        const caption = 'caption' in image && typeof image.caption === 'string' ? image.caption : undefined;
+        return [{ url: image.url, name: image.name, caption }];
     });
 }
 

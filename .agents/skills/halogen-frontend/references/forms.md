@@ -23,7 +23,7 @@ Four rules keep a keystroke to the fields that it reaches:
 - The first listener starts following the page's requests and events, and the last one stops them and every timer. A session that nobody follows sends and writes nothing.
 - What a snapshot computes goes through `keepLast`, which answers the last result while its arguments stay the same.
 
-`useFormStore({ components, operation, record, errors, endpoint, live, actions, draft, draftKey, autosave, locales, address })` opens the session with the translator and the toast, passes the options to `setOptions` as they change, and follows it for the component's life. React takes the options as an object, on each render, and Vue and Svelte as a function that returns them. `useFormSelector(store, select)` and `useFormField(store, name)` read it through `useSnapshot`. `entryStatesOn` names the page for which the server rendered the entries' values in `record`: only then do they draw HTML, and `entriesAsText` makes them text in any other form and in every item. On create and edit, a field that shows keeps its stored value, so the entry of its name shows text (`entriesBesideFields`). A component selects what it shows and nothing more: a value of the snapshot, a primitive or a list. A handler reads `store.getSnapshot()` as it runs.
+`useFormStore({ components, operation, record, errors, endpoint, live, actions, draft, draftKey, autosave, locales, address })` opens the session with the translator and the toast, passes the options to `setOptions` as they change, and follows it for the component's life. React takes the options as an object, on each render, and Vue and Svelte as a function that returns them. `useFormSelector(store, select)` and `useFormField(store, name)` read it through `useSnapshot`. `entryStatesOn` names the page for which the server rendered the entries' values in `record`: only then do they draw HTML, and `entriesAsText` makes them text in any other form and in every item. On create and edit, a field that shows keeps its stored value, so the entry of its name draws the HTML under the record's `$html` (`entryValue`), and text where that has none (`entriesBesideFields`). A component selects what it shows and nothing more: a value of the snapshot, a primitive or a list. A handler reads `store.getSnapshot()` as it runs.
 
 | Module | What it decides |
 |---|---|
@@ -105,7 +105,7 @@ A resource's form offers itself to the assistant while it shows (`useFormOffer` 
 - **An editor or a host's field** writes the token itself. The store's `trackUpload` holds the save until the returned function ends the upload.
 - `createUploadQueue` limits the uploads that run at once.
 - `prepareImage` turns, crops and scales an image in the browser before it is sent. The server checks the type and the dimensions again.
-- The field uses UI SDK's File Input for dropping, pasting and picking. The image editor loads when it opens.
+- The field uses UI SDK's File Input for dropping, pasting and picking, and so do the editors through `fields/attachment-zone.*`. The image editor loads when it opens.
 
 ## Rich content
 

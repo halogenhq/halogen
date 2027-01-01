@@ -2,7 +2,9 @@ import { errorId, initialValues, shownFields, type Builder, type BuilderBlock, t
 import { gridColumns } from '@halogenhq/core/grid';
 import {
     blockGroups,
+    foldsTogether,
     listAbilities,
+    type Fold,
     type ListAbilities,
     type ListEdits,
     blockType,
@@ -14,6 +16,7 @@ import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ItemButton } from '@/components/fields/item-button';
 import {
     AddButton,
+    FoldButtons,
     ItemActions,
     ItemList,
     type ListFieldProps,
@@ -56,13 +59,14 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
     const instructions = useId();
     const types = useFormSelector(store, (form) => itemsOf(form, name).map(blockType));
     const count = types.length;
-    const [keys, setKeys, initial] = useItemKeys(count);
+    const [keys, initial] = useItemKeys(store, name);
     const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
     const offered = (block: BuilderBlock) =>
         block.maxItems == null || types.filter((type) => type === block.name).length < block.maxItems;
     const can = listAbilities(component, disabled, maxItems != null && count >= maxItems);
     can.add &&= blocks.some(offered);
-    const [edit, root] = useListEdits<Block>(store, component, keys, setKeys);
+    const [edit, root] = useListEdits<Block>(store, component, keys);
+    const [fold, setFold] = useState<Fold>();
     const showForm = (key: string) => setEditing((all) => new Set([...all, key]));
     // The block's form shows at once.
     const add = (index: number) => (block: BuilderBlock) =>
@@ -107,6 +111,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
                                 )
                             }
                             collapsed={!!component.collapsed && initial.has(key)}
+                            fold={fold}
                             editing={editing.has(key)}
                             onEdit={disabled ? undefined : () => showForm(key)}
                             can={can}
@@ -148,6 +153,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
                 aria-labelledby={`${id}-legend`}
                 className="grid grid-cols-1 gap-3 outline-none"
             >
+                {foldsTogether(component, count) && <FoldButtons onFold={setFold} />}
                 {count > 0 && <SharedTips>{body}</SharedTips>}
                 {can.add &&
                     (blocks.length === 1 ? (
@@ -190,6 +196,7 @@ type BlockItemProps = {
     heading: string;
     handle: ReactNode;
     collapsed: boolean;
+    fold?: Fold;
     // Shows the block's form rather than its preview.
     editing: boolean;
     onEdit?: () => void;
@@ -208,6 +215,7 @@ function BlockItem({
     heading,
     handle,
     collapsed,
+    fold,
     editing,
     onEdit,
     can,
@@ -237,6 +245,7 @@ function BlockItem({
             }
             collapsible={!!component.collapsible}
             collapsed={collapsed}
+            fold={fold}
             invalid={invalid}
             error={error}
             errorId={errorId(id)}

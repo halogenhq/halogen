@@ -290,6 +290,10 @@
             "additionalProperties": false,
             "description": "An image that an `ImageColumn` or an `ImageEntry` shows by its own name, such as one of a record's media.",
             "properties": {
+                "caption": {
+                    "description": "The text under the image in an `ImageEntry`, such as who took it. A column and a stack draw none.",
+                    "type": "string"
+                },
                 "name": {
                     "description": "The image's text alternative.",
                     "type": "string"
@@ -528,6 +532,13 @@
                         "type": "string"
                     },
                     "description": "The ISO 4217 code of the currency of each entry whose amount is in the record's own, by name. An amount that the record gives no currency isn't among them.",
+                    "type": "object"
+                },
+                "$html": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "The HTML that the server rendered and sanitized for each text entry with `html` beside a field of its name, by name, on a create or edit page, where the record holds the field's own value under the name. An entry without a text isn't among them, nor one of a translatable field, which holds a text for each locale: it shows the field's value as text.",
                     "type": "object"
                 },
                 "$locales": {

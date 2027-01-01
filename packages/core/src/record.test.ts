@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
     breadcrumbItems,
     cellState,
+    entryValue,
     inCurrency,
     listUrl,
     ownCurrency,
@@ -63,6 +64,17 @@ describe('cellState', () => {
         expect(cellState(record, 'status')).toEqual({ tooltip: 'Waits for review' });
         expect(cellState(record, 'title')).toBeUndefined();
         expect(cellState({ id: 8 }, 'status')).toBeUndefined();
+    });
+});
+
+describe('entryValue', () => {
+    it("shows the HTML of a text entry beside its field, and the record's value for any other", () => {
+        const html = { component: 'TextEntry', name: 'care', label: 'Care', html: true } as const;
+        const record = { care: 'Wash *cold*', $html: { care: 'Wash <em>cold</em>' } };
+        expect(entryValue(record, html)).toBe('Wash <em>cold</em>');
+        expect(entryValue(record, { ...html, html: undefined })).toBe('Wash *cold*');
+        expect(entryValue({ care: '<p>Cold</p>' }, html)).toBe('<p>Cold</p>');
+        expect(entryValue(undefined, html)).toBeUndefined();
     });
 });
 

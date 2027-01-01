@@ -68,6 +68,13 @@ impl Cells {
         }
     }
 
+    // Whether the field `name` edits pairs of text.
+    pub(super) fn holds_pairs(&self, name: &str) -> bool {
+        self.fields
+            .get(name)
+            .is_some_and(|field| field["component"] == "KeyValue")
+    }
+
     // `text` as a message may quote it: as it is, as the field `name` reads it, and as the amount, the day or the number
     // that it is.
     pub(super) fn spellings(&self, name: &str, text: &str) -> Vec<String> {
@@ -178,6 +185,14 @@ pub(super) fn boolean(text: &str) -> Value {
         "false" | "0" | "no" | "off" => Value::Bool(false),
         _ => Value::String(text.to_owned()),
     }
+}
+
+// The pairs that `text` holds as JSON, and `text` for one that holds none.
+pub(super) fn pairs(text: &str) -> Value {
+    serde_json::from_str(text)
+        .ok()
+        .filter(|pairs: &Value| pairs.is_object() || pairs.is_array())
+        .unwrap_or_else(|| Value::String(text.to_owned()))
 }
 
 #[cfg(test)]

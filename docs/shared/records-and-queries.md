@@ -26,6 +26,7 @@ A record may also have a few keys that start with a dollar sign. The server work
 | `$title` | The title of the record, if the resource sets one. |
 | `$cells` | What a function gave a cell, such as its tooltip or its color, by column. |
 | `$locales` | The language that a translated text came from, when the one shown had none. |
+| `$html` | The formatted text that an entry of a form shows beside the field that edits it, by entry. |
 | `$maxValues` | The number that fills a progress bar, if it differs for each record. |
 
 ### Keys

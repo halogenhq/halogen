@@ -198,6 +198,28 @@ export function runPalette({ mount }: PaletteOptions): void {
             expect(await choose(/^Publish/)).toBe('/admin/posts/1/actions/publish');
         });
 
+        it("lists each action of the page's header, which opens its dialog as its button does", async () => {
+            const action = { requiresConfirmation: false };
+            const note = { component: 'TextInput', name: 'note', label: 'Note' } as const;
+            const headerActions = [
+                { ...action, name: 'archive', label: 'Archive', modalHeading: 'Archive the post', schema: [note] },
+                { ...action, name: 'sync', label: 'Sync' },
+                { ...action, name: 'lock', label: 'Lock' },
+                { ...action, name: 'hidden', label: 'Hide' },
+            ];
+            const actionStates = { archive: {}, sync: { label: 'Sync again' }, lock: { disabled: true } };
+            await show({}, { page: 'view', headerActions, props: { actionStates } });
+            await get('heading', 'Rust in production');
+            await open();
+            expect((await option('Lock')).getAttribute('aria-disabled')).toBe('true');
+            await option('Sync again');
+            expect(screen.queryByRole('option', { name: 'Hide' })).toBeNull();
+            const { length } = visits;
+            await click(await option('Archive'));
+            within(await get('dialog', 'Archive the post')).getByRole('textbox', { name: 'Note' });
+            expect(visits, 'nothing runs yet').toHaveLength(length);
+        });
+
         it("finds the user's and the tenant's menus once the user types", async () => {
             const menus = {
                 userMenu: { groups: [[{ label: 'Profile', url: '/admin/profile' }]] },

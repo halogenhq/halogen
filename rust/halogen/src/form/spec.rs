@@ -6,12 +6,12 @@ use serde_json::{Map, Value};
 use super::expr::fields_read;
 use super::field::FieldAbility;
 use super::save_button::SaveButtonSpec;
-use super::{Field, FieldAccess, StepSpec, format_items, json_schema};
+use super::{Field, FieldAccess, StepSpec, format_items, item_form_fields, json_schema};
 use crate::accounts::current_password::takes_password;
 use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::{ComponentAbility, Decides};
-use crate::entries::{EntrySpec, InfolistAccess, entry_states, html_entry, resolving};
+use crate::entries::{EntrySpec, InfolistAccess, PrivateFiles, entry_states, html_entry, resolving};
 use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, DeclarationId, ErasedRecord};
 use crate::schema::{self, Operation, Responsive, Visibility, Width};
@@ -165,33 +165,45 @@ impl FormSpec {
 
     /// What the entries shown on `operation`'s page show of `record`: their values, which the page
     /// receives in the record, and their URLs, without those of the layouts that `access` denies.
-    /// `attributes` is the record as its model serializes it.
+    /// `attributes` is the record as its model serializes it, whose private files show to a user who `can_view` it.
     ///
     /// # Errors
     ///
     /// When an entry's state fails.
-    pub fn entry_states(
+    pub async fn entry_states(
         &self,
         operation: Operation,
         record: &ErasedRecord<'_>,
         attributes: &Map<String, Value>,
         fields: &FieldAccess,
+        can_view: bool,
     ) -> laravel::Result<schema::EntryStates> {
         let entries: Vec<_> = self.entries().collect();
         let access = InfolistAccess::hiding(fields.entries.clone());
         let mut states = entry_states(&entries, &entries, operation, record, attributes, &access)?;
+        let private_files = PrivateFiles::shown(can_view);
         for entry in resolving(&entries, &entries, operation) {
             if let Some(state) = states.values.get_mut(entry.base().name()) {
-                entry.render(state);
+                entry.resolve(state, private_files).await?;
             }
         }
-        // A field that shows keeps its own value, which an edit saves: the client shows the entry of its name as text.
+        // A field that shows keeps its own value, which an edit saves.
+        let mut beside = Map::new();
         for field in self.fields().filter(|_| operation != Operation::View) {
             let name = field.name();
             let shows = field.is_shown_on(operation) && !fields.is_hidden(name);
-            if shows && html_entry(&entries, name, operation).is_some() {
-                states.values.remove(name);
+            if !shows || html_entry(&entries, name, operation).is_none() {
+                continue;
             }
+            let html = states.values.remove(name).filter(Value::is_string);
+            if let Some(html) = html.filter(|_| !field.is_translatable()) {
+                beside.insert(name.to_owned(), html);
+            }
+        }
+        if !beside.is_empty() {
+            states
+                .values
+                .insert(schema::RECORD_HTML.to_owned(), Value::Object(beside));
         }
         Ok(states)
     }
@@ -254,6 +266,16 @@ impl FormSpec {
             .filter(|field| field.is_file_upload() && field.is_required_on(operation))
             .map(Field::name)
             .collect()
+    }
+
+    /// Whether the modal requires a file of a user with `access`, or an item of its lists does.
+    pub(crate) fn requires_file(&self, access: &FieldAccess) -> bool {
+        let fields: Vec<&Field> = self.fillable(Operation::Create, access).collect();
+        item_form_fields(fields.iter().copied())
+            .into_iter()
+            .map(|(_, field)| field)
+            .chain(fields)
+            .any(|field| field.is_file_upload() && field.is_required_on(Operation::Create))
     }
 
     fn fillable<'a>(&'a self, operation: Operation, access: &'a FieldAccess) -> impl Iterator<Item = &'a Field> {

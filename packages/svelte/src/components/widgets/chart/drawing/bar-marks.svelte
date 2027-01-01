@@ -1,13 +1,10 @@
 <script module lang="ts">
-    // The widest bar, in pixels, and the widest that says its total.
-    const WIDEST = 64;
-    const WIDEST_TOTAL = 56;
     const RADIUS = 4;
 </script>
 
 <script lang="ts">
     import { barPlaces, type CartesianLayout } from '@halogenhq/core/chart-layout';
-    import type { CartesianShape } from '@halogenhq/core/chart-shape';
+    import { widestBar, type CartesianShape } from '@halogenhq/core/chart-shape';
     import { Rect } from 'layerchart/svg';
 
     let {
@@ -21,7 +18,7 @@
 
     const bars = $derived.by(() => {
         const count = isStacked ? 1 : layout.series.length;
-        const { width, step } = barPlaces(layout.band, count, withTotals ? WIDEST_TOTAL : WIDEST);
+        const { width, step } = barPlaces(layout.band, count, widestBar(withTotals));
         // One that says its total is a pixel smaller on each side, which parts it from the next of its stack.
         const inset = withTotals ? 1 : 0;
         return shape.rows.flatMap((values) => {

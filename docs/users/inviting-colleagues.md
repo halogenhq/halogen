@@ -75,6 +75,14 @@ If your panel asks for a [verified email address](registration.md#email-verifica
 
 If someone lost the invitation, they need no new one. "Forgot password?" on the login page opens the same page.
 
+## Adding someone who has an account
+
+With several stores, a colleague may already have an account in another one. They need no invitation and no second account, only a place in the store.
+
+If the users of a panel with [tenants](tenancy.md) belong to their stores, an admin only finds those of the current store. Do this in a panel without tenants instead, where you manage all stores. Give its resource for stores a list of each store's members, and [attach](../resources/managing-relationships.md#attaching-existing-records) the person there.
+
+This only adds the link. They keep their name, their role and their password, and the store is in their menu the next time they load a page.
+
 ## Inviting several people at once
 
 You may add an action with a [repeater](../forms/repeater.md), where the admin enters one row for each colleague. The action [runs without a record](../actions/index.md#running-an-action-without-a-record), and calls the code that your create page uses.

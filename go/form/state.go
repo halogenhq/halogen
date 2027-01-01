@@ -9,7 +9,6 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -31,16 +30,29 @@ type State struct {
 	probe     *bind.Probe
 	level     *level
 	items     []heldItem
-	patch     schema.FormStatePatch
 	problems  []error
 }
 
-// A level is the form itself, whose path is empty, or an item of a list that
+// A level is the form itself, or an item of a list of another that
 // [State.Items] read.
 type level struct {
-	path   string
+	in     *heldList
 	values map[string]jsontext.Value
-	lists  map[string][]*level
+	// The repeaters that the user sees, and those that were read.
+	shapes map[string]bind.StateList
+	lists  map[string]*heldList
+	set    map[string]bool
+	fields map[string]schema.FieldPatch
+}
+
+type heldList struct {
+	of    *level
+	items []*level
+	// The place of each item in the state that the browser sent, which an
+	// added one has none of, and how many items that holds.
+	sent     map[*level]int
+	length   int
+	isLocked bool
 }
 
 type heldItem struct {
@@ -48,15 +60,19 @@ type heldItem struct {
 	level *level
 }
 
-func newState(operation schema.Operation, probe *bind.Probe, values map[string]jsontext.Value) *State {
-	return &State{operation: operation, probe: probe, level: &level{values: values}}
+func newState(probe *bind.Probe, held bind.FormState) *State {
+	return &State{operation: held.Operation, probe: probe, level: newLevel(nil, held.Values, held.Lists)}
 }
 
-// The value of name, after what the hook set in its items.
+func newLevel(in *heldList, values map[string]jsontext.Value, shapes map[string]bind.StateList) *level {
+	return &level{in: in, values: values, shapes: shapes, lists: map[string]*heldList{}, set: map[string]bool{}, fields: map[string]schema.FieldPatch{}}
+}
+
+// The value of name, after what the hook changed in its items.
 func (l *level) value(name string) (jsontext.Value, bool) {
-	if items, ok := l.lists[name]; ok {
-		listed := make([]map[string]jsontext.Value, len(items))
-		for i, item := range items {
+	if list, ok := l.lists[name]; ok {
+		listed := make([]map[string]jsontext.Value, len(list.items))
+		for i, item := range list.items {
 			listed[i] = item.values
 			for nested := range item.lists {
 				item.values[nested], _ = item.value(nested)
@@ -69,6 +85,67 @@ func (l *level) value(name string) (jsontext.Value, bool) {
 	raw, ok := l.values[name]
 
 	return raw, ok
+}
+
+func (l *level) isIn(list *heldList) bool {
+	return l.in != nil && (l.in == list || l.in.of.isIn(list))
+}
+
+func (l *level) isUnder(item *level) bool {
+	return l == item || l.in != nil && l.in.of.isUnder(item)
+}
+
+// What the hook changed in the level, whose fields' paths start with path.
+func (l *level) patch(path string, patch *schema.FormStatePatch) {
+	for name := range l.set {
+		patch.State[path+name], _ = l.value(name)
+	}
+	for name, field := range l.fields {
+		patch.Fields[path+name] = field
+	}
+	for name, list := range l.lists {
+		changed := schema.FormStatePatch{State: patch.State, Fields: patch.Fields, Items: patch.Items}
+		if l.set[name] {
+			// A list that was set whole goes whole.
+			changed.State, changed.Items = map[string]jsontext.Value{}, map[string][]*int{}
+		}
+		if from, ok := list.from(); ok {
+			changed.Items[path+name] = from
+		}
+		for i, item := range list.items {
+			item.patch(path+name+"."+strconv.Itoa(i)+".", &changed)
+		}
+	}
+}
+
+// Where each item comes from, unless the list holds those that it did.
+func (l *heldList) from() ([]*int, bool) {
+	from := make([]*int, len(l.items))
+	changed := len(l.items) != l.length
+	for i, item := range l.items {
+		if place, ok := l.sent[item]; ok {
+			from[i] = &place
+		}
+		changed = changed || from[i] == nil || *from[i] != i
+	}
+
+	return from, changed
+}
+
+func (s *State) patch() schema.FormStatePatch {
+	patch := schema.FormStatePatch{State: map[string]jsontext.Value{}, Fields: map[string]schema.FieldPatch{}, Items: map[string][]*int{}}
+	s.level.patch("", &patch)
+
+	return schema.FormStatePatch{State: orNil(patch.State), Fields: orNil(patch.Fields), Items: orNil(patch.Items)}
+}
+
+// An empty map would tell that the hook changed what it didn't.
+func orNil[V any](entries map[string]V) map[string]V {
+	if len(entries) == 0 {
+		return nil
+	}
+
+	return entries
 }
 
 // Operation returns the page that the form is on: the create page or the
@@ -129,47 +206,116 @@ func decode(raw jsontext.Value, into any) bool {
 // [State.Get] tells it apart. There are none where the user may not see the
 // repeater.
 func (s *State) Items[R any](list *[]R) []*R {
-	of, probe := s.holding(list)
-	name, isRelation, err := probe.List(list)
-	if err != nil {
-		s.problems = append(s.problems, fmt.Errorf("the items of the form's state: %w", err))
+	held, _, isRelation, ok := s.list(list)
+	if !ok {
 		return nil
 	}
-	levels, ok := of.lists[name]
-	if !ok {
-		var listed []map[string]jsontext.Value
-		if raw := of.values[name]; len(raw) == 0 || json.Unmarshal(raw, &listed) != nil || listed == nil {
-			return nil
-		}
-		for i, values := range listed {
-			if values == nil {
-				values = map[string]jsontext.Value{}
-			}
-			levels = append(levels, &level{path: of.path + name + "." + strconv.Itoa(i) + ".", values: values})
-		}
-		if of.lists == nil {
-			of.lists = map[string][]*level{}
-		}
-		of.lists[name] = levels
-	}
-	items := make([]*R, len(levels))
-	for i, item := range levels {
+	items := make([]*R, len(held.items))
+	for i, item := range held.items {
 		items[i] = new(R)
-		probe, record := bind.ItemProbeOver(items[i], isRelation), reflect.ValueOf(items[i]).Elem()
-		for name := range item.values {
-			raw, _ := item.value(name)
-			column, ok := probe.Column(name)
-			if !ok {
-				continue
-			}
-			if value := reflect.New(column.Type); decode(raw, value.Interface()) {
-				record.FieldByIndex(column.Index).Set(value.Elem())
-			}
-		}
-		s.items = append(s.items, heldItem{probe: probe, level: item})
+		s.hold(items[i], item, isRelation)
 	}
 
 	return items
+}
+
+// AddItem adds an item at the end of list, which [State.Items] takes too, and
+// returns it, for the other methods to fill:
+//
+//	if line, ok := state.AddItem(&o.Items); ok {
+//		state.Set(&line.ProductID, product.ID)
+//	}
+//
+// It starts at its fields' defaults, as an item that the user adds does, and
+// the user sees it at once. AddItem returns false where the list already
+// holds its repeater's MaxItems, or the user may not change it.
+func (s *State) AddItem[R any](list *[]R) (*R, bool) {
+	held, name, isRelation, ok := s.list(list)
+	if !ok {
+		return nil, false
+	}
+	shape, ok := held.of.shapes[name]
+	if !ok || shape.IsLocked || shape.MaxItems != nil && len(held.items) >= *shape.MaxItems {
+		return nil, false
+	}
+	added := newLevel(held, maps.Clone(shape.Start), shape.Lists)
+	held.items = append(held.items, added)
+	item := new(R)
+	s.hold(item, added, isRelation)
+
+	return item, true
+}
+
+// RemoveItem removes item, which [State.Items] or [State.AddItem] returned,
+// from its list, as a repeater's hook that drops its blank lines does:
+//
+//	for _, line := range state.Items(&o.Items) {
+//		if line.Quantity == 0 {
+//			state.RemoveItem(line)
+//		}
+//	}
+//
+// The save checks what the user may delete and the repeater's MinItems, as
+// it does for an item that the user deletes. A list that the user may not
+// change keeps its items.
+func (s *State) RemoveItem[R any](item *R) {
+	at, _ := s.holding(item)
+	if at.in == nil {
+		s.problems = append(s.problems, fmt.Errorf("the form's state holds no such item, a %T", item))
+		return
+	}
+	if at.in.isLocked {
+		return
+	}
+	at.in.items = slices.DeleteFunc(at.in.items, func(other *level) bool { return other == at })
+	s.items = slices.DeleteFunc(s.items, func(held heldItem) bool { return held.level.isUnder(at) })
+}
+
+func (s *State) list(ptr any) (held *heldList, name string, isRelation, ok bool) {
+	of, probe := s.holding(ptr)
+	name, isRelation, err := probe.List(ptr)
+	if err != nil {
+		s.problems = append(s.problems, fmt.Errorf("the items of the form's state: %w", err))
+		return nil, "", false, false
+	}
+	if held, ok := of.lists[name]; ok {
+		return held, name, isRelation, true
+	}
+	var listed []map[string]jsontext.Value
+	raw, shown := of.values[name]
+	shape, repeats := of.shapes[name]
+	if !shown && !repeats || len(raw) > 0 && json.Unmarshal(raw, &listed) != nil {
+		return nil, "", false, false
+	}
+	held = &heldList{of: of, sent: map[*level]int{}, length: len(listed), isLocked: shape.IsLocked}
+	for i, values := range listed {
+		if values == nil {
+			values = map[string]jsontext.Value{}
+		}
+		item := newLevel(held, values, shape.Lists)
+		held.items = append(held.items, item)
+		held.sent[item] = i
+	}
+	of.lists[name] = held
+
+	return held, name, isRelation, true
+}
+
+// The fields of item, a pointer to a struct, hold what those of the level do,
+// and name them from now on.
+func (s *State) hold(item any, of *level, isRelation bool) {
+	probe, record := bind.ItemProbeOver(item, isRelation), reflect.ValueOf(item).Elem()
+	for name := range of.values {
+		raw, _ := of.value(name)
+		column, ok := probe.Column(name)
+		if !ok {
+			continue
+		}
+		if value := reflect.New(column.Type); decode(raw, value.Interface()) {
+			record.FieldByIndex(column.Index).Set(value.Elem())
+		}
+	}
+	s.items = append(s.items, heldItem{probe: probe, level: of})
 }
 
 // Set sets the value of field's field, which the page shows as if the user
@@ -185,25 +331,15 @@ func (s *State) Set[V any](field *V, value V) {
 		s.problems = append(s.problems, fmt.Errorf("the value set in the %s field: %w", column, err))
 		return
 	}
-	if _, ok := of.lists[column]; ok {
-		s.forget(of, column)
+	if replaced, ok := of.lists[column]; ok {
+		// The whole list replaces its items, with what the hook changed in them.
+		delete(of.lists, column)
+		s.items = slices.DeleteFunc(s.items, func(item heldItem) bool { return item.level.isIn(replaced) })
 	}
-	of.values[column] = data
+	of.values[column], of.set[column] = data, true
 	if of != s.level {
 		*field = value
 	}
-	if s.patch.State == nil {
-		s.patch.State = map[string]jsontext.Value{}
-	}
-	s.patch.State[of.path+column] = data
-}
-
-// The whole list of name replaces its items, with what the hook set in them.
-func (s *State) forget(of *level, name string) {
-	path := of.path + name + "."
-	delete(of.lists, name)
-	s.items = slices.DeleteFunc(s.items, func(item heldItem) bool { return strings.HasPrefix(item.level.path, path) })
-	maps.DeleteFunc(s.patch.State, func(set string, _ jsontext.Value) bool { return strings.HasPrefix(set, path) })
 }
 
 // SetOptions replaces the options that field's select offers. The save
@@ -239,12 +375,9 @@ func (s *State) change(field any, set func(patch *schema.FieldPatch)) {
 	if !ok {
 		return
 	}
-	if s.patch.Fields == nil {
-		s.patch.Fields = map[string]schema.FieldPatch{}
-	}
-	patch := s.patch.Fields[of.path+column]
+	patch := of.fields[column]
 	set(&patch)
-	s.patch.Fields[of.path+column] = patch
+	of.fields[column] = patch
 }
 
 func (s *State) column(field any) (*level, string, bool) {
@@ -328,7 +461,8 @@ func (f *field[Self]) LiveDebounced(delay time.Duration) Self {
 //
 // The hook of a repeater runs after each change of its items, and after their
 // own hooks, and reads them with [State.Items], into which it sets their
-// fields as the form's own.
+// fields as the form's own. [State.AddItem] and [State.RemoveItem] change
+// which items the list holds.
 func (f *field[Self]) AfterStateUpdated(hook func(ctx context.Context, state *State) error) Self {
 	f.afterStateUpdated = hook
 
@@ -350,12 +484,12 @@ func (l live) wire(hooked bool) *schema.LiveField {
 	return field
 }
 
-func stateUpdated(probe *bind.Probe, hook func(ctx context.Context, state *State) error) func(context.Context, schema.Operation, map[string]jsontext.Value) (schema.FormStatePatch, error) {
+func stateUpdated(probe *bind.Probe, hook func(ctx context.Context, state *State) error) func(context.Context, bind.FormState) (schema.FormStatePatch, error) {
 	if hook == nil {
 		return nil
 	}
 
-	return func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error) {
-		return runState(ctx, probe, operation, values, hook)
+	return func(ctx context.Context, held bind.FormState) (schema.FormStatePatch, error) {
+		return runState(ctx, probe, held, hook)
 	}
 }

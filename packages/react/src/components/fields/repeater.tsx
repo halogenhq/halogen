@@ -13,7 +13,9 @@ import {
     columnSize,
     itemHeading,
     itemLabel,
+    foldsTogether,
     listAbilities,
+    type Fold,
     type ListAbilities,
     CELL_ALIGNMENTS,
     type ListEdits,
@@ -27,6 +29,7 @@ import {
     AddBetween,
     AddButton,
     ExtraActions,
+    FoldButtons,
     ItemActions,
     ItemList,
     type ListFieldProps,
@@ -56,9 +59,10 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
     const t = useTranslator();
     const instructions = useId();
     const count = useFormSelector(store, (form) => itemsOf(form, name).length);
-    const [keys, setKeys, initial] = useItemKeys(count);
+    const [keys, initial] = useItemKeys(store, name);
     const can = listAbilities(component, disabled, maxItems != null && count >= maxItems);
-    const [edit, root] = useListEdits<FormValues>(store, component, keys, setKeys);
+    const [edit, root] = useListEdits<FormValues>(store, component, keys);
+    const [fold, setFold] = useState<Fold>();
     const itemAt = (index: number) => store.item(name, index).getSnapshot().values;
     const add = (index: number) => edit.insert(index, initialValues(shownFields(component.children, operation)));
     const list = {
@@ -101,6 +105,7 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
                     key={key}
                     {...row(index, key, sortable)}
                     collapsed={!!component.collapsed && initial.has(key)}
+                    fold={fold}
                     addsBetween={can.add && !!component.addBetween && !grid && index < count - 1}
                 />
             )}
@@ -123,6 +128,7 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
                 aria-labelledby={`${id}-legend`}
                 className="grid grid-cols-1 gap-3 outline-none"
             >
+                {foldsTogether(component, count) && <FoldButtons onFold={setFold} />}
                 {count > 0 && <SharedTips>{body}</SharedTips>}
                 {can.add && (
                     <AddButton id={count === 0 ? id : undefined} onClick={() => add(count)}>
@@ -184,7 +190,9 @@ function useRow({ component, context, id, index, can, edit, clone, itemKey, inst
     };
 }
 
-function CardItem({ collapsed, addsBetween, ...props }: RowProps & { collapsed: boolean; addsBetween: boolean }) {
+type CardProps = RowProps & { collapsed: boolean; fold?: Fold; addsBetween: boolean };
+
+function CardItem({ collapsed, fold, addsBetween, ...props }: CardProps) {
     const { component, index, add, itemKey, instructions } = props;
     const t = useTranslator();
     const { context, invalid, ...row } = useRow(props);
@@ -199,6 +207,7 @@ function CardItem({ collapsed, addsBetween, ...props }: RowProps & { collapsed: 
                     {...row}
                     collapsible={!!component.collapsible}
                     collapsed={collapsed}
+                    fold={fold}
                     compact={!!component.compact}
                     invalid={invalid}
                 >
@@ -345,6 +354,7 @@ type ItemProps = {
     handle?: ReactNode;
     collapsible: boolean;
     collapsed: boolean;
+    fold?: Fold;
     compact?: boolean;
     // One of the item's fields has an error, which expands it.
     invalid: boolean;
@@ -361,6 +371,7 @@ export function RepeaterItem({
     handle,
     collapsible,
     collapsed,
+    fold,
     compact,
     invalid,
     error,
@@ -369,10 +380,15 @@ export function RepeaterItem({
     children,
 }: ItemProps) {
     const [open, setOpen] = useState(!collapsed || invalid);
+    const [wasFold, setWasFold] = useState(fold);
     const [wasInvalid, setWasInvalid] = useState(invalid);
     const root = useRef<HTMLDivElement>(null);
     const headingId = useId();
 
+    if (fold !== wasFold) {
+        setWasFold(fold);
+        if (fold) setOpen(fold.open);
+    }
     if (invalid !== wasInvalid) {
         setWasInvalid(invalid);
         if (invalid) setOpen(true);

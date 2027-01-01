@@ -19,19 +19,13 @@ impl Widget for NewSubscribers {
     }
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
-        let days =
-            Trend::of(context.scope::<Subscriber>(Subscriber::query()), Subscriber::created_at).per(Interval::Day);
-        let filters = context.filters();
-        let days = match (filters.from, filters.to) {
-            (None, None) => days.last(30),
-            _ => {
-                let (from, to) = filters.days()?;
-                days.between(from, to)
-            }
-        }
-        .url_with(|day| ListUrl::<SubscriberResource>::new().filter(Subscriber::created_at, day))
-        .count()
-        .await?;
+        let (from, to) = context.filters().days()?;
+        let days = Trend::of(context.scope::<Subscriber>(Subscriber::query()), Subscriber::created_at)
+            .per(Interval::Day)
+            .between(from, to)
+            .url_with(|day| ListUrl::<SubscriberResource>::new().filter(Subscriber::created_at, day))
+            .count()
+            .await?;
         Ok(ChartWidget::line().trend(lang::get!("Subscribers"), &days))
     }
 }

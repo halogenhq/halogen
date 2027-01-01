@@ -50,6 +50,10 @@ use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::renderer::ForgeRenderer;
 use crate::write;
 
+// What the assistant and the staff's AI clients read of how the newsroom works.
+const WORKFLOW: &str = "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
+                        an editor publishes it.";
+
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
 pub fn panel() -> Panel<User> {
     let renderer = ForgeRenderer::chosen();
@@ -105,6 +109,7 @@ pub fn panel() -> Panel<User> {
         Some(_) => panel.without_devices(),
         None => panel
             .idle_timeout(30.minutes())
+            .login_lifetime(12.hours())
             .multi_factor_authentication(
                 MultiFactorAuthentication::new()
                     .app(AppAuthentication::new().recoverable())
@@ -215,7 +220,7 @@ pub fn panel() -> Panel<User> {
         // registers itself. An admin's agent purges the page cache from Settings, once the admin confirms it.
         .oauth::<OauthClient>()
         .dynamic_client_registration()
-        .mcp(Mcp::new().action::<PurgeCache>())
+        .mcp(Mcp::new().instructions(WORKFLOW).action::<PurgeCache>())
         // The newsroom's scripts, the weekly digest and the moderators' hourly sweep, call `/admin/{title}/api` with a
         // staff member's personal access token. A client that a member connects with OAuth asks again for the API,
         // apart from the MCP server, and its token works at the one that it asked for.
@@ -232,10 +237,7 @@ pub fn panel() -> Panel<User> {
                 // A screen shows the fees to the staff who may read them, as the dashboard does.
                 .widget::<PostsPerWeek>()
                 .widget_with::<WriterFees>(|widget| widget.visible_for(ability!(PostPolicy::view_fee)))
-                .instructions(
-                    "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
-                     an editor publishes it.",
-                )
+                .instructions(WORKFLOW)
                 .suggestions_with(|user: &User| assistant::suggestions(user.role))
                 .provider_with(async |user: &User| assistant::provider(user.role).await)
                 .daily_token_budget(50_000),

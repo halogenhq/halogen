@@ -1,0 +1,6 @@
+kind: Feature
+body: |-
+  A live field adds items to a repeater and removes some, over related records and JSON columns alike. Choosing a customer may start an order at the products of their last one, and a list of pasted addresses may become a row for each. `items_mut` in Rust has `add` and `retain`, Go has `AddItem` and `RemoveItem`, and PHP has `addItem` and `removeItems`. An added item starts at its fields' defaults, and the items that stay keep the focus, the unsaved text and the uploads under way. See [Adding and removing the items of a repeater](https://halogenhq.dev/rust/docs/0.x/forms/conditional-fields#adding-and-removing-the-items-of-a-repeater).
+time: 2027-01-01T15:40:00.000000+07:00
+custom:
+    Title: Hooks that add and remove items

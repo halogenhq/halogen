@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
+import { router } from '@inertiajs/core';
 import { expect, it, vi } from 'vitest';
-import { HALOGEN_CHANGE, HALOGEN_LAYOUT, bindElement } from './elements';
+import { HALOGEN_CHANGE, HALOGEN_LAYOUT, HALOGEN_VISIT, bindElement, followElementVisits } from './elements';
 import type { HostForm } from './host-form';
 
 customElements.define('x-field', class extends HTMLElement {});
@@ -43,4 +44,29 @@ it("calls the props' callbacks with what the events carry", () => {
     expect(onBlur).toHaveBeenCalledExactlyOnceWith();
     expect(onLayout).toHaveBeenCalledExactlyOnceWith({ title: 'Posts' });
     expect(properties).toEqual({});
+});
+
+it('visits the page of the panel that an element opens, and no other address', () => {
+    const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+    const failures = vi.fn((event: ErrorEvent) => event.preventDefault());
+    window.addEventListener('error', failures);
+    const element = document.body.appendChild(document.createElement('x-field'));
+    const open = (url: string) =>
+        element.dispatchEvent(new CustomEvent(HALOGEN_VISIT, { bubbles: true, detail: { url } }));
+    const stop = followElementVisits();
+    const panel = { path: '/admin' };
+    document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: { props: { panel } } } }));
+
+    open('/admin/orders/5?tab=items');
+    expect(visit).toHaveBeenCalledExactlyOnceWith('/admin/orders/5?tab=items');
+    for (const url of ['/shop', 'https://example.com/admin', 'javascript:alert(1)']) open(url);
+    expect(visit).toHaveBeenCalledOnce();
+    expect(failures).toHaveBeenCalledTimes(3);
+
+    stop();
+    open('/admin/orders');
+    expect(visit).toHaveBeenCalledOnce();
+    window.removeEventListener('error', failures);
+    element.remove();
+    visit.mockRestore();
 });

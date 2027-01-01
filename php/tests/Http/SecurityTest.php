@@ -8,6 +8,8 @@ use Halogen\Doctor\Finding;
 use Halogen\Events\AccessTokenCreated;
 use Halogen\Events\AccessTokenRevoked;
 use Halogen\Events\AiGrantRefused;
+use Halogen\Events\AiToolCalled;
+use Halogen\Events\AiToolOutcome;
 use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\SecondFactorChanged;
@@ -22,7 +24,10 @@ use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Archive\BinderResource;
 use Halogen\Tests\Fixtures\Archive\Paper;
 use Halogen\Tests\Fixtures\Archive\PaperResource;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
@@ -32,6 +37,8 @@ use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use League\Flysystem\Filesystem;
+use League\Flysystem\Local\LocalFilesystemAdapter;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -91,6 +98,39 @@ describe('the policy of the pages', function () {
             ->toContain("frame-src 'self' https://player.example.com")
             ->and(array_filter($policy, fn (string $one): bool => str_starts_with($one, 'style-src') && str_ends_with($one, ' https://maps.example.com')))->toHaveCount(2)
             ->and(array_filter($policy, fn (string $one): bool => str_starts_with($one, 'media-src') || str_starts_with($one, 'report')))->toBe([]);
+    });
+
+    it('allows the public and the signed address of a disk to images and media', function () {
+        config(['filesystems.disks' => [
+            ...config()->array('filesystems.disks'),
+            'media' => ['driver' => 's3', 'bucket' => 'media', 'url' => 'https://media.example.com/files', 'secret' => 'kept to itself'],
+            'drafts' => ['driver' => 's3', 'bucket' => 'drafts'],
+            'moving' => ['driver' => 'read-through', 'primary' => ['driver' => 'scoped', 'disk' => 'drafts', 'prefix' => 'forge'], 'fallback' => 'local'],
+        ]]);
+        $built = [];
+        Storage::extend('s3', function (Application $app, array $config) use (&$built): FilesystemAdapter {
+            $built[] = $config['secret'];
+            $files = new LocalFilesystemAdapter(storage_path('app'));
+            $disk = new FilesystemAdapter(new Filesystem($files, Arr::only($config, 'url')), $files, $config);
+            $disk->buildTemporaryUrlsUsing(fn (string $path): string => "https://{$config['bucket']}.s3.example.com/{$path}?signature=1");
+
+            return $disk;
+        });
+        vault(fn (Panel $panel) => $panel->contentSecurityPolicy(Directive::ImgSrc, ['https://a.example.com'])->contentSecurityPolicyDisk('media')->contentSecurityPolicyDisk('moving')->contentSecurityPolicyDisk('local'));
+
+        foreach (range(1, 2) as $time) {
+            expect(explode('; ', (string) get('/vault/login')->headers->get('Content-Security-Policy')))
+                ->toContain("img-src 'self' data: blob: https://a.example.com https://media.example.com https://media.s3.example.com https://drafts.s3.example.com")
+                ->toContain("media-src 'self' https://media.example.com https://media.s3.example.com https://drafts.s3.example.com");
+        }
+        // Each bucket once, and never with its own keys.
+        expect($built)->toBe(['halogen', 'halogen']);
+    });
+
+    it('refuses a disk that the application lacks', function () {
+        $panel = Panel::make('vault')->renderer(PlainRenderer::class)->accessFor('open-admin')->filesDisk('local')->contentSecurityPolicyDisk('archive');
+
+        expect(fn () => app(Declarations::class)->check([], $panel->definition()))->toThrow(InvalidDeclarations::class, "The panel's contentSecurityPolicyDisk() [archive] names a disk that config/filesystems.php lacks.");
     });
 
     it('refuses a source that would end the directive, or that runs what has no nonce', function (Directive $directive, string $source, string $problem) {
@@ -335,9 +375,11 @@ it('logs what gave a program access and what took it away, by the ID of its toke
     event($created);
     event(new AccessTokenRevoked('archive', '2', '1', '7', 'Warehouse', '127.0.0.1'));
     event(new AiGrantRefused('archive', 'https://login.example.com', 'app', 'expired', '192.0.2.1'));
+    event(new AiToolCalled('archive', '1', null, 3, 'list-records', 'papers', 25, AiToolOutcome::Answered));
 
     $log->shouldHaveReceived('info')->with('Panel access token created', get_object_vars($created));
     $log->shouldHaveReceived('info')->with('Panel access token revoked', ['panel' => 'archive', 'actor' => '2', 'user' => '1', 'token' => '7', 'name' => 'Warehouse', 'ip' => '127.0.0.1']);
+    $log->shouldHaveReceived('info')->with('Panel AI tool called', ['panel' => 'archive', 'actor' => '1', 'origin' => null, 'tenant' => 3, 'tool' => 'list-records', 'resource' => 'papers', 'records' => 25, 'outcome' => 'answered']);
     $log->shouldHaveReceived('warning')->with('Panel AI grant refused', ['panel' => 'archive', 'issuer' => 'https://login.example.com', 'client' => 'app', 'reason' => 'expired', 'ip' => '192.0.2.1']);
 });
 

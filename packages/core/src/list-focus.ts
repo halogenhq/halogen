@@ -24,6 +24,21 @@ export function focusNeighbour(leaving: HTMLElement, selector: string): boolean 
     return !!next;
 }
 
+// From the input of a column's cell to the next record's that the user may change, or with `-1` to the one's before it,
+// with its text selected, as Tab selects it.
+export function focusCellBeside(input: HTMLElement, step: 1 | -1): boolean {
+    const list = input.closest('[data-halogen-table]');
+    const columnOf = (within: Element) => within.closest('[data-column]')?.getAttribute('data-column');
+    const column = columnOf(input);
+    const inputs = [
+        ...(list?.querySelectorAll<HTMLInputElement>('[data-record-row] [data-column] input:enabled') ?? []),
+    ].filter((other) => columnOf(other) === column && other.closest('[data-halogen-table]') === list);
+    const next = inputs[inputs.indexOf(input as HTMLInputElement) + step];
+    next?.focus();
+    next?.select();
+    return !!next;
+}
+
 // As the list's tools come with its first record and go with its last, one of them, or the empty state's button, may
 // take the focus of `held` away with it.
 export function takeBackFocus(list: HTMLElement | null | undefined, held: EventTarget | null): void {

@@ -159,6 +159,21 @@ func TestWhoMayNotOpenTheMediaPageChoosesNone(t *testing.T) {
 	}
 }
 
+func TestAPanelWithoutTheMediaPageKeepsTheFieldAlone(t *testing.T) {
+	client := newApp(t, medialibrary.New[user]().WithoutMediaPage())
+	harbour := newMeetup(t, client, "Harbour night")
+	addPhoto(t, client, harbour, "Boat")
+	editor := browser(client, &ada)
+	editor.Get("/admin/media-library").AssertNotFound()
+	page := halogentest.ReadFormPage(t, editor.Get(record(harbour)+"/edit").AssertOK())
+	if got := page.Field("photos")["props"].(map[string]any)["existing"]; got != false {
+		t.Errorf("the field says %v", got)
+	}
+	if got := found(editor, "photos", ""); len(got) != 0 {
+		t.Errorf("Ada chooses among %v", got)
+	}
+}
+
 func TestAPanelsGrantAnswersWhoChooses(t *testing.T) {
 	granted := laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages[len(options.Packages)-1] = panel(medialibrary.New[user]()).

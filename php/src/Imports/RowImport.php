@@ -232,12 +232,14 @@ final readonly class RowImport
 
     private static function value(OfferedColumn $offered, FieldCell $cell, string $text): mixed
     {
+        if ($offered->field instanceof KeyValue) {
+            return FieldCell::pairs($text);
+        }
         $cast = self::castOf($offered);
-        // An export writes pairs as JSON, and any other object.
-        $holdsPairs = $offered->field instanceof KeyValue;
-        $json = ModelCast::isJson($cast) && ($holdsPairs || $text[0] === '{') ? json_decode($text, true) : null;
-        if ($json !== null || $holdsPairs) {
-            return $json ?? $text;
+        // An export writes an object as JSON.
+        $json = ModelCast::isJson($cast) && $text[0] === '{' ? json_decode($text, true) : null;
+        if ($json !== null) {
+            return $json;
         }
         $items = self::items($offered, $text);
         if ($items !== null) {

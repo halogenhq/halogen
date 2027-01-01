@@ -65,11 +65,11 @@ func (s SubscriberSource) Label() string {
 	return string(s)
 }
 
-// SubscriberTag is what an issue's editor's note fills in for each reader it
-// greets.
+// SubscriberTag is what an issue's subject and its editor's note fill in for
+// each reader.
 type SubscriberTag string
 
-// The merge tags of an editor's note.
+// The merge tags of an issue.
 const (
 	SubscriberTagFirstName SubscriberTag = "first_name"
 	SubscriberTagEmail     SubscriberTag = "email"

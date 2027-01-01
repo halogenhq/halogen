@@ -11,7 +11,11 @@ use InvalidArgumentException;
 use Spatie\Translatable\HasTranslations;
 use Spatie\Translatable\Translatable;
 
-/** The columns that a model translates with laravel-translatable's `HasTranslations`. */
+/**
+ * The columns that a model translates with laravel-translatable's `HasTranslations`.
+ *
+ * @internal
+ */
 final readonly class TranslatableDriver implements TranslationDriver
 {
     public function __construct(private Translatable $settings) {}

@@ -10,6 +10,16 @@ use Halogen\Security\Directive;
 
 final class Snippets
 {
+    public static function network(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region production/security/network
+            ->middleware([OnlyFromTheShop::class]);
+        // #endregion production/security/network
+    }
+
     public static function logged(): Panel
     {
         return Panel::make('admin')
@@ -19,6 +29,16 @@ final class Snippets
             ->contentSecurityPolicy(Directive::ImgSrc, ['https://cdn.shop.example.com'])
             ->contentSecurityPolicyReportToPanel();
         // #endregion test-and-deploy/security/csp-4
+    }
+
+    public static function disk(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region production/security/disk
+            ->contentSecurityPolicyDisk('s3');
+        // #endregion production/security/disk
     }
 
     public static function collected(): Panel

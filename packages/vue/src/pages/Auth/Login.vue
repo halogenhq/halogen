@@ -41,6 +41,7 @@ defineOptions({
 const {
     form,
     url,
+    hasExpired,
     idleTimeout,
     requestPasswordResetUrl,
     registrationUrl,
@@ -97,6 +98,7 @@ onMounted(() => {
 </script>
 
 <template>
+    <Banner v-if="hasExpired">{{ t('auth.login.expired') }}</Banner>
     <Banner v-if="idleTimeout">{{ t('auth.login.idle', { count: Math.floor(idleTimeout / 60) }) }}</Banner>
     <RenderHook hook="loginFormBefore" />
     <form v-if="form && url" novalidate @submit.prevent="submit">

@@ -1,0 +1,3 @@
+kind: Added
+body: In PHP, a test reads what an open form sends with `submitted`, as in Rust and Go.
+time: 2027-01-01T18:56:00+07:00

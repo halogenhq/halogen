@@ -261,9 +261,8 @@ type Input struct {
 	// follow, in order, which a write checks its choice against.
 	Parents []string
 	// StateUpdated, when set, runs the field's AfterStateUpdated over the
-	// form's state on operation's page, the values by column, and returns
-	// what it changed.
-	StateUpdated func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error)
+	// form's state and returns what it changed.
+	StateUpdated func(ctx context.Context, state FormState) (schema.FormStatePatch, error)
 	// OptionLabels, when set, finds the labels of the options that a
 	// record's value chooses, which the edit and view pages preload. A
 	// relationship's are of the records of base, the related model's query
@@ -303,9 +302,10 @@ type Input struct {
 	// nil on create, to the user and in the locale of ctx, which the
 	// field-options endpoint answers and a save's value keeps to.
 	RecordOptions func(ctx context.Context, record any) (schema.CheckboxListOptions, error)
-	// RelatedUploads, when set, lets a related value's field take files
-	// through the panel's upload route, each checked by these rules. Its
-	// value holds their tokens, which the related value takes as it saves.
+	// RelatedUploads, when set, lets a related value's field, or a custom
+	// field of an action's modal, take files through the panel's upload
+	// route, each checked by these rules. Its value holds their tokens, which
+	// the related value takes as it saves, or the action as it runs.
 	RelatedUploads *files.Rules
 	// Tree, when set, makes a tree select of the form's own model leave the
 	// record being edited out, so that a save refuses a parent that is the
@@ -447,8 +447,8 @@ func (i Input) Selects() []Input {
 }
 
 // UploadRules returns the checks of each file that the field takes through
-// the panel's upload route, a file field's or a related value's, or false
-// for a field that takes none.
+// the panel's upload route, a file field's, a related value's or a custom
+// field's, or false for a field that takes none.
 func (i Input) UploadRules() (files.Rules, bool) {
 	switch {
 	case i.Upload != nil:

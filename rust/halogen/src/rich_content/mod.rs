@@ -1,6 +1,7 @@
 //! Rich content beyond the editor's own nodes, and its rendering: the custom blocks that a
 //! [`RichEditor`](crate::form::RichEditor) inserts, its mentions and merge tags, and
-//! [`render`], which turns stored content into the HTML that a page shows.
+//! [`render`], which turns stored content into the HTML that a page shows. [`fill_merge_tags`] fills
+//! the tags of plain text.
 //!
 //! ```ignore
 //! #[derive(halogen::Input, Serialize, Deserialize)]
@@ -30,11 +31,14 @@
 mod html;
 mod http;
 pub(crate) mod markdown;
+mod merge_tags;
 
 use std::any::TypeId;
 use std::collections::HashMap;
 use std::future::Future;
 use std::marker::PhantomData;
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
 
 use laravel::validation::Rule;
 use laravel::view::Html;
@@ -42,6 +46,9 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 pub(crate) use self::http::{block_form, block_preview, mentions, stored_block_preview};
+pub(crate) use self::merge_tags::KnownMergeTags;
+use self::merge_tags::tag_of;
+pub use self::merge_tags::{MergeTagValue, fill_merge_tags};
 use crate::action::Input;
 use crate::form::fields::rich_editor::{
     Piece, Rules, escape, is_tag, node_type, pieces, rewrite_images, sanitize_html_with, tag_attributes,
@@ -369,7 +376,7 @@ pub fn render<S: RichContentSource + ?Sized>(content: &S) -> RichContentRenderer
     }
 }
 
-type MergeTagFn<'a> = Box<dyn Fn(&str) -> Option<String> + Send + Sync + 'a>;
+type MergeTagFn<'a> = Box<dyn Fn(&str) -> Option<MergeTagValue> + Send + Sync + 'a>;
 
 /// The rendering of rich content, which [`render`] starts.
 pub struct RichContentRenderer<'a> {
@@ -394,19 +401,27 @@ impl<'a> RichContentRenderer<'a> {
     }
 
     /// Replaces each merge tag with `value` of the tag, a `T` decoded from the name the content
-    /// stores, as in `merge_tags(|tag: SubscriberTag| subscriber.value_of(tag))`. The value is text,
-    /// which the HTML escapes; a tag that doesn't decode into a `T` shows as `{{ name }}`.
+    /// stores, as in `merge_tags_with(|tag: SubscriberTag| subscriber.value_of(tag))`. Text is
+    /// escaped, and [`Html`] goes in as it is, as a view's items table. A closure that returns both
+    /// returns a [`MergeTagValue`]:
+    ///
+    /// ```ignore
+    /// .merge_tags_with(|tag: OrderTag| -> MergeTagValue {
+    ///     match tag {
+    ///         OrderTag::FirstName => order.first_name.as_str().into(),
+    ///         OrderTag::Items => items.clone().into(),
+    ///     }
+    /// })
+    /// ```
+    ///
+    /// A tag that doesn't decode into a `T` shows as `{{ name }}`.
     pub fn merge_tags_with<T, S, F>(mut self, value: F) -> Self
     where
         T: DeserializeOwned,
-        S: Into<String>,
+        S: Into<MergeTagValue>,
         F: Fn(T) -> S + Send + Sync + 'a,
     {
-        self.merge_tag = Some(Box::new(move |name| {
-            serde_json::from_value::<T>(Value::String(name.to_owned()))
-                .ok()
-                .map(|tag| value(tag).into())
-        }));
+        self.merge_tag = Some(Box::new(move |name| tag_of(name).map(|tag| value(tag).into())));
         self
     }
 
@@ -457,6 +472,23 @@ impl<'a> RichContentRenderer<'a> {
         let html = sanitize_html_with(&html, &self.rules);
         let html = replace_nodes(&html, &self.rules, self.merge_tag.as_ref()).await?;
         self.attach_images(html).await.map(Html::raw)
+    }
+
+    /// The content's HTML at once, for a place that can't wait, such as a
+    /// [`Mailable`](laravel::mail::Mailable)'s `build`.
+    ///
+    /// # Errors
+    ///
+    /// When a custom block waits as it renders, such as for the database, or an image for its
+    /// disk's signed URL: render with [`to_html`](Self::to_html) before, and hand over the HTML.
+    pub fn to_html_sync(self) -> laravel::Result<Html> {
+        match pin!(self.to_html()).poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(html) => html,
+            Poll::Pending => Err(laravel::Error::msg(
+                "a custom block or an image of the rich content waits for its HTML, which `to_html_sync` can't: call \
+                 `to_html().await`",
+            )),
+        }
     }
 
     async fn attach_images(&self, html: String) -> laravel::Result<String> {
@@ -539,8 +571,11 @@ pub(crate) async fn replace_nodes(
             }
             Some("mergeTag") if is_tag(tag, "span") => {
                 let name = attribute("data-id").unwrap_or_default();
-                let value = merge_tag.and_then(|value| value(&name));
-                rendered.push_str(&escape(&value.unwrap_or_else(|| format!("{{{{ {name} }}}}"))));
+                match merge_tag.and_then(|value| value(&name)) {
+                    Some(MergeTagValue::Html(html)) => rendered.push_str(html.as_str()),
+                    Some(MergeTagValue::Text(text)) => rendered.push_str(&escape(&text)),
+                    None => rendered.push_str(&escape(&format!("{{{{ {name} }}}}"))),
+                }
                 skipping = Some(("span", 1));
             }
             _ => rendered.push_str(tag),

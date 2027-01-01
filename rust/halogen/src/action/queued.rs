@@ -20,7 +20,7 @@ use super::run::RunInput;
 use super::{BulkOutcome, BulkRecord, RecordOutcome};
 use crate::broadcast::gathered;
 use crate::events::{QueuedActionEnd, QueuedActionEnded, QueuedActionStarted, dispatch_reported};
-use crate::form::has_uploads;
+use crate::form::takes_uploads;
 use crate::hash::cache_key;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
@@ -513,7 +513,7 @@ pub(super) fn assert_queueable(name: &str, definition: &ActionSpec) {
     );
     // A job has no session, which the uploads of a modal belong to.
     assert!(
-        !definition.form.as_ref().is_some_and(has_uploads),
+        !definition.form.as_ref().is_some_and(takes_uploads),
         "the action `{name}` runs on the queue, whose jobs have no session for the files that its modal uploads: \
          drop its `queued()` or its file fields",
     );
@@ -1073,6 +1073,7 @@ mod tests {
             keys: versioned.keys()[200..].to_vec(),
             versions: [("240".to_owned(), read("b"))].into(),
             chunk: usize::MAX,
+            records: 250,
             ..versioned.clone()
         };
         assert_eq!(

@@ -1,10 +1,10 @@
 <script lang="ts">
     import type { WidgetEmptyState } from '@halogenhq/core';
-    import { Link } from '@inertiajs/svelte';
     import ChartNoAxesColumnIcon from '@lucide/svelte/icons/chart-no-axes-column';
     import Icon from '@/components/icon.svelte';
     import { Button } from '@/components/patterns/button';
     import EmptyState from '@/components/patterns/empty-state.svelte';
+    import WidgetLink from './widget-link.svelte';
 
     let { state }: { state: WidgetEmptyState } = $props();
     const action = $derived(state.action);
@@ -13,7 +13,7 @@
 {#snippet link()}
     <Button variant="outline">
         {#snippet render({ props, state: button, children })}
-            <Link {...props} href={action!.url}>{@render children?.(button)}</Link>
+            <WidgetLink {...props} href={action!.url}>{@render children?.(button)}</WidgetLink>
         {/snippet}
         {action!.label}
     </Button>

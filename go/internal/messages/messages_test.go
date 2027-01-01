@@ -103,6 +103,31 @@ func TestALanguageHasTheMessagesOfItsTranslationsOrOfTheLangFiles(t *testing.T) 
 	}
 }
 
+func TestATranslationThatLostAPlaceholderIsNamed(t *testing.T) {
+	translator := translator(t)
+	ctx := langtest.Words{}.In(t, "en")
+	if found := translator.Misfilled(ctx); len(found) != 0 {
+		t.Errorf("the messages that Halogen ships lost %q", found)
+	}
+	if err := translator.Add("es", []byte(`{
+		"layout.back": "Volver a :titulo",
+		"layout.environment": "Entorno: :name",
+		"controls.results.one": "Un resultado",
+		"controls.results.many": "Muchos resultados",
+		"validation.unique": ":Attribute ya existe.",
+		"validation.attributes.name": "nombre"
+	}`)); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"The `es` translation of \":count results\" lacks `:count`: \"Muchos resultados\".",
+		"The `es` translation of \"Back to :title\" lacks `:title`: \"Volver a :titulo\".",
+	}
+	if found := translator.Misfilled(ctx); !slices.Equal(found, want) {
+		t.Errorf("the translations that lost a placeholder are %q", found)
+	}
+}
+
 func TestAHostRewordsOneVietnameseMessageAndKeepsTheRest(t *testing.T) {
 	tr := translator(t)
 	if got := tr.Locales(); !slices.Equal(got, []string{"en", "vi"}) {

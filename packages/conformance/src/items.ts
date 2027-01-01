@@ -177,6 +177,32 @@ export function runItems({ mount }: ItemsOptions): void {
                 await isFocused(() => screen.getByRole('button', { name: 'Add to Members' }));
             });
 
+            it('shows and announces the items that a hook adds and removes, and moves the focus for none', async () => {
+                await show([ada, { ...grace, name: '' }, grace], { collapsed: true, maxItems: 5 });
+                const toggle = await get('button', 'Ada');
+                await focus(toggle);
+                await form.set({ 'title.2.name': 'Linus' }, { title: [0, 2, null] });
+                await waitFor(() =>
+                    expect(announced()).toContain('1 item added to Members. 1 item removed from Members'),
+                );
+                expect(document.activeElement).toBe(toggle);
+                expect((await item('Linus')).getByLabelText<HTMLInputElement>('Name').value).toBe('Linus');
+                expect((await get('button', 'Grace')).getAttribute('aria-expanded')).toBe('false');
+                expect(await form.written()).toEqual([ada, grace, { ...added, name: 'Linus' }]);
+                await form.audit();
+            });
+
+            it('takes the focus to the next item once a hook removes the one that holds it', async () => {
+                await show([ada, grace]);
+                await focus(await nameOf('Ada'));
+                await form.set({}, { title: [1] });
+                await isFocused(() => screen.getByRole('button', { name: 'Reorder Grace' }));
+                await focus(await nameOf('Grace'));
+                await form.set({}, { title: [] });
+                await isFocused(() => screen.getByRole('button', { name: 'Add to Members' }));
+                expect(await form.written()).toEqual([]);
+            });
+
             it('shows an error under the field of the item that it names, and expands that item', async () => {
                 await show([ada, grace], { collapsed: true });
                 await form.refused({ 'title.1.name': 'The name field is required.' });
@@ -201,6 +227,43 @@ export function runItems({ mount }: ItemsOptions): void {
                 await click(toggle);
                 expect((await get<HTMLInputElement>('textbox', 'Name')).value).toBe('Ada');
                 expect(await form.written()).toEqual([ada]);
+            });
+
+            it('folds every item at once, and opens them again', async () => {
+                await show([ada, grace, added], { maxItems: 4 });
+                const open = () =>
+                    ['Ada', 'Grace', 'New member'].map(
+                        (name) => screen.getByRole('button', { name }).getAttribute('aria-expanded') === 'true',
+                    );
+                await push('Collapse all');
+                await waitFor(() => expect(open()).toEqual([false, false, false]));
+                await push('Grace');
+                await push('Collapse all');
+                await waitFor(() => expect(open()).toEqual([false, false, false]));
+                await push('Expand all');
+                await waitFor(() => expect(open()).toEqual([true, true, true]));
+                await push('Collapse all');
+                await push('Duplicate Ada');
+                // An item that the user adds starts open.
+                await waitFor(() =>
+                    expect(
+                        screen
+                            .getAllByRole('button', { name: 'Ada' })
+                            .map((toggle) => toggle.getAttribute('aria-expanded')),
+                    ).toEqual(['false', 'true']),
+                );
+                expect(await form.written()).toEqual([ada, ada, grace, added]);
+                await form.audit();
+            });
+
+            it('offers to fold all only where two items or more fold', async () => {
+                await show([ada]);
+                await get('button', 'Ada');
+                expect(button('Collapse all')).toBeNull();
+                await form.clear();
+                await show([ada, grace], { collapsible: false });
+                await get('group', 'Ada');
+                expect(button('Collapse all')).toBeNull();
             });
 
             it('names an item by its position while its label field is empty', async () => {
@@ -406,6 +469,18 @@ export function runItems({ mount }: ItemsOptions): void {
                 expect(button('Add to Content')).toBeNull();
                 await push('Delete Spacer 1');
                 expect(await form.written()).toEqual([intro, intro]);
+            });
+
+            it('folds every block at once, and opens them again', async () => {
+                await show([intro, gap], { collapsible: true });
+                const open = () =>
+                    ['Heading 1', 'Spacer 2'].map((name) =>
+                        screen.getByRole('button', { name }).getAttribute('aria-expanded'),
+                    );
+                await push('Collapse all');
+                await waitFor(() => expect(open()).toEqual(['false', 'false']));
+                await push('Expand all');
+                await waitFor(() => expect(open()).toEqual(['true', 'true']));
             });
 
             it('adds a block between two, and deletes one once the user confirms', async () => {

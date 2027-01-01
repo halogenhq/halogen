@@ -213,6 +213,9 @@ export function runEntries({ mount }: EntriesOptions): void {
                     'Front.pdf',
                 );
                 await get('img', 'Back');
+                const taken = [{ name: 'Front', url: '/front.png', caption: 'Photo by Ada Lovelace' }];
+                expect(await shows(cover, taken)).toBe('Photo by Ada Lovelace');
+                expect(await shows({ ...cover, stacked: true }, taken)).toBe('');
             });
         });
 
@@ -249,6 +252,17 @@ export function runEntries({ mount }: EntriesOptions): void {
                 await scene.audit();
                 await show(comments, { comments: [] });
                 await find({ text: 'No comments yet' });
+            });
+
+            it('is labelled apart from an entry of the same name outside it', async () => {
+                const components = [{ component: 'TextEntry', name: 'body', label: 'Summary' }, comments];
+                await scene.show({
+                    infolist: { columns: { default: 1 }, components } as unknown as Infolist,
+                    record: { id: 1, body: 'Shipped', comments: [item('First!'), item('Second')] },
+                });
+                expect(said(await get('group', 'Summary'))).toMatch(/Shipped$/);
+                expect(screen.getAllByRole('group', { name: 'Body' })).toHaveLength(2);
+                await scene.audit();
             });
 
             it('waits in a lazy section, whose heading counts its records once they load', async () => {

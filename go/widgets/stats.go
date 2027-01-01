@@ -239,6 +239,16 @@ func (s *Stat) Money(currency string) *Stat {
 	return s
 }
 
+// MinorUnits reads the value and its Target in the minor unit of the Money's
+// currency, as a sum of a column stored in cents: 500 shows as $5.00 in US
+// dollars and as ¥500 in yen. A value without a currency shows as it is, and a
+// Formatted value takes none.
+func (s *Stat) MinorUnits() *Stat {
+	s.numberFormat("MinorUnits").MinorUnits = new(true)
+
+	return s
+}
+
 // Locale formats the value in locale, a BCP 47 tag such as "vi-VN", rather
 // than in the page's formatting locale. A Formatted value takes none.
 func (s *Stat) Locale(locale string) *Stat {

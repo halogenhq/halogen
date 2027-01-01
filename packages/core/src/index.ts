@@ -16,6 +16,7 @@ export type {
 export {
     HALOGEN_CHANGE,
     HALOGEN_LAYOUT,
+    HALOGEN_VISIT,
     type HalogenFieldElement,
     type HalogenColumnElement,
     type HalogenEntryElement,
@@ -25,6 +26,7 @@ export {
     type HalogenHookElement,
     type HalogenPageElement,
     type HalogenLayoutDetail,
+    type HalogenVisitDetail,
 } from './elements';
 export type { BreadcrumbItem, LayoutProps } from './types';
 export { VERSION, LUCIDE_VERSION } from './version';
@@ -75,7 +77,7 @@ export {
 
 // What only a renderer runs. Each has `@internal` where it is declared, which its type in `dist` keeps.
 export { builtinName, hasOwnIcon } from './builtin-actions';
-export { layoutSlot, bindElement } from './elements';
+export { layoutSlot, bindElement, followElementVisits } from './elements';
 export type { FieldProps, WithOnceProps } from './types';
 export { loadCatalog, registerCatalog } from './catalog';
 export { localeOf } from './i18n';
@@ -143,6 +145,7 @@ export {
     titleId,
     hintId,
     errorId,
+    typeMergeTag,
 } from './field-text';
 export { richTextLines } from './rich-text-lines';
 export { localeMarks, requiredLocales } from './form-locales';
@@ -165,7 +168,16 @@ export {
     backCrumb,
     countTone,
 } from './navigation';
-export { listUrl, recordUrl, breadcrumbItems, inCurrency, ownCurrency, peekUrl, createPageProps } from './record';
+export {
+    listUrl,
+    recordUrl,
+    breadcrumbItems,
+    entryValue,
+    inCurrency,
+    ownCurrency,
+    peekUrl,
+    createPageProps,
+} from './record';
 export { listOf, withList } from './record-navigation';
 export { recentRecords, recentRecordUrl, rememberRecord } from './recent-records';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';
@@ -211,6 +223,7 @@ export { UNDO_ACTION } from './undo';
 export { previewRestore, restorableFields, restoreWrite } from './activity-restore';
 export { followDownloads } from './action-downloads';
 export { followSession } from './session-ended';
+export { followGateway } from './gateway';
 export { MAX_WIDTHS, PHONE_SHEET, fieldWidth, modalWidth, pageWidth } from './width';
 export { focusFirstEmpty } from './focus-first-empty';
 export {

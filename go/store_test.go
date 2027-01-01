@@ -715,7 +715,7 @@ func TestAWidgetsRowsLeadToTheViewPageOfASimpleResourceWithoutAnEditModal(t *tes
 	}
 }
 
-func TestAFieldKeepsItsMarkdownWhereItShowsBesideAnEntryOfItsColumn(t *testing.T) {
+func TestAnEntryShowsTheMarkdownOfAFieldBesideItAsHTML(t *testing.T) {
 	const stored, rendered = "Old *Quarter*", "Old <em>Quarter</em>"
 	fields := func(c *clipping, hidden ...schema.Operation) *form.Form {
 		return form.New(form.NewMarkdownEditor(&c.Note).HiddenOn(hidden...), infolist.NewTextEntry(&c.Note).Markdown())
@@ -740,11 +740,11 @@ func TestAFieldKeepsItsMarkdownWhereItShowsBesideAnEntryOfItsColumn(t *testing.T
 
 	shows, hides := serve(false), serve(false, schema.OperationEdit)
 	for _, url := range []string{"/admin/clippings/hanoi.png/edit", "/admin/note"} {
-		shows.Get(url).AssertOK().AssertProp("record.note", stored)
-		hides.Get(url).AssertOK().AssertProp("record.note", rendered)
+		shows.Get(url).AssertOK().AssertProp("record.note", stored).AssertProp("record.$html", map[string]string{"note": rendered})
+		hides.Get(url).AssertOK().AssertProp("record.note", rendered).AssertPropMissing("record.$html")
 	}
 	shows.GetJSON("/admin/clippings/hanoi.png/record-view").AssertOK().AssertJSONPath("record.note", rendered)
-	serve(true).Get("/admin/clippings?edit=hanoi.png").AssertOK().AssertProp("recordModal.record.note", stored)
+	serve(true).Get("/admin/clippings?edit=hanoi.png").AssertOK().AssertProp("recordModal.record.note", stored).AssertProp("recordModal.record.$html.note", rendered)
 	serve(true, schema.OperationEdit).Get("/admin/clippings?edit=hanoi.png").AssertOK().AssertProp("recordModal.record.note", rendered)
 }
 

@@ -119,6 +119,33 @@ func TestABooleanReadsByTheLabelsOfItsField(t *testing.T) {
 	}
 }
 
+func TestAKeyValueFieldReadsThePairsThatEveryLanguageReads(t *testing.T) {
+	var vector struct {
+		Pairs []struct {
+			Name  string           `json:"name"`
+			Field schema.Component `json:"field"`
+			Cell  string           `json:"cell"`
+			Reads any              `json:"reads"`
+		} `json:"pairs"`
+	}
+	importVectors(t, &vector)
+	for _, test := range vector.Pairs {
+		column := ImportColumn{Type: reflect.TypeFor[db.JSON[map[string]string]]()}
+		if string(test.Field.Props["reorderable"]) == "true" {
+			column.Type = reflect.TypeFor[db.JSON[[][2]string]]()
+		}
+		value, _, err := column.Value(test.Cell, test.Field, time.UTC)
+		if err != nil {
+			t.Errorf("%s: %v", test.Name, err)
+			continue
+		}
+		var read any
+		if err := json.Unmarshal(value, &read); err != nil || !reflect.DeepEqual(read, test.Reads) {
+			t.Errorf("%s: %q reads as %s (%v), not %v", test.Name, test.Cell, value, err, test.Reads)
+		}
+	}
+}
+
 func importVectors(t *testing.T, into any) {
 	t.Helper()
 	raw, err := os.ReadFile("../../../conformance/vectors/imports.json")

@@ -67,7 +67,7 @@ final class User extends Authenticatable implements HasDefaultTenant, HasImperso
 
     public function hasSecondFactor(): bool
     {
-        return $this->app_authentication_secret !== null || $this->has_email_authentication || $this->passkeys !== null;
+        return $this->app_authentication_secret !== null || $this->has_email_authentication || $this->halogen_passkeys !== null;
     }
 
     public function isAdmin(): bool

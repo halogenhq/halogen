@@ -138,7 +138,7 @@ final readonly class PageController
         $isProfile = $page::class === $panel->accounts->profile;
         $user = Auth::user();
         $factors = $isProfile && $user !== null ? $state->of($user) : null;
-        $rendered = array_intersect_key($states->values->entries, array_flip($this->resource->resolveForm()->rendered($operation, $fields)));
+        $rendered = $this->resource->resolveForm()->rendered($operation, $fields, $states->values->entries);
         $record = $mounted === null ? null : [...$states->values->entries, ...$values, ...$rendered, ...($version === null ? [] : ['$version' => EntityTag::of(PageForm::key($this->resource), $version)])];
         $formActions = $isSubmitted ? $this->states->of($this->resource, $this->actions->ofForm($this->resource, $shown, $operation)->all(), null) : new Map;
         $source = $this->resource->source();

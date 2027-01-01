@@ -246,7 +246,7 @@ function CellButton(props: ButtonProps) {
     return <Button {...props} variant="ghost" className="-ms-2.75 h-7 justify-between font-normal" />;
 }
 
-// The column names the button. Its current choice describes it, so a change of value doesn't rename the control.
+// The column and its current choice name the button, as a filter's name its own, so speech input finds it by either.
 function CellTrigger({
     ref,
     label,
@@ -260,13 +260,20 @@ function CellTrigger({
     swatch: Color | undefined;
     invalid: boolean;
 }) {
-    const valueId = useId();
+    const id = useId();
     return (
-        <ComboboxTrigger ref={ref} aria-describedby={valueId} aria-invalid={invalid} render={<CellButton />}>
-            <span className="sr-only">{label}</span>
+        <ComboboxTrigger
+            ref={ref}
+            aria-labelledby={`${id}-column ${id}-value`}
+            aria-invalid={invalid}
+            render={<CellButton />}
+        >
+            <span id={`${id}-column`} className="sr-only">
+                {label}
+            </span>
             <span className="flex min-w-0 items-center gap-1.5">
                 <Swatch color={swatch} />
-                <span id={valueId} aria-hidden="true" className="truncate">
+                <span id={`${id}-value`} className="truncate">
                     {value}
                 </span>
             </span>

@@ -567,6 +567,12 @@
                     "description": "The user attribute that the login form asks for, such as `email`.",
                     "type": "string"
                 },
+                "loginSecondsLeft": {
+                    "description": "The seconds until the panel ends the member's login, whatever they do. The renderer warns them a minute\nbefore. Absent on a panel without such a limit.",
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                },
                 "loginUrl": {
                     "description": "Where a guest logs in, which the error page links to. Only a guest receives it.",
                     "type": "string"

@@ -6,6 +6,7 @@ import RadioField from '@/components/fields/radio.vue';
 import TextInputField from '@/components/fields/text-input.vue';
 import TextareaField from '@/components/fields/textarea.vue';
 import { ToggleField } from '@/components/fields/toggle';
+import ToggleButtonsField from '@/components/fields/toggle-buttons.vue';
 import { chunks } from '@/components/form/form-chunks';
 import { lazyPart } from '@/lib/lazy';
 import type { BuiltinControl } from './context';
@@ -26,7 +27,7 @@ const CONTROLS: Record<BuiltinControl['component'], Component> = {
     TimePicker: lazyPart(chunks.TimePicker),
     CheckboxList: CheckboxListField,
     Radio: RadioField,
-    ToggleButtons: lazyPart(chunks.ToggleButtons),
+    ToggleButtons: ToggleButtonsField,
     TagsInput: lazyPart(chunks.TagsInput),
     KeyValue: lazyPart(chunks.KeyValue),
     ColorPicker: lazyPart(chunks.ColorPicker),
@@ -110,6 +111,7 @@ const own = computed(() => {
         :option-label="optionLabel"
         :resource-url="context.resourceUrl"
         :record-key="context.recordKey"
+        :id-prefix="context.idPrefix"
     />
     <component :is="CONTROLS[component.component]" v-else :component="component" v-bind="{ ...shared, ...own }" />
 </template>

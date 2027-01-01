@@ -3,9 +3,12 @@
     import { TableCell, TableRow } from '@/components/ui/table';
     import { cn } from '@/lib/cn';
 
-    let { columns, title }: { columns: number; title: string } = $props();
+    // As high as the group's row that comes, whose button that folds it is the higher.
+    let { columns, title, collapsible }: { columns: number; title: string; collapsible: boolean } = $props();
 </script>
 
 <TableRow class="hover:bg-transparent">
-    <TableCell class={cn(CELL, 'h-10 bg-muted')} colspan={columns}>{title}</TableCell>
+    <TableCell class={cn(CELL, 'bg-muted py-1')} colspan={columns}>
+        <div class={cn('flex items-center font-medium', collapsible && 'min-h-7')}>{title}</div>
+    </TableCell>
 </TableRow>

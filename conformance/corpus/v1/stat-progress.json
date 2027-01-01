@@ -1,8 +1,8 @@
 {
-    "description": "StatsOverviewWidget's targets, each a bar that the value fills, written as the value.",
+    "description": "StatsOverviewWidget's targets, each a bar that the value fills, written as the value, one of them in cents.",
     "cases": [
         {
-            "name": "a count toward its target, an exact amount of money toward its own, colored by the share that it reaches, and a target of nothing",
+            "name": "a count toward its target, an exact amount of money toward its own, colored by the share that it reaches, an amount in cents toward its own, and a target of nothing",
             "widgets": [
                 {
                     "name": "audience-overview",
@@ -42,6 +42,17 @@
                             }
                         },
                         {
+                            "label": "Refunds",
+                            "value": 1999,
+                            "numeric": {
+                                "currency": "USD",
+                                "minorUnits": true
+                            },
+                            "progress": {
+                                "maxValue": 2500
+                            }
+                        },
+                        {
                             "label": "Delivered",
                             "value": 0,
                             "progress": {
@@ -73,6 +84,17 @@
                         "message": "widgets.stats.target",
                         "replace": {
                             "target": "€2,000.00"
+                        }
+                    }
+                },
+                {
+                    "text": "$19.99"
+                },
+                {
+                    "text": {
+                        "message": "widgets.stats.target",
+                        "replace": {
+                            "target": "$25.00"
                         }
                     }
                 },

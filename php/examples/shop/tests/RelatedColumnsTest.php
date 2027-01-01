@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Admin\CustomerResource;
 use App\Admin\TagResource;
+use App\Enums\Role;
+use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use Docs\Tables\DailyViews;
@@ -14,6 +17,10 @@ use Halogen\Declarations;
 use Halogen\Files\NamedImage;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Tests\SampleResource;
+use Tests\ServesPanel;
+
+use function Pest\Laravel\get;
 
 it('declares a column of the row that links a tag to a product', function () {
     app(Declarations::class)->checkWithSchema([new ProductResource, new TagResource]);
@@ -42,4 +49,21 @@ it("asks once where a page's orders are, and says nothing of one that the carrie
 
     expect(Tracking::deliveries($sent->newCollection([$sent, $unknown])))->toBe([$sent->id => 'Out for delivery', $unknown->id => null]);
     Http::assertSentCount(1);
+});
+
+it('counts and sorts by the open orders alone', function () {
+    $samples = require dirname(__DIR__).'/docs/tables/relationship-columns.php';
+    app()->bind(CustomerResource::class, fn (): SampleResource => new SampleResource($samples['tables/relationship-columns/open-orders-column']));
+    ServesPanel::serve(ServesPanel::panel()->resources([CustomerResource::class]));
+    ServesPanel::signIn(Role::Admin);
+    $expected = Customer::query()->pluck('id')->mapWithKeys(fn (int $id): array => [
+        $id => Order::query()->where('customer_id', $id)->whereIn('status', ['pending', 'processing'])->count(),
+    ]);
+    expect($expected->unique()->count())->toBeGreaterThan(1);
+
+    foreach (['-open_orders_count' => $expected->sortDesc(), 'open_orders_count' => $expected->sort()] as $sort => $counts) {
+        $records = collect((array) data_get(decoded(get("/admin/customers?per_page=100&sort={$sort}")->assertOk()->inertiaProps('records')), 'data'));
+        expect($records->pluck('open_orders_count', 'id')->sortKeys()->all())->toBe($expected->sortKeys()->all())
+            ->and($records->pluck('open_orders_count')->all())->toBe($counts->values()->all());
+    }
 });
