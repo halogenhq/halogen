@@ -1,6 +1,6 @@
 # Halogen for Laravel Go
 
-What is particular to the Go implementation. The [root guide](../AGENTS.md) holds everything that the languages share and applies here too. Run Go in the module that you change. Besides `tools`, they are this directory, `examples/demo`, `examples/demo/plugins/redirects`, `examples/shop` and the [official plugins](../AGENTS.md#the-official-plugins)' `../plugins/*/go`. A local `go.work` over them is fine and never committed.
+What is particular to the Go implementation. The [root guide](../AGENTS.md) holds everything that the languages share and applies here too. Run Go in the module that you change. Besides `tools`, they are this directory, `examples/demo`, `examples/shop` and the [official plugins](../AGENTS.md#the-official-plugins)' `../plugins/*/go`. A local `go.work` over them is fine and never committed.
 
 ## Layout
 
@@ -19,7 +19,7 @@ What is particular to the Go implementation. The [root guide](../AGENTS.md) hold
 | `react`, `vue`, `svelte` | A package for each renderer, with its bundle in `dist/` and its generator stubs in `stubs/`. A panel selects one with `.Renderer(react.New())` |
 | `internal` | What the packages share: the resolution of field pointers (`bind`), each page's props (`pages`), the account flows (`accountflows`), the naming rule (`names`), SQL by dialect (`dialect`), uploads (`files`, `upload`), the embedded catalog (`lang`), the root view's first paint (`layout`), the policy header (`csp`), the bundles (`bundle`, `assets`), the doctor's report (`doctor`), the development server's tools (`devmcp`, behind the `halogen_dev_mcp` build tag, with CI's copy of the docs in `docs`) and more, each with a package comment |
 | `halogentest` | The test kit: the assertions of a list, a form, an action and more. `conformance/` runs the suites that test Halogen itself, such as the HTTP cases, and `parity/` holds builder parity's declarations |
-| `examples/demo` | The Forge, with its plugin in `plugins/redirects`. It takes what every Forge shares from [`examples/forge`](../examples/forge/README.md): the public files as links, and what it embeds as copies |
+| `examples/demo` | The Forge, with its plugin in `plugins/headline-notice`. It takes what every Forge shares from [`examples/forge`](../examples/forge/README.md): the public files as links, and what it embeds as copies |
 | `examples/shop` | Shop, with the docs' samples between `//#region` markers |
 | `testdata` | Programs that the compiler must refuse, which the root package's tests build |
 | `tools` | The module that pins govulncheck and apidiff |
@@ -30,7 +30,7 @@ What is particular to the Go implementation. The [root guide](../AGENTS.md) hold
 |---|---|
 | Format and lints | `gofmt -l .`, `golangci-lint run ./...` (the root's `.golangci.yml`), `go tool -modfile=<path to tools/go.mod> govulncheck ./...` and `go mod tidy -diff`, in each module |
 | The module's tests | `go test ./...` here, with no database, and `go test -tags halogen_dev_mcp ./console` for `halogen:mcp`. The Forge's cases that read the docs need the tag too, and are skipped without it. `go test ./schema` round-trips the contract |
-| The Forge | `DATABASE_URL='sqlite::memory:' go test ./...` in `examples/demo`, then in `plugins/redirects`. A server engine takes its URL. `go test ./tests/conformance` runs the HTTP cases |
+| The Forge | `DATABASE_URL='sqlite::memory:' go test ./...` in `examples/demo`. A server engine takes its URL. `go test ./tests/conformance` runs the HTTP cases |
 | A plugin | `go test ./...` in `../plugins/<name>/go`, on SQLite or on `DATABASE_URL` |
 | Shop and its samples | `DATABASE_URL='sqlite::memory:' go test ./...` in `examples/shop` |
 | Icons | `go generate ./schema` writes `icons.go` from the contract |

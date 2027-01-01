@@ -99,6 +99,16 @@ final class AdminPolicy
         return $user->role->canModerate();
     }
 
+    public function viewRedirects(User $user): bool
+    {
+        return $user->role->canEdit() || $user->role === Role::Viewer;
+    }
+
+    public function manageRedirects(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
     public function clearDrafts(User $user): Response
     {
         return $user->role->isWriter() ? Response::allow() : Response::deny(__('Only writers keep drafts here'));

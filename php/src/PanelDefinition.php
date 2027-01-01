@@ -114,6 +114,7 @@ final readonly class PanelDefinition
             Catalogs::tag($this->languages->locale ?? config()->string('app.locale')),
             // The application's own languages are files to read, and a provider hears of its panel on every request.
             fn (): array => array_keys(app(Catalogs::class)->all($this)),
+            $this->languages->content,
         );
     }
 

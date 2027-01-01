@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { colorClass, isBlankText, type Color, type ResourceRecord, type TextInputColumn } from '@halogenhq/core';
 import { numberInputText, readNumber, steppedText } from '@halogenhq/core/number-input';
-import type { CellWrite } from '@halogenhq/core/table';
+import { focusCellBeside, type CellWrite } from '@halogenhq/core/table';
 import { isComposing } from '@ui-sdk/core';
 import { computed, ref, watch } from 'vue';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import Icon from '@/components/icon.vue';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
 import { useFormattingLocale } from '@/lib/format';
+import { useNavigation } from '@/lib/use-row-navigation';
 
 // A number input reads what is typed in the page's formatting locale and steps with the arrows, as a form's does.
+// Enter goes to the same column of the next row, and with Shift of the one before it. The input saves as it is left.
 const { column, value, write } = defineProps<{
     column: TextInputColumn;
     value: unknown;
@@ -18,6 +20,7 @@ const { column, value, write } = defineProps<{
 }>();
 
 const { error, save, disabled } = useCellWrite(() => write);
+useNavigation('cells', () => !disabled.value);
 
 const locale = useFormattingLocale();
 const isNumber = () => column.type === 'number';
@@ -38,7 +41,7 @@ function commit() {
 
 function onKeydown(event: KeyboardEvent) {
     if (isComposing(event)) return;
-    if (event.key === 'Enter') commit();
+    if (event.key === 'Enter' && !focusCellBeside(event.target as HTMLElement, event.shiftKey ? -1 : 1)) commit();
     if (event.key === 'Escape') draft.value = shown();
     const stepped = isNumber() ? steppedText(draft.value, event, locale.value, column.step ?? 1) : null;
     if (stepped === null) return;

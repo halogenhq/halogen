@@ -152,7 +152,8 @@ final readonly class Calls
                 return CallOutcome::ran($this->result($id, $name, $suggestions), $suggestions);
             }
             if ($name === ScreenTool::NAME) {
-                [$figures, $screen] = $this->screens->show($id, $sent);
+                // The model reads the screen's figures, and the user its records.
+                [$figures, $screen] = $this->toolbox->telling($name, null, fn (): array => $this->screens->show($id, $sent), fn (): int => 0);
 
                 return CallOutcome::ran($this->result($id, $name, $figures), $screen);
             }

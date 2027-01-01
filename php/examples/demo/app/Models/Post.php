@@ -39,21 +39,14 @@ final class Post extends Model implements HasLink
     }
 
     /** The website serves a post under the slug of its title. */
-    public function linkEnding(string $slug): string
+    public function linkColumn(): string
     {
-        return Publication::query()->whereKey($this->publication_id)->sole(['slug'])->slug."/{$slug}";
+        return 'slug';
     }
 
-    public static function linkEndings(): array
+    public function link(string $value): string
     {
-        $links = [];
-        foreach (Publication::query()->get(['id', 'slug']) as $publication) {
-            foreach (self::query()->whereBelongsTo($publication)->get(['slug']) as $post) {
-                $links[] = "{$publication->slug}/{$post->slug}";
-            }
-        }
-
-        return $links;
+        return '/read/'.Publication::query()->whereKey($this->publication_id)->sole(['slug'])->slug."/{$value}";
     }
 
     /** @return BelongsTo<Publication, $this> */

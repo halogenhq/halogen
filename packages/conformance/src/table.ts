@@ -320,6 +320,26 @@ export function runTable({ mount }: TableOptions): void {
                 },
             );
 
+            it('take Enter in a cell down the column, and Shift+Enter up it, saving each cell as it is left', async () => {
+                const minutes = column('minutes', 'Minutes', { component: 'TextInputColumn', type: 'number' });
+                const rows = records.map((record) => ({ ...record, minutes: 5 }));
+                await show({ columns: [title, minutes] }, { rows });
+                const inputs = await screen.findAllByRole<HTMLInputElement>('spinbutton', { name: 'Minutes' });
+                await focus(inputs[0]);
+                await type(inputs[0], '7');
+                await press(inputs[0], 'Enter');
+                expect(document.activeElement).toBe(inputs[1]);
+                await waitFor(() => expect(visits).toHaveLength(1));
+                expect([visits[0].path, visits[0].data]).toEqual(['/admin/posts/1/columns/minutes', { value: 7 }]);
+                await press(inputs[1], 'Enter');
+                expect(document.activeElement).toBe(inputs[2]);
+                await press(inputs[2], 'Enter');
+                expect(document.activeElement, 'the last row keeps the focus').toBe(inputs[2]);
+                await press(inputs[2], 'Enter', { shiftKey: true });
+                expect(document.activeElement).toBe(inputs[1]);
+                expect(visits, 'a cell left as it was writes nothing').toHaveLength(1);
+            });
+
             it('disable the control of a cell that their record disables', async () => {
                 const toggle = column('featured', 'Featured', { component: 'ToggleColumn' });
                 const rows = records.map((record, index) => ({

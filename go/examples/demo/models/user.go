@@ -194,15 +194,15 @@ func (u User) AuthRememberToken() string {
 	return *u.RememberToken
 }
 
-// CanKeepLinks reports whether the staff member keeps the website's links,
-// the Redirects plugin's redirects: the editors and admins.
-func (u User) CanKeepLinks() bool {
+// CanManageRedirects reports whether the staff member manages the website's
+// redirects on the Redirects plugin's pages: the editors and admins.
+func (u User) CanManageRedirects() bool {
 	return u.Role.CanEdit()
 }
 
-// CanReadLinks reports whether the staff member reads the redirects: those
-// who keep them, and the board's viewers.
-func (u User) CanReadLinks() bool {
+// CanViewRedirects reports whether the staff member sees the redirects: those
+// who manage them, and the board's viewers.
+func (u User) CanViewRedirects() bool {
 	return u.Role.CanEdit() || u.Role == RoleViewer
 }
 

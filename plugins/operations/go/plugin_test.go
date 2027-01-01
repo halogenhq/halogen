@@ -232,6 +232,10 @@ func TestThePanelListsThePluginsAbilitiesUnderTheNamesOfBothLanguages(t *testing
 		"failed-jobs · RetryJob::authorize: depends on the record",
 		"failed-jobs · RetryJobs::authorize: depends on the record",
 		"queues · OperationsPolicy::view_any: allowed",
+		"schedule · OperationsPolicy::create: denied",
+		"schedule · OperationsPolicy::delete: depends on the record",
+		"schedule · OperationsPolicy::update: depends on the record",
+		"schedule · OperationsPolicy::view: depends on the record",
 		"schedule · OperationsPolicy::view_any: allowed",
 		"workflow-runs · CancelRun::authorize: depends on the record",
 		"workflow-runs · OperationsPolicy::create: denied",
@@ -465,7 +469,7 @@ func TestTheScheduleSaysWhichTaskIsNotSynced(t *testing.T) {
 	health := func() string {
 		t.Helper()
 		page := client.ActingAs(&viewer).Get("/admin/schedule").AssertOK()
-		for _, task := range page.Prop[[]operations.ScheduledTask]("table.records.data") {
+		for _, task := range page.Prop[[]operations.ScheduledTask]("records.data") {
 			if task.Name == "newsletter" {
 				return string(task.Health)
 			}
@@ -487,6 +491,42 @@ func TestTheScheduleSaysWhichTaskIsNotSynced(t *testing.T) {
 	if got := health(); got != "healthy" {
 		t.Errorf("after the sync, the newsletter is %s", got)
 	}
+}
+
+func TestAScheduledTaskListsItsNewestRuns(t *testing.T) {
+	client := newApp(t)
+	ctx := client.Context()
+	if err := monitor.From(ctx).Sync(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, log := range []struct {
+		kind string
+		ago  time.Duration
+		meta map[string]any
+	}{
+		{monitor.Starting, 62 * time.Minute, nil},
+		{monitor.Finished, 61 * time.Minute, map[string]any{"runtime": 60, "exit_code": 0}},
+		{monitor.Starting, 2 * time.Minute, nil},
+		{monitor.Failed, time.Minute, map[string]any{
+			"runtime": 1.5, "exit_code": 1, "failure_message": "The mail server refused the message.", "output": "s3cret",
+		}},
+	} {
+		if _, err := (monitor.DatabaseStore{}).Record(ctx, "newsletter", log.kind, log.meta, false, date.Now(ctx).Add(-log.ago)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	client.ActingAs(&viewer).Get("/admin/schedule/newsletter").AssertOK().
+		AssertDontSee("s3cret").
+		AssertProp("record.runs.0.values.outcome", "failed").
+		AssertProp("record.runs.0.values.took", "1.5 s").
+		AssertProp("record.runs.0.values.exit_code", 1).
+		AssertProp("record.runs.0.values.error", "The mail server refused the message.").
+		AssertProp("record.runs.1.values.outcome", "succeeded").
+		AssertProp("record.runs.1.values.took", "1 min 0 s").
+		AssertPropMissing("record.runs.2")
+	client.ActingAs(&writer).Get("/admin/schedule/newsletter").AssertForbidden()
+	client.ActingAs(&viewer).Get("/admin/schedule/unknown").AssertNotFound()
 }
 
 func TestAUserWhoCantSeeTheWorkGetsNoneOfIt(t *testing.T) {

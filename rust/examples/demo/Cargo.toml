@@ -28,6 +28,8 @@ halogen-backup = { path = "../../../plugins/backup/rust" }
 halogen-email-texts = { path = "../../../plugins/email-texts/rust" }
 # The house style of both panels, a crate of the workspace, as an application adds a published theme.
 halogen-forge-theme = { path = "themes/forge" }
+# The Forge's own plugin, a crate of the workspace, as an application adds a published plugin.
+halogen-headline-notice = { path = "plugins/headline-notice" }
 halogen-health = { path = "../../../plugins/health/rust" }
 halogen-maps = { path = "../../../plugins/maps/rust" }
 halogen-media-library = { path = "../../../plugins/media-library/rust" }
@@ -35,12 +37,11 @@ halogen-translatable = { path = "../../../plugins/translatable/rust" }
 halogen-operations = { path = "../../../plugins/operations/rust" }
 halogen-permissions = { path = "../../../plugins/permissions/rust" }
 halogen-react = { path = "../../halogen-react", features = ["ssr"] }
+halogen-redirects = { path = "../../../plugins/redirects/rust" }
 halogen-settings = { path = "../../../plugins/settings/rust" }
 halogen-tags = { path = "../../../plugins/tags/rust" }
 halogen-svelte = { path = "../../halogen-svelte", features = ["ssr"] }
 halogen-vue = { path = "../../halogen-vue", features = ["ssr"] }
-# The Redirects plugin, a crate of the workspace, as an application adds a published plugin.
-halogen-redirects = { path = "plugins/redirects" }
 laravel-rust = { workspace = true, features = ["reverb"] }
 mimalloc = "0.1"
 # The shape that a script reads of an issue's delivery (`src/admin/resources/deliveries.rs`), and that a venue's screen

@@ -8,7 +8,9 @@ import (
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/date"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -135,6 +137,7 @@ func TestAStatCoversTheRangeThatTheUserPicksAmongItsOwn(t *testing.T) {
 	if stat := NewStatAggregate[stall](nil).Ranges(picking("ytd"), week, month); stat.picked != "" {
 		t.Errorf("a range that the stat doesn't offer is picked: %q", stat.picked)
 	}
+	ctx := laraveltest.New(t, laravel.Options{}).Context()
 	for _, c := range []struct {
 		stat *StatAggregate[stall]
 		want string
@@ -142,8 +145,9 @@ func TestAStatCoversTheRangeThatTheUserPicksAmongItsOwn(t *testing.T) {
 		{NewStatAggregate[stall](nil).Ranges(picking(""), week), "offers ranges of the date that ComparePrevious names"},
 		{NewStatAggregate[stall](nil).ComparePrevious(opened, 90).Ranges(picking(""), week, month), "covers 90d until the user picks a range"},
 		{NewStatAggregate[stall](nil).ComparePrevious(opened, 7).Ranges(picking(""), week, schema.StatRangeDays(0)), `"0d" isn't a range`},
+		{NewStatAggregate[stall](nil).CompareBetween(opened, date.Date{Year: 2026, Month: time.December, Day: 1}, date.Date{Year: 2026, Month: time.December, Day: 7}).Ranges(picking(""), week), "covers the days of CompareBetween"},
 	} {
-		if _, err := c.stat.Count(context.Background()); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := c.stat.Count(ctx); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("the stat fails with %v, not %q", err, c.want)
 		}
 	}

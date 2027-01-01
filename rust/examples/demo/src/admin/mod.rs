@@ -30,8 +30,8 @@ use halogen::{
     ResourcePage, SubNavigationPosition, ThemeColor, ability,
 };
 use halogen_forge_theme::Forge;
+use halogen_headline_notice::HeadlineNotice;
 use halogen_maps::Maps;
-use halogen_redirects::Redirects;
 use halogen_translatable::Translatable;
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
@@ -39,7 +39,7 @@ use laravel::time::ToSpan;
 
 use self::actions::{ClearMyDrafts, ResetDemo};
 use self::auth::StaffLogin;
-use self::navigation::{Desk, WebsiteCluster};
+use self::navigation::Desk;
 use self::pages::{EditPublicationProfilePage, PurgeCache, RegisterPublicationPage};
 use self::resources::{PostResource, Shelf};
 use self::widgets::{NextMeetupData, PostsPerWeek, WriterFees};
@@ -50,6 +50,10 @@ use crate::models::{
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::renderer::ForgeRenderer;
 use crate::write;
+
+// What the assistant and the staff's AI clients read of how the newsroom works.
+const WORKFLOW: &str = "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
+                        an editor publishes it.";
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
 pub fn panel() -> Panel<User> {
@@ -217,7 +221,7 @@ pub fn panel() -> Panel<User> {
         // registers itself. An admin's agent purges the page cache from Settings, once the admin confirms it.
         .oauth::<OauthClient>()
         .dynamic_client_registration()
-        .mcp(Mcp::new().action::<PurgeCache>())
+        .mcp(Mcp::new().instructions(WORKFLOW).action::<PurgeCache>())
         // The newsroom's scripts, the weekly digest and the moderators' hourly sweep, call `/admin/{title}/api` with a
         // staff member's personal access token. A client that a member connects with OAuth asks again for the API,
         // apart from the MCP server, and its token works at the one that it asked for.
@@ -234,10 +238,7 @@ pub fn panel() -> Panel<User> {
                 // A screen shows the fees to the staff who may read them, as the dashboard does.
                 .widget::<PostsPerWeek>()
                 .widget_with::<WriterFees>(|widget| widget.visible_for(ability!(PostPolicy::view_fee)))
-                .instructions(
-                    "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
-                     an editor publishes it.",
-                )
+                .instructions(WORKFLOW)
                 .suggestions_with(|user: &User| assistant::suggestions(user.role))
                 .provider_with(async |user: &User| assistant::provider(user.role).await)
                 .daily_token_budget(50_000),
@@ -299,15 +300,17 @@ pub fn panel() -> Panel<User> {
         .asset_module(renderer.asset_module().components([NextMeetupData::COMPONENT]))
         .theme(renderer.theme())
         .theme_preset::<Forge>()
-        // The plugin keeps the old links of the posts, which it lists with its Check a link page in the Website
-        // cluster, beside the publication's settings, and its link to Search Console under the cluster's desk.
-        .plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())
+        // A post whose headline changes keeps its old address, in the Website cluster beside the publication's settings,
+        // with the addresses that readers missed.
+        .plugin_with(redirects::redirects())
+        // The writer of a headline reads that a better one breaks no link, and the editors open Search Console.
+        .plugin_with(HeadlineNotice::<PostResource>::default().navigation_group(Desk::Administration))
         .plugin_with(health::health())
         // The admins' backups of the database and the covers, with an item of their own at the desk, so that the
         // sidebar counts a destination that missed its night's archive.
         .plugin_with(backup::backup())
-        // The queue that sends the issues and the exports, the jobs that failed for good and the schedule's tasks, for
-        // the editors and the admins, in the Operations cluster.
+        // The queue that sends the issues and the exports, the jobs that failed for good or finished, the schedule's
+        // tasks and the rebuild of the search index, for the editors and the admins, in the Operations cluster.
         .plugin_with(operations::operations())
         // The editor-in-chief narrows what each persona's role may do on the Roles page, beside Staff.
         .plugin_with(permissions::permissions())

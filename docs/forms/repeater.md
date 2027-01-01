@@ -261,7 +261,7 @@ To start with every card folded, use :rust[`collapsed`]:go[`Collapsed`]:php[`col
 
 ::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/21]{meta='title="app/Admin/CustomerResource.php"'}
 
-A card opens by itself if one of its fields has an error. An item that someone adds starts open.
+If the list has two cards or more, buttons above it fold and open all of them at once. A card opens by itself if one of its fields has an error. An item that someone adds starts open.
 
 ## Removing items
 

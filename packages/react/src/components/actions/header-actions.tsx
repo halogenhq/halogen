@@ -30,7 +30,7 @@ import { useFoldsActions, useIsPageHeader, usePageDock } from '@/components/patt
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useActionLink } from '@/hooks/use-action-link';
-import { useActionKeyBindings } from '@/hooks/use-key-bindings';
+import { useHeaderKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
@@ -211,7 +211,7 @@ export function HeaderActions({ resource, record, actions, states: given, choice
         t,
         toast,
     );
-    useActionKeyBindings(actionsOf(actions), { states, run, running });
+    useHeaderKeyBindings(actionsOf(actions), { states, run, running });
     const docked = choice === 'outlined' ? 'none' : choice;
     const { primary } = headerSlots(actions, (action) => !!states[action.name], docked);
     const dock = usePageDock(!!primary);
@@ -270,7 +270,8 @@ export function ResourceHeaderActions({
         if (denial) return void toast({ status: 'danger', title: denial });
         resourceActions.run(action, trigger);
     };
-    useActionKeyBindings(flat, { states, run, running });
+    // An empty list offers some of its header's again, which stay out.
+    useHeaderKeyBindings(deepLinks ? flat : [], { states, run, running });
     useActionLink((link) => {
         const action = deepLinks && linkedOnNone(link, flat, states);
         if (action) run(action, null);

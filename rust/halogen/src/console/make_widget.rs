@@ -764,11 +764,11 @@ mod tests {
 
     #[test]
     fn a_table_is_of_the_latest_records_when_its_resource_can_sort_by_them() {
-        for table in [
+        for sorts in [
             "table.columns((TextColumn::new(Post::id), TextColumn::new(Post::created_at).date_time().sortable()))",
             "table.default_sort(Post::created_at, SortDirection::Asc)",
         ] {
-            let project = blog(table);
+            let project = blog(sorts);
             make(&project.0, "RecentPosts", &table("Post", None)).unwrap();
             let widget = project.read("src/admin/widgets/recent_posts.rs");
             assert!(widget.contains("/// The latest records of `PostResource`"), "{widget}");

@@ -36,11 +36,24 @@ export function thumbnail(source, size) {
 /**
  * The platform's modal dialog, which the element that draws it opens. The form around the field, or the panel's own
  * dialog, hears neither the Enter nor the Escape of this one.
- * @param {{ id: string, title: string, description?: string, size: string, content: unknown, footer: unknown, focused?: boolean, onEnter?: () => void, onClose: () => void }} options
+ * @param {{ id: string, title: string, description?: string, size: string, content: unknown, footer: unknown, focused?: boolean, closedby?: string, onEnter?: () => void, onClose: () => void }} options
  */
-export function dialog({ id, title, description, size, content, footer, focused = false, onEnter, onClose }) {
+export function dialog({
+    id,
+    title,
+    description,
+    size,
+    content,
+    footer,
+    focused = false,
+    closedby = 'any',
+    onEnter,
+    onClose,
+}) {
     const typed = (event) => {
         event.stopPropagation();
+        // The Enter that ends an input method's word, which Safari sends after the word has ended, with its key code.
+        if (event.isComposing || event.keyCode === 229) return;
         if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
         event.preventDefault();
         onEnter?.();
@@ -50,7 +63,7 @@ export function dialog({ id, title, description, size, content, footer, focused 
             class="m-auto w-full max-w-[calc(100%-2rem)] flex-col gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground outline-1 outline-foreground/10 backdrop:window-scrim backdrop:backdrop-blur-xs open:flex ${size}"
             aria-labelledby="${id}-title"
             aria-describedby=${description ? `${id}-description` : nothing}
-            closedby="any"
+            closedby=${closedby}
             ?autofocus=${focused}
             @keydown=${typed}
             @close=${onClose}

@@ -1,5 +1,5 @@
 import type { Action } from '@halogenhq/core';
-import { actionKeyBinding, focusedRow, type ActionRun } from '@halogenhq/core/action-items';
+import { actionKeyBinding, focusedRow, headerKeyBindings, type ActionRun } from '@halogenhq/core/action-items';
 import { toValue, type MaybeRefOrGetter } from 'vue';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
@@ -11,6 +11,20 @@ export function useActionKeyBindings(actions: MaybeRefOrGetter<Action[]>, shown:
         toValue(actions)
             .filter((action) => toValue(shown).states[action.name] && action.keyBindings)
             .map(bindingOf),
+    );
+}
+
+// A page's header's: the command palette lists each, and the shortcut sheet those with a shortcut.
+export function useHeaderKeyBindings(actions: MaybeRefOrGetter<Action[]>, shown: MaybeRefOrGetter<ActionRun>) {
+    const panel = usePanel();
+    const t = useTranslator();
+    useKeyBindings(() =>
+        headerKeyBindings(
+            toValue(actions),
+            () => toValue(shown),
+            () => panel.value.path,
+            t,
+        ),
     );
 }
 

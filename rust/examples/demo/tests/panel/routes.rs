@@ -224,28 +224,28 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .prop("panel.assetModules")
         .cloned()
         .unwrap_or_default();
-    let [extensions, redirects] =
+    let [extensions, notice] =
         [&modules[0], &modules[1]].map(|module| module["url"].as_str().unwrap_or_default().to_owned());
     // The demo's own module, from `public`, at its content hash.
     assert!(
         extensions.starts_with("/build/halogen-extensions/extensions.js?id="),
         "{extensions}"
     );
-    // The Redirects plugin's, which it embeds and the panel serves as its vendor assets, immutable at its hash.
+    // The Headline notice plugin's, which it embeds and the panel serves as its vendor assets, immutable at its hash.
     assert!(
-        redirects.starts_with("http://localhost/vendor/redirects/redirects.js?id="),
-        "{redirects}"
+        notice.starts_with("http://localhost/vendor/headline-notice/headline-notice.js?id="),
+        "{notice}"
     );
-    app.get(redirects.as_str())
+    app.get(notice.as_str())
         .await
         .assert_ok()
         .assert_header_contains("content-type", "javascript")
         .assert_header_contains("cache-control", "immutable");
-    app.get("/vendor/redirects/redirects-notice.js").await.assert_ok();
+    app.get("/vendor/headline-notice/banner.js").await.assert_ok();
     let html = page.text();
     assert!(html.contains(&format!(r#"<link rel="modulepreload" href="{extensions}""#)));
-    // The demo's chunks are named by their content hashes, so the import map maps none of them, and the Redirects
-    // plugin's hand-written module, which has no manifest, imports its notice at the notice's own URL. The Email
+    // The demo's chunks are named by their content hashes, so the import map maps none of them, and the Headline
+    // notice plugin's hand-written module, which has no manifest, imports its banner at the banner's own URL. The Email
     // texts, the Maps and the Media library plugins' modules have a manifest and names without a hash, so the map gives
     // each its hash.
     let start = html.find(r#"<script type="importmap""#).expect("an import map");

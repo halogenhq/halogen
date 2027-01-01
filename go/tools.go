@@ -78,10 +78,82 @@ func answered(about string, value any) (toolReply, error) {
 func (b *toolbox) call(r *web.Request, tool aiTool, arguments jsontext.Value, approved approval) (toolReply, error) {
 	reply, err := b.answer(r, tool, arguments, approved)
 	if err != nil {
-		return reply, b.advised(r, tool, arguments, err)
+		err = b.advised(r, tool, arguments, err)
+	}
+	if reply.proposal != nil {
+		b.tell(r, tool.name, arguments, AIToolOutcomeProposed, len(reply.proposal.keys))
+	} else {
+		b.tell(r, tool.name, arguments, outcomeOf(r, err), recordsIn(reply.value))
 	}
 
-	return reply, nil
+	return reply, err
+}
+
+// tell tells the application's listeners of a call, and never what it sent or read.
+func (b *toolbox) tell(r *web.Request, tool string, arguments jsontext.Value, outcome AIToolOutcome, records int) {
+	dispatch(r, AIToolCalled{
+		Panel: b.panel.path, Actor: b.caller.user.AuthIdentifier(), Origin: OriginOf(r), Tenant: tenantKeyOf(r),
+		Tool: tool, Resource: b.panel.resourceNamed(arguments), Records: records, Outcome: outcome,
+	})
+}
+
+func outcomeOf(r *web.Request, err error) AIToolOutcome {
+	if err == nil {
+		return AIToolOutcomeAnswered
+	}
+	_, lacksScope := errors.AsType[*missingScope](err)
+	if _, refused := toolErrorOf(r, err); refused || lacksScope {
+		return AIToolOutcomeRefused
+	}
+
+	return AIToolOutcomeFailed
+}
+
+// resourceNamed is the slug of the resource that a call names, or "" for none that the panel has.
+func (p *panel) resourceNamed(arguments jsontext.Value) string {
+	var asked struct {
+		Resource string `json:"resource"`
+	}
+	if json.Unmarshal(arguments, &asked) != nil || p.resourceBySlug(asked.Resource) == nil {
+		return ""
+	}
+
+	return asked.Resource
+}
+
+// recordsIn is how many records an answer holds: those that it lists, or the one that it is of.
+func recordsIn(answer jsontext.Value) int {
+	var held struct {
+		Parts    []jsontext.Value `json:"parts"`
+		Records  jsontext.Value   `json:"records"`
+		Results  []jsontext.Value `json:"results"`
+		Outcomes []jsontext.Value `json:"outcomes"`
+		Record   jsontext.Value   `json:"record"`
+		Key      jsontext.Value   `json:"key"`
+	}
+	if json.Unmarshal(answer, &held) != nil {
+		return 0
+	}
+	count := len(held.Results) + len(held.Outcomes)
+	for _, part := range held.Parts {
+		count += recordsIn(part)
+	}
+	switch held.Records.Kind() {
+	case '[':
+		var listed []jsontext.Value
+		_ = json.Unmarshal(held.Records, &listed)
+		count += len(listed)
+	// A queued run answers how many it goes over.
+	case '0':
+		var queued int
+		_ = json.Unmarshal(held.Records, &queued)
+		count += queued
+	}
+	if held.Key != nil || held.Record != nil {
+		count++
+	}
+
+	return count
 }
 
 // advised is err with what the model corrects the call by, from the tools that the caller is offered alone.

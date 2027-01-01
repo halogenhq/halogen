@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\Actions\PurgeCache;
+use App\Admin\Actions\RebuildSearchIndex;
 use App\Admin\Actions\ResetDemo;
 use App\Admin\Assistant\Script;
 use App\Admin\Assistant\ScriptGateway;
@@ -13,6 +14,7 @@ use App\Admin\Clusters\OperationsCluster;
 use App\Admin\Clusters\WebsiteCluster;
 use App\Admin\Dashboards\DashboardFilters;
 use App\Admin\Desk;
+use App\Admin\MeetupResource;
 use App\Admin\Pages\ProfilePage;
 use App\Admin\Pages\PublicationProfile;
 use App\Admin\Pages\RegisterPublication;
@@ -39,6 +41,7 @@ use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\EmailTexts\EmailTexts;
 use Halogen\Form\FormDefaults;
+use Halogen\HeadlineNotice\HeadlineNotice;
 use Halogen\Health\Health;
 use Halogen\Maps\Maps;
 use Halogen\Mcp\Mcp;
@@ -51,27 +54,25 @@ use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\Permissions\Permissions;
 use Halogen\Permissions\RoleResource;
-use Halogen\Redirects\Redirect;
-use Halogen\Redirects\RedirectResource;
 use Halogen\Redirects\Redirects;
 use Halogen\Resource;
 use Halogen\ResourceAdditions;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconAlias;
 use Halogen\Schema\SubNavigationPosition;
-use Halogen\Table\TextColumn;
 use Halogen\Tags\TagsPlugin;
 use Halogen\ThemeColor;
-use Halogen\Translatable\TranslatableDriver;
-use Illuminate\Database\Eloquent\Collection;
+use Halogen\Translatable\Translatable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Laravel\Ai\Ai;
 use Laravel\Ai\Contracts\Providers\TextProvider;
 use Themes\Forge\ForgeTheme;
 
 final class AdminPanelProvider extends PanelProvider
 {
+    /** What the assistant and the staff's AI clients read of how the newsroom works. */
+    private const string WORKFLOW = "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.";
+
     public function panel(): Panel
     {
         $renderer = ForgeRenderer::chosen();
@@ -128,7 +129,6 @@ final class AdminPanelProvider extends PanelProvider
             // The newsletter goes out in both.
             ->contentLocale('en', 'English')
             ->contentLocale('vi', 'Vietnamese')
-            ->translationDriver(TranslatableDriver::class)
             // A link to a post opens this list and not the archive's, so it comes before what the directory holds.
             ->resources([PostResource::class])
             ->discover(app_path('Admin'))
@@ -140,13 +140,13 @@ final class AdminPanelProvider extends PanelProvider
             // A script on a colleague's machine has no metadata document.
             ->oauth(OAuthServer::make()->dynamicClientRegistration())
             ->api(Api::make())
-            ->mcp(Mcp::make()->action(PurgeCache::class))
+            ->mcp(Mcp::make()->instructions(self::WORKFLOW)->action(PurgeCache::class))
             // Staff ask it about the newsroom in their own words, and approve each write that it proposes. Without a provider, the
             // script answers its few questions, so local runs and CI need no key.
             ->assistant(Assistant::make()
                 ->providerUsing(fn (User $user): TextProvider => is_string($name = config('services.assistant.provider')) ? Ai::textProvider($name) : ScriptGateway::provider($user->role))
                 ->suggestionsUsing(fn (User $user): array => array_map(__(...), Script::read()->suggestions($user->role)))
-                ->instructions("A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.")
+                ->instructions(self::WORKFLOW)
                 ->widget(PostsPerWeek::class)
                 // A screen shows the fees to the staff who may read them, as the dashboard does.
                 ->widget(WriterFees::make()->visibleFor('viewFee', Post::class), DashboardFilters::class)
@@ -203,25 +203,23 @@ final class AdminPanelProvider extends PanelProvider
                     ->visibleFor('view-activity'),
             ])
             ->plugins([
-                // It keeps the old links of the posts. Its pages join the website's settings.
-                Redirects::make(PostResource::class)->cluster(WebsiteCluster::class),
+                // A post whose headline changes keeps its old address. Both titles share the website, so either one's editors see them all.
+                Redirects::make()->owner(Post::class)->missingPages()->acrossTenants()->cluster(WebsiteCluster::class),
+                HeadlineNotice::make(PostResource::class)->navigationGroup(Desk::Administration->name),
                 // Health and Backups are items of their own, so that the sidebar counts what fails.
                 Health::make()->navigationGroup(Desk::Administration->name),
                 Backup::make()->timeout(1800)->navigationGroup(Desk::Administration->name),
-                Operations::make()->cluster(OperationsCluster::class)->queues(['backups'])->scheduleMonitor(),
+                Operations::make()->cluster(OperationsCluster::class)->queues(['backups'])->finishedJobs()->tasks([RebuildSearchIndex::class])->scheduleMonitor(),
                 Permissions::make()->superAdmin(PersonaRoles::EDITOR_IN_CHIEF)->navigationGroup(Desk::Administration->name),
                 // Both titles share the meetups, so they share the photos and the topics too.
-                MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->acrossTenants(),
+                MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->properties(MeetupResource::photoTexts())->acrossTenants(),
                 // The community team words the email that confirms a reader's address, for each title.
                 EmailTexts::make()->locale('en', 'English')->locale('vi', 'Tiếng Việt')->tenantTexts()->navigationGroup(Desk::Audience->name),
                 Maps::make(),
                 TagsPlugin::make()->sharedTypes('topic'),
+                Translatable::make(),
             ])
             ->resourcesUsing(fn (Resource $resource, ResourceAdditions $additions): ?ResourceAdditions => match (true) {
-                // Only the magazine reads its posts, so it gives the plugin's list their column.
-                $resource instanceof RedirectResource => $additions->addColumns([
-                    TextColumn::loaded('post', self::titlesOfLinks(...))->label(__('Post'))->placeholder(__('Added by an editor'))->toggleableHiddenByDefault(),
-                ]),
                 // The editor-in-chief's assistant and AI clients say who may do what. Every other plugin's records stay closed to AI.
                 $resource instanceof RoleResource => $additions->openToAi(),
                 default => null,
@@ -243,16 +241,5 @@ final class AdminPanelProvider extends PanelProvider
             ->assetModules([
                 AssetModule::make($renderer->extensions())->components(['NextMeetup']),
             ]);
-    }
-
-    /**
-     * @param  Collection<int, Redirect>  $redirects
-     * @return array<int, mixed>
-     */
-    private static function titlesOfLinks(Collection $redirects): array
-    {
-        $titles = DB::table('posts')->whereIn('id', $redirects->pluck('post_id')->filter())->pluck('title', 'id');
-
-        return $redirects->mapWithKeys(fn (Redirect $redirect): array => [$redirect->id => $titles[$redirect->post_id] ?? null])->all();
     }
 }

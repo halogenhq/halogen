@@ -2798,6 +2798,7 @@ dependencies = [
  "halogen-backup",
  "halogen-email-texts",
  "halogen-forge-theme",
+ "halogen-headline-notice",
  "halogen-health",
  "halogen-maps",
  "halogen-media-library",
@@ -2853,6 +2854,17 @@ dependencies = [
  "halogen",
  "halogen-react",
  "laravel-rust",
+]
+
+[[package]]
+name = "halogen-headline-notice"
+version = "0.11.0-dev.0"
+dependencies = [
+ "halogen",
+ "halogen-redirects",
+ "laravel-rust",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

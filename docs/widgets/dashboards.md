@@ -219,6 +219,34 @@ File uploads don't work in filters either.
 File uploads don't work in filters either.
 :::
 
+### Choosing a period [#period]
+
+Instead of two dates, you may offer a few periods in a select, such as the last 7 or 30 days. The address holds the name of the period, so a saved link always covers the days up to today. First, write :rust[an enum]:go[a type]:php[an enum] for the periods, and turn the choice into a first and a last day:
+
+::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/period-filters]{meta='title="src/admin/widgets/sales_filters.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/dashboards/period/widgets/sales_filters.go#widgets/dashboards/period-filters]{meta='title="admin/widgets/sales_filters.go"'}
+
+::include[../../php/examples/shop/docs/app/Widgets/Period/Period.php#widgets/dashboards/period-filters]{meta='title="app/Admin/Dashboards/Period.php"'}
+
+::include[../../php/examples/shop/docs/app/Widgets/Period/SalesFilters.php#widgets/dashboards/period-filters]{meta='title="app/Admin/Dashboards/SalesFilters.php"'}
+
+Then, show the periods in a select:
+
+::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/period-select]{meta='title="src/admin/sales.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/dashboards/period/admin/sales.go#widgets/dashboards/period-select]{meta='title="admin/sales.go"'}
+
+::include[../../php/examples/shop/docs/app/Widgets/Period/SalesDashboard.php#widgets/dashboards/period-select]{meta='title="app/Admin/Dashboards/SalesDashboard.php"'}
+
+Finally, give the same two days to each figure. In this example, the [stat](stats.md#given-days) counts the orders of the period and compares them with as many days before, and the line shows each day:
+
+::include[../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/period-stat]{meta='title="src/admin/widgets/sales_overview.rs"'}
+
+::include[../../go/examples/shop/docs/widgets/dashboards/period/widgets/sales_overview.go#widgets/dashboards/period-stat]{meta='title="admin/widgets/sales_overview.go"'}
+
+::include[../../php/examples/shop/docs/app/Widgets/Period/SalesOverview.php#widgets/dashboards/period-stat]{meta='title="app/Admin/Widgets/SalesOverview.php"'}
+
 ### Moving the filters into a dialog
 
 If you have many filters, you may put them behind a **Filters** button by :rust[setting `HAS_FILTERS_IN_MODAL` to `true`]:go[calling `FiltersInModal`]:php[returning `true` from `hasFiltersInModal`]. To remember what each user chose, :rust[set `SHOULD_PERSIST_FILTERS` to `true`]:go[call `PersistFilters`]:php[return `true` from `shouldPersistFilters`]. Both are off by default:

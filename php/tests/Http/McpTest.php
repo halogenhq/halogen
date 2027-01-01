@@ -6,7 +6,10 @@ use Halogen\Action\DeleteAction;
 use Halogen\Ai\AiAccess;
 use Halogen\Ai\Grant;
 use Halogen\Eloquent\Columns;
+use Halogen\Events\AiToolCalled;
+use Halogen\Events\AiToolOutcome;
 use Halogen\Events\AuthorizationDenied;
+use Halogen\Schema\ActivityOriginKind;
 use Halogen\Schema\AiScope;
 use Halogen\Table\Table;
 use Halogen\Tests\Fixtures\Archive\Paper;
@@ -183,6 +186,31 @@ it('asks for the scope that a token lacks, and the policy whatever the scopes', 
     tool($token, 'delete-record', ['resource' => 'articles', 'key' => $desk->article->id], client: FORMS)->assertJsonPath('result.structuredContent.error', 'forbidden');
     expect($desk->article->refresh()->title)->toBe('Borrowing');
     Event::assertDispatchedTimes(AuthorizationDenied::class, 3);
+});
+
+it('tells who read how many records of what, and never what they read', function () {
+    $desk = new Desk;
+    Event::fake([AiToolCalled::class]);
+    $token = WireTestCase::token($desk->ada);
+    tool($token, 'list-records', ['resource' => 'articles']);
+    tool($token, 'get-record', ['resource' => 'articles', 'key' => $desk->article->id]);
+    tool($token, 'get-record', ['resource' => 'articles', 'key' => $desk->foreign->id]);
+    tool($token, 'get-record', ['resource' => 'secrets-of-ada', 'key' => 1]);
+    tool($token, 'search-records', ['query' => 'nobody wrote this']);
+    tool($token, 'delete-record', ['resource' => 'articles', 'key' => $desk->article->id], client: FORMS);
+
+    /** @var list<AiToolCalled> $calls */
+    $calls = Event::dispatched(AiToolCalled::class)->flatten()->all();
+    expect(array_map(fn (AiToolCalled $called): array => [$called->tool, $called->resource, $called->records, $called->outcome], $calls))->toBe([
+        ['list-records', 'articles', 1, AiToolOutcome::Answered],
+        ['get-record', 'articles', 1, AiToolOutcome::Answered],
+        ['get-record', 'articles', 0, AiToolOutcome::Refused],
+        ['get-record', null, 0, AiToolOutcome::Refused],
+        ['search-records', null, 0, AiToolOutcome::Answered],
+        ['delete-record', 'articles', 1, AiToolOutcome::Proposed],
+    ]);
+    Event::assertDispatched(AiToolCalled::class, fn (AiToolCalled $called): bool => $called->panel === 'wire' && $called->actor === $desk->ada->id
+        && $called->tenant === $desk->forge->id && $called->origin?->kind === ActivityOriginKind::Mcp && $called->origin->token !== null);
 });
 
 it('deletes a record once the user said yes to it', function () {

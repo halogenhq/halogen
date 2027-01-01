@@ -50,6 +50,8 @@ final class AppServiceProvider extends ServiceProvider
         Gate::define('viewOperations', [AdminPolicy::class, 'viewOperations']);
         Gate::define('viewEmailTexts', [AdminPolicy::class, 'wordsEmails']);
         Gate::define('manageEmailTexts', [AdminPolicy::class, 'wordsEmails']);
+        Gate::define('viewRedirects', [AdminPolicy::class, 'viewRedirects']);
+        Gate::define('manageRedirects', [AdminPolicy::class, 'manageRedirects']);
         Gate::policy(Tag::class, TopicPolicy::class);
         Gate::policy(Media::class, PhotoPolicy::class);
         // What an issue needs to go out: the database, the cache that holds the sessions, and room for the covers.

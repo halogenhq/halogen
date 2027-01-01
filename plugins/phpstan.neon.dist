@@ -17,6 +17,8 @@ parameters:
         - operations/php/tests
         - permissions/php/src
         - permissions/php/tests
+        - redirects/php/src
+        - redirects/php/tests
         - settings/php/src
         - settings/php/tests
         - tags/php/src

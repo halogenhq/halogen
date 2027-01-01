@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::admin::actions::{EmailSelectedSubscribers, RemindPendingReaders, UnsubscribeSelected};
 use crate::admin::navigation::Desk;
-use crate::admin::widgets::{AudienceGrowth, SubscribersByStatus};
+use crate::admin::widgets::{AudienceGrowth, SignUps, SubscribersByStatus};
 use crate::mail::ask_to_confirm;
 use crate::models::{EDITIONS, Publication, Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
@@ -345,6 +345,7 @@ impl halogen::ResourceHooks for SubscriberResource {
         widgets
             .add_with::<AudienceGrowth>(|widget| widget.on(WidgetPage::Index))
             .add_with::<SubscribersByStatus>(|widget| widget.on(WidgetPage::Index))
+            .add_with::<SignUps>(|widget| widget.on(WidgetPage::Index))
     }
 }
 
