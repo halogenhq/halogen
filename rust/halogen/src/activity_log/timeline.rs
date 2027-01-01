@@ -345,17 +345,7 @@ impl<'a> Narrowing<'a> {
         }
         let fields = one_for_each_column(fields);
         let schema = resource.schema().declared();
-        let actions = [
-            &schema.table.record_actions,
-            &schema.table.toolbar_actions,
-            &schema.table.header_actions,
-        ]
-        .into_iter()
-        .flatten()
-        .flat_map(schema::ActionItem::actions)
-        .map(|action| RunLabel::of(action.clone()))
-        .chain(form_action_labels(resource.schema().form_actions()))
-        .collect();
+        let actions = action_labels(resource).into_iter().collect();
         let mut unseen = Unseen::of(panel, resource, user).await?;
         let mut passwords = Passwords::of(resource.schema().form_fields().iter().copied());
         // A field that one of the record's pages hides from the viewer stays out, whichever shows it.
@@ -710,6 +700,27 @@ fn shown_fields(component: &schema::Component, fields: &mut Vec<Shown>) {
         component: component.clone(),
         related: Some(one_for_each_column(children)),
     });
+}
+
+/// The name of each action of `resource`, in its list, its pages' headers and its form, and what the log says of its runs.
+pub(super) fn action_labels<U: PanelUser>(resource: &dyn Resource<U>) -> Vec<(String, RunLabel)> {
+    let table = resource.schema().declared().table;
+    let headers = resource.schema().page_headers();
+    [
+        &table.record_actions,
+        &table.toolbar_actions,
+        &table.header_actions,
+        &headers.index,
+        &headers.create,
+        &headers.edit,
+        &headers.view,
+    ]
+    .into_iter()
+    .flatten()
+    .flat_map(schema::ActionItem::actions)
+    .map(|action| RunLabel::of(action.clone()))
+    .chain(form_action_labels(resource.schema().form_actions()))
+    .collect()
 }
 
 /// The name of each of `actions`, a form's, and what the log says of its runs.
