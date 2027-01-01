@@ -16,19 +16,12 @@ import {
     type TransferLists,
     type TransferMessage,
 } from '@ui-sdk/core';
-import type {
-    Board,
-    BoardColumn,
-    BoardColumnRecords,
-    Filter,
-    FilterValue,
-    Flash,
-    ResourceRecord,
-} from './contract.gen';
-import { EMPTY_OPTION } from './filters';
+import type { Board, BoardColumn, BoardColumnRecords, Flash, ResourceRecord } from './contract.gen';
 import { guardDrag } from './drag-guard';
 import type { MessageKey, Translator } from './i18n';
 import { CARD_KEYS, recordKeydown } from './rows';
+
+export { filteredLanes } from './filtered-lanes';
 
 // A card's move: the keys of the columns it left and entered, and its place in the last.
 export type BoardMove = { key: string; from: string; to: string; index: number; value: TransferLists };
@@ -322,20 +315,6 @@ export function boardLanes(board: Board, columns: BoardColumnRecords[]): BoardLa
             total,
         };
     });
-}
-
-// The columns that the list's own filter of the board's column leaves in, since the others hold nothing that it shows.
-export function filteredLanes(
-    lanes: BoardLane[],
-    board: Board,
-    filters: Filter[],
-    values: Record<string, FilterValue>,
-): BoardLane[] {
-    const filter = filters.find(({ name, component }) => name === board.column && component === 'SelectFilter');
-    const value = filter && values[filter.name];
-    const kept = typeof value === 'string' ? [value] : Array.isArray(value) ? value : [];
-    const left = lanes.filter(({ key }) => kept.includes(key || EMPTY_OPTION));
-    return left.length > 0 ? left : lanes;
 }
 
 export function laneOf(board: Board, record: ResourceRecord): string {

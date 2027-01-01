@@ -9,6 +9,7 @@ import type {
     Widget,
 } from './contract.gen';
 import { countsBandChart, isBandOpen } from './counts-band';
+import { showsTable } from './page-props';
 import { listOf } from './record-navigation';
 
 // What only some of the panel's pages draw, which a renderer imports from chunks of their own.
@@ -18,6 +19,7 @@ export type PagePart =
     | 'chartDrawing'
     | 'tableWidget'
     | 'tableCalendar'
+    | 'tablePlanner'
     | 'screenTable'
     | 'phoneNumber'
     | 'headerActions'
@@ -103,6 +105,7 @@ export function pageStarter(
             startLocales(resource?.table);
             if (resource?.table.columns.some((column) => 'phone' in column && column.phone)) void chunks.phoneNumber();
             if (props.query?.layout === 'calendar') void chunks.tableCalendar();
+            if (props.query?.layout === 'planner') void chunks.tablePlanner();
             if (recordModal) startRecordModal(resource?.form, recordModal.record ? 'edit' : 'create');
         },
         'Halogen/Screens/Show': ({ view }) => {
@@ -169,8 +172,9 @@ export function pageStarter(
         const names = new Set<string>(widgets.map((widget) => widget.component));
         if (names.has('StatsOverviewWidget')) void chunks.statsOverview();
         if (names.has('ChartWidget')) startChart();
-        if (names.has('TableWidget') || names.has('CalendarWidget')) void chunks.tableWidget();
+        if (widgets.some(showsTable)) void chunks.tableWidget();
         if (names.has('CalendarWidget')) void chunks.tableCalendar();
+        if (names.has('PlannerWidget')) void chunks.tablePlanner();
     }
 
     return { startChunks, startRecordModal };

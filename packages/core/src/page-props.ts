@@ -13,4 +13,5 @@ export function widgetProp(name: string): `widget:${string}` {
 }
 
 /** @internal */
-export const showsTable = ({ component }: Widget) => component === 'TableWidget' || component === 'CalendarWidget';
+export const showsTable = ({ component }: Widget) =>
+    component === 'TableWidget' || component === 'CalendarWidget' || component === 'PlannerWidget';

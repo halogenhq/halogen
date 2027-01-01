@@ -6,5 +6,6 @@ it('names the props of a relation manager and a widget, and tells the widgets th
     expect(managerProp('comments')).toBe('relationManager:comments');
     expect(widgetProp('latest')).toBe('widget:latest');
     const shows = (component: string) => showsTable({ component } as Widget);
-    expect([shows('TableWidget'), shows('CalendarWidget'), shows('Chart')]).toEqual([true, true, false]);
+    expect([shows('TableWidget'), shows('CalendarWidget'), shows('PlannerWidget')]).toEqual([true, true, true]);
+    expect(shows('ChartWidget')).toBe(false);
 });

@@ -106,6 +106,9 @@ export type ListSession = {
     reset: () => void;
 };
 
+// The props that one layout alone draws.
+const LAYOUT_PROPS: Record<string, ListLayout> = { boardColumns: 'board', plannerRows: 'planner' };
+
 // What a list's query does, which a renderer creates once for the life of the list: its visits, the summary that a
 // visit announces, and the query that the browser remembers. A client-side table sorts and searches in the browser, and
 // shows its query in the address without a request.
@@ -131,7 +134,7 @@ export function createListSession(initial: ListSessionOptions): ListSession {
     // An embedded table is one prop of its page, which holds all of them.
     const visitOptions = (layout: unknown, visit: Asked | null) => {
         const { resource, queryProps, embedded } = options;
-        const props = layout === 'board' ? RECORD_PROPS : RECORD_PROPS.filter((prop) => prop !== 'boardColumns');
+        const props = RECORD_PROPS.filter((prop) => !(prop in LAYOUT_PROPS) || LAYOUT_PROPS[prop] === layout);
         return {
             preserveState: true,
             preserveScroll: true,

@@ -121,6 +121,18 @@ describe("a page's parts", () => {
         expect(start('Halogen/Resources/Index', both, '/admin', true)).toEqual(['chart', 'chartDrawing']);
     });
 
+    it("are the library of a list's calendar or planner, and of a widget that is one", () => {
+        const resource = { form: form(), table: { columns: [] } };
+        const index = (layout: string) => start('Halogen/Resources/Index', { ...frame, resource, query: { layout } });
+        expect(index('calendar')).toEqual(['tableCalendar']);
+        expect(index('planner')).toEqual(['tablePlanner']);
+        expect(index('board')).toEqual([]);
+        const widget = (component: string) =>
+            start('Halogen/Dashboard', { dashboard: { widgets: [{ component }], headerActions: [] } });
+        expect(widget('CalendarWidget')).toEqual(['tableCalendar', 'tableWidget']);
+        expect(widget('PlannerWidget')).toEqual(['tablePlanner', 'tableWidget']);
+    });
+
     it('are the phone numbers that a list shows', () => {
         const columns = [{ component: 'TextColumn', name: 'phone', phone: 'international' }];
         const resource = { form: form(), table: { columns } };

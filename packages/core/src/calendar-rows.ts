@@ -29,7 +29,7 @@ import { recordTitle, rowTarget } from './record';
 import { isPanelUrl } from './url';
 
 // What the calendar reads of a renderer's row.
-type CalendarRow = {
+export type CalendarRow = {
     key: string;
     record: ResourceRecord;
     // Whether a click does more than follow the row's link.
@@ -39,7 +39,7 @@ type CalendarRow = {
 // A record that the user moves with the keyboard, from where it was to where it is.
 export type HeldRecord = { key: string; from: CalendarSpan; to: CalendarSpan };
 
-type CalendarRowsOptions<Row extends CalendarRow> = {
+export type CalendarRowsOptions<Row extends CalendarRow> = {
     calendar: Calendar;
     resource: Resource;
     // The resource's address, which its records open under.
@@ -156,12 +156,8 @@ export function calendarRows<Row extends CalendarRow>({
             { to: at }: HeldRecord,
             { view, timed, rtl, days }: HeldPlace,
         ): 'drop' | 'cancel' | CalendarSpan | null => {
-            if (event.altKey || event.ctrlKey || event.metaKey || event.key === 'Shift') return null;
-            if (event.key === 'Tab') return 'cancel';
-            event.preventDefault();
-            event.stopPropagation();
-            if (event.key === ' ' || event.key === 'Enter') return 'drop';
-            if (event.key === 'Escape') return 'cancel';
+            const action = heldAction(event);
+            if (action !== 'move') return action;
             const step = keyStep(event.key, view, timed, rtl);
             if (!step || (event.shiftKey && !canResize(row))) return null;
             const to = event.shiftKey ? resizedSpan(calendar, at, step, zone) : movedSpan(calendar, at, step, zone);
@@ -177,6 +173,17 @@ export function calendarRows<Row extends CalendarRow>({
             router.visit(target.url);
         },
     };
+}
+
+// What a key does to the record that the user holds: a drop, a cancel, or a move by the key's own step. The page keeps the
+// keys that are none of it.
+export function heldAction(event: KeyboardEvent): 'drop' | 'cancel' | 'move' | null {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.key === 'Shift') return null;
+    if (event.key === 'Tab') return 'cancel';
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === ' ' || event.key === 'Enter') return 'drop';
+    return event.key === 'Escape' ? 'cancel' : 'move';
 }
 
 // `days` are those that the calendar shows, once it has drawn them.
