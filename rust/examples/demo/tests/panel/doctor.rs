@@ -13,6 +13,7 @@ use app::admin::resources::PostResource;
 use app::models::{Tag, User};
 use halogen::Plugin;
 use halogen_backup::Backup;
+use halogen_email_texts::EmailTexts;
 use halogen_health::Health;
 use halogen_maps::Maps;
 use halogen_media_library::MediaLibraryPlugin;
@@ -118,6 +119,14 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "version": <MediaLibraryPlugin as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [{ "module": "media-library-panel/media-library.js", "renderer": null }],
+                "configSection": "none",
+            },
+            {
+                "id": "email-texts",
+                "name": "EmailTexts",
+                "version": <EmailTexts<User> as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [{ "module": "email-texts-panel/email-texts.js", "renderer": null }],
                 "configSection": "none",
             },
             {

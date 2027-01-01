@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, RemindPendingReaders, UnsubscribeSelected};
 use app::admin::resources::{PostResource, SubscriberInput, SubscriberResource};
+use app::mail::ConfirmSubscription;
 use app::models::{DatabaseNotification, Role, Subscriber, SubscriberStatus, User};
 use halogen::action::DeleteAction;
 use halogen::events::{
@@ -523,7 +524,7 @@ async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Appl
         json!({ "email": "mai.pham@example.com", "status": "pending", "source": "panel", "locale": "en" }),
     )
     .await;
-    mail.assert_queued_where::<Message>(|queued| {
+    mail.assert_queued_where::<ConfirmSubscription>(|queued| {
         queued.has_to("mai.pham@example.com") && queued.subject() == "Confirm your subscription to The Forge"
     });
 
@@ -889,7 +890,7 @@ async fn pending_readers_are_reminded_on_the_queue_one_reminder_at_a_time(app: A
         .assert_action_queued::<RemindPendingReaders>()
         .assert_bulk_batch(1);
     assert_eq!(queue.batches().len(), 1, "the refused reminder queues nothing");
-    mail.assert_queued_times::<Message>(0);
+    mail.assert_queued_times::<ConfirmSubscription>(0);
 
     let (jobs, finished) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
     for job in jobs {
@@ -899,8 +900,8 @@ async fn pending_readers_are_reminded_on_the_queue_one_reminder_at_a_time(app: A
     app.job(queue.queued_run_finish::<DatabaseNotification>())
         .await
         .assert_succeeded();
-    mail.assert_queued_times::<Message>(1);
-    mail.assert_queued_where::<Message>(|queued| {
+    mail.assert_queued_times::<ConfirmSubscription>(1);
+    mail.assert_queued_where::<ConfirmSubscription>(|queued| {
         queued.has_to("waiting@example.com") && queued.subject() == "Confirm your subscription to The Forge"
     });
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {

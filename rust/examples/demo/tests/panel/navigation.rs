@@ -65,7 +65,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
                 ]
             ],
             ["Events", ["Meetups", "Venues", "Topics", "Photos"]],
-            ["Audience", ["Overview", "Subscribers", "Issues"]],
+            ["Audience", ["Overview", "Subscribers", "Issues", "Confirmation email"]],
             [
                 "Administration",
                 [
@@ -160,7 +160,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
             json!([
                 ["Newsroom", [["Posts", ["Categories"]], "Archived posts", "Comments"]],
                 ["Events", ["Meetups", "Venues", "Photos"]],
-                ["Audience", ["Overview", "Subscribers", "Issues"]],
+                ["Audience", ["Overview", "Subscribers", "Issues", "Confirmation email"]],
                 ["Assistant", ["Screens"]],
             ]),
         ),
