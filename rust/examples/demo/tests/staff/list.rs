@@ -115,16 +115,29 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
         .equals(&format!("can.{}", editor.id), ["view", "update", "delete"])
         .equals(
             "resource.table.toolbarActions.0.group.0.name",
+            "open-selected-fee-statement",
+        )
+        .equals(
+            "resource.table.toolbarActions.0.group.1.name",
             "download-fee-statements",
         )
-        .equals("resource.table.toolbarActions.0.group.1.name", "delete")
+        .equals("resource.table.toolbarActions.0.group.2.name", "delete")
         .equals(
             &format!("bulkActions.{}", editor.id),
-            ["download-fee-statements", "delete", "assign-roles-in-bulk"],
+            [
+                "open-selected-fee-statement",
+                "download-fee-statements",
+                "delete",
+                "assign-roles-in-bulk",
+            ],
         )
         .equals(
             &format!("bulkActions.{}", admin.id),
-            ["download-fee-statements", "assign-roles-in-bulk"],
+            [
+                "open-selected-fee-statement",
+                "download-fee-statements",
+                "assign-roles-in-bulk",
+            ],
         );
 
     // Writers reach only their own record; moderators have no staff list.
