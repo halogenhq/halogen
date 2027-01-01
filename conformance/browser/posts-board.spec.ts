@@ -214,6 +214,22 @@ test.describe('the desk', () => {
         await expect(card(stage(page, 'Draft'), title)).toBeVisible();
     });
 
+    test("keeps a card's date clear of its writer as it makes room for the checkbox", async ({ page }) => {
+        await page.goto(CASES);
+        const ready = card(stage(page, 'Ready'), 'The case for query planning');
+        const day = ready.getByRole('definition').last();
+        await ready.scrollIntoViewIfNeeded();
+        const rest = (await day.boundingBox())!.x;
+        await ready.hover();
+        await expect.poll(async () => rest - (await day.boundingBox())!.x, 'the date moves').toBeGreaterThanOrEqual(24);
+        const facts = await ready.getByRole('definition').all();
+        const boxes = await Promise.all(facts.map(async (fact) => (await fact.boundingBox())!));
+        const [writer, moved] = boxes.slice(-2);
+        const overlaps =
+            writer.x + writer.width > moved.x && writer.y + writer.height > moved.y && moved.y + moved.height > writer.y;
+        expect(overlaps).toBe(false);
+    });
+
     test('loads more of a column as it scrolls', async ({ page }) => {
         await page.goto(`${BOARD}&per_page=10`);
         const ready = stage(page, 'Ready');

@@ -1,0 +1,3 @@
+kind: Fixed
+body: A small negative number that rounds to zero reads 0.00, not -0.00.
+time: 2027-01-01T15:20:00+07:00
