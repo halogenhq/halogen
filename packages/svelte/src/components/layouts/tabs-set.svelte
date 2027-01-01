@@ -86,7 +86,9 @@
         }
     >
         {#each tabs as { tab, errors, count } (tab.key)}
-            {@const badge = errors > 0 ? undefined : (tab.badge ?? (count !== undefined ? String(count) : undefined))}
+            {const badge = $derived(
+                errors > 0 ? undefined : (tab.badge ?? (count !== undefined ? String(count) : undefined)),
+            )}
             <!-- Named "Profile, 1 error", so that the count reads apart from the label. -->
             <TabsTrigger
                 value={tab.key}

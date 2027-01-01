@@ -75,7 +75,7 @@
 </script>
 
 {#if hint}
-    {@const { text, ...placement } = hint}
+    {const { text, ...placement } = $derived(hint)}
     <Tooltip disabled={tooltipDisabled} bind:open={tooltipOpen}>
         {#if custom}
             <TooltipTrigger {...bound}>

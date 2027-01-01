@@ -32,7 +32,7 @@
         <FieldSeparator class={ON_CARD}>{t('auth.multi_factor.challenge.methods')}</FieldSeparator>
         <div class="flex flex-col gap-2">
             {#each providers as { id, label } (id)}
-                {@const MethodIcon = ICONS.get(id)}
+                {const MethodIcon = $derived(ICONS.get(id))}
                 <Button variant="outline" class={WRAPS} onclick={() => onChoose?.()}>
                     {#snippet render({ props })}
                         <Link {...props} href={`${url}?${new URLSearchParams({ provider: id })}`} replace>

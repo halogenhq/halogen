@@ -260,7 +260,7 @@
             {#if creatable.length > 0 || actions.length > 0}
                 <CommandGroup heading={t('command_palette.actions')}>
                     {#each creatable as resource (resource.url)}
-                        {@const label = t('command_palette.create', { label: resource.modelLabel })}
+                        {const label = $derived(t('command_palette.create', { label: resource.modelLabel }))}
                         <CommandRow
                             value={`create:${resource.url}`}
                             {label}
@@ -272,7 +272,7 @@
                         </CommandRow>
                     {/each}
                     {#each actions as action (action.id)}
-                        {@const keys = availableKeys(action.keys)}
+                        {const keys = $derived(availableKeys(action.keys))}
                         <CommandRow
                             value={`action:${action.id}`}
                             label={action.label}
@@ -291,7 +291,7 @@
                 {#if commands.length > 0}
                     <CommandGroup {heading}>
                         {#each commands as command (command.value)}
-                            {@const { name, alias, fallback: Fallback } = command.icon}
+                            {const { name, alias, fallback: Fallback } = $derived(command.icon)}
                             <CommandRow
                                 value={command.value}
                                 label={command.label}

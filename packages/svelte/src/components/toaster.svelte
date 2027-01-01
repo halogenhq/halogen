@@ -69,8 +69,8 @@
     pendingAnnouncement={t('controls.pending')}
 >
     {#snippet children(toast)}
-        {@const { status, color, icon, iconColor, actions, run, requestId } = toast.data as ToastData}
-        {@const StatusIcon = statuses[status]}
+        {const { status, color, icon, iconColor, actions, run, requestId } = $derived(toast.data as ToastData)}
+        {const StatusIcon = $derived(statuses[status])}
         <Toast
             data-halogen-toast={status}
             data-halogen-color={color}

@@ -9,7 +9,7 @@
 
 <div class={cn('flex flex-wrap gap-2', className)}>
     {#each ways as way, index (way.to)}
-        {@const variant = index === 0 ? 'default' : 'outline'}
+        {const variant = $derived(index === 0 ? 'default' : 'outline')}
         {#if way.to === 'panel'}
             <Button {variant} class="max-w-full">
                 {#snippet render({ props })}

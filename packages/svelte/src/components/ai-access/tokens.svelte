@@ -82,7 +82,7 @@
         </ul>
     {/if}
     {#if access.newToken}
-        {@const options = access.newToken}
+        {const options = $derived(access.newToken)}
         <ResponsiveDialog bind:open={() => creating, (next) => pending || (creating = next)} container={body}>
             <ResponsiveDialogContent>
                 <NewToken {url} {options} bind:pending onDone={() => (creating = false)} />

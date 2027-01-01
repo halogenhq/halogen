@@ -26,7 +26,7 @@
 {#snippet shared()}<SharedScreenDescription />{/snippet}
 
 {#snippet actions()}
-    {@const { saved, source } = usePage<Pick<ScreensShowProps, 'saved' | 'source'>>().props}
+    {const { saved, source } = $derived(usePage<Pick<ScreensShowProps, 'saved' | 'source'>>().props)}
     <ScreenActions {saved} {source} />
 {/snippet}
 

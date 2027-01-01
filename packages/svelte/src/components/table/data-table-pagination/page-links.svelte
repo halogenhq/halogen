@@ -16,7 +16,7 @@
 {#each links as link, index (link.page ?? `gap-${index}`)}
     <PaginationItem class="hidden @5xl:block">
         {#if link.page}
-            {@const { page } = link}
+            {const { page } = $derived(link)}
             <Button
                 class={cn('min-w-8', !link.active && 'text-muted-foreground')}
                 variant={link.active ? 'outline' : 'ghost'}

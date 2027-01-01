@@ -765,7 +765,7 @@
                 {/if}
                 {#if strip && board}<SelectionStrip sticky={!embedded?.choosing} below />{/if}
                 {#snippet items(group, target)}
-                    {@const row = menuItems(group, target)}
+                    {const row = $derived(menuItems(group, target))}
                     {#if row}<RowMenuItems {...row} />{/if}
                 {/snippet}
             </SharedMenus>
