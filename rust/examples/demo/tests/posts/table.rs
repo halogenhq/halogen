@@ -307,6 +307,16 @@ async fn a_search_finds_the_posts_whose_text_holds_each_of_its_words(app: Applic
         .assert_count_table_records(1)
         .assert_can_see_table_records([train.id])
         .assert_can_not_see_table_records([notes.id]);
+
+    // A word is found by its start, and a phrase by whole words alone.
+    found("workspa carg")
+        .await
+        .assert_halogen()
+        .assert_count_table_records(1)
+        .assert_can_see_table_records([teaser.id]);
+    for search in ["orkspaces", r#""cargo workspa""#] {
+        found(search).await.assert_halogen().assert_count_table_records(0);
+    }
     Ok(())
 }
 

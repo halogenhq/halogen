@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Action\BoundAction;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
+use Halogen\Form\RichEditor;
 use Halogen\Http\ActionForm;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\FormRules;
@@ -182,7 +183,8 @@ final readonly class FieldSchemas
                 : [...$title, ...$about, 'oneOf' => $field->mayWriteNull() ? [...$choices, ['type' => 'null']] : $choices];
         }
         $limits = [];
-        foreach (self::BOUNDS as $prop => $keyword) {
+        // A rich editor's lengths count its text, which the markup makes longer.
+        foreach ($field instanceof RichEditor ? [] : self::BOUNDS as $prop => $keyword) {
             if (is_int($props[$prop] ?? null) || is_float($props[$prop] ?? null)) {
                 $limits[$keyword] = $props[$prop];
             }

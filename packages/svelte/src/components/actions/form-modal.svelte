@@ -14,6 +14,7 @@
     import SheetContent from '@/components/patterns/sheet.svelte';
     import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
     import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+    import { body } from '@/lib/body';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { usePanel } from '@/lib/panel-context.svelte';
@@ -78,6 +79,8 @@
             if (!next) onClosed();
         },
         closeOnOutsidePress: action.withoutClosingByClickingAway !== true,
+        // A dialog renders in place, so the page's form would hold a form action's: the body holds it instead.
+        ...(props.options.form && { container: body }),
     });
     const content = $derived({
         ...props,

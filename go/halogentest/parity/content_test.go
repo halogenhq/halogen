@@ -104,7 +104,10 @@ func richEditorTools(t testing.TB) []conformance.Parts {
 			WithoutStickyToolbar().
 			FloatingToolbar(form.RichEditorNodeTable, schema.RichEditorToolTableAddRowAfter, schema.RichEditorToolTableDeleteRow).
 			MinHeight("16rem").
-			MaxHeight("40rem"))
+			MaxHeight("40rem").
+			MinLength(10).
+			MaxLength(300).
+			BelowContent(form.NewCharacterCountSlot()))
 	})
 
 	return []conformance.Parts{

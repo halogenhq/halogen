@@ -246,7 +246,7 @@ type Held = {
     url: string;
     body: Record<string, unknown> & { state: Record<string, unknown> };
     answer: (data: unknown) => Promise<void>;
-    fail: (status: number, message: string) => Promise<void>;
+    fail: (status: number, message: string, errors?: Record<string, string[]>) => Promise<void>;
 };
 
 // Registers the hooks that stand a server behind Inertia's HTTP client, which every renderer's adapter shares: it keeps
@@ -286,8 +286,8 @@ export function server() {
                             resolve(data);
                             await settle();
                         },
-                        async fail(status, message) {
-                            const data = JSON.stringify({ message });
+                        async fail(status, message, errors) {
+                            const data = JSON.stringify({ message, errors });
                             reject(new HttpResponseError(message, { status, data, headers: {} }));
                             await settle();
                         },

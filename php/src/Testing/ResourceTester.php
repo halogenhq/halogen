@@ -236,11 +236,12 @@ final class ResourceTester
      * @param  class-string<HasDefinition<*, *>>|string  $action
      * @param  array<string, mixed>  $state  The form's.
      * @param  Model|int|string|null  $record  The record that the form edits, or none for the create form.
+     * @param  array<string, mixed>  $input  What the user enters in its modal.
      * @return TestResponse<Response>
      */
-    public function callFormAction(string $action, array $state = [], Model|int|string|null $record = null): TestResponse
+    public function callFormAction(string $action, array $state = [], Model|int|string|null $record = null, array $input = []): TestResponse
     {
-        return $this->panel->post($this->path('form-actions/'.WireNames::action($action)), ['action' => $record === null ? 'create' : 'update', 'state' => (object) $state, ...($record === null ? [] : ['key' => WireNames::key($record)])]);
+        return $this->panel->post($this->path('form-actions/'.WireNames::action($action)), ['action' => $record === null ? 'create' : 'update', 'state' => (object) $state, 'input' => (object) $input, ...($record === null ? [] : ['key' => WireNames::key($record)])]);
     }
 
     /**

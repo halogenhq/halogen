@@ -1,0 +1,3 @@
+kind: Changed
+body: The first visit to a record's page or a custom page shows its title before the panel's script runs.
+time: 2027-01-01T19:20:00+07:00

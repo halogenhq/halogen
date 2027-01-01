@@ -28,6 +28,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 - **Another renderer.** Set `FORGE_RENDERER` to `vue` or `svelte` in `.env`.
 - **Queued work.** `php artisan queue:work --queue=default,mail,search,backups,media` runs the queued actions, imports, exports, broadcasts, mail, search index, backups and photo thumbnails. A list shows the photo itself until its thumbnail is ready.
 - **Scheduled work.** `php artisan schedule:work` runs the health checks each minute, the cleanup each hour and the backup each night, which goes to `storage/app/backups` and needs the engine's dump tool, such as `pg_dump` or `sqlite3`. Run `php artisan schedule-monitor:sync` once after you migrate, and again when the schedule changes, to fill the Schedule page.
+- **Fee statements.** An admin opens a writer's from the Staff list. Chromium prints them, or the browser that `LARAVEL_PDF_CHROME_BINARY` names.
 - **Live updates.** Set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/docs/13.x/broadcasting#reverb), then run `php artisan reverb:start`. Without Reverb the lists poll.
 - **The assistant.** It answers from a script. To ask a model, set `AI_PROVIDER` to a provider of [Laravel's AI SDK](https://laravel.com/docs/13.x/ai-sdk#configuration), such as `anthropic`, with its key.
 - **Server rendering.** Run `php artisan halogen:ssr`, set `INERTIA_SSR_ENABLED=true`, then run `php artisan inertia:start-ssr`.

@@ -1,6 +1,8 @@
 <script lang="ts">
     import type { FormAction, RecordActionState } from '@halogenhq/core';
     import { actionLabel } from '@halogenhq/core/action-items';
+    import { hasForm } from '@halogenhq/core/action-run';
+    import { startsAction } from '@/components/actions/action-chunks';
     import { ActionIcon } from '@/components/actions/builtin-actions';
     import { PendingLabel } from '@/components/patterns/button';
     import { InputGroupButton } from '@/components/ui/input-group';
@@ -13,7 +15,8 @@
         state,
         running,
         onRun,
-    }: { action: FormAction; state: RecordActionState; running: boolean; onRun: () => void } = $props();
+    }: { action: FormAction; state: RecordActionState; running: boolean; onRun: (trigger: HTMLElement) => void } =
+        $props();
     const t = useTranslator();
     const label = $derived(actionLabel(action, t));
     const iconOnly = $derived(action.view === 'iconButton' || (!action.view && !!action.icon));
@@ -23,7 +26,8 @@
 {#snippet trigger(props: object)}
     <InputGroupButton
         {...props}
-        onclick={onRun}
+        {...hasForm(action) && startsAction(action)}
+        onclick={(event: MouseEvent) => onRun(event.currentTarget as HTMLElement)}
         size={iconOnly ? 'icon-xs' : 'xs'}
         aria-label={iconOnly ? label : undefined}
         disabled={state.disabled === true || running}

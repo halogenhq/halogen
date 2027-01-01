@@ -26,6 +26,7 @@ halogen = { path = "../../halogen" }
 # The official plugins. Backup dumps the database with the engine's own feature.
 halogen-backup = { path = "../../../plugins/backup/rust" }
 halogen-barcodes = { path = "../../../plugins/barcodes/rust" }
+halogen-documents = { path = "../../../plugins/documents/rust" }
 halogen-email-texts = { path = "../../../plugins/email-texts/rust" }
 # The house style of both panels, a crate of the workspace, as an application adds a published theme.
 halogen-forge-theme = { path = "themes/forge" }

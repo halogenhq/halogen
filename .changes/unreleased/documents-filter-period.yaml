@@ -1,0 +1,3 @@
+kind: Added
+body: A resource or a table over its own data reads the range of a date filter with `SourceQuery::period`, in Go `table.Period`.
+time: 2027-01-01T22:12:00.000000+07:00

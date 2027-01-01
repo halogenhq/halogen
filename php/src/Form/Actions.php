@@ -14,10 +14,10 @@ final class Actions extends Layout
 {
     use TakesPlace;
 
-    /** @param list<Item|class-string<\Halogen\Action\FormAction<*>>> $actions */
+    /** @param list<Item|class-string<\Halogen\Action\FormAction<*, *>>> $actions */
     private function __construct(private readonly array $actions) {}
 
-    /** @param list<Item|class-string<\Halogen\Action\FormAction<*>>> $actions */
+    /** @param list<Item|class-string<\Halogen\Action\FormAction<*, *>>> $actions */
     public static function make(array $actions): self
     {
         return new self($actions);

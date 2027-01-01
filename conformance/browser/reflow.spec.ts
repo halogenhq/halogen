@@ -56,7 +56,7 @@ const PAGES = {
         ...SHARED,
         ...['/staff/create', '/staff/{record}/edit', '/staff/lenses/top-writers', '/activity'],
         ...['/website/settings', '/website/redirects', '/website/missing-pages'],
-        ...['/backups', '/health', '/roles', '/roles/create', '/roles/{record}/edit'],
+        ...['/backups', '/generated-documents', '/health', '/roles', '/roles/create', '/roles/{record}/edit'],
         ...['queues', 'failed-jobs', 'finished-jobs', 'batches', 'workflow-runs', 'schedule', 'operations-tasks'].map(
             (page) => `/operations/${page}`,
         ),

@@ -11,6 +11,7 @@ use Halogen\Form\DateTimePicker;
 use Halogen\Form\Field;
 use Halogen\Form\Form;
 use Halogen\Form\RelativeDate;
+use Halogen\Form\RichEditor;
 use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
 use Halogen\Form\Slot;
@@ -256,6 +257,20 @@ it('names the field for a member of its value', function (array $place) use ($bo
     'missing' => [['lat' => 21.0245]],
     'null' => [['lat' => null, 'lng' => 105.8532]],
 ]);
+
+it('limits the text of a rich editor, and not its markup', function () use ($booking) {
+    $text = RichEditor::make($booking->title)->minLength(3)->maxLength(5);
+    expect(errorsOf([$text], ['title' => '<p><strong>Hello</strong></p>']))->toBe([])
+        ->and(errorsOf([$text], ['title' => '<p></p>']))->toBe([])
+        ->and(errorsOf([$text], ['title' => '<p>Hi</p>']))->toBe(['title' => ['The title field must be at least 3 characters.']])
+        ->and(errorsOf([$text->validationMessage(RuleKind::Max, 'Keep it under :max.')], ['title' => '<p>Hello!</p>']))->toBe(['title' => ['Keep it under 5.']])
+        ->and($text->valueDescription())->toBe('Between 3 and 5 characters of text, without the markup.');
+
+    $document = RichEditor::make($booking->tags)->maxLength(5);
+    $of = fn (string $text): array => ['tags' => ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $text]]]]]];
+    expect(errorsOf([$document], $of('Hello')))->toBe([])
+        ->and(errorsOf([$document], $of('Hello!')))->toBe(['tags' => ['The tags field must not be greater than 5 characters.']]);
+});
 
 it('gives the browser every pattern, and Laravel each with its own message', function () use ($booking) {
     $schema = TextInput::make($booking->title)->alphaNum()->regex('^[a-z]')->toSchema();

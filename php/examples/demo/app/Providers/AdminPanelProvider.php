@@ -23,6 +23,7 @@ use App\Admin\PersonaRoles;
 use App\Admin\PostResource;
 use App\Admin\Widgets\PostsPerWeek;
 use App\Admin\Widgets\WriterFees;
+use App\Documents\FeeStatement;
 use App\Events\PostPublished;
 use App\Events\PostWithdrawn;
 use App\ForgeRenderer;
@@ -42,6 +43,7 @@ use Halogen\Backup\Backup;
 use Halogen\Barcodes\Barcodes;
 use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
+use Halogen\Documents\Documents;
 use Halogen\EmailTexts\EmailTexts;
 use Halogen\Form\FormDefaults;
 use Halogen\HeadlineNotice\HeadlineNotice;
@@ -223,6 +225,8 @@ final class AdminPanelProvider extends PanelProvider
                     ->acrossTenants()
                     ->cluster(OperationsCluster::class),
                 Permissions::make()->superAdmin(PersonaRoles::EDITOR_IN_CHIEF)->navigationGroup(Desk::Administration->name),
+                // The writers' fee statements that the admins opened or sent, each as the writer got it.
+                Documents::make()->documents([FeeStatement::class])->navigationGroup(Desk::Administration->name),
                 // Both titles share the meetups, so they share the photos and the topics too.
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->properties(MeetupResource::photoTexts())->acrossTenants(),
                 // The community team words the email that confirms a reader's address, for each title.

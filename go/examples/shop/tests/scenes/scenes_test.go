@@ -753,6 +753,7 @@ var scenes = map[string]func() resource{
 	"actions/modals/confirmation-4":                             orderActions(action.NewRecordAction(confirmation.RefundOrder{})),
 	"actions/index/write-an-action-2":                           orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
 	"forms/field-basics/form-actions-4":                         product(formactions.SlugForm),
+	"forms/form-actions/input":                                  product(formactions.ComposedSKUForm),
 	"forms/field-basics/form-actions-5":                         func() resource { return formactions.Products() },
 	"tables/editable-cells/checkbox-column-1":                   func() resource { return checkboxcolumn.Products() },
 	"tables/icon-column/color-column-1":                         func() resource { return colorcolumn.CopyableColors() },

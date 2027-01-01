@@ -1499,6 +1499,8 @@ type formActionRun struct {
 	Action string         `json:"action"`
 	Key    string         `json:"key"`
 	State  map[string]any `json:"state"`
+	// What the action's modal collected.
+	Input map[string]any `json:"input"`
 }
 
 func (pg *resourcePages) formAction(r *web.Request) *web.Response {
@@ -1550,11 +1552,7 @@ func (pg *resourcePages) formAction(r *web.Request) *web.Response {
 	if err := pg.throttle(r, action.RateLimit, scope); err != nil {
 		return web.Fail(err)
 	}
-	state, err := stateOf(run.State)
-	if err != nil {
-		return web.Fail(err)
-	}
-	result, err := pg.panel.runFormAction(r, action, reach, state)
+	result, err := pg.panel.runFormAction(r, action, reach, run)
 	if err == nil {
 		err = pg.formActionRan(r, name, record)
 	}
@@ -1585,15 +1583,27 @@ func (pg *resourcePages) formActionRan(r *web.Request, name string, record any) 
 	return dispatchWrite(pg.resource.logged(r), ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Title: title, Action: name, Actor: auth.ID(r)})
 }
 
-func (p *panel) runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
+func (p *panel) runFormAction(r *web.Request, action bind.FormAction, reach reach, run formActionRun) (schema.FormActionResult, error) {
 	if err := p.accounts.CheckAction(r, action.Schema.Action, nil, false); err != nil {
+		return schema.FormActionResult{}, err
+	}
+	sent, err := stateOf(run.Input)
+	if err != nil {
+		return schema.FormActionResult{}, err
+	}
+	input, err := modalInput(r, actionRun{action: action.Modal, values: sent})
+	if err != nil {
+		return schema.FormActionResult{}, err
+	}
+	state, err := stateOf(run.State)
+	if err != nil {
 		return schema.FormActionResult{}, err
 	}
 	held, err := reach.state(r, state)
 	if err != nil {
 		return schema.FormActionResult{}, err
 	}
-	patch, result, err := action.Handle(r, held)
+	patch, result, err := action.Handle(r, held, input)
 	if err != nil {
 		return schema.FormActionResult{}, err
 	}

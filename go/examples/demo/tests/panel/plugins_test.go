@@ -33,6 +33,7 @@ var noticeSchemas = os.DirFS("../../plugins/headline-notice/resources/js/halogen
 func TestThePluginsConform(t *testing.T) {
 	halogentest.AssertPluginConforms(t, admin.Panel(), "redirects", noticeSchemas)
 	halogentest.AssertPluginConforms(t, admin.Panel(), "headline-notice", noticeSchemas)
+	halogentest.AssertPluginConforms(t, admin.Panel(), "documents", noticeSchemas)
 }
 
 func TestBothPanelsBoot(t *testing.T) {

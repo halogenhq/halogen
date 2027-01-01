@@ -15,6 +15,7 @@ members = [
     "examples/shop/docs/*",
     "../plugins/backup/rust",
     "../plugins/barcodes/rust",
+    "../plugins/documents/rust",
     "../plugins/email-texts/rust",
     "../plugins/feature-flags/rust",
     "../plugins/health/rust",

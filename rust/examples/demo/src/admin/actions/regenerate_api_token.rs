@@ -12,6 +12,7 @@ pub struct RegenerateApiToken;
 
 impl FormAction<User> for RegenerateApiToken {
     type User = User;
+    type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
@@ -28,7 +29,7 @@ impl FormAction<User> for RegenerateApiToken {
         Ok(UserPolicy::manage_api_tokens(user))
     }
 
-    async fn handle(state: &mut FormState<User>, _user: &User) -> laravel::Result<ActionResult> {
+    async fn handle(state: &mut FormState<User>, _user: &User, _: ()) -> laravel::Result<ActionResult> {
         state.set(User::api_token, Some(laravel::str::random(40)));
         Ok(ActionResult::none())
     }

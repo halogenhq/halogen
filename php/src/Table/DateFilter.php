@@ -69,7 +69,7 @@ final class DateFilter extends ValueFilter
         }
         $ends = is_string($asked) ? array_map(trim(...), explode('..', $asked)) : [];
 
-        return count($ends) === 2 && $ends !== ['', ''] && array_all($ends, fn (string $end): bool => $end === '' || $this->first($end) !== null)
+        return count($ends) === 2 && $ends !== ['', ''] && array_all($ends, fn (string $end): bool => $end === '' || self::first($end, $this->hasTime) !== null)
             ? implode('..', $ends)
             : null;
     }
@@ -83,9 +83,7 @@ final class DateFilter extends ValueFilter
     /** @internal */
     public function apply(Builder $query, string|array $value): void
     {
-        $value = is_string($value) ? $value : '..';
-        [$from, $until] = array_pad(explode('..', $value, 2), 2, '');
-        [$first, $last] = DateRange::tryFrom($value)?->days(CarbonImmutable::now(Timezone::current()), Codes::weekStart(FormattingLocale::current())) ?? [$this->first($from), $this->first($until)];
+        [$first, $end] = is_string($value) ? self::period($value, $this->hasTime) : [null, null];
         $model = $query->getModel();
         $column = $query->qualifyColumn((string) $this->column?->name());
         $stored = fn (DateTimeImmutable $at): string => $this->isOfDays() ? $at->format('Y-m-d') : Moments::stored($model, $at);
@@ -93,9 +91,22 @@ final class DateFilter extends ValueFilter
         if ($first !== null) {
             $query->where($column, '>=', $stored($first));
         }
-        if ($last !== null) {
-            $query->where($column, '<', $stored($last->modify(str_contains($until, 'T') ? '+1 minute' : '+1 day')));
+        if ($end !== null) {
+            $query->where($column, '<', $stored($end));
         }
+    }
+
+    /**
+     * @internal The first moment of what the filter asks for, and the first after it. Null for an open end.
+     *
+     * @return array{DateTimeImmutable|null, DateTimeImmutable|null}
+     */
+    public static function period(string $value, bool $hasTime): array
+    {
+        [$from, $until] = array_pad(explode('..', $value, 2), 2, '');
+        [$first, $last] = DateRange::tryFrom($value)?->days(CarbonImmutable::now(Timezone::current()), Codes::weekStart(FormattingLocale::current())) ?? [self::first($from, $hasTime), self::first($until, $hasTime)];
+
+        return [$first, $last?->modify(str_contains($until, 'T') ? '+1 minute' : '+1 day')];
     }
 
     /** @internal */
@@ -112,11 +123,11 @@ final class DateFilter extends ValueFilter
     }
 
     /** The first moment of a day or of a minute, or null for text that is neither. */
-    private function first(string $end): ?DateTimeImmutable
+    private static function first(string $end, bool $hasTime): ?DateTimeImmutable
     {
         if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(T([01]\d|2[0-3]):[0-5]\d)?$/D', $end, $found) !== 1
             || ! checkdate((int) $found[2], (int) $found[3], (int) $found[1])
-            || isset($found[4]) && ! $this->hasTime) {
+            || isset($found[4]) && ! $hasTime) {
             return null;
         }
 

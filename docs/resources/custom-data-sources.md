@@ -61,6 +61,8 @@ The key comes from the address, so check it before you use it. This store refuse
 2. Sort them. :rust[End with the key, so rows with equal values stay in the same order on every page.]:go[End with the key, so rows with equal values stay in the same order on every page.]:php[The query's sort always ends with the key, so rows with equal values stay in the same order on every page.]
 3. Take the page, starting at :rust[`query.offset()`]:go[`q.Offset()`]:php[`$query->offset()`].
 
+A date filter asks for a range, such as the last seven days. Use :rust[`query.period("taken_at")`]:go[`table.Period(ctx, q.Filters["taken_at"])`]:php[`$query->period('taken_at')`] to get its first and last moment in the panel's time zone. An end that the user left open is :rust[`None`]:go[`nil`]:php[`null`].
+
 Then tell Halogen what the store can do:go[ by returning it from `Capabilities`]. List the columns it can sort in :rust[`SORTABLE`]:go[`Sortable`]:php[`sortable`, with the key among them,] and those it can filter in :rust[`FILTERABLE`]:go[`Filterable`]:php[`filterable`]. :rust[Set `SEARCHABLE` to `true` if it can search.]:go[Set `Searchable` to `true` if it can search.]:php[Return `true` from `isSearchable` if it can search.] If the table asks for more, :rust[the panel doesn't start]:go[the panel doesn't start]:php[the panel's test fails].
 
 Return the total number of matches if you know it. Without a total, your team sees Previous and Next instead of page numbers.
@@ -231,6 +233,7 @@ These functions make up a record store and connect it to a resource.
 |---|---|---|---|---|
 | List | `TableSource::records` | `Records` | `RecordStore::records` | Return one page of rows. |
 | List options | `SORTABLE`, `SEARCHABLE`, `FILTERABLE` | `Capabilities` | `sortable`, `isSearchable`, `filterable` | Say what the list can sort, search and filter. |
+| Date filter | `SourceQuery::period` | `table.Period` | `SourceQuery::period` | Read the range that a date filter asks for. |
 | Key | `#[row(key)]` | `NewStoreResource` | The model's `$primaryKey` | Name the field that identifies a record. |
 | Find | `find` | `StoreFinder.Find` | `FindsRecords::find` | Return a record by its key. |
 | Create | `create` | `StoreCreator.Create` | `CreatesRecords::create` | Add a record. |

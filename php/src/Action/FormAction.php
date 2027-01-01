@@ -10,11 +10,18 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * An action in a form's section or callout, which reads and sets the form as the browser holds it. The save writes what it
- * sets, and its confirmation is all the modal that it has.
+ * sets.
+ *
+ * `handle()` runs in no transaction. A toast shows on the form's page, and a redirect leaves it. It names the type of the
+ * input that the action's modal collects, and may leave it out. `$columns` names the form's fields, as in
+ * `$state->set($columns->published, true)`.
  *
  * @template TModel of Model|Input
+ * @template TInput of Input = NoInput
  *
- * @extends HasDefinition<TModel, NoInput>
+ * @extends HasDefinition<TModel, TInput>
+ *
+ * @method ActionResult|null handle(FormState $state, Columns<TModel> $columns, TInput $input)
  */
 abstract class FormAction extends HasDefinition
 {
@@ -26,11 +33,4 @@ abstract class FormAction extends HasDefinition
     {
         return null;
     }
-
-    /**
-     * Runs in no transaction. A toast shows on the form's page, and a redirect leaves it.
-     *
-     * @param  Columns<TModel>  $columns  Name the fields, as in `$state->set($columns->published, true)`.
-     */
-    abstract public function handle(FormState $state, Columns $columns): ?ActionResult;
 }

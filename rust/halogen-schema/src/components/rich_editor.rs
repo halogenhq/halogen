@@ -27,6 +27,11 @@ pub struct RichEditor {
     /// Whether the column holds TipTap's JSON document rather than HTML.
     #[serde(default, skip_serializing_if = "is_false")]
     pub json: bool,
+    /// The most characters that the content's text may have. The markup, the images and the line
+    /// ends don't count, as `conformance/vectors/rich-text-lengths.json` has it.
+    pub max_length: Option<usize>,
+    /// The fewest characters that the content's text may have.
+    pub min_length: Option<usize>,
     /// The toolbar's buttons and dropdowns, in groups. The tools that don't fit the toolbar's width
     /// move into an overflow menu at its end.
     pub toolbar_buttons: Vec<Vec<RichEditorToolbarItem>>,

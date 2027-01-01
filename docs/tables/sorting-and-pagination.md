@@ -238,7 +238,7 @@ By default, a bulk action runs on up to 1,000 records. You may change this limit
 
 No page size can be larger than the limit. If you go below 100, set your own page sizes too.
 
-When your team selects a whole page, the table offers to select every record that matches the search and filters. The offer needs a total, and one within the limit. To remove it, use :rust[`select_current_page_only`]:go[`SelectCurrentPageOnly`]:php[`selectCurrentPageOnly`]:
+When your team selects a whole page, the table offers to select every record that matches the search and filters. The offer needs a total, and one within the limit. With a [queued action](../actions/queued-actions.md#queuing-a-selection), it goes up to 100,000 records. To remove it, use :rust[`select_current_page_only`]:go[`SelectCurrentPageOnly`]:php[`selectCurrentPageOnly`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/current-page-only]{meta='title="src/admin/resources/orders.rs"'}
 
