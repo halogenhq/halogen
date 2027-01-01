@@ -194,7 +194,7 @@ The command reads your theme, your CSS files and the colors of your panel, in th
 
 ```text
 Colors that are hard to read
---muted-foreground on --card is 2.43:1 in light mode, under 4.5:1 (comfortable and compact)
+--muted-foreground on --card is 2.44:1 in light mode, under 4.5:1 (comfortable and compact)
 ```
 
 It knows the pairs of [Halogen's list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json), and the colors that you set under `:root` and `.dark`. Check these yourself:
