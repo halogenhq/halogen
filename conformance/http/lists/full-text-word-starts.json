@@ -1,34 +1,34 @@
 {
-  "$schema": "../case.schema.json",
-  "description": "A full-text search finds a word by its start on every engine, each of the search's words by its own.",
-  "persona": "editor",
-  "steps": [
-    {
-      "request": {
-        "method": "GET",
-        "path": "/admin/forge/posts",
-        "query": {
-          "search": "propert practi"
+    "$schema": "../case.schema.json",
+    "description": "A full-text search finds a word by its start on every engine, each of the search's words by its own.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": {
+                    "search": "propert practi"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 9,
+                                "title": "Property-based testing in practice",
+                                "$etc": true
+                            }
+                        ],
+                        "total": 1,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
         }
-      },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Resources/Index",
-        "props": {
-          "records": {
-            "data": [
-              {
-                "id": 9,
-                "title": "Property-based testing in practice",
-                "$etc": true
-              }
-            ],
-            "total": 1,
-            "$etc": true
-          },
-          "$etc": true
-        }
-      }
-    }
-  ]
+    ]
 }

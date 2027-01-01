@@ -1,48 +1,37 @@
 {
-  "description": "The cell that an export writes for a list, and the items that an import reads from a cell. An export puts an item in quotes, and doubles the quotes inside it, where the item holds the separator without the spaces around it or starts with a quote. An import reads an item in quotes as one where a separator or the end of the cell follows its closing quote, and any other quote as text. It trims the items and leaves out the blank ones. An export writes a list of lists as JSON, as an import reads a key-value field's pairs in order.",
-  "written": [
-    { "items": [], "separator": ", ", "cell": "" },
-    { "items": ["Rust", "Web"], "separator": ", ", "cell": "Rust, Web" },
-    { "items": ["Tea, coffee", "Milk"], "separator": ", ", "cell": "\"Tea, coffee\", Milk" },
-    { "items": ["1,5", "2"], "separator": ", ", "cell": "\"1,5\", 2" },
-    {
-      "items": ["Tea, coffee", "Milk; sugar"],
-      "separator": "; ",
-      "cell": "Tea, coffee; \"Milk; sugar\""
-    },
-    { "items": ["5\" pipe", "Tap"], "separator": ", ", "cell": "5\" pipe, Tap" },
-    { "items": ["\"Dune\"", "Emma"], "separator": ", ", "cell": "\"\"\"Dune\"\"\", Emma" },
-    { "items": ["Say \"hi\", twice"], "separator": ", ", "cell": "\"Say \"\"hi\"\", twice\"" },
-    { "items": ["a b", "c"], "separator": " ", "cell": "\"a b\" c" },
-    { "items": ["a::b", "c:d"], "separator": "::", "cell": "\"a::b\"::c:d" }
-  ],
-  "nested": [
-    {
-      "list": [
-        ["wifi", "forge-guest"],
-        ["door", "2468, then \"#\""]
-      ],
-      "cell": "[[\"wifi\",\"forge-guest\"],[\"door\",\"2468, then \\\"#\\\"\"]]"
-    },
-    { "list": [["Cà phê", "đen/đá"]], "cell": "[[\"Cà phê\",\"đen/đá\"]]" }
-  ],
-  "read": [
-    { "cell": "Rust, Web,", "separator": ",", "items": ["Rust", "Web"] },
-    { "cell": " , ,", "separator": ",", "items": [] },
-    { "cell": "\"Tea, coffee\" , Milk", "separator": ",", "items": ["Tea, coffee", "Milk"] },
-    { "cell": "\"\", Milk", "separator": ",", "items": ["Milk"] },
-    { "cell": "\"Say \"\"hi\"\", twice\"", "separator": ",", "items": ["Say \"hi\", twice"] },
-    { "cell": "5\" pipe, 6\" pipe", "separator": ",", "items": ["5\" pipe", "6\" pipe"] },
-    {
-      "cell": "\"Dune\" by Herbert, Emma",
-      "separator": ",",
-      "items": ["\"Dune\" by Herbert", "Emma"]
-    },
-    { "cell": "\"Tea, coffee", "separator": ",", "items": ["\"Tea", "coffee"] },
-    { "cell": "[\"Tea\", \"Milk\"]", "separator": ",", "items": ["[\"Tea\"", "\"Milk\"]"] },
-    { "cell": "\"a b\" c", "separator": " ", "items": ["a b", "c"] },
-    { "cell": "\"a\nb\"\nc", "separator": "\n", "items": ["a\nb", "c"] },
-    { "cell": "Tiếng Việt|\"a|b\"|日本", "separator": "|", "items": ["Tiếng Việt", "a|b", "日本"] },
-    { "cell": "a, b", "separator": "", "items": ["a", "b"] }
-  ]
+    "description": "The cell that an export writes for a list, and the items that an import reads from a cell. An export puts an item in quotes, and doubles the quotes inside it, where the item holds the separator without the spaces around it or starts with a quote. An import reads an item in quotes as one where a separator or the end of the cell follows its closing quote, and any other quote as text. It trims the items and leaves out the blank ones. An export writes a list of lists as JSON, as an import reads a key-value field's pairs in order.",
+    "written": [
+        { "items": [], "separator": ", ", "cell": "" },
+        { "items": ["Rust", "Web"], "separator": ", ", "cell": "Rust, Web" },
+        { "items": ["Tea, coffee", "Milk"], "separator": ", ", "cell": "\"Tea, coffee\", Milk" },
+        { "items": ["1,5", "2"], "separator": ", ", "cell": "\"1,5\", 2" },
+        { "items": ["Tea, coffee", "Milk; sugar"], "separator": "; ", "cell": "Tea, coffee; \"Milk; sugar\"" },
+        { "items": ["5\" pipe", "Tap"], "separator": ", ", "cell": "5\" pipe, Tap" },
+        { "items": ["\"Dune\"", "Emma"], "separator": ", ", "cell": "\"\"\"Dune\"\"\", Emma" },
+        { "items": ["Say \"hi\", twice"], "separator": ", ", "cell": "\"Say \"\"hi\"\", twice\"" },
+        { "items": ["a b", "c"], "separator": " ", "cell": "\"a b\" c" },
+        { "items": ["a::b", "c:d"], "separator": "::", "cell": "\"a::b\"::c:d" }
+    ],
+    "nested": [
+        {
+            "list": [["wifi", "forge-guest"], ["door", "2468, then \"#\""]],
+            "cell": "[[\"wifi\",\"forge-guest\"],[\"door\",\"2468, then \\\"#\\\"\"]]"
+        },
+        { "list": [["Cà phê", "đen/đá"]], "cell": "[[\"Cà phê\",\"đen/đá\"]]" }
+    ],
+    "read": [
+        { "cell": "Rust, Web,", "separator": ",", "items": ["Rust", "Web"] },
+        { "cell": " , ,", "separator": ",", "items": [] },
+        { "cell": "\"Tea, coffee\" , Milk", "separator": ",", "items": ["Tea, coffee", "Milk"] },
+        { "cell": "\"\", Milk", "separator": ",", "items": ["Milk"] },
+        { "cell": "\"Say \"\"hi\"\", twice\"", "separator": ",", "items": ["Say \"hi\", twice"] },
+        { "cell": "5\" pipe, 6\" pipe", "separator": ",", "items": ["5\" pipe", "6\" pipe"] },
+        { "cell": "\"Dune\" by Herbert, Emma", "separator": ",", "items": ["\"Dune\" by Herbert", "Emma"] },
+        { "cell": "\"Tea, coffee", "separator": ",", "items": ["\"Tea", "coffee"] },
+        { "cell": "[\"Tea\", \"Milk\"]", "separator": ",", "items": ["[\"Tea\"", "\"Milk\"]"] },
+        { "cell": "\"a b\" c", "separator": " ", "items": ["a b", "c"] },
+        { "cell": "\"a\nb\"\nc", "separator": "\n", "items": ["a\nb", "c"] },
+        { "cell": "Tiếng Việt|\"a|b\"|日本", "separator": "|", "items": ["Tiếng Việt", "a|b", "日本"] },
+        { "cell": "a, b", "separator": "", "items": ["a", "b"] }
+    ]
 }

@@ -1,35 +1,37 @@
 {
-  "form": {
-    "columns": {
-      "default": 1,
-      "md": 2
-    },
-    "components": [
-      {
-        "component": "TextInput",
-        "name": "subject",
-        "label": "Subject",
-        "required": true,
-        "mergeTags": [
-          {
-            "name": "first_name",
-            "label": "First name"
-          },
-          {
-            "name": "country",
-            "label": "Country"
-          }
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "name": "subject",
+                "label": "Subject",
+                "required": true,
+                "mergeTags": [
+                    {
+                        "name": "first_name",
+                        "label": "First name"
+                    },
+                    {
+                        "name": "country",
+                        "label": "Country"
+                    }
+                ]
+            }
         ]
-      }
-    ]
-  },
-  "operation": "edit",
-  "record": {
-    "subject": "{{ first_name }}, your June picks are here"
-  },
-  "props": {
-    "optionLabels": {},
-    "press": ["Insert a merge tag"]
-  },
-  "options": {}
+    },
+    "operation": "edit",
+    "record": {
+        "subject": "{{ first_name }}, your June picks are here"
+    },
+    "props": {
+        "optionLabels": {},
+        "press": [
+            "Insert a merge tag"
+        ]
+    },
+    "options": {}
 }

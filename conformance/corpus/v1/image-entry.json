@@ -1,88 +1,92 @@
 {
-  "description": "ImageEntry.",
-  "cases": [
-    {
-      "name": "an image with its text alternative, and stacked decorative images",
-      "infolist": {
-        "columns": {
-          "default": 1,
-          "md": 2
-        },
-        "components": [
-          {
-            "component": "ImageEntry",
-            "size": 160,
-            "name": "cover",
-            "label": "Cover",
-            "alt": "The post's cover"
-          },
-          {
-            "component": "ImageEntry",
-            "limit": 2,
-            "name": "gallery",
-            "label": "Gallery",
-            "decorative": true,
-            "circular": true,
-            "stacked": true
-          }
-        ]
-      },
-      "record": {
-        "cover": "/storage/covers/rust.jpg",
-        "gallery": ["/storage/a.jpg", "/storage/b.jpg", "/storage/c.jpg"]
-      },
-      "expect": [
+    "description": "ImageEntry.",
+    "cases": [
         {
-          "role": "img",
-          "name": "The post's cover"
+            "name": "an image with its text alternative, and stacked decorative images",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "ImageEntry",
+                        "size": 160,
+                        "name": "cover",
+                        "label": "Cover",
+                        "alt": "The post's cover"
+                    },
+                    {
+                        "component": "ImageEntry",
+                        "limit": 2,
+                        "name": "gallery",
+                        "label": "Gallery",
+                        "decorative": true,
+                        "circular": true,
+                        "stacked": true
+                    }
+                ]
+            },
+            "record": {
+                "cover": "/storage/covers/rust.jpg",
+                "gallery": [
+                    "/storage/a.jpg",
+                    "/storage/b.jpg",
+                    "/storage/c.jpg"
+                ]
+            },
+            "expect": [
+                {
+                    "role": "img",
+                    "name": "The post's cover"
+                },
+                {
+                    "text": "Gallery"
+                }
+            ]
         },
         {
-          "text": "Gallery"
+            "name": "a related value's images by their own names, one without a picture as an icon",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "ImageEntry",
+                        "square": true,
+                        "size": 40,
+                        "wrap": true,
+                        "name": "photos",
+                        "label": "Photos"
+                    }
+                ]
+            },
+            "record": {
+                "photos": [
+                    {
+                        "name": "The main hall",
+                        "url": "/storage/hall.jpg",
+                        "caption": "Photo by Ada Lovelace"
+                    },
+                    {
+                        "name": "floor-plan.pdf"
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "role": "img",
+                    "name": "The main hall"
+                },
+                {
+                    "text": "Photo by Ada Lovelace"
+                },
+                {
+                    "text": "floor-plan.pdf"
+                }
+            ]
         }
-      ]
-    },
-    {
-      "name": "a related value's images by their own names, one without a picture as an icon",
-      "infolist": {
-        "columns": {
-          "default": 1,
-          "md": 2
-        },
-        "components": [
-          {
-            "component": "ImageEntry",
-            "square": true,
-            "size": 40,
-            "wrap": true,
-            "name": "photos",
-            "label": "Photos"
-          }
-        ]
-      },
-      "record": {
-        "photos": [
-          {
-            "name": "The main hall",
-            "url": "/storage/hall.jpg",
-            "caption": "Photo by Ada Lovelace"
-          },
-          {
-            "name": "floor-plan.pdf"
-          }
-        ]
-      },
-      "expect": [
-        {
-          "role": "img",
-          "name": "The main hall"
-        },
-        {
-          "text": "Photo by Ada Lovelace"
-        },
-        {
-          "text": "floor-plan.pdf"
-        }
-      ]
-    }
-  ]
+    ]
 }

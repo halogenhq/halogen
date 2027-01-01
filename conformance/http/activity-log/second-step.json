@@ -1,188 +1,188 @@
 {
-  "$schema": "../case.schema.json",
-  "description": "An answer that the login's second step refuses is in the activity log, with the factor and the address that it came from. A second wrong answer to the same login adds no entry, and a login from the start that fails again does.",
-  "steps": [
-    {
-      "request": {
-        "method": "POST",
-        "path": "/admin/login",
-        "ip": "192.0.2.7",
-        "json": {
-          "email": "test@example.com",
-          "password": "password"
-        }
-      },
-      "response": {
-        "status": 302,
-        "redirect": "/admin/multi-factor-authentication/challenge"
-      }
-    },
-    {
-      "request": {
-        "method": "POST",
-        "path": "/admin/multi-factor-authentication/challenge",
-        "ip": "192.0.2.7",
-        "json": {
-          "provider": "app",
-          "code": "000000a"
-        }
-      },
-      "response": {
-        "status": 422,
-        "json": {
-          "errors": {
-            "code": "$any"
-          },
-          "$etc": true
-        }
-      }
-    },
-    {
-      "request": {
-        "method": "POST",
-        "path": "/admin/multi-factor-authentication/challenge",
-        "ip": "192.0.2.7",
-        "json": {
-          "recovery_code": "another-code"
-        }
-      },
-      "response": {
-        "status": 422,
-        "json": {
-          "errors": {
-            "recovery_code": "$any"
-          },
-          "$etc": true
-        }
-      }
-    },
-    {
-      "request": {
-        "method": "POST",
-        "path": "/admin/login",
-        "ip": "192.0.2.7",
-        "json": {
-          "email": "test@example.com",
-          "password": "password"
-        }
-      },
-      "response": {
-        "status": 302,
-        "redirect": "/admin/multi-factor-authentication/challenge"
-      }
-    },
-    {
-      "request": {
-        "method": "POST",
-        "path": "/admin/multi-factor-authentication/challenge",
-        "ip": "192.0.2.7",
-        "json": {
-          "recovery_code": "another-code"
-        }
-      },
-      "response": {
-        "status": 422,
-        "json": {
-          "errors": {
-            "recovery_code": "$any"
-          },
-          "$etc": true
-        }
-      }
-    },
-    {
-      "request": {
-        "method": "POST",
-        "path": "/admin/multi-factor-authentication/challenge",
-        "ip": "192.0.2.7",
-        "json": {
-          "recovery_code": "forgeadmin-singlecode"
-        }
-      },
-      "response": {
-        "status": 302,
-        "redirect": "/admin"
-      }
-    },
-    {
-      "request": {
-        "method": "GET",
-        "path": "/admin/forge/activity",
-        "ip": "192.0.2.7",
-        "query": {
-          "filter[event][]": "second_factor_failed"
-        }
-      },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Activity/Index",
-        "props": {
-          "records": {
-            "data": [
-              {
-                "event": "second_factor_failed",
-                "label": "Failed the second step of a login",
-                "actor": "Linh Tran (Admin)",
-                "entry": {
-                  "kind": "security",
-                  "actor": {
-                    "name": "Linh Tran (Admin)",
-                    "$etc": true
-                  },
-                  "origin": "$absent",
-                  "changes": [
-                    {
-                      "field": "factor",
-                      "label": "Second factor",
-                      "old": null,
-                      "new": "Recovery code"
+    "$schema": "../case.schema.json",
+    "description": "An answer that the login's second step refuses is in the activity log, with the factor and the address that it came from. A second wrong answer to the same login adds no entry, and a login from the start that fails again does.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "ip": "192.0.2.7",
+                "json": {
+                    "email": "test@example.com",
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/multi-factor-authentication/challenge"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/challenge",
+                "ip": "192.0.2.7",
+                "json": {
+                    "provider": "app",
+                    "code": "000000a"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "errors": {
+                        "code": "$any"
                     },
-                    {
-                      "field": "ip",
-                      "label": "IP address",
-                      "old": null,
-                      "new": "192.0.2.7"
-                    }
-                  ],
-                  "$etc": true
-                },
-                "$etc": true
-              },
-              {
-                "event": "second_factor_failed",
-                "label": "Failed the second step of a login",
-                "actor": "Linh Tran (Admin)",
-                "entry": {
-                  "kind": "security",
-                  "actor": {
-                    "name": "Linh Tran (Admin)",
                     "$etc": true
-                  },
-                  "origin": "$absent",
-                  "changes": [
-                    {
-                      "field": "factor",
-                      "label": "Second factor",
-                      "old": null,
-                      "new": "Authenticator app"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/challenge",
+                "ip": "192.0.2.7",
+                "json": {
+                    "recovery_code": "another-code"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "errors": {
+                        "recovery_code": "$any"
                     },
-                    {
-                      "field": "ip",
-                      "label": "IP address",
-                      "old": null,
-                      "new": "192.0.2.7"
-                    }
-                  ],
-                  "$etc": true
-                },
-                "$etc": true
-              }
-            ],
-            "$etc": true
-          },
-          "$etc": true
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "ip": "192.0.2.7",
+                "json": {
+                    "email": "test@example.com",
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/multi-factor-authentication/challenge"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/challenge",
+                "ip": "192.0.2.7",
+                "json": {
+                    "recovery_code": "another-code"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "errors": {
+                        "recovery_code": "$any"
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/challenge",
+                "ip": "192.0.2.7",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "ip": "192.0.2.7",
+                "query": {
+                    "filter[event][]": "second_factor_failed"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "event": "second_factor_failed",
+                                "label": "Failed the second step of a login",
+                                "actor": "Linh Tran (Admin)",
+                                "entry": {
+                                    "kind": "security",
+                                    "actor": {
+                                        "name": "Linh Tran (Admin)",
+                                        "$etc": true
+                                    },
+                                    "origin": "$absent",
+                                    "changes": [
+                                        {
+                                            "field": "factor",
+                                            "label": "Second factor",
+                                            "old": null,
+                                            "new": "Recovery code"
+                                        },
+                                        {
+                                            "field": "ip",
+                                            "label": "IP address",
+                                            "old": null,
+                                            "new": "192.0.2.7"
+                                        }
+                                    ],
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            },
+                            {
+                                "event": "second_factor_failed",
+                                "label": "Failed the second step of a login",
+                                "actor": "Linh Tran (Admin)",
+                                "entry": {
+                                    "kind": "security",
+                                    "actor": {
+                                        "name": "Linh Tran (Admin)",
+                                        "$etc": true
+                                    },
+                                    "origin": "$absent",
+                                    "changes": [
+                                        {
+                                            "field": "factor",
+                                            "label": "Second factor",
+                                            "old": null,
+                                            "new": "Authenticator app"
+                                        },
+                                        {
+                                            "field": "ip",
+                                            "label": "IP address",
+                                            "old": null,
+                                            "new": "192.0.2.7"
+                                        }
+                                    ],
+                                    "$etc": true
+                                },
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
         }
-      }
-    }
-  ]
+    ]
 }

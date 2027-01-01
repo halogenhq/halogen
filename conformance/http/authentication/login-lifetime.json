@@ -1,212 +1,202 @@
 {
-  "$schema": "../case.schema.json",
-  "description": "An, a staff writer, works for twelve hours without a pause, which is as long as a login of the panel lasts. The page tells how long is left, and no activity moves it. Past the end, what the page sends by itself gets a 401 with the reason. A visit ends the login and leads to the login page, which tells why until the next login, and the activity log keeps the end.",
-  "steps": [
-    {
-      "request": {
-        "method": "POST",
-        "path": "/admin/login",
-        "inertia": true,
-        "from": "/admin/login",
-        "json": { "email": "author@example.com", "password": "password" }
-      },
-      "response": { "status": 302, "redirect": "/admin" }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
-      "response": { "status": 204 }
-    },
-    {
-      "request": { "method": "GET", "path": "/admin/forge/tags", "travel": 600 },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Resources/Index",
-        "props": {
-          "panel": {
-            "idleTimeout": 1800,
-            "loginSecondsLeft": "$any",
-            "reportsActivity": true,
-            "$etc": true
-          },
-          "$etc": true
-        }
-      }
-    },
-    {
-      "request": {
-        "method": "GET",
-        "path": "/admin/forge/idle",
-        "travel": 100,
-        "headers": { "Accept": "application/json" }
-      },
-      "response": { "status": 401, "json": { "message": "Unauthenticated.", "reason": "idle" } }
-    },
-    {
-      "request": { "method": "GET", "path": "/admin/forge/tags", "ip": "192.0.2.41" },
-      "response": { "status": 302, "redirect": "/admin/login" }
-    },
-    {
-      "request": { "method": "GET", "path": "/admin/login" },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Auth/Login",
-        "props": { "hasExpired": true, "idleTimeout": "$absent", "$etc": true }
-      }
-    },
-    {
-      "request": {
-        "method": "POST",
-        "path": "/admin/login",
-        "inertia": true,
-        "from": "/admin/login",
-        "json": { "email": "author@example.com", "password": "password" }
-      },
-      "response": { "status": 302, "redirect": "/admin" }
-    },
-    {
-      "request": {
-        "method": "POST",
-        "path": "/admin/logout",
-        "inertia": true,
-        "from": "/admin/forge/tags"
-      },
-      "response": { "status": 302, "redirect": "/admin/login" }
-    },
-    {
-      "request": { "method": "GET", "path": "/admin/login" },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Auth/Login",
-        "props": { "hasExpired": "$absent", "$etc": true }
-      }
-    },
-    {
-      "request": { "method": "GET", "path": "/admin/forge/activity", "persona": "admin" },
-      "response": {
-        "status": 200,
-        "component": "Halogen/Activity/Index",
-        "props": {
-          "records": {
-            "data": {
-              "$contains": [
-                {
-                  "entry": {
-                    "kind": "security",
-                    "event": "login_expired",
-                    "label": "Logged out at the time limit of their login",
-                    "actor": { "name": "An Pham (Author)", "$etc": true },
-                    "resource": "$absent",
-                    "recordKey": "$absent",
-                    "changes": [
-                      { "field": "ip", "label": "IP address", "old": null, "new": "192.0.2.41" }
-                    ],
-                    "$etc": true
-                  },
-                  "$etc": true
-                }
-              ]
+    "$schema": "../case.schema.json",
+    "description": "An, a staff writer, works for twelve hours without a pause, which is as long as a login of the panel lasts. The page tells how long is left, and no activity moves it. Past the end, what the page sends by itself gets a 401 with the reason. A visit ends the login and leads to the login page, which tells why until the next login, and the activity log keeps the end.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "inertia": true,
+                "from": "/admin/login",
+                "json": { "email": "author@example.com", "password": "password" }
             },
-            "$etc": true
-          },
-          "$etc": true
+            "response": { "status": 302, "redirect": "/admin" }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/idle", "travel": 1700, "json": {} },
+            "response": { "status": 204 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "travel": 600 },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": { "idleTimeout": 1800, "loginSecondsLeft": "$any", "reportsActivity": true, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/idle",
+                "travel": 100,
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 401, "json": { "message": "Unauthenticated.", "reason": "idle" } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "ip": "192.0.2.41" },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "props": { "hasExpired": true, "idleTimeout": "$absent", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "inertia": true,
+                "from": "/admin/login",
+                "json": { "email": "author@example.com", "password": "password" }
+            },
+            "response": { "status": 302, "redirect": "/admin" }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/logout", "inertia": true, "from": "/admin/forge/tags" },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "props": { "hasExpired": "$absent", "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/activity", "persona": "admin" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "login_expired",
+                                        "label": "Logged out at the time limit of their login",
+                                        "actor": { "name": "An Pham (Author)", "$etc": true },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            { "field": "ip", "label": "IP address", "old": null, "new": "192.0.2.41" }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
         }
-      }
-    }
-  ]
+    ]
 }
