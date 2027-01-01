@@ -100,6 +100,12 @@ func createUsersTable(ctx context.Context) error {
 // file, which can't be listed, with the settings that configure changes.
 func newApp(t *testing.T, configure ...func(*spatie.Config)) *laraveltest.Client {
 	t.Helper()
+
+	return newAppOf(t, func(*backup.Plugin[user]) {}, configure...)
+}
+
+func newAppOf(t *testing.T, set func(*backup.Plugin[user]), configure ...func(*spatie.Config)) *laraveltest.Client {
+	t.Helper()
 	files := t.TempDir()
 	if err := os.WriteFile(filepath.Join(files, "notes.txt"), []byte("notes"), 0o600); err != nil {
 		t.Fatal(err)
@@ -120,6 +126,7 @@ func newApp(t *testing.T, configure ...func(*spatie.Config)) *laraveltest.Client
 			change(cfg)
 		}
 	})
+	set(plugin)
 	client := laraveltest.New(t, laravel.Options{
 		Drivers: []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
 		Migrations: append([]db.Migration{
@@ -456,6 +463,29 @@ func TestBackUpNowThatFailsSaysSoAndReportsTheError(t *testing.T) {
 	})
 	client.AssertReported(errDumpFailed)
 	assertCard(t, cards[backup.LastRun[user]](t, client)[0], "Failed", "It failed :failed. The log has the error.")
+}
+
+func TestBackUpNowRunsForAsLongAsThePluginSays(t *testing.T) {
+	var left time.Duration
+	client := newAppOf(t,
+		func(plugin *backup.Plugin[user]) { plugin.Timeout(30 * time.Minute) },
+		func(cfg *spatie.Config) {
+			cfg.Run = func(ctx context.Context, _ *spatie.Service, _ spatie.RunOptions) (spatie.Report, error) {
+				if deadline, ok := ctx.Deadline(); ok {
+					left = time.Until(deadline)
+				}
+
+				return spatie.Report{}, nil
+			}
+		},
+	)
+	fake := queuetest.New(client)
+	notificationtest.New(client)
+	halogentest.CallResourceAction(client.ActingAs(&ada).Client, "/admin/backups", "back-up-now", nil)
+	finish(t, client, fake)
+	if left <= 29*time.Minute || left > 30*time.Minute {
+		t.Errorf("the backup had %s left", left)
+	}
 }
 
 func TestTheSidebarCountsTheDestinationsThatBackupMonitorFoundUnhealthy(t *testing.T) {

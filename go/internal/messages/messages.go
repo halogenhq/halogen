@@ -9,6 +9,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -120,6 +121,47 @@ func (t *Translator) HasMessages(ctx context.Context, locale string) bool {
 
 	return false
 }
+
+// Misfilled returns a sentence for each translation of Halogen's messages that
+// lost a placeholder of the English, whose value the user then doesn't see.
+func (t *Translator) Misfilled(ctx context.Context) []string {
+	english := t.catalogs[i18n.English]
+	var found []string
+	for _, locale := range t.Locales() {
+		if locale == i18n.English {
+			continue
+		}
+		for key, message := range t.Catalog(lang.WithLocale(ctx, locale)) {
+			base, form := countedForm(english, key)
+			text := cmp.Or(english[key], english[base+".other"])
+			if message == text {
+				continue
+			}
+			// A validation message may begin with its :Attribute, as Laravel's do.
+			named := message
+			if strings.HasPrefix(key, "validation.") {
+				named = strings.ToLower(message)
+			}
+			kept := placeholder.FindAllString(named, -1)
+			var lost []string
+			for _, name := range placeholder.FindAllString(text, -1) {
+				// "One reply" says its count.
+				spellsCount := name == ":count" && slices.Contains([]string{"zero", "one", "two"}, form)
+				if !spellsCount && !slices.Contains(kept, name) && !slices.Contains(lost, "`"+name+"`") {
+					lost = append(lost, "`"+name+"`")
+				}
+			}
+			if len(lost) > 0 {
+				found = append(found, fmt.Sprintf("The `%s` translation of \"%s\" lacks %s: \"%s\".", locale, text, strings.Join(lost, ", "), message))
+			}
+		}
+	}
+	slices.Sort(found)
+
+	return slices.Compact(found)
+}
+
+var placeholder = regexp.MustCompile(`:\w+`)
 
 // English returns Halogen's messages in English, as the lang files key them,
 // each with whether it depends on a count.

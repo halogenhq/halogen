@@ -9,7 +9,6 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\Page;
 use Halogen\Http\ResourceAccess;
 use Halogen\Resource;
-use Halogen\Schema\Operation;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -53,7 +52,7 @@ final readonly class SmokeTest
             $this->opens(fn (): HalogenPage => $this->tester->show($record), 'the View page');
         }
         if ($edit !== null) {
-            $this->saves($this->tester->update($record, $edit->input()), "an update with the edit page's values");
+            $this->saves($this->tester->update($record, $edit->submitted()), "an update with the edit page's values");
         }
         $this->saves($this->tester->callAction(DeleteAction::class, $record), 'a delete');
         $key = WireNames::key($record);
@@ -130,7 +129,7 @@ final readonly class SmokeTest
             $this->unwritten($this->tester->store(self::created($edit)), 'a create by a user who may not');
         }
         if ($edit !== null && in_array('update', $denied, true)) {
-            $this->unwritten($this->tester->update($record, $edit->input()), 'an update by a user who may not');
+            $this->unwritten($this->tester->update($record, $edit->submitted()), 'an update by a user who may not');
             if (! $this->resource->isSimple()) {
                 $this->shuts("{$this->resource->path()}/".WireNames::segment($record).'/edit', 'the edit page, to a user who may not open it');
             }
@@ -200,7 +199,7 @@ final readonly class SmokeTest
     /** @return array<string, mixed> */
     private static function created(HalogenPage $edit): array
     {
-        return self::filled($edit->components(), $edit->input(Operation::Create));
+        return self::filled($edit->components(), $edit->copied());
     }
 
     /**

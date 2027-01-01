@@ -886,7 +886,7 @@ php artisan halogen:doctor --strict
 | Option | Does |
 |---|---|
 | `--strict` | Exit with `1` when it finds something. |
-| `--advisories` | Also look for known security problems in your plugins. |
+| `--advisories` | Also [look for known security problems](../production/health-checks.md#advisories) in Halogen and your plugins. |
 | `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
 :::
 
@@ -894,7 +894,7 @@ php artisan halogen:doctor --strict
 | Option | Does |
 |---|---|
 | `--strict` | Exit with `1` when it finds something. |
-| `--advisories` | Also look for known security problems in your plugins. |
+| `--advisories` | Also [look for known security problems](../production/health-checks.md#advisories) in Halogen and your plugins. |
 | `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
 :::
 
@@ -902,9 +902,10 @@ php artisan halogen:doctor --strict
 | Option | Does |
 |---|---|
 | `--strict` | Exit with `1` when it finds something. |
+| `--advisories` | Also [look for known security problems](../production/health-checks.md#advisories) in Halogen. |
 | `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
 
-It also looks at the panel's published assets, the queue and the settings of production. On your own machine, where `APP_ENV` is `local`, it also says what your PHPStan lacks to check your columns, which `--strict` doesn't count. For known security problems in your packages, use `composer audit`.
+It also looks at the panel's published assets, the queue and the settings of production. On your own machine, where `APP_ENV` is `local`, it also says what your PHPStan lacks to check your columns, which `--strict` doesn't count. For known security problems in your other packages, use `composer audit`.
 :::
 
 You may run it in a test, so that a mistake never reaches production:

@@ -67,7 +67,7 @@ final readonly class Checkup
 
         return [
             'id' => $panel->id,
-            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...self::choices($panel), ...$this->settings($panel), ...array_map(fn (string $problem): Finding => new Finding($problem), $this->catalogs->unspoken($panel)), ...self::assistant($panel, $resources), ...$this->workbooks($resources)],
+            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...self::choices($panel), ...$this->settings($panel), ...array_map(fn (string $problem): Finding => new Finding($problem), [...$this->catalogs->unspoken($panel), ...$this->catalogs->misfilled($panel)]), ...self::assistant($panel, $resources), ...$this->workbooks($resources)],
             'plugins' => array_map(fn (Plugin $plugin): array => self::plugin($panel, $plugin), array_values($panel->plugins->all)),
             'themes' => array_values(array_map(fn ($theme): array => ['id' => $theme->id, 'contract' => $theme->contract], $panel->look->presets)),
             'iconSets' => array_values(array_map(fn ($set): array => ['id' => $set->id], $panel->look->iconSets)),

@@ -11,6 +11,7 @@ use Halogen\Support\JsonFiles;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Translation\Loader;
+use Illuminate\Support\Str;
 use LogicException;
 
 /**
@@ -155,6 +156,41 @@ final class Catalogs
 
             return "The panel's locale [{$tag}] has no messages: add them to `lang/{$file}.json` with `halogen:lang {$file}`, or with `translations('{$tag}', ...)`.";
         }, $unspoken));
+    }
+
+    /** @return list<string> Each translation of Halogen's messages that lost a placeholder of the English, whose value the user then doesn't see. */
+    public function misfilled(PanelDefinition $panel): array
+    {
+        $catalogs = $this->all($panel);
+        $english = $catalogs['en']->messages;
+        $found = [];
+        foreach ($catalogs as $catalog) {
+            foreach ($catalog->locale === 'en' ? [] : $catalog->messages as $key => $message) {
+                $text = $english[$key] ?? $english[Str::beforeLast($key, '.').'.other'] ?? null;
+                if ($text === null || $text === $message) {
+                    continue;
+                }
+                // A validation message may begin with its `:Attribute`, as Laravel's do.
+                $named = self::placeholders(str_starts_with($key, 'validation.') ? Str::lower($message) : $message);
+                // "One reply" says its count.
+                $spelled = self::isForm($key, $english) && preg_match('/\.(zero|one|two)$/D', $key) === 1 ? [':count'] : [];
+                $lost = array_diff(self::placeholders($text), $named, $spelled);
+                if ($lost !== []) {
+                    $found[] = "The [{$catalog->locale}] translation of \"{$text}\" lacks `".implode('`, `', $lost)."`: \"{$message}\".";
+                }
+            }
+        }
+        sort($found);
+
+        return array_values(array_unique($found));
+    }
+
+    /** @return list<string> */
+    private static function placeholders(string $message): array
+    {
+        preg_match_all('/:\w+/', $message, $found);
+
+        return array_values(array_unique($found[0]));
     }
 
     /** @return list<string> The languages that the panel itself names. */

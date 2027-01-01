@@ -452,20 +452,27 @@ func writeFiles(c *console.Console, base string, files [][2]string, values map[s
 }
 
 // addRequirement fills what go.mod requires and the README's table names.
-// A module that a replace directive or a workspace points at a directory
-// records no version.
 func addRequirement(values map[string]string) {
 	values["require"], values["halogen_version"] = "", "vX.Y.Z"
+	if version := halogenVersion(); version != "" {
+		values["require"] = "\nrequire " + halogenModule + " " + version + "\n"
+		values["halogen_version"] = version
+	}
+}
+
+// halogenVersion is the version of Halogen that the binary was built with. A
+// module that a replace directive or a workspace points at a directory
+// records none.
+func halogenVersion() string {
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
-		return
+		return ""
 	}
 	for _, module := range append([]*debug.Module{&info.Main}, info.Deps...) {
 		if module.Path == halogenModule && module.Replace == nil && strings.HasPrefix(module.Version, "v") {
-			values["require"] = "\nrequire " + halogenModule + " " + module.Version + "\n"
-			values["halogen_version"] = module.Version
-
-			return
+			return module.Version
 		}
 	}
+
+	return ""
 }
