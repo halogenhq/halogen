@@ -49,6 +49,7 @@ func TestAProgramNeitherReadsNorRunsWhatAsksForAFile(t *testing.T) {
 	}
 	action := func(build func(in *handover) []form.Component) *bind.Action {
 		probe, in := bind.NewProbe[handover]()
+		probe.AllowUploads()
 		bound, err := form.New(build(in)...).BindForm(probe)
 		if err != nil {
 			t.Fatal(err)

@@ -301,8 +301,8 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
         &self.actions
     }
 
-    fn queued_actions(&self) -> Vec<String> {
-        crate::action::queued::queued_actions(&[self.actions.to_schema()])
+    fn declared_actions(&self) -> Vec<crate::schema::Action> {
+        crate::action::queued::declared_actions(&[self.actions.to_schema()])
     }
 
     fn run_header_action<'a>(

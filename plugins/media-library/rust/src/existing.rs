@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use crate::field::{ExistingMedia, MediaItem, refused, set_crop, too_large};
 use crate::links::Links;
+use crate::texts::{MediaTextsValue, Sent};
 use crate::{MediaCollection, MediaLibraryPlugin};
 
 /// One more than the field's window shows, which then says that there are more.
@@ -61,11 +62,15 @@ impl<M: Model> MediaCollection<M> {
         let library = self.library().await?;
         // Not the field's own visibility, since these are the files of other collections.
         let links = Links::new(&library, None);
+        let texts = self.texts().await?;
         let mut options = Vec::with_capacity(found.len());
         for media in found.into_iter().map(|record| record.data) {
             let mut option = RelatedOption::new(media.uuid.to_string(), &media.name).description(&media.file_name);
             if let Some(preview) = links.preview(&media, self.preview.as_deref()).await? {
                 option = option.image(preview);
+            }
+            if !texts.is_empty() {
+                option = option.props(MediaTextsValue::of(&media, &texts))?;
             }
             options.push(option);
         }
@@ -107,7 +112,8 @@ impl<M: Model> MediaCollection<M> {
     }
 
     /// Copies `source`'s file to the collection with its custom properties and its crop, unless `item` has its own, and
-    /// names one that can't be copied at `at`. Its conversions are the collection's, so Spatie makes them again.
+    /// the texts of `item`, and names one that can't be copied at `at`. Its conversions are the collection's, so Spatie
+    /// makes them again.
     pub(crate) async fn copy(
         &self,
         library: &MediaLibrary,
@@ -138,12 +144,22 @@ impl<M: Model> MediaCollection<M> {
         if item.crop.is_some() {
             set_crop(&mut manipulations, item.crop);
         }
+        let texts = self.texts().await?;
+        let custom_properties = if texts.is_empty() {
+            source.custom_properties.clone()
+        } else {
+            let sent = Sent {
+                properties: item.properties.as_ref(),
+                decorative: item.decorative,
+            };
+            texts.apply(&source.custom_properties, &source.mime_type, sent)
+        };
         let mut adder = adder
             .preserving_original()
             .using_file_name(&source.file_name)
             .using_name(item.name.trim())
             .set_order(order)
-            .with_custom_properties(source.custom_properties.clone());
+            .with_custom_properties(custom_properties);
         for (conversion, manipulations) in manipulations {
             adder = adder.with_manipulations(conversion, manipulations);
         }

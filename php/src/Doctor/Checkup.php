@@ -118,7 +118,7 @@ final readonly class Checkup
     {
         return array_map(fn (string $text): Finding => new Finding($text, isChoice: true), array_keys(array_filter([
             "`withoutHistoryEncryption()` lets a browser's history restore the pages a user saw after they log out." => ! $panel->security->encryptsHistory,
-            '`allowPublicFilesDisk()` lets anyone with a link download the uploads, exports and failed import rows.' => $panel->security->allowsPublicFilesDisk,
+            "`allowPublicFilesDisk()` lets anyone with a link download the uploads, exports, failed import rows and actions' files." => $panel->security->allowsPublicFilesDisk,
         ])));
     }
 

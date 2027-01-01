@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Cache;
  *
  * @phpstan-import-type Outcomes from BulkOutcome
  *
- * @phpstan-type Kept array{outcomes: Outcomes|null, running: string|null, isTogether: bool, toast: array<string, mixed>|null, isOver: bool, hasFailed: bool}
+ * @phpstan-type Kept array{outcomes: Outcomes|null, running: string|null, isTogether: bool, toast: array<string, mixed>|null, file: array<string, mixed>|null, isOver: bool, hasFailed: bool}
  */
 final readonly class ChunkOutcome
 {
@@ -37,10 +37,13 @@ final readonly class ChunkOutcome
         Cache::put($this->key, $this->kept($outcome, $next), ActionRun::LIFETIME);
     }
 
-    /** @param array<string, mixed>|null $toast The action's own, or why it was refused. */
-    public function finish(?BulkOutcome $outcome, ?array $toast): void
+    /**
+     * @param  array<string, mixed>|null  $toast  The action's own, or why it was refused.
+     * @param  array<string, mixed>|null  $file  The action of the message that offers the file which the run made.
+     */
+    public function finish(?BulkOutcome $outcome, ?array $toast, ?array $file = null): void
     {
-        Cache::put($this->key, $this->kept($outcome, toast: $toast, isOver: true), ActionRun::LIFETIME);
+        Cache::put($this->key, $this->kept($outcome, toast: $toast, file: $file, isOver: true), ActionRun::LIFETIME);
     }
 
     /** The action failed, and the application's log says why. */
@@ -63,10 +66,11 @@ final readonly class ChunkOutcome
 
     /**
      * @param  array<string, mixed>|null  $toast
+     * @param  array<string, mixed>|null  $file
      * @return Kept
      */
-    private function kept(?BulkOutcome $outcome = null, ?string $running = null, bool $isTogether = false, ?array $toast = null, bool $isOver = false, bool $hasFailed = false): array
+    private function kept(?BulkOutcome $outcome = null, ?string $running = null, bool $isTogether = false, ?array $toast = null, ?array $file = null, bool $isOver = false, bool $hasFailed = false): array
     {
-        return ['outcomes' => $outcome?->toArray(), 'running' => $running, 'isTogether' => $isTogether, 'toast' => $toast, 'isOver' => $isOver, 'hasFailed' => $hasFailed];
+        return ['outcomes' => $outcome?->toArray(), 'running' => $running, 'isTogether' => $isTogether, 'toast' => $toast, 'file' => $file, 'isOver' => $isOver, 'hasFailed' => $hasFailed];
     }
 }

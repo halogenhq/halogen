@@ -91,7 +91,7 @@ You may turn it off using :rust[`without_history_encryption`]:go[`WithoutHistory
 
 ### Keeping files private
 
-Keep exports, failed imports and uploads that wait for a save on [a private disk](queues-and-files.md#files). Anyone who has the address of a public file can open it without logging in.
+Keep exports, failed imports, the files that actions make and uploads that wait for a save on [a private disk](queues-and-files.md#files). Anyone who has the address of a public file can open it without logging in.
 
 By default, the panel uses your application's default disk, and you may choose another with :rust[`files_disk`]:go[`FilesDisk`]:php[`filesDisk`]. :rust[If that disk is public, the panel doesn't start. You may skip this check using `allow_public_files_disk`, but only for a disk whose addresses nobody can guess or list.]:go[If that disk is public, the panel doesn't start. You may skip this check using `AllowPublicFilesDisk`, but only for a disk whose addresses nobody can guess or list.]:php[If that disk is public, `php artisan optimize` fails, and the panel refuses to write its files there. You may skip this check using `allowPublicFilesDisk`, but only for a disk whose addresses nobody can guess or list.]
 

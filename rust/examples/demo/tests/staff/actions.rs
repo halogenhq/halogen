@@ -3,15 +3,20 @@
 //! a new colleague. The fee statement that an admin
 //! downloads for a freelance writer.
 
-use app::admin::actions::{DownloadFeeStatement, DownloadFeeStatements, RegenerateApiToken};
+use std::sync::Mutex;
+
+use app::admin::actions::{DownloadAllFeeStatements, DownloadFeeStatement, DownloadFeeStatements, RegenerateApiToken};
 use app::admin::resources::StaffResource;
-use app::models::{Post, Role, User};
+use app::models::{DatabaseNotification, Post, Role, User};
 use halogen::events::MASKED;
 use halogen::testing::prelude::*;
 use halogen::testing::{ActivityEvent, AssertableHalogenPage};
-use laravel::cache;
+use halogen::{Notification, Status};
 use laravel::model::create;
+use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
+use laravel::{cache, notification, queue, storage};
 use serde_json::Value;
 
 use crate::support::{forge, staff};
@@ -306,5 +311,88 @@ async fn a_moderator_who_may_not_list_the_staff_runs_nothing_on_a_selection(app:
         .await;
     refused.assert_forbidden();
     assert!(!refused.text().contains("Ann"), "{}", refused.text());
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_gets_every_fee_statement_from_the_bell_once_the_queue_made_the_file(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
+    let ann = create!(User::factory().has(User::publications, &forge).contributor() { name: "Ann" }).await?;
+    create!(Post::factory() { user: &ann, title: "Ownership", fee: 1_500_000 })
+        .recycle(&forge)
+        .await?;
+    let local = storage::fake("local")?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+    let list = app.halogen().tenant(&forge).index_url::<StaffResource>();
+    app.halogen()
+        .tenant(&forge)
+        .call_resource_action::<StaffResource, DownloadAllFeeStatements>(())
+        .acting_as_past_challenge(&admin)
+        .from(&list)
+        .await
+        .assert_redirect();
+    queue.assert_action_queued::<DownloadAllFeeStatements>();
+    let (jobs, finished) = queue.queued_run::<StaffResource, DatabaseNotification, _>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
+
+    let run_url = Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&admin, |notification| {
+        let [action] = &notification.actions[..] else {
+            return false;
+        };
+        *run_url.lock().unwrap() = action.run_url.clone().unwrap_or_default();
+        notification.status == Status::Success && action.label == "Download"
+    });
+    let run_url = run_url.into_inner().unwrap();
+    let open = || {
+        app.post(&run_url)
+            .acting_as_past_challenge(&admin)
+            .from(&list)
+            .follow_redirects()
+    };
+
+    let page = open().await.assert_halogen();
+    let file = page.page().flash.get("file").expect("the file").clone();
+    assert!(file.get("viewer").is_none() && file.get("url").is_none(), "{file}");
+    let statements = app
+        .get(file["downloadUrl"].as_str().expect("its download"))
+        .acting_as_past_challenge(&admin)
+        .await;
+    statements.assert_ok().assert_download("Fee statements.csv");
+    let lines: Vec<String> = statements.text().lines().map(str::to_owned).collect();
+    assert_eq!(lines, ["Writer,Title,Published at,Fee (VND)", "Ann,Ownership,,1500000"]);
+
+    app.post(&run_url)
+        .acting_as_past_challenge(&editor)
+        .from(&list)
+        .await
+        .assert_not_found();
+    app.post(format!("{run_url}x"))
+        .acting_as_past_challenge(&admin)
+        .from(&list)
+        .await
+        .assert_not_found();
+
+    // The prune deletes the file past its retention, and the bell says so before it and after.
+    app.travel(49.hours());
+    for _ in 0..2 {
+        let page = open().await.assert_halogen();
+        page.assert_notified(Status::Danger, "Files are kept for 2 days. Run it again for a new one.");
+        assert!(!page.page().flash.contains_key("file"));
+        app.command("halogen:prune").await.assert_successful();
+    }
+    let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
+    assert!(files.is_empty(), "{files:?}");
     Ok(())
 }

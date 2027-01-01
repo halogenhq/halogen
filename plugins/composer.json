@@ -29,6 +29,7 @@
                     "halogen/permissions": "dev-main",
                     "halogen/redirects": "dev-main",
                     "halogen/settings": "dev-main",
+                    "halogen/signature": "dev-main",
                     "halogen/tags": "dev-main",
                     "halogen/translatable": "dev-main",
                     "halogen/webhooks": "dev-main"
@@ -48,6 +49,7 @@
         "halogen/permissions": "dev-main",
         "halogen/redirects": "dev-main",
         "halogen/settings": "dev-main",
+        "halogen/signature": "dev-main",
         "halogen/tags": "dev-main",
         "halogen/translatable": "dev-main",
         "halogen/webhooks": "dev-main"
@@ -74,6 +76,7 @@
             "Halogen\\Permissions\\Tests\\": "permissions/php/tests/",
             "Halogen\\Redirects\\Tests\\": "redirects/php/tests/",
             "Halogen\\Settings\\Tests\\": "settings/php/tests/",
+            "Halogen\\Signature\\Tests\\": "signature/php/tests/",
             "Halogen\\Tags\\Tests\\": "tags/php/tests/",
             "Halogen\\Translatable\\Tests\\": "translatable/php/tests/",
             "Halogen\\Webhooks\\Tests\\": "webhooks/php/tests/"

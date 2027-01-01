@@ -45,11 +45,35 @@
             "description": "Whether the user may choose among the files of every record, which a save copies.",
             "type": "boolean"
         },
+        "properties": {
+            "description": "The texts that the user gives each media, in their order.",
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/MediaProperty"
+            }
+        },
+        "languages": {
+            "description": "The languages of a text that has several, the main one first. Empty, each has one text.",
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/MediaLanguage"
+            }
+        },
         "labels": {
             "$ref": "#/$defs/MediaUploadLabels"
         }
     },
-    "required": ["collection", "acceptedFileTypes", "image", "reorderable", "editable", "existing", "labels"],
+    "required": [
+        "collection",
+        "acceptedFileTypes",
+        "image",
+        "reorderable",
+        "editable",
+        "existing",
+        "properties",
+        "languages",
+        "labels"
+    ],
     "additionalProperties": false,
     "$defs": {
         "MediaUploadValue": {
@@ -70,7 +94,7 @@
             }
         },
         "MediaUploadKept": {
-            "description": "A media that the collection keeps. A save reads its `uuid`, `name` and `crop`, and ignores what the server loads for showing it.",
+            "description": "A media that the collection keeps. A save reads its `uuid`, `name`, `crop`, `properties` and `decorative`, and ignores what the server loads for showing it.",
             "type": "object",
             "properties": {
                 "uuid": {
@@ -112,6 +136,13 @@
                             "type": "null"
                         }
                     ]
+                },
+                "properties": {
+                    "$ref": "#/$defs/MediaTexts"
+                },
+                "decorative": {
+                    "description": "Whether the image needs no alternative text, which a reader's device then skips.",
+                    "type": ["boolean", "null"]
                 }
             },
             "required": ["uuid", "name"],
@@ -138,13 +169,20 @@
                             "type": "null"
                         }
                     ]
+                },
+                "properties": {
+                    "$ref": "#/$defs/MediaTexts"
+                },
+                "decorative": {
+                    "description": "Whether the image needs no alternative text, which a reader's device then skips.",
+                    "type": ["boolean", "null"]
                 }
             },
             "required": ["upload", "name"],
             "additionalProperties": false
         },
         "MediaUploadExisting": {
-            "description": "A file of any record that a save copies to the collection, with its custom properties.",
+            "description": "A file of any record that a save copies to the collection, with its custom properties. Its texts are at first those that the option's `props` have.",
             "type": "object",
             "properties": {
                 "existing": {
@@ -166,6 +204,13 @@
                             "type": "null"
                         }
                     ]
+                },
+                "properties": {
+                    "$ref": "#/$defs/MediaTexts"
+                },
+                "decorative": {
+                    "description": "Whether the image needs no alternative text, which a reader's device then skips.",
+                    "type": ["boolean", "null"]
                 }
             },
             "required": ["existing", "name"],
@@ -195,8 +240,78 @@
             "required": ["x", "y", "width", "height"],
             "additionalProperties": false
         },
+        "MediaTexts": {
+            "description": "The texts by their keys: one text, or the text of each language, and null for none. A text that a write leaves out stays. The server leaves out one that the user can't edit: an alternative text of a file that is no image, and a custom property in another form than a text.",
+            "type": "object",
+            "additionalProperties": {
+                "anyOf": [
+                    {
+                        "type": ["string", "null"]
+                    },
+                    {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": ["string", "null"]
+                        }
+                    }
+                ]
+            }
+        },
+        "MediaProperty": {
+            "description": "A text that the user gives each media, which Spatie keeps as the custom property of its key.",
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "label": {
+                    "description": "Such as \"Credit\".",
+                    "type": "string"
+                },
+                "helperText": {
+                    "type": ["string", "null"]
+                },
+                "multiline": {
+                    "type": "boolean"
+                },
+                "maxLength": {
+                    "description": "The longest text, in characters.",
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "required": {
+                    "description": "Whether a save asks it of every media, in the first language of a text that has several.",
+                    "type": "boolean"
+                },
+                "translatable": {
+                    "description": "Whether it has a text in each of the `languages`.",
+                    "type": "boolean"
+                },
+                "decorative": {
+                    "description": "Whether it is the alternative text, which an image alone has, and a decorative one doesn't.",
+                    "type": "boolean"
+                }
+            },
+            "required": ["key", "label", "multiline", "maxLength", "required", "translatable", "decorative"],
+            "additionalProperties": false
+        },
+        "MediaLanguage": {
+            "description": "A language that the panel's records are written in.",
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Its tag, such as `en`.",
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                }
+            },
+            "required": ["code", "label"],
+            "additionalProperties": false
+        },
         "MediaUploadLabels": {
-            "description": "The words that the field shows, in the reader's language. `:name` is a media's name, `:size` a size that the field formats, and `:position` and `:count` a media's place in the list and the list's length.",
+            "description": "The words that the field shows, in the reader's language. `:name` is a media's name, `:property` a text's label, `:size` a size that the field formats, and `:position` and `:count` a media's place in the list and the list's length.",
             "type": "object",
             "properties": {
                 "drop": {
@@ -354,6 +469,62 @@
                 "existingAdded": {
                     "description": "What a screen reader hears of each file that the window added, such as \":name added.\"",
                     "type": "string"
+                },
+                "decorative": {
+                    "description": "The checkbox under the alternative text, and what marks an image that has it, such as \"Decorative image\".",
+                    "type": "string"
+                },
+                "decorativeHelp": {
+                    "description": "What the checkbox does, such as \"A screen reader skips it.\"",
+                    "type": "string"
+                },
+                "notEditable": {
+                    "description": "A text that the application keeps in another form, such as \"The application keeps this text in another form, so it can't be edited here.\"",
+                    "type": "string"
+                },
+                "details": {
+                    "description": "The button that opens the window of a media's texts, and the window's title, such as \"Edit details of :name\".",
+                    "type": "string"
+                },
+                "detailsPlace": {
+                    "description": "Which media the window has, such as \":name, file :position of :count\".",
+                    "type": "string"
+                },
+                "detailsPrevious": {
+                    "description": "Such as \"Previous\".",
+                    "type": "string"
+                },
+                "detailsNext": {
+                    "description": "Such as \"Next\".",
+                    "type": "string"
+                },
+                "detailsDone": {
+                    "description": "Such as \"Done\".",
+                    "type": "string"
+                },
+                "detailsCancel": {
+                    "description": "Such as \"Cancel\".",
+                    "type": "string"
+                },
+                "detailsName": {
+                    "description": "The window's input for the name, such as \"Name\".",
+                    "type": "string"
+                },
+                "detailsForAll": {
+                    "description": "The button that gives the text to every media of the field, such as \"Use for all :count files\".",
+                    "type": "string"
+                },
+                "detailsUsedForAll": {
+                    "description": "What it then says, such as \":property used for all :count files.\"",
+                    "type": "string"
+                },
+                "noAlternativeText": {
+                    "description": "What marks an image without one, such as \"No alternative text\".",
+                    "type": "string"
+                },
+                "textMissing": {
+                    "description": "What marks a media without a text that a save asks for, such as \":property is missing\".",
+                    "type": "string"
                 }
             },
             "required": [
@@ -395,7 +566,21 @@
                 "existingChosen",
                 "existingAdd",
                 "existingCancel",
-                "existingAdded"
+                "existingAdded",
+                "decorative",
+                "decorativeHelp",
+                "notEditable",
+                "details",
+                "detailsPlace",
+                "detailsPrevious",
+                "detailsNext",
+                "detailsDone",
+                "detailsCancel",
+                "detailsName",
+                "detailsForAll",
+                "detailsUsedForAll",
+                "noAlternativeText",
+                "textMissing"
             ],
             "additionalProperties": false
         }

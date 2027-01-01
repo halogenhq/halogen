@@ -210,6 +210,7 @@ pub(super) struct ActionSpec {
     pub(super) url: Option<RecordFn<Option<String>>>,
     pub(super) key_bindings: Vec<KeyBinding>,
     pub(super) downloads: bool,
+    pub(super) openable: bool,
     pub(super) atomic: bool,
     pub(super) without_database_transactions: bool,
     pub(super) titles: Titles,
@@ -243,6 +244,7 @@ impl std::fmt::Debug for ActionSpec {
             .field("selected_records", &self.selected_records)
             .field("in_modal", &self.in_modal)
             .field("downloads", &self.downloads)
+            .field("openable", &self.openable)
             .field("atomic", &self.atomic)
             .field("without_database_transactions", &self.without_database_transactions)
             .field("requires_version", &self.requires_version)
@@ -583,8 +585,24 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// the page stays as it is. A record action, a [`ResourceAction`](super::ResourceAction), a
     /// [`PageAction`](super::PageAction) and a [`BulkCollectionAction`](super::BulkCollectionAction)
     /// download.
+    ///
+    /// The panel keeps the file instead, and the action runs once, when the action is
+    /// [`openable`](Self::openable), runs in a relation manager or is [`queued`](Self::queued), whose
+    /// user's notification then offers the file. The file stays on the panel's
+    /// [`files_disk`](crate::Panel::files_disk) for its
+    /// [`exports_retention`](crate::Panel::exports_retention), and `halogen:prune` deletes it.
     pub fn downloads(mut self) -> Self {
         self.spec.downloads = true;
+        self
+    }
+
+    /// Lets the action answer with a file, as [`downloads`](Self::downloads) does, which opens over
+    /// the page: an image, a PDF, audio or video, which the server tells by the file's first bytes. Any
+    /// other file downloads. The panel keeps the file, so that the user may read it and then download
+    /// it.
+    pub fn openable(mut self) -> Self {
+        self.spec.downloads = true;
+        self.spec.openable = true;
         self
     }
 
@@ -655,9 +673,10 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// needs [`database_notifications`](crate::Panel::database_notifications), whose store's derive
     /// writes the jobs, and the boot refuses a queued action without them. The page reloads what it
     /// shows once a run that it followed ends. Each job runs once, for at most a minute unless
-    /// [`timeout`](Self::timeout) says otherwise. A queued action neither downloads, nor shows its
-    /// outcome at once, nor offers an undo, nor takes a file in its modal, since a job has no session
-    /// for the files that a modal uploads.
+    /// [`timeout`](Self::timeout) says otherwise. An action that [`downloads`](Self::downloads) writes
+    /// its file in the job, and the notification offers it. A queued action neither shows its outcome at
+    /// once, nor offers an undo, nor takes a file in its modal, since a job has no session for the files
+    /// that a modal uploads.
     pub fn queued(mut self) -> Self {
         self.spec.queued = true;
         self
@@ -798,6 +817,8 @@ impl ActionSpec {
             requires_version: self.requires_version,
             optimistic: self.optimistic.clone(),
             queued: self.queued,
+            downloads: self.downloads,
+            openable: self.openable,
             past_label: self.past_label.as_ref().map(Label::text),
             ..schema::Action::default()
         };

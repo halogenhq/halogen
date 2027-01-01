@@ -169,6 +169,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 			accounts.NewImpersonateAction(),
 			action.NewDeleteAction(),
 		)).
+		IndexHeaderActions(action.NewResourceAction(DownloadAllFeeStatements{})).
 		ToolbarActions(action.NewActionGroup(action.NewBulkCollectionAction(DownloadFeeStatements{}), action.NewDeleteBulkAction())).
 		RelationManagers(StaffPosts(posts), Reviews(), Beats()).
 		// A staff member's pages: their profile, its editing, and their
@@ -321,6 +322,36 @@ func (DownloadFeeStatements) Handle(ctx context.Context, members []*models.User,
 
 		return rows.Error()
 	}), nil
+}
+
+// DownloadAllFeeStatements makes one file of what every writer was ever paid,
+// which the auditors ask for at the end of the year. The archive takes longer
+// than a request to read, so the admin learns in the bell that the file is
+// ready.
+type DownloadAllFeeStatements struct{}
+
+// Definition puts the action on the queue and lets it answer with the file.
+func (DownloadAllFeeStatements) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Download all fee statements").Icon(schema.IconDownload).Downloads().Queued()
+}
+
+// Authorize lets the admins, who see the fees, download the statements.
+func (DownloadAllFeeStatements) Authorize(ctx context.Context, user *models.User) error {
+	return DownloadFeeStatement{}.Authorize(ctx, user, nil)
+}
+
+// Handle writes the statements of the whole staff.
+func (DownloadAllFeeStatements) Handle(ctx context.Context, user *models.User, _ struct{}) (*action.Result, error) {
+	staff, err := model.Query[models.User]().Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	writers := make([]*models.User, len(staff))
+	for i := range staff {
+		writers[i] = &staff[i]
+	}
+
+	return DownloadFeeStatements{}.Handle(ctx, writers, user, struct{}{})
 }
 
 // A staff member's posts go with them, so they are handed over first.

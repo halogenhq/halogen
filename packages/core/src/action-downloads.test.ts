@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { router, type ReloadOptions } from '@inertiajs/core';
-import { afterEach, expect, it, vi } from 'vitest';
-import { followDownloads } from './action-downloads';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { FileDetails } from './contract.gen';
+import { followDownloads, followFiles } from './action-downloads';
+import { afterVisits } from './writes';
 
 const assign = vi.fn();
 const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
@@ -41,4 +43,38 @@ it('leaves any other address to the browser', () => {
     expect(answer('/admin/posts/actions/downloads/a1')).toBe(true);
     expect(answer('/admin/posts/bulk-actions/downloads/a1', true)).toBe(true);
     expect(reload).not.toHaveBeenCalled();
+});
+
+describe('the file that a run kept', () => {
+    const open = vi.fn();
+    const sheet: FileDetails = {
+        name: 'fees.pdf',
+        type: 'application/pdf',
+        viewer: 'pdf',
+        url: '/admin/uploads/pdf?file=a',
+        downloadUrl: '/storage/fees.pdf?signature=a',
+    };
+    const flash = (file: FileDetails) => {
+        document.dispatchEvent(new CustomEvent('inertia:flash', { detail: { flash: { file } } }));
+        return afterVisits();
+    };
+
+    it('opens over the page where the browser can show it', async () => {
+        stop = followFiles(open);
+        vi.stubGlobal('window', { ...window, location: { href: window.location.href, assign } });
+        await flash(sheet);
+        expect(open).toHaveBeenCalledExactlyOnceWith(sheet);
+        expect(assign).not.toHaveBeenCalled();
+    });
+
+    it('downloads where it has no viewer, and never follows a script', async () => {
+        stop = followFiles(open);
+        vi.stubGlobal('window', { ...window, location: { href: window.location.href, assign } });
+        await flash({ name: 'fees.csv', downloadUrl: '/storage/fees.csv?signature=a' });
+        expect(assign).toHaveBeenCalledExactlyOnceWith('/storage/fees.csv?signature=a');
+        await flash({ ...sheet, url: 'javascript:alert(1)', downloadUrl: 'javascript:alert(1)' });
+        await flash({ name: 'gone.csv' });
+        expect(assign).toHaveBeenCalledOnce();
+        expect(open).not.toHaveBeenCalled();
+    });
 });

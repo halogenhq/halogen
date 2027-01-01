@@ -12,9 +12,10 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::action_runs::ModalQuery;
-use super::bulk_action_runs::{BulkActionRun, bulk_response, queued_response, refuses_all, selected_up_to};
+use super::bulk_action_runs::{BulkActionRun, bulk_response, queued_response, refuses_all, selected_up_to, with_file};
 use super::field_options::options;
 use super::resources::{respond, respond_with};
+use crate::action::files::{RanAt, keep_files};
 use crate::action::run::RunInput;
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::broadcast::gathered;
@@ -25,8 +26,8 @@ use crate::icon_nodes;
 use crate::navigation::shown_badge;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{
-    ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_for, bind_on, is_write, prop_name,
-    scoped_query, without_writes,
+    Managed, ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_for, bind_on, is_write,
+    prop_name, scoped_query, without_writes,
 };
 use crate::resource::asked_text;
 use crate::resource::decisions::ReadRecord;
@@ -461,6 +462,7 @@ pub(crate) mod actions {
         } else {
             ExpectedVersion::of_request(request.headers(), &related_key)
         };
+        keep_files(true);
         let ran = manager
             .actions()
             .run_action(&user, &related_key, &action, input, &version, &related)
@@ -507,7 +509,9 @@ pub(crate) mod actions {
             return respond(&panel, ran, panel.trans(message, &[]), |_| Redirect::back());
         }
         match ran {
-            Ok(mut result) => {
+            Ok(result) => {
+                let ran_at = (RanAt::manager(&slug, Managed::new(&key, &relation)), &*action);
+                let mut result = result.with_file(&panel, &user, ran_at).await?;
                 if let Some(name) = result.take_undo() {
                     let page = format!("/{slug}/{}/relations/{relation}", key_segment(&key));
                     return match undo::offer_own(&panel, &user, &*manager, (&page, &related_key), name).await? {
@@ -617,12 +621,15 @@ pub(crate) mod bulk_actions {
             return queued_response(&panel, request.header("referer"), queued);
         }
         let actions = manager.actions();
+        keep_files(true);
         let outcome =
             gathered(actions.run_bulk_action(&user, &action, &keys, versions, RunInput::new(run.input))).await?;
         let undo = match addressed(&panel, &*manager) {
             Some(related) => undo::offer_bulk(&panel, &user, related, &action, &outcome.succeeded_keys()).await?,
             None => None,
         };
+        let ran_at = (RanAt::manager(&slug, Managed::new(&key, &relation)), &*action);
+        let outcome = with_file(&panel, &user, ran_at, outcome).await?;
         bulk_response(
             &panel,
             &action,

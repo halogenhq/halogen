@@ -449,7 +449,6 @@ fn without_query(url: &str) -> String {
 #[cfg(test)]
 mod tests {
     use laravel::config::filesystems::{LaravelCloudDisk, LocalDisk, ReadThroughDisk};
-    use laravel::testing::prelude::*;
     use serde_json::json;
 
     use super::*;
