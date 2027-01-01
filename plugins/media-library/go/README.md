@@ -208,11 +208,11 @@ Files on the disk named `public` are public. Files on any other disk are private
 - A public file shows at its disk's URL.
 - A private file shows at a link that expires after thirty minutes, and only people who can see the record get the link. This works on every disk, also on one that can't sign URLs.
 
-If the files are on another host, such as S3, allow the host as an image source:
+The browser loads files from another host, such as S3, only if the panel allows the host. Name each disk that keeps a collection's files or conversions there:
 
 ```go
 halogen.NewPanel("admin", policies.ViewPanel).
-	ContentSecurityPolicy(halogen.DirectiveImgSrc, "https://media.example.com")
+	ContentSecurityPolicyDisk("s3")
 ```
 
 ## The Media page

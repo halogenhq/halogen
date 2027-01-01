@@ -101,7 +101,7 @@ export {
     isBlankList,
     withoutTools,
 } from './blank-list';
-export { focusList, passChipFocus, takeBackFocus } from './list-focus';
+export { focusCellBeside, focusList, passChipFocus, takeBackFocus } from './list-focus';
 export {
     type RecordNesting,
     type RecordTree,

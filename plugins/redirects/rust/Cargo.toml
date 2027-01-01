@@ -1,0 +1,40 @@
+[package]
+name = "halogen-redirects"
+version.workspace = true
+description = "Redirects in a Halogen panel: old addresses that follow a renamed record, rules by hand and missing pages."
+readme = "README.md"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+workspace = "../../../rust"
+repository = "https://github.com/halogenhq/halogen-redirects"
+homepage = "https://halogenhq.dev/plugins/redirects"
+keywords = ["halogen", "halogen-plugin", "redirects"]
+categories = ["web-programming"]
+# What the crate publishes: its sources, its translations in `lang`, and the migrations in `database` with `build.rs`,
+# which watches them. `cargo package --list` shows them.
+include = ["/src", "/lang", "/database", "/build.rs", "/README.md", "/LICENSE"]
+
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
+[features]
+database-sqlite = ["laravel-rust/database-sqlite"]
+
+[dependencies]
+halogen = { path = "../../../rust/halogen", version = "0.11.0-dev.0", default-features = false }
+laravel-rust = { version = "0.7.0", default-features = false }
+percent-encoding = "2"
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+halogen-react = { path = "../../../rust/halogen-react", version = "0.11.0-dev.0" }
+# The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
+laravel-rust = { version = "0.7.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+
+# The crates whose library takes another name than the package's, by which cargo-machete finds them used.
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+
+[package.metadata.docs.rs]
+features = ["database-sqlite"]

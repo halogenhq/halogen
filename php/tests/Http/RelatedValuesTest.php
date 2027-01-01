@@ -283,6 +283,7 @@ describe('a file that a component uploads', function () {
         [, , $article] = gazette();
         $url = GAZETTE."/{$article->id}";
         $token = post("/gazette/forge/uploads?resource=articles&record={$article->id}&action=file-print&field=print", ['file' => sent(png(), 'harbour.png')], ['Accept' => 'application/json'])->assertOk()->json('token');
+        assert(is_string($token));
         $file = fn (mixed $print, bool $sealed = false): TestResponse => postJson("{$url}/actions/file-print", ['print' => $print, 'sealed' => $sealed]);
 
         $file(photo())->assertUnprocessable()->assertJsonValidationErrors(['print' => 'The selected print is invalid.']);

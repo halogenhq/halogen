@@ -3,13 +3,21 @@ package samples
 import (
 	"testing"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/event"
+	"go.laravel.com/laraveltest"
+
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/admin"
 	"shop/database/factories"
 	mcpserver "shop/docs/integrations/mcp-server/admin"
+	"shop/docs/integrations/mcp-server/listeners"
 	"shop/models"
+	"shop/tests"
 )
 
 func TestAClientShipsAnOrderAndNeverReadsItsNotes(t *testing.T) {
@@ -39,4 +47,14 @@ func TestTheServerTakesTwentyWritesAMinute(t *testing.T) {
 	}
 	run().AssertToolError("rate_limited")
 	mcp.Tool("list-records", map[string]any{"resource": "orders"}).AssertOK()
+}
+
+func TestTheTeamHearsOfALargeRead(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Listeners = listeners.All
+	}))
+	read := halogen.AIToolCalled{Panel: "/admin", Actor: "1", Origin: halogen.Origin{Kind: schema.ActivityOriginKindMCP, Client: "Claude"}, Tool: "list-records", Resource: "orders", Records: 50, Outcome: halogen.AIToolOutcomeAnswered}
+	if err := event.Dispatch(client.Context(), read); err != nil {
+		t.Fatal(err)
+	}
 }

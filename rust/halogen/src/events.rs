@@ -79,6 +79,7 @@
 //! | [`AiClientRevoked`] | A user, or an admin, revoked an AI client's access | `info` |
 //! | [`AiScopeElevated`] | A user granted an AI client scopes it didn't have | `info` |
 //! | [`AiGrantRefused`] | The authorization server refused an identity provider's grant | `warn` |
+//! | [`AiToolCalled`] | An AI client or the assistant called one of the panel's tools | `info` |
 //!
 //! They run their listeners as they are dispatched, outside any transaction. A listener that fails
 //! is reported, and the request goes on. [`AccountDeleted`] is the exception: the deletion's
@@ -137,8 +138,8 @@ pub(crate) fn current_ip() -> Option<String> {
 
 /// Where a write comes from (D25, D49): the panel's own pages, an AI client through the panel's MCP
 /// server, a client of its HTTP API, the panel's assistant, or a user who acts as the actor. The write
-/// events and [`AuthorizationDenied`] carry it, and the activity log shows it, as "Minh Nguyen via
-/// Claude". It names a credential by its ID, never by its secret.
+/// events, [`AuthorizationDenied`] and [`AiToolCalled`] carry it, and the activity log shows it, as
+/// "Minh Nguyen via Claude". It names a credential by its ID, never by its secret.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[non_exhaustive]
@@ -1383,6 +1384,80 @@ impl SecurityEvent for AiGrantRefused {
             reason = %self.reason,
             ip = %self.ip,
             "Panel AI grant refused"
+        );
+    }
+}
+
+/// What came of a tool's call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum AiToolOutcome {
+    /// It read or wrote, or its run goes on in the queue.
+    Answered,
+    /// It waits for the user's yes, and wrote nothing. The call that follows it is an event of its own.
+    Proposed,
+    /// It was refused, such as for a record that the user may not read or a value that isn't valid.
+    Refused,
+    /// It failed on an error of the server, which is reported.
+    Failed,
+}
+
+impl AiToolOutcome {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Answered => "answered",
+            Self::Proposed => "proposed",
+            Self::Refused => "refused",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+/// An AI client or the panel's assistant called one of the panel's tools, by what it did and on how many records. It
+/// never holds what the call sent or what it read. A call over the rate limit reaches no tool, so it dispatches none.
+/// Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+#[non_exhaustive]
+pub struct AiToolCalled {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The key of the user whom the call acted as.
+    pub actor: Value,
+    /// The AI client with its token, or the assistant with its conversation.
+    pub origin: Origin,
+    /// The key of the tenant that the call ran under.
+    pub tenant: Option<Value>,
+    /// The tool's wire name, such as `list-records`.
+    pub tool: String,
+    /// The slug of the resource that the call named, such as `posts`. None for a tool over several, and for a slug that
+    /// the panel doesn't have.
+    pub resource: Option<String>,
+    /// How many records it read or wrote, or asks to write.
+    pub records: u64,
+    /// What came of it.
+    pub outcome: AiToolOutcome,
+}
+
+impl SecurityEvent for AiToolCalled {
+    fn log(&self) {
+        let (client, token) = match &self.origin {
+            Origin::Mcp { client, token } | Origin::Api { client, token } => {
+                (Some(client.as_str()), Some(token.as_str()))
+            }
+            Origin::Panel | Origin::Assistant { .. } | Origin::Impersonation { .. } => (None, None),
+        };
+        tracing::info!(
+            panel = %self.panel,
+            actor = %self.actor,
+            client,
+            token,
+            tenant = self.tenant.as_ref().map(tracing::field::display),
+            tool = %self.tool,
+            resource = self.resource.as_deref(),
+            records = self.records,
+            outcome = self.outcome.as_str(),
+            "Panel AI tool called"
         );
     }
 }

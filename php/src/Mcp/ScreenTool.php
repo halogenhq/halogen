@@ -86,6 +86,15 @@ final readonly class ScreenTool
      */
     public function call(array $sent): array
     {
+        return $this->tools->telling(self::NAME, null, fn (): array => $this->card($sent), fn (array $answer): int => Toolbox::recordsIn($answer['structuredContent']));
+    }
+
+    /**
+     * @param  array<mixed>  $sent
+     * @return array<string, mixed>
+     */
+    private function card(array $sent): array
+    {
         $faults = ScreenSchema::faultsOfCard($sent, self::PARTS, CardParts::ROWS);
         /** @var array<string, mixed> $sent */
         $screen = $faults === [] ? $this->tools->cards()->read($sent) : null;

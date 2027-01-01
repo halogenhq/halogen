@@ -18,6 +18,7 @@ use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
  * @property TaskHealth $health
  * @property CarbonImmutable|null $last_finished_at
  * @property CarbonImmutable|null $next_due_at
+ * @property array<mixed> $runs The newest, on the task's own page alone. Each is a `ScheduledRun`.
  */
 final class ScheduledTask extends Model
 {
@@ -67,6 +68,6 @@ final class ScheduledTask extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['health' => TaskHealth::class, 'last_finished_at' => 'immutable_datetime', 'next_due_at' => 'immutable_datetime'];
+        return ['health' => TaskHealth::class, 'last_finished_at' => 'immutable_datetime', 'next_due_at' => 'immutable_datetime', 'runs' => 'array'];
     }
 }

@@ -8,7 +8,7 @@ import { useActionRunner } from '@/components/actions/action-runner';
 import { DockedActionBar } from '@/components/actions/header-actions';
 import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
-import { useActionKeyBindings } from '@/lib/use-action-key-bindings';
+import { useHeaderKeyBindings } from '@/lib/use-action-key-bindings';
 import { useActionLink } from '@/lib/use-action-link';
 
 // A page's actions run on no record, at the page's own URL, whatever draws its content. On a phone they dock as a
@@ -36,7 +36,7 @@ const run = (action: Action, trigger: HTMLElement | null) => {
     runner.run(action, endpoint(action), trigger);
 };
 const running = computed(() => actions.value.find((action) => runner.running.value === endpoint(action))?.name);
-useActionKeyBindings(actions, () => ({ states, run, running: running.value }));
+useHeaderKeyBindings(actions, () => ({ states, run, running: running.value }));
 useActionLink((link) => {
     const action = linkedOnNone(link, actions.value, states);
     if (action) run(action, null);

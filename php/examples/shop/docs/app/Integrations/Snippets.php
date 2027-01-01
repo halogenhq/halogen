@@ -65,6 +65,13 @@ final class Snippets
         // #endregion integrations/mcp-server/4
     }
 
+    public static function mcpInstructions(Panel $panel): Panel
+    {
+        // #region integrations/mcp-server/instructions
+        return $panel->mcp(Mcp::make()->instructions('An order ships once it is paid. A product runs low under ten units in stock.'));
+        // #endregion integrations/mcp-server/instructions
+    }
+
     public static function mcpWithoutScreens(Panel $panel): Panel
     {
         // #region integrations/mcp-server/without-screens

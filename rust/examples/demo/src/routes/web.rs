@@ -21,6 +21,4 @@ pub fn routes(route: &mut Router) {
         .post("/posts/{post}/comments", comments::store)
         .middleware(Throttle::per_minute(6));
     route.get("/read/{publication}/{slug}", posts::show);
-
-    route.fallback(posts::missing);
 }

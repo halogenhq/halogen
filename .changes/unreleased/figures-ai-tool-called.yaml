@@ -1,0 +1,3 @@
+kind: Added
+body: Each call of a tool by an AI app or the assistant sends an event and a line to the log, `AiToolCalled` in Rust and PHP and `AIToolCalled` in Go. It names the user, the app, the tool, the resource, the number of records and the outcome, and never what was read.
+time: 2027-01-01T20:50:00+07:00

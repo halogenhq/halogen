@@ -1,0 +1,3 @@
+kind: Added
+body: '`RecordAction.VisibleFunc` and `RecordAction.Schema` in Go, with which a plugin places an application''s action on the records it names and reads how the action shows.'
+time: 2027-01-01T20:38:00.000000+07:00

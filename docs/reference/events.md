@@ -5,7 +5,7 @@ description: Look up each event a panel dispatches, what it holds and when your 
 
 ## Introduction
 
-Halogen dispatches an event when someone saves a record, runs an action, logs in, changes how they log in or downloads an export, and when a background action ends. You may listen to these events with an ordinary :rust[[Laravel listener](https://laravel.com/rust/docs/0.x/events)]:go[[Laravel listener](https://laravel.com/go/docs/0.x/events)]:php[[Laravel listener](https://laravel.com/docs/13.x/events)].
+Halogen dispatches an event when someone saves a record, runs an action, logs in, changes how they log in or downloads an export, when a background action ends and when an AI app calls a tool. You may listen to these events with an ordinary :rust[[Laravel listener](https://laravel.com/rust/docs/0.x/events)]:go[[Laravel listener](https://laravel.com/go/docs/0.x/events)]:php[[Laravel listener](https://laravel.com/docs/13.x/events)].
 
 These events only cover work done through a panel, its API or an AI app. If your own code saves a model, Laravel dispatches the model's events instead.
 
@@ -398,7 +398,7 @@ Saving the profile sends `PageSaved`, since the profile is a page with a form.
 
 ### Token and AI app events
 
-These events cover [access tokens](../ai-and-api/access-tokens.md) and [connected apps](../ai-and-api/oauth.md). :go[You find them in the `ai` package.] None of them holds the token itself:
+These events cover [access tokens](../ai-and-api/access-tokens.md), [connected apps](../ai-and-api/oauth.md) and what an app or the [assistant](../ai-and-api/assistant.md) does in the panel. :go[All but the last one are in the `ai` package.] None of them holds the token itself:
 
 | Event | Sent when | Holds |
 |---|---|---|
@@ -408,8 +408,22 @@ These events cover [access tokens](../ai-and-api/access-tokens.md) and [connecte
 | :rust[`AiClientRevoked`]:go[`ClientRevoked`]:php[`AiClientRevoked`] | Someone disconnects an app, or a password reset does. | :rust[`actor`, `user`, `client`, `name`, `ip`]:go[`Actor`, `User`, `Client`, `Name`, `IP`]:php[`actor`, `user`, `client`, `name`, `ip`] |
 | :rust[`AiScopeElevated`]:go[`ScopeElevated`]:php[`AiScopeElevated`] | A user gives an app more access than it had. | :rust[`actor`, `client`, `name`, `added`, `ip`]:go[`Actor`, `Client`, `Name`, `Added`, `IP`]:php[`actor`, `client`, `name`, `added`, `tenants`, `ip`] |
 | :rust[`AiGrantRefused`]:go[`GrantRefused`]:php[`AiGrantRefused`] | Halogen refuses a login from your [identity provider](../ai-and-api/oauth.md#enterprise). | :rust[`issuer`, `client`, `reason`, `ip`]:go[`Issuer`, `Client`, `Reason`, `IP`]:php[`issuer`, `client`, `reason`, `ip`] |
+| :rust[`AiToolCalled`]:go[`halogen.AIToolCalled`]:php[`AiToolCalled`] | An AI app or the assistant calls one of the panel's [tools](../ai-and-api/mcp-server.md#ai-tools). | :rust[`actor`, `origin`, `tenant`, `tool`, `resource`, `records`, `outcome`]:go[`Actor`, `Origin`, `Tenant`, `Tool`, `Resource`, `Records`, `Outcome`]:php[`actor`, `origin`, `tenant`, `tool`, `resource`, `records`, `outcome`] |
 
-The token and the app are given by their IDs, and :rust[`name`]:go[`Name`]:php[`name`] is what people call them. An app chooses its own name, so check the ID if you need to be sure. The :rust[`ip`]:go[`IP`]:php[`ip`] is empty if your own code creates or revokes a token outside a request. When one user revokes the access of another, the actor is the one who did it. The last event is logged as a warning.
+The token and the app are given by their IDs, and :rust[`name`]:go[`Name`]:php[`name`] is what people call them. An app chooses its own name, so check the ID if you need to be sure. The :rust[`ip`]:go[`IP`]:php[`ip`] is empty if your own code creates or revokes a token outside a request. When one user revokes the access of another, the actor is the one who did it. A refused login is logged as a warning, and the others as information.
+
+### Reading what came of a tool's call [#tool-outcomes]
+
+The :rust[`outcome`]:go[`Outcome`]:php[`outcome`] of a tool's call is one of these:
+
+| Outcome | What happened |
+|---|---|
+| :rust[`AiToolOutcome::Answered`]:go[`halogen.AIToolOutcomeAnswered`]:php[`AiToolOutcome::Answered`] | The tool read or wrote, or its action runs in the queue. |
+| :rust[`AiToolOutcome::Proposed`]:go[`halogen.AIToolOutcomeProposed`]:php[`AiToolOutcome::Proposed`] | The tool asks the user first, and wrote nothing. Once they say yes, the call sends a second event. |
+| :rust[`AiToolOutcome::Refused`]:go[`halogen.AIToolOutcomeRefused`]:php[`AiToolOutcome::Refused`] | The user may not do it, the record doesn't exist, or a value isn't valid. |
+| :rust[`AiToolOutcome::Failed`]:go[`halogen.AIToolOutcomeFailed`]:php[`AiToolOutcome::Failed`] | Your server had an error, which is reported. |
+
+The :rust[`records`]:go[`Records`]:php[`records`] are how many the tool read or wrote, or asks to write. The event never holds what the app sent or what it read. A call that is stopped by the [rate limit](../ai-and-api/mcp-server.md#limiting-how-often-apps-may-call) sends none.
 
 ### Laravel's own events
 

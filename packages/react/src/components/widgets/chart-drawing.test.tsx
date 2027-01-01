@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { CHART_LABELS_HOOK, formatNumber, type Chart } from '@halogenhq/core';
 import { formatBucket, isPartialBucket } from '@halogenhq/core/chart';
-import { usePage } from '@inertiajs/react';
-import { cleanup, render } from '@testing-library/react';
+import { router, usePage } from '@inertiajs/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChartDrawing } from '@/components/widgets/chart-drawing';
 import { catalogOf, english } from '@/test/catalog';
@@ -110,6 +110,29 @@ describe('ChartDrawing', () => {
                 expect(Number(value.getAttribute('y')), type).toBeGreaterThanOrEqual(8);
             }
         }
+    });
+
+    it('opens the records behind a bar or a slice, and shows a pointer over one that has them', () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        const open = (data: Chart, selector: string) =>
+            marks(draw(data), selector).map((mark) => {
+                visit.mockClear();
+                fireEvent.pointerDown(mark);
+                fireEvent.click(mark);
+                expect(mark.querySelector('path')?.getAttribute('cursor')).toBe(visit.mock.lastCall ? 'pointer' : null);
+                return visit.mock.lastCall?.[0];
+            });
+        const urls = ['/posts?week=1', null, '/posts?week=3'];
+        const bars = { ...weekly, datasets: [{ ...weekly.datasets[0], urls }] };
+        expect(open(bars, '.recharts-bar-rectangle')).toEqual([urls[0], undefined, urls[2]]);
+        cleanup();
+        const pie: Chart = {
+            type: 'pie',
+            labels: ['Zebra', 'Ant'],
+            datasets: [{ label: 'Posts', data: [3, 5], urls }],
+        };
+        expect(open(pie, '.recharts-pie-sector')).toEqual([urls[0], undefined]);
+        visit.mockRestore();
     });
 
     it('labels the spokes of a radar', () => {

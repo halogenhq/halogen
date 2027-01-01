@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Plot, Point, Size } from '@halogenhq/core/chart-layout';
+    import { markClicks } from '@halogenhq/core/chart-shape';
     import { Chart, Svg } from 'layerchart/svg';
     import type { Snippet } from 'svelte';
     import ChartTip from './chart-tip.svelte';
@@ -39,9 +40,15 @@
     // The category that the keyboard was last on.
     let stepped = 0;
 
-    function point(event: { clientX: number; clientY: number }, element: EventTarget | null) {
+    function under(event: { clientX: number; clientY: number }, element: EventTarget | null) {
         const { left, top } = (element as HTMLElement).getBoundingClientRect();
-        hover = locate({ x: event.clientX - left, y: event.clientY - top });
+        return locate({ x: event.clientX - left, y: event.clientY - top });
+    }
+
+    const clicks = markClicks();
+    function open(event: MouseEvent) {
+        const mark = under(event, event.currentTarget);
+        if (mark?.url) clicks.open(mark.url, mark.row, event);
     }
 
     function step(to: number) {
@@ -61,13 +68,15 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
-    class="absolute inset-0 outline-none"
+    class={['absolute inset-0 outline-none', hover?.url && 'cursor-pointer']}
     role={rows === undefined ? 'img' : 'application'}
     aria-label={name}
     tabindex={rows === undefined ? undefined : 0}
-    onmousemove={(event) => point(event, event.currentTarget)}
+    onpointerdown={(event) => clicks.press(event.pointerType)}
+    onclick={open}
+    onmousemove={(event) => (hover = under(event, event.currentTarget))}
     onmouseleave={() => (hover = undefined)}
-    ontouchmove={(event) => point(event.touches[0], event.currentTarget)}
+    ontouchmove={(event) => (hover = under(event.touches[0], event.currentTarget))}
     onfocus={() => !hover && step(0)}
     onblur={() => (hover = undefined)}
     onkeydown={press}

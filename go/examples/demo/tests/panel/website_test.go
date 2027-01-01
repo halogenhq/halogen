@@ -22,10 +22,10 @@ func TestTheWebsiteClusterLeadsToTheSettingsUnderItsOwnPath(t *testing.T) {
 		t.Errorf("the settings are at %q", slug)
 	}
 	// The settings lead the sub-navigation, before the Redirects plugin's
-	// list and page.
+	// two lists.
 	items := page.Prop[[]schema.SubNavigationItem]("subNavigation")
 	if len(items) != 3 || items[0].URL != "/admin/forge/website/settings" || items[0].IsActive == nil || !*items[0].IsActive ||
-		items[1].URL != "/admin/forge/website/redirects" || items[2].URL != "/admin/forge/website/check-link" {
+		items[1].URL != "/admin/forge/website/redirects" || items[2].URL != "/admin/forge/website/missing-pages" {
 		t.Errorf("the sub-navigation is %+v", items)
 	}
 	crumbs := page.Prop[[]schema.Breadcrumb]("breadcrumbs")

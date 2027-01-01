@@ -17,6 +17,22 @@ pub mod allow_sources_content_needs {
     }
 }
 
+pub mod allow_a_disk {
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            //#region production/security/disk
+            .content_security_policy_disk("s3")
+        //#endregion production/security/disk
+    }
+}
+
 pub mod limit_the_network {
     //#region production/security/network-middleware
     use std::net::{IpAddr, Ipv4Addr};

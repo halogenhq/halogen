@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Fold } from '@halogenhq/core/list-fields';
 import { ChevronDownIcon } from '@lucide/vue';
 import { computed, ref, useId, useTemplateRef, watch, type ComponentPublicInstance } from 'vue';
 import { Button } from '@/components/patterns/button';
@@ -8,10 +9,11 @@ import { cn } from '@/lib/cn';
 import { elementOf } from '@/lib/element-of';
 import { useOpenOnInvalid } from '@/lib/use-open-on-invalid';
 
-const { collapsible, collapsed, invalid } = defineProps<{
+const { collapsible, collapsed, fold, invalid } = defineProps<{
     heading: string;
     collapsible: boolean;
     collapsed: boolean;
+    fold?: Fold;
     compact?: boolean;
     // One of the item's fields has an error, which expands it.
     invalid: boolean;
@@ -32,6 +34,12 @@ const root = useTemplateRef<ComponentPublicInstance>('root');
 
 const open = ref(!collapsed || invalid);
 const expanded = computed(() => open.value || !collapsible);
+watch(
+    () => fold,
+    (next) => {
+        if (next) open.value = next.open;
+    },
+);
 watch(
     () => invalid,
     (isInvalid) => {

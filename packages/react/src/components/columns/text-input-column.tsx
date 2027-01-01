@@ -1,11 +1,13 @@
 import { colorClass, isBlankText, type Color, type TextInputColumn } from '@halogenhq/core';
 import { numberInputText, readNumber, steppedText } from '@halogenhq/core/number-input';
+import { focusCellBeside } from '@halogenhq/core/table';
 import { isComposing } from '@ui-sdk/core';
 import { useState, type KeyboardEvent } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { Icon } from '@/components/icon';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
+import { useNavigation } from '@/hooks/use-row-navigation';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 
@@ -14,8 +16,10 @@ function textOf(value: unknown) {
 }
 
 // A number input reads what is typed in the page's formatting locale and steps with the arrows, as a form's does.
+// Enter goes to the same column of the next row, and with Shift of the one before it. The input saves as it is left.
 export function TextInputColumnCell({ column, value, write }: ColumnCellProps<TextInputColumn>) {
     const { error, save, disabled } = useCellWrite(write);
+    useNavigation('cells', !disabled);
     const locale = useFormattingLocale();
     const isNumber = column.type === 'number';
     const shown = isNumber ? numberInputText(value, locale) : textOf(value);
@@ -34,7 +38,7 @@ export function TextInputColumnCell({ column, value, write }: ColumnCellProps<Te
     };
     const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
         if (isComposing(event)) return;
-        if (event.key === 'Enter') commit();
+        if (event.key === 'Enter' && !focusCellBeside(event.currentTarget, event.shiftKey ? -1 : 1)) commit();
         if (event.key === 'Escape') setDraft(shown);
         const stepped = isNumber ? steppedText(draft, event, locale, column.step ?? 1) : null;
         if (stepped === null) return;

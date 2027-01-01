@@ -20,7 +20,9 @@
     const bindings = useRegisteredKeyBindings();
     const singleKeys = useSingleKeyShortcuts();
     const hasRows = useHasNavigation('rows');
+    const hasLinks = useHasNavigation('links');
     const hasBranches = useHasNavigation('branches');
+    const hasCells = useHasNavigation('cells');
     const hasCards = useHasNavigation('cards');
     const shell = useShellSidebar();
 
@@ -55,9 +57,16 @@
         {/if}
         {#if hasRows.current}<ShortcutList
                 heading={t('shortcuts.rows')}
-                bindings={rowKeys(t, hasBranches.current)}
+                bindings={rowKeys(t, {
+                    hasLinks: hasLinks.current,
+                    hasCells: hasCells.current,
+                    hasBranches: hasBranches.current,
+                })}
             />{/if}
-        {#if hasCards.current}<ShortcutList heading={t('shortcuts.cards')} bindings={cardKeys(t)} />{/if}
+        {#if hasCards.current}<ShortcutList
+                heading={t('shortcuts.cards')}
+                bindings={cardKeys(t, hasLinks.current)}
+            />{/if}
         <Field orientation="horizontal">
             <Switch
                 {id}
