@@ -25,7 +25,7 @@ type shelf struct {
 	Books  []book `json:"books,omitzero" model:"has_many"`
 	Lent   []book `json:"lent,omitzero" model:"belongs_to_many"`
 	Pins   []pin  `json:"pins,omitzero" model:"has_many"`
-	Plaque *pin   `json:"plaque,omitzero" model:"has_one"`
+	Plaque *pin   `json:"pennant,omitzero" model:"has_one"`
 }
 
 // A loan is the join row that lends a book from a shelf.
@@ -72,15 +72,15 @@ func TestAPanelRefusesAManagerWhoseLinksDontFitItsRelation(t *testing.T) {
 	pins := panels.NewRelationManager(func(s *shelf) *[]pin { return &s.Pins }).
 		RecordActions(action.NewDissociateAction())
 
-	plaque := panels.NewHasOneRelationManager(func(s *shelf) **pin { return &s.Plaque }).
+	pennant := panels.NewHasOneRelationManager(func(s *shelf) **pin { return &s.Plaque }).
 		RecordActions(action.NewDetachAction())
 
-	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf, pins, plaque), books()))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf, pins, pennant), books()))
 	for _, want := range []string{
 		"its attach action links through a join table, which the books relation, a has_many, has none of: use action.NewAssociateAction",
 		"its detach action links through a join table, which the books relation, a has_many, has none of: use action.NewDissociateAction",
 		"it can't dissociate a record: its foreign key shelf_id holds no NULL",
-		"its detach action links through a join table, which the plaque relation, a has_one, has none of: use action.NewDissociateAction",
+		"its detach action links through a join table, which the pennant relation, a has_one, has none of: use action.NewDissociateAction",
 	} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
@@ -376,7 +376,7 @@ func TestAResourceRefusesAManagersModelLabelOnItsOwnTable(t *testing.T) {
 	}
 }
 
-// A room reaches its aisles' tomes through them, holds stickers and signs
+// A room reaches its aisles' tomes through them, holds stickers and pennants
 // by their type and key, and shares labels with other records through a
 // polymorphic join table.
 type room struct {
@@ -385,7 +385,7 @@ type room struct {
 	Aisles   []aisle   `json:"aisles,omitzero" model:"has_many"`
 	Tomes    []tome    `json:"tomes,omitzero" model:"has_many_through,through=aisles.tomes"`
 	Stickers []sticker `json:"stickers,omitzero" model:"morph_many,name=stuck"`
-	Signs    []sign    `json:"signs,omitzero" model:"morph_many,name=hung"`
+	Pennants []pennant `json:"pennants,omitzero" model:"morph_many,name=hung"`
 	Labels   []label   `json:"labels,omitzero" model:"morph_to_many,name=labelable"`
 }
 
@@ -409,8 +409,8 @@ type sticker struct {
 	Motto     string `json:"motto"`
 }
 
-// A sign comes down from where it hangs.
-type sign struct {
+// A pennant comes down from where it hangs.
+type pennant struct {
 	ID       int64   `json:"id"`
 	HungType *string `json:"hung_type"`
 	HungID   *int64  `json:"hung_id"`
@@ -443,7 +443,7 @@ func roomsKinds(roomManagers []halogen.RelationManagerItem, labelManagers ...hal
 		rooms(roomManagers...),
 		listed(func(t *tome) *string { return &t.Title }),
 		listed(func(s *sticker) *string { return &s.Motto }),
-		listed(func(s *sign) *string { return &s.Text }),
+		listed(func(p *pennant) *string { return &p.Text }),
 		listed(func(l *label) *string { return &l.Name }).RelationManagers(labelManagers...),
 	}
 }
@@ -451,10 +451,10 @@ func roomsKinds(roomManagers []halogen.RelationManagerItem, labelManagers ...hal
 func TestAPanelTakesAManagerOverEachKindOfRelation(t *testing.T) {
 	tomes := panels.NewRelationManager(func(r *room) *[]tome { return &r.Tomes }).
 		Table(func(t *tome) *table.Table { return table.New(table.NewTextColumn(&t.Title)) })
-	signs := panels.NewRelationManager(func(r *room) *[]sign { return &r.Signs }).
-		RecordTitleAttribute(func(s *sign) *string { return &s.Text }).
-		Form(func(s *sign) *form.Form { return form.New(form.NewTextInput(&s.Text).Required()) }).
-		Table(func(s *sign) *table.Table { return table.New(table.NewTextColumn(&s.Text)) }).
+	pennants := panels.NewRelationManager(func(r *room) *[]pennant { return &r.Pennants }).
+		RecordTitleAttribute(func(p *pennant) *string { return &p.Text }).
+		Form(func(p *pennant) *form.Form { return form.New(form.NewTextInput(&p.Text).Required()) }).
+		Table(func(p *pennant) *table.Table { return table.New(table.NewTextColumn(&p.Text)) }).
 		HeaderActions(action.NewCreateAction(), action.NewAssociateAction()).
 		RecordActions(action.NewEditAction(), action.NewDissociateAction()).
 		ToolbarActions(action.NewDissociateBulkAction())
@@ -472,7 +472,7 @@ func TestAPanelTakesAManagerOverEachKindOfRelation(t *testing.T) {
 		HeaderActions(action.NewAttachAction()).
 		RecordActions(action.NewDetachAction())
 
-	message := boot(t, halogen.NewPanel("admin", everyone).Resources(roomsKinds([]halogen.RelationManagerItem{tomes, signs, labels}, labelled)...))
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(roomsKinds([]halogen.RelationManagerItem{tomes, pennants, labels}, labelled)...))
 	for _, resource := range []string{"rooms resource", "labels resource"} {
 		if strings.Contains(message, resource) {
 			t.Errorf("the %s fails:\n%s", resource, message)
