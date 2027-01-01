@@ -243,6 +243,12 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
         let _ = driver;
     }
 
+    /// Takes the resource that this one nests under, which the boot gives to each nested resource, so that those which
+    /// relate its records, and name no parent, read the ones under every parent that the user reaches.
+    fn reach_through(&self, parents: &Arc<dyn Resource<U>>) {
+        let _ = parents;
+    }
+
     /// Whether the resource's `record_title` hook titles its records, which may read any of their attributes.
     fn has_own_title(&self) -> bool {
         false

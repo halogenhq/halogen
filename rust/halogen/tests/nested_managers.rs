@@ -1,13 +1,18 @@
-//! Hand-written relation managers over a nested resource, on its parent's pages and on another model's. The Forge
-//! shows its nested lists through `RelationManagers::resource`.
+//! A nested resource's records on the pages of others: in hand-written relation managers, on its parent's pages and on
+//! another model's, and in the fields, filters, columns and entries that relate them. The Forge shows its nested lists
+//! through `RelationManagers::resource`, and relates them from their parent alone.
 
-use halogen::form::{Form, TextInput};
+use halogen::entries::{Infolist, TextEntry};
+use halogen::form::{Form, FormData, Select, TextInput};
 use halogen::relation_manager::RelationManagers;
-use halogen::table::{Table, TextColumn};
+use halogen::table::{SelectFilter, Table, TextColumn};
+use halogen::testing::EntryName;
 use halogen::testing::prelude::*;
-use halogen::{Panel, any_user};
+use halogen::widgets::{Context, Stat, StatsOverviewWidget, TableWidget, Widget, Widgets};
+use halogen::{Dashboard, Panel, PanelPage, any_user};
 use laravel::db::Builder;
 use laravel::model::{BelongsTo, HasMany, create, model};
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -44,6 +49,14 @@ pub struct Talk {
     pub programme: BelongsTo<Programme>,
 }
 
+#[model]
+pub struct Recording {
+    pub id: i64,
+    pub talk_id: i64,
+    #[belongs_to]
+    pub talk: BelongsTo<Talk>,
+}
+
 macro_rules! open_policy {
     ($policy:ident, $model:ty) => {
         pub struct $policy;
@@ -71,6 +84,7 @@ macro_rules! open_policy {
 open_policy!(ProgrammePolicy, Programme);
 open_policy!(SpeakerPolicy, Speaker);
 open_policy!(TalkPolicy, Talk);
+open_policy!(RecordingPolicy, Recording);
 
 #[halogen::resource(model = Programme, policy = ProgrammePolicy, user = User)]
 impl halogen::ResourceHooks for ProgrammeResource {
@@ -101,6 +115,13 @@ impl halogen::ResourceHooks for SpeakerResource {
         table.columns((TextColumn::new(Speaker::name),))
     }
 
+    fn infolist(infolist: Infolist<Speaker>) -> Infolist<Speaker> {
+        infolist.components((
+            TextEntry::count(Speaker::talks),
+            TextEntry::relationship(Speaker::talks, Talk::title),
+        ))
+    }
+
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
         managers.add::<SpeakerTalksRelationManager>()
     }
@@ -120,6 +141,26 @@ impl halogen::ResourceHooks for TalkResource {
 
     fn table(table: Table<Talk>) -> Table<Talk> {
         table.columns((TextColumn::new(Talk::title),))
+    }
+}
+
+#[halogen::resource(model = Recording, policy = RecordingPolicy, user = User)]
+impl halogen::ResourceHooks for RecordingResource {
+    fn form(form: Form<Recording>) -> Form<Recording> {
+        form.components((Select::relationship(Recording::talk_id, Talk::title)
+            .required()
+            .edit_option_form()
+            .table_select::<TalkResource>(),))
+    }
+
+    fn table(table: Table<Recording>) -> Table<Recording> {
+        table
+            .columns((TextColumn::relationship(Recording::talk, Talk::title),))
+            .filters((SelectFilter::relationship(Recording::talk, Talk::title),))
+    }
+
+    fn infolist(infolist: Infolist<Recording>) -> Infolist<Recording> {
+        infolist.components((TextEntry::relationship(Recording::talk, Talk::title),))
     }
 }
 
@@ -145,13 +186,57 @@ impl halogen::RelationManagerHooks for SpeakerTalksRelationManager {
     }
 }
 
+#[derive(Widget)]
+struct TalkCount;
+
+impl Widget for TalkCount {
+    type User = User;
+    type Filters = ();
+    type Content = StatsOverviewWidget;
+
+    async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+        let talks = context.scope::<Talk>(Talk::query()).count().await?;
+        Ok(StatsOverviewWidget::new([Stat::new("Talks", talks)]))
+    }
+}
+
+#[derive(Widget)]
+struct TalkTable;
+
+impl Widget for TalkTable {
+    type User = User;
+    type Filters = ();
+    type Content = TableWidget<TalkResource>;
+
+    async fn content(_context: &Context<'_, Self>) -> laravel::Result<TableWidget<TalkResource>> {
+        Ok(TableWidget::new())
+    }
+}
+
+struct Home;
+
+impl PanelPage for Home {
+    type User = User;
+    const SLUG: &'static str = "";
+}
+
+impl Dashboard for Home {
+    type Filters = ();
+
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add::<TalkCount>().add::<TalkTable>()
+    }
+}
+
 fn desk() -> Application {
     support::configure(
         Panel::new(any_user::<User>)
             .renderer::<Fixture>()
             .resource::<ProgrammeResource>()
             .resource::<SpeakerResource>()
-            .resource::<TalkResource>(),
+            .resource::<TalkResource>()
+            .resource::<RecordingResource>()
+            .dashboard::<Home>(),
     )
     .with_migrations(migrations())
     .refresh_database()
@@ -167,8 +252,23 @@ fn titles(records: Option<&Value>) -> Vec<&str> {
         .collect()
 }
 
-#[laravel::test(app = desk)]
-async fn a_manager_over_a_nested_resource_lists_its_owners_records(app: Application) -> laravel::Result<()> {
+fn labels(options: &TestResponse) -> Vec<String> {
+    options
+        .assert_options()
+        .into_iter()
+        .map(|option| option.label)
+        .collect()
+}
+
+struct Season {
+    spring: Programme,
+    ann: Speaker,
+    borrowing: Talk,
+    unannounced: Talk,
+}
+
+// Ann's talks are one of each programme, and the user reaches the spring's alone.
+async fn season() -> laravel::Result<Season> {
     let spring = create!(Programme {
         name: "Spring",
         is_embargoed: false
@@ -181,18 +281,28 @@ async fn a_manager_over_a_nested_resource_lists_its_owners_records(app: Applicat
     .await?;
     let ann = create!(Speaker { name: "Ann" }).await?;
     let bao = create!(Speaker { name: "Bao" }).await?;
-    for (programme, speaker, title) in [
-        (&spring, &ann, "Borrowing"),
-        (&spring, &bao, "Channels"),
-        (&autumn, &ann, "Unannounced"),
-    ] {
+    let talk = async |programme: &Programme, speaker: &Speaker, title: &str| {
         create!(Talk {
             programme_id: programme.id,
             speaker_id: speaker.id,
             title
         })
-        .await?;
-    }
+        .await
+    };
+    let borrowing = talk(&spring, &ann, "Borrowing").await?;
+    talk(&spring, &bao, "Channels").await?;
+    let unannounced = talk(&autumn, &ann, "Unannounced").await?;
+    Ok(Season {
+        spring,
+        ann,
+        borrowing,
+        unannounced,
+    })
+}
+
+#[laravel::test(app = desk)]
+async fn a_manager_over_a_nested_resource_lists_its_owners_records(app: Application) -> laravel::Result<()> {
+    let Season { spring, ann, .. } = season().await?;
 
     let of_programme = app
         .halogen::<User>()
@@ -210,5 +320,143 @@ async fn a_manager_over_a_nested_resource_lists_its_owners_records(app: Applicat
     let page = of_speaker.page().acting_as(&EDITOR).await.assert_halogen();
     let listed = titles(page.prop(&format!("{}.records.data", of_speaker.prop())));
     assert_eq!(listed, ["Borrowing"]);
+    Ok(())
+}
+
+#[laravel::test(app = desk)]
+async fn an_entry_shows_a_nested_resources_records(app: Application) -> laravel::Result<()> {
+    let season = season().await?;
+    let recording = create!(Recording {
+        talk_id: season.borrowing.id
+    })
+    .await?;
+    let panel = app.halogen::<User>();
+
+    panel
+        .show::<RecordingResource>(recording.id)
+        .acting_as(&EDITOR)
+        .await
+        .assert_halogen()
+        .resource::<RecordingResource>()
+        .assert_infolist_entry_state(EntryName::relationship(Recording::talk, Talk::title), "Borrowing");
+    panel
+        .show::<SpeakerResource>(season.ann.id)
+        .acting_as(&EDITOR)
+        .await
+        .assert_halogen()
+        .resource::<SpeakerResource>()
+        .assert_infolist_entry_state(EntryName::relationship(Speaker::talks, Talk::title), ["Borrowing"])
+        .assert_infolist_entry_state(EntryName::computed("talks_count"), 1);
+    Ok(())
+}
+
+#[laravel::test(app = desk)]
+async fn a_select_offers_a_nested_resources_records(app: Application) -> laravel::Result<()> {
+    let season = season().await?;
+    let panel = app.halogen::<User>();
+
+    let options = panel
+        .options::<RecordingResource>(Recording::talk_id)
+        .acting_as(&EDITOR)
+        .await;
+    assert_eq!(labels(&options), ["Borrowing", "Channels"]);
+    let refused = FormData::new().set(Recording::talk_id, season.unannounced.id);
+    panel
+        .store::<RecordingResource>(refused)
+        .acting_as(&EDITOR)
+        .await
+        .assert_invalid(&["talk_id"]);
+    let offered = FormData::new().set(Recording::talk_id, season.borrowing.id);
+    panel.store::<RecordingResource>(offered).acting_as(&EDITOR).await;
+    assert_eq!(Recording::query().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test(app = desk)]
+async fn a_selects_table_lists_a_nested_resources_records(app: Application) -> laravel::Result<()> {
+    season().await?;
+    let table: Value = app
+        .halogen::<User>()
+        .select_table::<RecordingResource>(Recording::talk_id)
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .json();
+    let mut listed = titles(table.pointer("/records/data"));
+    listed.sort_unstable();
+    assert_eq!(listed, ["Borrowing", "Channels"]);
+    Ok(())
+}
+
+#[laravel::test(app = desk)]
+async fn a_list_filters_by_a_nested_resources_records(app: Application) -> laravel::Result<()> {
+    let season = season().await?;
+    let recording = create!(Recording {
+        talk_id: season.borrowing.id
+    })
+    .await?;
+    let panel = app.halogen::<User>();
+
+    let options = panel
+        .filter_options::<RecordingResource>("talk")
+        .acting_as(&EDITOR)
+        .await;
+    assert_eq!(labels(&options), ["Borrowing", "Channels"]);
+    let list = panel
+        .filter_relationship(Recording::talk, season.borrowing.id)
+        .index::<RecordingResource>()
+        .acting_as(&EDITOR)
+        .await
+        .assert_halogen();
+    assert_eq!(list.prop("records.data.0.id"), Some(&Value::from(recording.id)));
+    assert_eq!(list.prop("records.data.0.talk__title"), Some(&Value::from("Borrowing")));
+    Ok(())
+}
+
+#[laravel::test(app = desk)]
+async fn a_dashboards_widgets_read_a_nested_resources_records(app: Application) -> laravel::Result<()> {
+    season().await?;
+    let page = app.get("/admin").acting_as(&EDITOR).await.assert_halogen();
+    let counted = page.widget_data::<TalkCount>().await;
+    assert_eq!(counted.stats[0].value, 2);
+    let table = page
+        .assert_widget_visible::<TalkTable>()
+        .reload_only(&["widget:talk-table"])
+        .await;
+    let mut listed = titles(table.prop("widget:talk-table.records.data"));
+    listed.sort_unstable();
+    assert_eq!(listed, ["Borrowing", "Channels"]);
+    Ok(())
+}
+
+#[laravel::test(app = desk)]
+async fn a_nested_resources_record_opens_and_changes_under_its_parent_alone(app: Application) -> laravel::Result<()> {
+    let season = season().await?;
+    let panel = app.halogen::<User>();
+
+    for page in ["", &format!("/{}", season.borrowing.id)] {
+        app.get(format!("/admin/talks{page}"))
+            .acting_as(&EDITOR)
+            .await
+            .assert_not_found();
+    }
+    for talk in [&season.borrowing, &season.unannounced] {
+        panel
+            .edit_option_form::<RecordingResource>(Recording::talk_id, talk.id)
+            .acting_as(&EDITOR)
+            .await
+            .assert_forbidden();
+        panel
+            .update_option::<RecordingResource, Talk>(
+                Recording::talk_id,
+                talk.id,
+                FormData::new().set(Talk::title, "Taken"),
+            )
+            .from("/admin/recordings")
+            .acting_as(&EDITOR)
+            .await
+            .assert_redirect_to("/admin/recordings");
+    }
+    assert!(!Talk::query().filter(Talk::title.eq("Taken")).exists().await?);
     Ok(())
 }
