@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/schema"
 	"go.laravel.com/webtest"
@@ -450,7 +451,7 @@ func TestAnExportWritesTheTextsOfRelatedRecordsInTheLocaleOfTheList(t *testing.T
 		client.Attempt(halogentest.QueuedExportPlan(t, fake, "talks")).AssertSucceeded()
 		batch := halogentest.AssertExportQueued(t, fake, "talks", 1)
 		for _, job := range batch.Jobs {
-			client.Attempt(job).AssertSucceeded()
+			client.Attempt(job.(queue.Job)).AssertSucceeded()
 		}
 		halogentest.RunBatchThen(t, client.Context(), batch)
 		client.Attempt(halogentest.QueuedExportFinish(t, fake, "talks")).AssertSucceeded()

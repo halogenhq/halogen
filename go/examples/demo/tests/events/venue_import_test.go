@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
+	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/workflowtest"
 
@@ -83,21 +84,21 @@ func TestAQueuedBookingRunsOnTheVenuesMeetup(t *testing.T) {
 	if err := model.Create(ctx, &night); err != nil {
 		t.Fatal(err)
 	}
-	queue, notifications := queuetest.New(client), notificationtest.New(client)
+	fake, notifications := queuetest.New(client), notificationtest.New(client)
 	organiser := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
 	meetups := halogentest.NewRelationManager("/seasons/forge/venues/"+itoa(loft.ID), "meetups")
 	meetups.CallAction(organiser, night.ID, "confirm-booking", nil).AssertFound()
-	halogentest.AssertActionQueued(t, queue, "venues", "confirm-booking")
-	halogentest.AssertBulkBatch(t, queue, 1)
-	batch := halogentest.QueuedRelationManagerRun(t, queue, "venues", "meetups")
+	halogentest.AssertActionQueued(t, fake, "venues", "confirm-booking")
+	halogentest.AssertBulkBatch(t, fake, 1)
+	batch := halogentest.QueuedRelationManagerRun(t, fake, "venues", "meetups")
 	client.AssertDatabaseHas("meetups", db.Values{"id": night.ID, "title": "Rust night"})
 	for _, job := range batch.Jobs {
-		client.Attempt(job).AssertSucceeded()
+		client.Attempt(job.(queue.Job)).AssertSucceeded()
 	}
 	halogentest.AssertQueuedOutcome(t, ctx, batch, night.ID, schema.OutcomeSucceeded)
 	client.AssertDatabaseHas("meetups", db.Values{"id": night.ID, "venue_id": loft.ID, "title": "Rust night (confirmed)"})
 	halogentest.RunBatchFinally(t, ctx, batch, false)
-	client.Attempt(halogentest.QueuedRunFinish(t, queue, "venues")).AssertSucceeded()
+	client.Attempt(halogentest.QueuedRunFinish(t, fake, "venues")).AssertSucceeded()
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
 		return n.Title == "Booking confirmed." && n.Status == schema.StatusSuccess
 	})
@@ -126,7 +127,7 @@ func TestAVenuesSeasonThatStoppedGoesOnIntoItsVenue(t *testing.T) {
 		options.Packages = append(options.Packages, seasons())
 	}))
 	ctx := client.Context()
-	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
+	fake, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
 	member := tests.Hire(t, ctx, models.RoleModerator, "lan.pham@example.com")
 	organiser := tests.AsUser(client.NewBrowser(), member)
 	loft, hall := room(t, client, "The loft", 40), room(t, client, "The hall", 120)
@@ -138,7 +139,7 @@ func TestAVenuesSeasonThatStoppedGoesOnIntoItsVenue(t *testing.T) {
 	sheet := "Title,Starts at\r\nRust night,2027-03-04T11:00:00Z\r\n"
 	halogentest.Import(organiser.From(edit), meetupsOf(loft), "season.csv", []byte(sheet), nil).AssertRedirect(edit)
 	run := halogentest.RunImportWorkflow(t, client, workflows, "venues")
-	halogentest.AssertImportQueued(t, queue, "venues.meetups", 1)
+	halogentest.AssertImportQueued(t, fake, "venues.meetups", 1)
 	stop := func() {
 		for _, role := range []models.Role{models.RoleAuthor, models.RoleModerator} {
 			member.Role = role

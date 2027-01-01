@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
+	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/web"
 	"go.laravel.com/webtest"
@@ -97,7 +98,7 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	keys := closedList(t, ctx, 250)
-	queue := queuetest.New(client)
+	fake := queuetest.New(client)
 	notifications := notificationtest.New(client)
 	linh := tests.As(t, client, models.RoleAdmin)
 
@@ -105,8 +106,8 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 		AssertRedirect(subscribersList).
 		AssertProp("queuedRuns.0.label", "Unsubscribe").
 		AssertPropMissing("queuedRuns.0.notification")
-	halogentest.AssertActionQueued(t, queue, "subscribers", "unsubscribe-selected")
-	halogentest.AssertBulkBatch(t, queue, 3)
+	halogentest.AssertActionQueued(t, fake, "subscribers", "unsubscribe-selected")
+	halogentest.AssertBulkBatch(t, fake, 3)
 	if count := unsubscribed(t, ctx); count != 0 {
 		t.Fatalf("the request unsubscribed %d readers", count)
 	}
@@ -121,12 +122,12 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 		t.Fatal(err)
 	}
 	broadcasts := broadcasttest.New(client)
-	batch := halogentest.QueuedRun(t, queue, "subscribers")
+	batch := halogentest.QueuedRun(t, fake, "subscribers")
 	for _, job := range batch.Jobs {
-		client.Attempt(job).AssertSucceeded()
+		client.Attempt(job.(queue.Job)).AssertSucceeded()
 	}
 	halogentest.RunBatchFinally(t, ctx, batch, false)
-	finish := halogentest.QueuedRunFinish(t, queue, "subscribers")
+	finish := halogentest.QueuedRunFinish(t, fake, "subscribers")
 	client.Attempt(finish).AssertSucceeded()
 	// The queue hands the job out again where its worker died at the end.
 	client.Attempt(finish, queuetest.Number(2)).AssertSucceeded()
@@ -150,7 +151,7 @@ func TestAQueuedRunStopsOnceItsMemberLeavesTheTitle(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	keys := closedList(t, ctx, 150)
-	queue := queuetest.New(client)
+	fake := queuetest.New(client)
 	moderator := tests.Staff(t, ctx, models.RoleModerator)
 	browser := tests.As(t, client, models.RoleModerator)
 
@@ -164,9 +165,9 @@ func TestAQueuedRunStopsOnceItsMemberLeavesTheTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	batch := halogentest.QueuedRun(t, queue, "subscribers")
+	batch := halogentest.QueuedRun(t, fake, "subscribers")
 	for _, job := range batch.Jobs {
-		client.Attempt(job).AssertFailed()
+		client.Attempt(job.(queue.Job)).AssertFailed()
 	}
 	if count := unsubscribed(t, ctx); count != 0 {
 		t.Errorf("the run unsubscribed %d readers after its moderator left", count)
@@ -225,19 +226,19 @@ func TestAQueuedRunIsCancelledByTheMemberWhoStartedIt(t *testing.T) {
 func TestAQueuedRunThatFailedSaysSoForAMinute(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	queue, notifications := queuetest.New(client), notificationtest.New(client)
+	fake, notifications := queuetest.New(client), notificationtest.New(client)
 	member := tests.Hire(t, ctx, models.RoleModerator, "lan.pham@example.com")
 	moderator := tests.AsUser(client.NewBrowser(), member)
 	halogentest.CallBulkAction(moderator.From(subscribersList), subscribersList, "unsubscribe-selected", closedList(t, ctx, 2), nil).
 		AssertRedirect(subscribersList)
 	client.Freeze()
 
-	batch := halogentest.QueuedRun(t, queue, "subscribers")
+	batch := halogentest.QueuedRun(t, fake, "subscribers")
 	forge := tests.Forge(t, ctx)
 	if _, err := model.Detach(ctx, member, forge); err != nil {
 		t.Fatal(err)
 	}
-	client.Attempt(batch.Jobs[0]).AssertFailed()
+	client.Attempt(batch.Jobs[0].(queue.Job)).AssertFailed()
 	if err := model.Attach(ctx, member, forge); err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +248,7 @@ func TestAQueuedRunThatFailedSaysSoForAMinute(t *testing.T) {
 		AssertPropMissing("queuedRuns.0.progress").
 		AssertPropMissing("queuedRuns.0.notification")
 
-	client.Attempt(halogentest.QueuedRunFinish(t, queue, "subscribers")).AssertSucceeded()
+	client.Attempt(halogentest.QueuedRunFinish(t, fake, "subscribers")).AssertSucceeded()
 	var stored schema.Notification
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member, func(n schema.Notification) bool {
 		stored = n
@@ -477,7 +478,7 @@ func TestPendingReadersAreRemindedOnTheQueueOneReminderAtATime(t *testing.T) {
 	if err != nil || pending < 2 {
 		t.Fatalf("the seed has %d pending readers: %v", pending, err)
 	}
-	queue := queuetest.New(client)
+	fake := queuetest.New(client)
 	notifications := notificationtest.New(client)
 	sent := mailtest.New(client)
 	linh := tests.As(t, client, models.RoleAdmin).From(subscribersList)
@@ -491,18 +492,18 @@ func TestPendingReadersAreRemindedOnTheQueueOneReminderAtATime(t *testing.T) {
 	remind().
 		AssertFlash("toasts.0.title", "Remind pending readers is running already").
 		AssertFlash("toasts.0.status", "warning")
-	halogentest.AssertActionQueued(t, queue, "subscribers", "remind-pending-readers")
-	if batches := queue.Batches(); len(batches) != 1 || batches[0].Queue != "mail" {
+	halogentest.AssertActionQueued(t, fake, "subscribers", "remind-pending-readers")
+	if batches := fake.Batches(); len(batches) != 1 || batches[0].Queue != "mail" {
 		t.Fatalf("the reminders queued %d batches", len(batches))
 	}
 	sent.AssertQueuedTimes[mail.Message](0)
 
-	batch := halogentest.QueuedRun(t, queue, "subscribers")
+	batch := halogentest.QueuedRun(t, fake, "subscribers")
 	for _, job := range batch.Jobs {
-		client.Attempt(job).AssertSucceeded()
+		client.Attempt(job.(queue.Job)).AssertSucceeded()
 	}
 	halogentest.RunBatchFinally(t, ctx, batch, false)
-	client.Attempt(halogentest.QueuedRunFinish(t, queue, "subscribers")).AssertSucceeded()
+	client.Attempt(halogentest.QueuedRunFinish(t, fake, "subscribers")).AssertSucceeded()
 	sent.AssertQueuedTimes[mail.Message](pending)
 	sent.AssertQueued(func(message mail.Message, _ mail.QueuedEmail) bool {
 		return message.Subject == "Confirm your subscription to The Forge"
@@ -512,7 +513,7 @@ func TestPendingReadersAreRemindedOnTheQueueOneReminderAtATime(t *testing.T) {
 	})
 
 	remind().AssertPropMissing("queuedRuns.1.notification")
-	if batches := queue.Batches(); len(batches) != 2 {
+	if batches := fake.Batches(); len(batches) != 2 {
 		t.Errorf("the next reminder queued %d batches in all", len(batches))
 	}
 }
