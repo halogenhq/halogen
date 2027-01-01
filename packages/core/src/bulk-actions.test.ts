@@ -49,6 +49,13 @@ describe('bulk actions', () => {
             calendar: 'week',
             date: '2026-12-24',
         });
+        const planner: TableQuery = { ...calendar, layout: 'planner', calendar: undefined, planner: 'month' };
+        const planned = new URL(bulkActionUrl('/admin/meetups', publish, planner, true), 'http://localhost');
+        expect(Object.fromEntries(planned.searchParams)).toMatchObject({
+            layout: 'planner',
+            planner: 'month',
+            date: '2026-12-24',
+        });
     });
 
     it('post the selected keys with the versions that an action requires, or every match but those left out', () => {

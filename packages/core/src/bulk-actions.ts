@@ -18,6 +18,7 @@ export function bulkActionUrl(base: string, action: Action, query: TableQuery, a
         for (const [key, item] of filterParams(`filter[${name}]`, value)) params.append(key, item);
     if (query.layout) params.set('layout', query.layout);
     if (query.calendar) params.set('calendar', query.calendar);
+    if (query.planner) params.set('planner', query.planner);
     if (query.date) params.set('date', query.date);
     return `${url}?${params}`;
 }
