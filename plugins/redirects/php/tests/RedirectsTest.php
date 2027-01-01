@@ -163,7 +163,7 @@ final class RedirectsTest extends TestCase
         $this->redirects()->index()->assertCanSeeTableRecords($redirect)->assertMissingProp('heading');
         $this->actingAs(Member::who('viewer'));
         $this->redirects()->index()->assertCanSeeTableRecords($redirect);
-        $this->redirects()->store($sponsors)->assertForbidden();
+        $this->redirects()->store($sponsors)->assertNotified(Status::Danger, "You can't change the redirects.");
         $this->actingAs(Member::who('writer'));
         $this->get('/admin/redirects')->assertForbidden();
 

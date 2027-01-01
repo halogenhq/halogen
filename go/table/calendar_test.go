@@ -61,6 +61,24 @@ func TestACalendarRefusesWhatItCantShow(t *testing.T) {
 	}
 }
 
+func TestACalendarThatHidesItsEndMovesNothing(t *testing.T) {
+	probe, s := bindProbe[session]()
+	bound, err := table.New(table.NewTextColumn(&s.Title)).Calendar(table.NewCalendar(&s.StartsAt).End(&s.EndsAt)).BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	isOut := func(name string) bool { return name == "ends_at" }
+	if shown := bound.Calendar.Without(isOut); shown.Start != "starts_at" || shown.End != "" || len(shown.Editable) != 0 {
+		t.Errorf("the calendar moves %v from %s to %q", shown.Editable, shown.Start, shown.End)
+	}
+	if got, err := json.Marshal(bind.ShownCalendar(bound.Schema.Calendar, isOut)); err != nil || string(got) != `{"start":"starts_at","withoutMoves":true}` {
+		t.Errorf("the calendar is %s (%v)", got, err)
+	}
+	if shown := bound.Calendar.Without(func(name string) bool { return name == "title" }); len(shown.Editable) != 2 {
+		t.Errorf("a calendar that shows its end moves %v", shown.Editable)
+	}
+}
+
 func TestACalendarReadsTheDaysThatItsViewMayShow(t *testing.T) {
 	day := date.Date{Year: 2026, Month: time.February, Day: 18}
 	for view, want := range map[schema.CalendarView][2]string{
