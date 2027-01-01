@@ -13,6 +13,7 @@ use app::admin::resources::PostResource;
 use app::models::{Tag, User};
 use halogen::Plugin;
 use halogen_backup::Backup;
+use halogen_barcodes::Barcodes;
 use halogen_health::Health;
 use halogen_maps::Maps;
 use halogen_media_library::MediaLibraryPlugin;
@@ -126,6 +127,14 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "version": <Maps as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [{ "module": "maps-panel/maps.js", "renderer": null }],
+                "configSection": "none",
+            },
+            {
+                "id": "barcodes",
+                "name": "Barcodes",
+                "version": <Barcodes as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [{ "module": "barcodes-panel/barcodes.js", "renderer": null }],
                 "configSection": "none",
             },
             {

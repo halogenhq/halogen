@@ -2807,6 +2807,7 @@ dependencies = [
  "flate2",
  "halogen",
  "halogen-backup",
+ "halogen-barcodes",
  "halogen-forge-theme",
  "halogen-health",
  "halogen-maps",
