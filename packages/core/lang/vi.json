@@ -851,6 +851,8 @@
     "forms.fields.editor.unlink": "Gỡ liên kết",
     "forms.fields.editor.alt_text": "Văn bản thay thế",
     "forms.fields.editor.alt_text_help": "Mô tả ảnh cho người không nhìn thấy ảnh. Để trống nếu ảnh chỉ để trang trí.",
+    "forms.fields.editor.caption": "Chú thích",
+    "forms.fields.editor.caption_placeholder": "Viết chú thích",
     "forms.fields.editor.apply": "Áp dụng",
     "forms.fields.editor.attach_files": "Đính kèm ảnh",
     "forms.fields.editor.uploading": "Đang tải ảnh lên…",

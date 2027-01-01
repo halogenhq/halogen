@@ -14,6 +14,7 @@ import StarterKit from '@tiptap/starter-kit';
 import type { MergeTag, RichEditorBlock, TextColor } from './contract.gen';
 import { registeredEditorExtensions } from './registry';
 import { reportFailure } from './report-failure';
+import { Figcaption, Figure } from './rich-editor-captions';
 import { MentionNode, mergeTagNode, triggerMenuKeys } from './rich-editor-mentions';
 
 declare module '@tiptap/core' {
@@ -336,6 +337,7 @@ export function loadEditorExtensions(names: string[]): Promise<AnyExtension[]> {
 
 export type EditorSettings = {
     placeholder: string;
+    captionPlaceholder: string;
     linkProtocols: string[];
     colors: TextColor[];
     resizableImages: boolean;
@@ -409,6 +411,8 @@ export function editorExtensions(
             source,
             ...(settings.resizableImages && { resize: { enabled: true, alwaysPreserveAspectRatio: true } }),
         }),
+        Figure,
+        Figcaption.configure({ placeholder: settings.captionPlaceholder }),
         Placeholder.configure({ placeholder: settings.placeholder }),
         StickyBarsMargin,
         ...declared,

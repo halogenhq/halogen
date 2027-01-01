@@ -8,12 +8,14 @@ describe('richTextLines', () => {
         const html =
             '<h2 id="a">A <em>title</em></h2><p>Some <strong>bold</strong> words<br>and more</p><p></p>' +
             '<ul><li><p>One</p></li><li>Two</li></ul><img src=x onerror=alert(1)>' +
+            '<figure><img src="/a.png" alt="Chairs"><figcaption>The <em>room</em></figcaption></figure>' +
             '<table><tbody><tr><th><p>Name</p></th><td><p>Age</p></td></tr></tbody></table><blockquote><p>Said</p></blockquote>';
         expect(richTextLines(html)).toEqual([
             { tag: 'h2', text: 'A title' },
             p('Some bold wordsand more'),
             p('One'),
             p('Two'),
+            p('The room'),
             p(' Name Age'),
             p('Said'),
         ]);
