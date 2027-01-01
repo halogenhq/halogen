@@ -442,9 +442,9 @@ async fn a_link_to_the_picture_is_signed_and_expires(app: Application) -> larave
     let link = held["url"].as_str().expect("a link");
     app.get(link).await.assert_ok();
     let (bare, _) = link.split_once('?').expect("a signed link");
-    app.get(bare).await.assert_forbidden();
+    app.get(bare).await.assert_not_found();
     app.travel(31.minutes());
-    app.get(link).await.assert_forbidden();
+    app.get(link).await.assert_not_found();
 
     // The link differs from the one that the form was opened with, and nothing else does.
     let (_, same) = opened(&app, &ADA, &delivery).await;

@@ -16,7 +16,7 @@ use laravel::model::Model;
 use laravel::time::Timestamp;
 use laravel::validation::{Field, InvalidInput, Rule, RuleError, ValidationRule};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 
 use crate::props::{EntryProps, PadProps};
@@ -447,6 +447,7 @@ pub struct SignatureValue {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<i64>,
     /// The name of the person who signed.
+    #[serde(deserialize_with = "or_empty")]
     pub signer: String,
     /// How they signed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -467,6 +468,11 @@ pub struct SignatureValue {
     /// Whether the user may clear it, in the panel's own pages alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clearable: Option<bool>,
+}
+
+// Laravel reads an empty text as null.
+fn or_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    Option::deserialize(deserializer).map(Option::unwrap_or_default)
 }
 
 impl SignatureValue {
