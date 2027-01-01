@@ -359,7 +359,7 @@ const THE_FORGES_MIGRATIONS: [(&str, &str); 8] = [
 
 /// Each `make:halogen-*` generator, run on the installed skeleton with the flags that they all take, and
 /// with each option that writes other templates.
-const GENERATORS: [&str; 40] = [
+const GENERATORS: [&str; 38] = [
     "make:halogen-resource --model User --view --simple -F",
     "make:halogen-resource --model User -F",
     "make:halogen-exporter --model User -F",
@@ -397,8 +397,6 @@ const GENERATORS: [&str; 40] = [
     "make:halogen-plugin LinkChecker --crate -F",
     "make:halogen-plugin Banners --crate --element --migration -F",
     "make:halogen-theme -F",
-    "make:halogen-theme Dusk --crate -F",
-    "make:halogen-icon-set Phosphor -F",
     "make:halogen-panel Read -F",
 ];
 
@@ -450,7 +448,6 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
         "make:halogen-action Reindex --page Reports -F --model User",
         "make:halogen-plugin Redirects -F --model User",
         "make:halogen-theme -F --model User",
-        "make:halogen-icon-set Phosphor -F --model User",
     ] {
         app.command(generator)
             .await

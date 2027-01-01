@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run in the application of follow.sh: generates a User resource, compiles the other generators' output beside it and
-# tests both. The tests in go/console compile themes, icon sets and tenant pages.
+# tests both. The tests in go/console compile the theme and the tenant pages.
 set -euo pipefail
 
 # A model that belongs to one without a resource, and then has a resource of both.

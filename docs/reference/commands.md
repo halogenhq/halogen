@@ -457,6 +457,10 @@ php artisan make:halogen-action MarkAsShipped --model=Order --test
 | `--page` | Write an action for the header of a page:rust[, such as `--page Reports`]:go[, such as `--page Reports`]. Leave out `--model` and `--bulk`. |
 | `--input` | Ask for values in a [modal](../actions/modals.md#collecting-input) first. |
 
+:::rust
+The model needs a resource in your panel. If it has several, choose one with `--resource`, as in `--resource DraftResource`.
+:::
+
 :php[Add `--test` to write a test that runs the action on a record from the model's factory.] The command prints where to add the action.
 
 :::go
@@ -468,10 +472,6 @@ The action asks the `Update` function of the model's policy, such as `policies.U
 This command writes a [page of your own](../panels/custom-pages.md):
 
 :::rust
-:::rust
-The model needs a resource in your panel. If it has several, choose one with `--resource`, as in `--resource DraftResource`.
-:::
-
 ```sh
 laravel make:halogen-page StoreSettings --form
 ```
@@ -752,50 +752,6 @@ php artisan make:halogen-theme
 ```
 :::
 
-To write a theme that you can share, give it a name and add :rust[`--crate`]:go[`--module`]:php[`--package`]:
-
-:::rust
-```sh
-laravel make:halogen-theme Soft --crate --vendor acme
-```
-:::
-
-:::go
-```sh
-laravel make:halogen-theme Soft --module --vendor acme --repository https://github.com/acme/halogen-soft-theme
-```
-:::
-
-:::php
-```sh
-php artisan make:halogen-theme Soft --package --vendor=acme
-```
-:::
-
-### make:halogen-icon-set
-
-This command writes a package with [icons of your own](../panels/appearance.md#icon-sets):
-
-:::rust
-```sh
-laravel make:halogen-icon-set Phosphor --vendor acme
-```
-:::
-
-:::go
-```sh
-laravel make:halogen-icon-set Phosphor --vendor acme --repository https://github.com/acme/halogen-phosphor-icons
-```
-:::
-
-:::php
-```sh
-php artisan make:halogen-icon-set Phosphor --vendor=acme
-```
-:::
-
-Replace the drawings in its `icons.json`, then run the test it comes with. The names `Phosphor` and `PhosphorIcons` give the same package.
-
 ### make:halogen-plugin
 
 This command writes a [plugin](../plugins/build-a-plugin.md) inside your application:
@@ -822,18 +778,13 @@ php artisan make:halogen-plugin StockAlerts --element
 |---|---|
 | `--element` | Draw its parts with [custom elements](../customization/custom-elements.md). |
 | :rust[`--crate`]:go[`--module`]:php[`--package`] | Write [a package](../plugins/publish-a-plugin.md) that you can share. |
-| `--migration` | Add a table of its own. It needs :rust[`--crate`]:go[`--module`]:php[`--package`]. |
+| `--migration` | Add a table of its own. |
+| `--vendor` | Put your name before the package's, as in :rust[`acme-halogen-stock-alerts`]:go[`acme-halogen-stock-alerts`]:php[`acme/halogen-stock-alerts`]. |
+| `--repository` | Give the address of its repository.:go[ You need it, because the module's path comes from it.]:php[ You need it, because the files of the package name it.] |
 
-### Options of a package [#package-options]
+The last three options are for a package, so they need :rust[`--crate`]:go[`--module`]:php[`--package`].
 
-A theme, an icon set or a plugin to share gets a directory of its own under `packages`. These options name it:
-
-| Option | Does |
-|---|---|
-| `--vendor` | Put your name before the package's, as in :rust[`acme-halogen-soft-theme`]:go[`acme-halogen-soft-theme`]:php[`acme/halogen-soft-theme`]. |
-| `--repository` | Give the address of its repository.:go[ You need it, because the module's path comes from it.] |
-
-To use the package in your application, [install it](../plugins/index.md#install) like any other.
+To use a package that you wrote in your application, [install it](../plugins/index.md#install) like any other.
 
 ## Changing the templates [#generators]
 
@@ -880,7 +831,7 @@ The first part of a name tells you what the template is for:
 | `resource.*`, `policy.*`, `relation-manager.*` | The commands for a resource and a relation manager |
 | `action.*`, `page.*`, `dashboard`, `widget.*`, `cluster` | The command of that name |
 | `component.*`, `element.*`, `elements`, `extensions.*` | The command for a component |
-| `plugin.*`, `plugin/`, `theme.*`, `icon-set.*` | The commands for a plugin, a theme and an icon set |
+| `plugin.*`, `plugin/` | The command for a plugin |
 :::
 
 :::go
@@ -890,7 +841,7 @@ The first part of a name tells you what the template is for:
 | `resource.*`, `policy`, `relation_manager`, `exporter`, `importer` | The commands for a resource and its parts. An action writes a `policy` too. |
 | `action.*`, `page.*`, `dashboard`, `widget.*`, `cluster` | The command of that name |
 | `component.*`, `element.*` | The command for a component |
-| `plugin.*`, `plugin/`, `theme.*`, `icon_set.*` | The commands for a plugin, a theme and an icon set |
+| `plugin.*`, `plugin/` | The command for a plugin |
 :::
 
 :::php
@@ -900,7 +851,7 @@ The first part of a name tells you what the template is for:
 | `resource`, `policy`, `relation-manager` | The commands for a resource and a relation manager |
 | `action*`, `page*`, `dashboard`, `widget`, `cluster` | The command of that name |
 | `component*`, `element.*`, `elements.js`, `extensions.ts` | The command for a component |
-| `plugin*`, `plugin/`, `package/` | The commands for a plugin, a theme and an icon set |
+| `plugin*`, `plugin/`, `package/` | The command for a plugin |
 
 A policy that refuses everyone comes from Laravel's own `make:policy`.
 :::
