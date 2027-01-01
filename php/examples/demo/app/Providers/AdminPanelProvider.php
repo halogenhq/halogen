@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\Actions\PurgeCache;
+use App\Admin\Actions\RebuildSearchIndex;
 use App\Admin\Actions\ResetDemo;
 use App\Admin\Assistant\Script;
 use App\Admin\Assistant\ScriptGateway;
@@ -206,7 +207,7 @@ final class AdminPanelProvider extends PanelProvider
                 // Health and Backups are items of their own, so that the sidebar counts what fails.
                 Health::make()->navigationGroup(Desk::Administration->name),
                 Backup::make()->timeout(1800)->navigationGroup(Desk::Administration->name),
-                Operations::make()->cluster(OperationsCluster::class)->queues(['backups'])->scheduleMonitor(),
+                Operations::make()->cluster(OperationsCluster::class)->queues(['backups'])->finishedJobs()->tasks([RebuildSearchIndex::class])->scheduleMonitor(),
                 Permissions::make()->superAdmin(PersonaRoles::EDITOR_IN_CHIEF)->navigationGroup(Desk::Administration->name),
                 // Both titles share the meetups, so they share the photos and the topics too.
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->acrossTenants(),

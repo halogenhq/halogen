@@ -28,7 +28,7 @@ These plugins are made with Halogen and released with it, so each has the same v
 | [Health](https://halogenhq.dev/plugins/health) | A page with the results of your application's health checks. |
 | [Maps](https://halogenhq.dev/plugins/maps) | A place on a map, in a form, on a record's page, in a list and in a filter. |
 | [Media library](https://halogenhq.dev/plugins/media-library) | Images and files for your records, and a page with all of them. |
-| [Operations](https://halogenhq.dev/plugins/operations) | Pages for your queues, failed jobs, batches:rust[, workflows]:go[, workflows] and scheduled tasks. |
+| [Operations](https://halogenhq.dev/plugins/operations) | Pages for your queues, failed and finished jobs, batches:rust[, workflows]:go[, workflows] and scheduled tasks, and for the tasks that your staff starts. |
 | [Permissions](https://halogenhq.dev/plugins/permissions) | Roles that an admin edits, and a field that gives them to users. |
 | [Redirects](https://halogenhq.dev/plugins/redirects) | The old addresses of your website, which lead to the right page, and the addresses that visitors missed. |
 | [Settings](https://halogenhq.dev/plugins/settings) | Settings that your team edits on a page and your code reads in one call. |

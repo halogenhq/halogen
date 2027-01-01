@@ -44,6 +44,8 @@ Most of these features are off until you turn them on:
 | The [Redirects plugin](https://halogenhq.dev/plugins/redirects) | The addresses that visitors asked for, and the page that each came from, without its query string. It stores no IP address and no browser, but an address may hold a name. | A redirect until you delete it. A missing page for 30 days after the last visit, or until you delete it if you ignored it. |
 | Logins through your [identity provider](../ai-and-api/oauth.md#enterprise) | Which person there is which user here. | Until :rust[their account is deleted]:go[their account is deleted]:php[you delete it]. |
 
+A plugin may keep rows of its own. [Operations](https://halogenhq.dev/plugins/operations) keeps the key of the user who started a task or a queued action in `halogen_operations_runs`, in `user_id`. A task's run stays for a year, and a finished job for a week unless you choose another period.
+
 Three more places aren't in these tables:
 
 - **Your application's log.** Halogen writes each login to it with the user's ID and IP address. A failed login and a request for a new password also have the login or the email address that was typed. A refused request has the user's ID and the address they asked for, and a download has the user's ID and the file. All this stays as long as your log files or your logging service keep it.

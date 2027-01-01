@@ -308,8 +308,8 @@ pub fn panel() -> Panel<User> {
         // The admins' backups of the database and the covers, with an item of their own at the desk, so that the
         // sidebar counts a destination that missed its night's archive.
         .plugin_with(backup::backup())
-        // The queue that sends the issues and the exports, the jobs that failed for good and the schedule's tasks, for
-        // the editors and the admins, in the Operations cluster.
+        // The queue that sends the issues and the exports, the jobs that failed for good or finished, the schedule's
+        // tasks and the rebuild of the search index, for the editors and the admins, in the Operations cluster.
         .plugin_with(operations::operations())
         // The editor-in-chief narrows what each persona's role may do on the Roles page, beside Staff.
         .plugin_with(permissions::permissions())

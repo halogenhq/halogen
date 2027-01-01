@@ -1,0 +1,5 @@
+kind: Feature
+body: '[Operations](https://halogenhq.dev/plugins/operations) has a Tasks page for the work that your staff starts by hand, such as rebuilding a search index. A task is a queued action of yours on the plugin''s `Task`, which you name with `tasks()` in Rust and PHP and `Tasks()` in Go. The page says how each last run ended and who started it, and a task''s own page has its newest runs, which stay for a year.'
+time: 2027-01-01T20:30:00.000000+07:00
+custom:
+    Title: Tasks that your staff starts from the panel
