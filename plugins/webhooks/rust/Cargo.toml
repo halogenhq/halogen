@@ -1,0 +1,49 @@
+[package]
+name = "halogen-webhooks"
+version.workspace = true
+description = "Send webhooks from a Halogen panel, and see the webhooks that your application receives."
+readme = "README.md"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+workspace = "../../../rust"
+repository = "https://github.com/halogenhq/halogen-webhooks"
+homepage = "https://halogenhq.dev/plugins/webhooks"
+keywords = ["halogen", "halogen-plugin", "webhooks"]
+categories = ["web-programming"]
+# What the crate publishes. `cargo package --list` shows it.
+include = [
+    "/src",
+    "/lang",
+    "/database",
+    "/build.rs",
+    "/README.md",
+    "/LICENSE",
+    "/LICENSE-spatie-laravel-webhook-server",
+]
+
+# halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
+# compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.
+[features]
+database-sqlite = ["laravel-rust/database-sqlite"]
+
+[dependencies]
+halogen = { path = "../../../rust/halogen", version = "0.11.0-dev.0", default-features = false }
+laravel-rust = { version = "0.7.0", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+spatie-laravel-webhook-client = "0.1.10"
+spatie-laravel-webhook-server = "0.1.5"
+tokio = { workspace = true, features = ["time"] }
+
+[dev-dependencies]
+halogen-react = { path = "../../../rust/halogen-react", version = "0.11.0-dev.0" }
+# The drivers of the tests, which run on SQLite, or on the database that `DATABASE_URL` names.
+laravel-rust = { version = "0.7.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+
+# The crates whose library takes another name than the package's, by which cargo-machete finds them used.
+[package.metadata.cargo-machete.renamed]
+laravel-rust = "laravel"
+
+[package.metadata.docs.rs]
+features = ["database-sqlite"]

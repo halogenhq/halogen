@@ -1,3 +1,4 @@
+use halogen_webhooks::spatie_laravel_webhook_client;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
@@ -31,6 +32,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_providers(|providers| {
             providers.add(admin::panel());
             providers.add(write::panel());
+            providers.add(spatie_laravel_webhook_client::service_provider());
         })
         .with_config(|config, _| {
             admin::backup::configure(config);

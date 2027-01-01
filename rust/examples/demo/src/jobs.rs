@@ -5,10 +5,12 @@ use halogen::events::{ACTOR, Origin, PANEL};
 use halogen::i18n::Label;
 use halogen::store::ActivityLogStore;
 use halogen::{Icon, Notification, Status};
+use halogen_webhooks::spatie_laravel_webhook_client::WebhookCall;
+use laravel::model::update;
 use laravel::queue::{Queueable, job};
 use serde_json::Value;
 
-use crate::models::{ActivityEntry, Post, Publication, User};
+use crate::models::{ActivityEntry, Post, Publication, Subscriber, SubscriberStatus, User};
 
 /// Updates the website's search index of the post's title with a saved post, and notes in the activity log who
 /// saved it. `PostResource::after_save` dispatches it, so it runs once the save commits, for the staff member who
@@ -73,5 +75,30 @@ impl WarnOfGuesses {
             .icon(Icon::KeyRound)
             .send_to_database(&user)
             .await
+    }
+}
+
+/// Stops the newsletter to an address that the provider says refuses mail, in each title that it subscribes to. The
+/// editors may run it again for the same call.
+#[derive(Queueable)]
+pub struct ProcessNewsletterCall {
+    pub call_id: i64,
+}
+
+#[job]
+impl ProcessNewsletterCall {
+    async fn handle(self) -> laravel::Result<()> {
+        let Some(call) = WebhookCall::find(self.call_id).await? else {
+            return Ok(());
+        };
+        if call.payload["type"] == "bounce"
+            && let Some(email) = call.payload["email"].as_str()
+        {
+            update!(Subscriber::query().filter(Subscriber::email.eq(email.to_lowercase())) {
+                status: SubscriberStatus::Bounced,
+            })
+            .await?;
+        }
+        Ok(())
     }
 }

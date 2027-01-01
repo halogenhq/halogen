@@ -7,6 +7,7 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\PostPreviewController;
 use App\Http\Controllers\SubscriptionController;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
@@ -20,3 +21,5 @@ Route::get('subscriptions/{subscriber}/confirm', [SubscriptionController::class,
 Route::get('posts/{post}/preview', PostPreviewController::class)->whereNumber('post')->middleware('signed')->name('posts.preview');
 Route::post('posts/{post}/comments', [CommentController::class, 'store'])->whereNumber('post')->middleware('throttle:6,1')->name('posts.comments.store');
 Route::get('read/{publication:slug}/{slug}', [PostController::class, 'show'])->name('posts.show');
+// The newsletter's provider has no token against forgery, and signs its calls instead.
+Route::webhooks('webhooks/newsletter', 'newsletter')->withoutMiddleware(PreventRequestForgery::class);
