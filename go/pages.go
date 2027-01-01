@@ -487,7 +487,11 @@ func (pg *resourcePages) modalOf(r *web.Request, key string) (schema.ActionModal
 		return modal, err
 	}
 	if len(modal.Fill) > 0 {
-		labels, err := formLabels(r, action.Inputs, schema.OperationCreate, modal.Fill)
+		access, err := bind.ResolveAccess(r, action.Inputs)
+		if err != nil {
+			return modal, err
+		}
+		labels, err := formLabels(r, action.Inputs, schema.OperationCreate, access, modal.Fill)
 		if err != nil {
 			return modal, err
 		}

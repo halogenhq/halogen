@@ -230,3 +230,42 @@ func TestASchemaPagesSelectFindsItsResultsForWhomItsSubmitAllows(t *testing.T) {
 		AssertPropMissing("page.submit").
 		AssertProp("optionLabels", map[string]any{"timezone": "Ho Chi Minh City", "stops.timezone": []map[string]any{berlin}})
 }
+
+func TestAPageNamesTheChoicesThatAnItemAddedToItsListsStartsWith(t *testing.T) {
+	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	first := func() auth.Ability[staffer] {
+		return func(_ context.Context, s *staffer) error { return auth.Allow(s.ID == 1) }
+	}
+	zone := func(s *tourStop) *form.Select {
+		return form.NewSelect(&s.Timezone).SearchResultsFunc(searchZones).OptionLabelsFunc(zoneLabels)
+	}
+	planned := halogen.NewPage[tour]("Plan", everyone).Form(func(t *tour) *form.Form {
+		return form.New(form.NewRepeater(&t.Days).Schema(func(d *tourDay) []form.Component {
+			return []form.Component{form.NewRepeater(&d.Stops).Schema(func(s *tourStop) []form.Component {
+				return []form.Component{zone(s).DefaultFunc(func(context.Context) (string, error) { return "Asia/Ho_Chi_Minh", nil })}
+			})}
+		}))
+	}).SubmitFunc(func(context.Context, *staffer, tour) (*halogen.Notification, error) { return nil, nil })
+	held := halogen.NewPage[tourDay]("Day", everyone).
+		Form(func(d *tourDay) *form.Form {
+			return form.New(form.NewRepeater(&d.Stops).Schema(func(s *tourStop) []form.Component {
+				return []form.Component{form.NewTextInput(&s.Place), zone(s).Default("Asia/Ho_Chi_Minh").VisibleFor(first)}
+			}))
+		}).
+		MountFunc(func(context.Context, *staffer) (*tourDay, error) {
+			return &tourDay{Stops: db.JSON[[]tourStop]{V: []tourStop{{Place: "Gate", Timezone: "Europe/Berlin"}}}}, nil
+		}).
+		SubmitFunc(func(context.Context, *staffer, tourDay) (*halogen.Notification, error) { return nil, nil })
+	panel := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(planned, held)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	guide, reader := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
+	hanoi, berlin := map[string]any{"value": "Asia/Ho_Chi_Minh", "label": "Ho Chi Minh City"}, map[string]any{"value": "Europe/Berlin", "label": "Berlin"}
+
+	guide.Get("/admin/plan").AssertOK().
+		AssertProp("page.form.components.0.children.0.children.0.default", "Asia/Ho_Chi_Minh").
+		AssertProp("optionLabels", map[string]any{"days.stops.timezone": []map[string]any{hanoi}})
+	guide.Get("/admin/day").AssertOK().
+		AssertProp("optionLabels", map[string]any{"stops.timezone": []map[string]any{hanoi, berlin}})
+	// A field that the user doesn't see names nothing.
+	reader.Get("/admin/day").AssertOK().AssertPropMissing("optionLabels")
+}

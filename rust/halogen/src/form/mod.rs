@@ -57,7 +57,8 @@ pub(crate) use fields::relation::option_of;
 pub(crate) use fields::relation::relation_name;
 pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater, TableColumn};
 pub(crate) use fields::repeater::{
-    Items, RelatedKey, format_items, item_fields, item_fields_of_page, item_form_fields, located, shown_item_fields,
+    Items, RelatedKey, adds_choices, format_items, item_fields, item_fields_of_page, item_form_fields, located,
+    shown_item_fields, with_new_items,
 };
 pub use fields::repeater_relationship::{Child, ChildHook, ChildMoment, HasMany, ItemKeys};
 pub(crate) use fields::repeater_relationship::{
