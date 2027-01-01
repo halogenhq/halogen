@@ -27,6 +27,16 @@
         },
         {
             "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create"
+            }
+        },
+        {
+            "request": {
                 "method": "POST",
                 "path": "/admin/forge/issues",
                 "inertia": true,

@@ -155,7 +155,7 @@ describe("a selection's bar", () => {
             words(page, { total: 8000, actions: [{ ...archive, requiresVersion: true }] }).selectAll,
         ).toBeUndefined();
 
-        const all = { ...every, except: [] };
+        const all = chosen({ allMatching: true, page: 'all' });
         const state = (action: Partial<Action>, shown = all, total = 8000) =>
             bulkActionState(action as Action, shown, { resource, total, t });
         expect(state(archive)).toEqual({});
