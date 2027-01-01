@@ -36,7 +36,7 @@ export { userStorageKey, storageOwnerKey, readJson, writeJson, removeStorage, fo
 export type { HostForm, HostFormSnapshot } from './host-form';
 export { rememberedQuery, rememberQuery, rememberedUrl, subscribeToRememberedQueries } from './remembered-query';
 export { cspNonce } from './csp';
-export { isPanelUrl, isSafeUrl, pageAddress, pathOf, resolveUrl, restoreAddress } from './url';
+export { isBrowserClick, isPanelUrl, isSafeUrl, pageAddress, pathOf, resolveUrl, restoreAddress } from './url';
 export { openDatabaseNotifications } from './toast';
 export type { FormField } from './components';
 export { initials } from './derive';

@@ -27,7 +27,7 @@
         {#each group.results as result (result.url)}
             {@const value = `${RECORD_VALUE}${sourceOf(group)}:${result.url}`}
             {@const details = (result.details ?? []).map((detail) => `${detail.label}: ${detail.value}`).join(' · ')}
-            <CommandRow {value} label={result.title} onSelect={() => visit(result.url)}>
+            <CommandRow {value} label={result.title} href={result.url} onSelect={() => visit(result.url)}>
                 <FileSearchIcon />
                 <span class="flex min-w-0 flex-1 flex-col">
                     <span class="truncate">{result.title}</span>
@@ -39,6 +39,7 @@
                     value={`${value}:${action.name}`}
                     label={`${action.label}: ${result.title}`}
                     aria-label={`${action.label}: ${result.title}`}
+                    href={action.url}
                     onSelect={() => visit(action.url, action.openUrlInNewTab)}
                     class="ps-10"
                 >
@@ -54,7 +55,7 @@
         {#if group.allResultsUrl}
             {@const url = group.allResultsUrl}
             {@const label = t('global_search.all_results', { label: group.label })}
-            <CommandRow value={`${RECORD_VALUE}${sourceOf(group)}:all`} {label} onSelect={() => visit(url)}>
+            <CommandRow value={`${RECORD_VALUE}${sourceOf(group)}:all`} {label} href={url} onSelect={() => visit(url)}>
                 <ListIcon />
                 <span class="min-w-0 flex-1 truncate">{label}</span>
             </CommandRow>

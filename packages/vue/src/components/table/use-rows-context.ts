@@ -18,6 +18,7 @@ import {
 } from '@halogenhq/core/action-items';
 import { actionsOf, actionUrl } from '@halogenhq/core/action-run';
 import {
+    forwardToRowLink,
     isRowClick,
     ROW_PROPS,
     rowTint,
@@ -31,7 +32,7 @@ import type { Row } from '@tanstack/vue-table';
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import type { RecordRunProps } from '@/components/actions/record-actions';
-import { forwardToRowLink, type RowsContext } from '@/components/table/data-table-cells';
+import type { RowsContext } from '@/components/table/data-table-cells';
 import type { DataTableSlots, ListProps } from '@/components/table/data-table-props';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useTranslator } from '@/lib/i18n';
@@ -294,7 +295,8 @@ export function useRowsContext(
             rowTint(record, index, { striped: resource.value.table.striped === true, surface }),
         click: (event, row) => {
             const { recordClick } = rules.value;
-            if (recordClick === 'page' && row.opens === null) return forwardToRowLink(event);
+            if (recordClick === 'page' && row.opens === null)
+                return forwardToRowLink(event.currentTarget as HTMLElement, event);
             if (event.type !== 'click' || !isRowClick(event.currentTarget as HTMLElement, event) || !row.clicks) return;
             if (row.opens !== null) columnAction(row, row.opens)?.run(event.currentTarget as HTMLElement);
             else if (recordClick === 'select') selection.toggleRow(row.key);

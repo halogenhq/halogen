@@ -75,6 +75,15 @@ describe('formatNumber', () => {
         expect(formatNumber(1234.5, { locale: 'de-DE', ...own })).toBe('1,234.50');
     });
 
+    it('writes what rounds to zero without a sign', () => {
+        const shown = (value: unknown, format: NumberFormat = {}) =>
+            formatNumber(value, { locale: 'en-US', ...format });
+        expect(shown(-0)).toBe('0');
+        expect(shown('-0.00', { currency: 'USD' })).toBe('$0.00');
+        expect(shown(-0.004, { decimalPlaces: 2 })).toBe('0.00');
+        expect(shown(-0.006, { decimalPlaces: 2 })).toBe('-0.01');
+    });
+
     it('formats nothing that isn’t a number', () => {
         for (const value of ['', ' ', 'abc', null, undefined, true, [1], Number.NaN]) {
             expect(formatNumber(value, { locale: 'en' })).toBeNull();
