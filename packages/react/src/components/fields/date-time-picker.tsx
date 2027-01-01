@@ -135,6 +135,7 @@ function CalendarPicker(props: CalendarPickerProps) {
     const t = useTranslator();
     const locale = useFormattingLocale();
     const { prefixIcon, suffixIcon } = component;
+    const [group, setGroup] = useState<HTMLDivElement | null>(null);
 
     return (
         <DatePicker
@@ -146,7 +147,7 @@ function CalendarPicker(props: CalendarPickerProps) {
             disabled={disabled}
             readOnly={component.readOnly ?? undefined}
         >
-            <InputGroup className={INPUT_WIDTH} style={inputWidth(component)}>
+            <InputGroup ref={setGroup} className={INPUT_WIDTH} style={inputWidth(component)}>
                 {labelInside && <InsideLabel label={label} id={id} />}
                 <DateInput
                     id={id}
@@ -170,7 +171,7 @@ function CalendarPicker(props: CalendarPickerProps) {
                     </DatePickerTrigger>
                 </InputGroupAddon>
             </InputGroup>
-            <DatePickerContent className={POPUP}>
+            <DatePickerContent anchor={group} className={POPUP}>
                 <CalendarMonths />
             </DatePickerContent>
         </DatePicker>

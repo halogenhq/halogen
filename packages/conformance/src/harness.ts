@@ -207,6 +207,15 @@ export async function labelled<E extends HTMLElement = HTMLInputElement>(label: 
     return screen.findByLabelText<E>(label, undefined, { timeout: 5000 });
 }
 
+// Lays out every input group wider than what it holds, and returns the width that a popup anchored to one reads.
+export function layOutInputGroups(): string {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const width = this.dataset.slot === 'input-group' ? 320 : 24;
+        return { x: 0, y: 0, top: 0, left: 0, right: width, bottom: 24, width, height: 24 } as DOMRect;
+    });
+    return '320px';
+}
+
 // What an element says, without the spaces that a component's markup leaves between its parts.
 export function said(element: Element | null | undefined): string | undefined {
     return element?.textContent?.replaceAll(/\s+/g, ' ').trim();
