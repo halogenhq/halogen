@@ -331,9 +331,8 @@ func TestAStepsAfterValidationFailsTheBootOfAPageThatSendsNoStep(t *testing.T) {
 }
 
 type gatewaySettings struct {
-	Name    string `json:"name"`
-	Key     string `json:"key"`
-	Version string `json:"version"`
+	Name string `json:"name"`
+	Key  string `json:"key"`
 }
 
 func TestAPagesSaveTellsTheFieldsThatItChangedWithoutTheirSecrets(t *testing.T) {
@@ -431,19 +430,10 @@ func TestAPageChecksNoCurrentPasswordThatItsFormDoesntSubmit(t *testing.T) {
 func TestAPagesVersionNeedsASave(t *testing.T) {
 	version := func(context.Context, *user) (string, error) { return "1", nil }
 	readOnly := halogen.NewPage[gatewaySettings]("Gateway", everyone).VersionFunc(version)
-	named := halogen.NewPage[gatewaySettings]("Billing", everyone).
-		Form(func(s *gatewaySettings) *form.Form { return form.New(form.NewTextInput(&s.Version)) }).
-		VersionFunc(version).
-		SubmitFunc(func(context.Context, *user, gatewaySettings) (*halogen.Notification, error) { return nil, nil })
 
-	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(readOnly, named))
-	for _, want := range []string{
-		"halogen: the gateway page has no SubmitFunc, so it has no save to check: remove its VersionFunc",
-		"halogen: the billing page has a VersionFunc, whose version its form sends under the name of its field version: rename the field",
-	} {
-		if !strings.Contains(message, want) {
-			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
-		}
+	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(readOnly))
+	if want := "halogen: the gateway page has no SubmitFunc, so it has no save to check: remove its VersionFunc"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }
 

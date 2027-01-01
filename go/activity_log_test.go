@@ -115,7 +115,7 @@ func TestAPanelShowsTheHistoryThatTheHostsOwnLogKeepsToWhomItsRecordsShow(t *tes
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&staffer{ID: 1})
 
-	editor.From("/admin/clippings/hanoi.png/edit").WithoutRedirects().PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm", "version": "7:1024"}).
+	editor.From("/admin/clippings/hanoi.png/edit").WithoutRedirects().WithHeader("If-Match", versionTag(t, "hanoi.png", "7:1024")).PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm"}).
 		AssertRedirectContains("/admin/clippings/hanoi.png")
 	if len(log.entries) != 1 {
 		t.Fatalf("the save left %+v", log.entries)
@@ -200,7 +200,7 @@ func TestTheActivityLogKeepsNoTitleThatIsAPassword(t *testing.T) {
 	panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).ActivityLog(log).Resources(resource)
 	laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1}).
 		From("/admin/clippings/hanoi.png/edit").WithoutRedirects().
-		PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoan Kiem", "version": "7:1024"}).AssertFound()
+		WithHeader("If-Match", versionTag(t, "hanoi.png", "7:1024")).PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoan Kiem"}).AssertFound()
 
 	if len(log.entries) != 1 || log.entries[0].RecordTitle != "" {
 		t.Errorf("the save left %+v", log.entries)
@@ -227,7 +227,7 @@ func TestTheActivityPageNamesARecordOnlyToWhoMaySeeItsTitle(t *testing.T) {
 			editor, writer := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
 
 			editor.From("/admin/clippings/hanoi.png/edit").WithoutRedirects().
-				PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoan Kiem", "version": "7:1024"}).AssertFound()
+				WithHeader("If-Match", versionTag(t, "hanoi.png", "7:1024")).PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoan Kiem"}).AssertFound()
 			if len(log.entries) != 1 || !strings.HasPrefix(log.entries[0].RecordTitle, "Hoan Kiem") {
 				t.Fatalf("the save left %+v", log.entries)
 			}
@@ -255,7 +255,7 @@ func TestTheActivityPagesExportHoldsWhatItsReaderSees(t *testing.T) {
 	editor, writer := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
 
 	editor.From("/admin/clippings/hanoi.png/edit").WithoutRedirects().
-		PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "=1+1", "version": "7:1024"}).AssertFound()
+		WithHeader("If-Match", versionTag(t, "hanoi.png", "7:1024")).PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "=1+1"}).AssertFound()
 	// More than one read of the log holds, between them one that the page leaves out.
 	for i := range 120 {
 		key := "hanoi.png"
@@ -446,7 +446,7 @@ func TestARecordPagesSaveIsItsRecordsUpdateWhichEachReaderSeesAsItsPagesShowThem
 	editor.Get("/admin/clippings/hue.png/review").AssertOK().AssertProp("page.title", "http://example.com/admin/clippings/hue.png/review")
 	for name, note := range map[string]string{"hanoi.png": "Old Quarter at dusk", "hue.png": "Citadel at noon"} {
 		editor.From("/admin/clippings/"+name+"/caption").WithoutRedirects().
-			PatchJSON("/admin/clippings/"+name+"/caption", map[string]any{"note": note, "credit": "Lan"}).AssertFound()
+			WithHeader("If-Match", "*").PatchJSON("/admin/clippings/"+name+"/caption", map[string]any{"note": note, "credit": "Lan"}).AssertFound()
 	}
 	if len(log.entries) != 2 {
 		t.Fatalf("the saves left %+v", log.entries)

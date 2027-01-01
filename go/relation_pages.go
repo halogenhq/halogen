@@ -721,10 +721,13 @@ func (pg *resourcePages) relationUpdate(r *web.Request) *web.Response {
 	if sent.check != nil {
 		return precognitionResponse(writes.update(r, record, sent))
 	}
+	if sent, err = writes.atVersion(r, record, sent); err != nil {
+		return pg.failed(r, err)
+	}
 	sent.replaced = mp.editWrite()
 	err = mp.transaction(r, func(r *web.Request) error { return writes.update(r, record, sent) })
 	if conflict, ok := errors.AsType[*conflictError](err); ok {
-		inertia.Flash(r, "conflict", conflict.Conflict)
+		conflict.flash(r)
 		return web.Back()
 	}
 	if err != nil {
@@ -817,6 +820,17 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 		}
 		if err := mp.offers(r, action, current); err != nil {
 			return err
+		}
+		if action.Builtin == bind.BuiltinDelete {
+			version, err := mp.versionToDelete(r, current)
+			if err != nil {
+				return err
+			}
+			if version != "" {
+				if err := mp.sameRun(r, action, current, version); err != nil {
+					return err
+				}
+			}
 		}
 		return mp.runBuiltin(r, action, key, current)
 	})

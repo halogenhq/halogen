@@ -325,12 +325,10 @@ func (pg *resourcePages) actionStates(r *web.Request, items []bind.ActionItem, r
 		if state == nil {
 			continue
 		}
-		if requiresVersion(action) {
-			version, err := pg.resource.recordVersion(r, record)
-			if err != nil {
+		if pg.takesVersion(action) {
+			if state.Version, err = pg.shownVersion(r, action, record); err != nil {
 				return nil, err
 			}
-			state.Version = &version
 		}
 		if action.Optimistic != nil && (state.Disabled == nil || !*state.Disabled) {
 			if state.Optimistic, err = action.Optimistic(r, record); err != nil {
@@ -338,6 +336,26 @@ func (pg *resourcePages) actionStates(r *web.Request, items []bind.ActionItem, r
 			}
 		}
 		states[action.Schema.Name] = *state
+	}
+
+	return states, nil
+}
+
+// editStates are the states of the edit page's header, whose Delete carries the version that the page shows.
+func (pg *resourcePages) editStates(r *web.Request, record any) (map[string]schema.RecordActionState, error) {
+	states, err := pg.actionStates(r, pg.placed(placeEditHeader), record)
+	if err != nil || !pg.resource.checksVersion() {
+		return states, err
+	}
+	for _, action := range bind.Actions(pg.placed(placeEditHeader)) {
+		state, ok := states[action.Schema.Name]
+		if !ok || action.Builtin != bind.BuiltinDelete {
+			continue
+		}
+		if state.Version, err = pg.shownVersion(r, action, record); err != nil {
+			return nil, err
+		}
+		states[action.Schema.Name] = state
 	}
 
 	return states, nil
@@ -438,7 +456,7 @@ type pendingDownload struct {
 	Input    map[string]jsontext.Value `json:"input"`
 	Version  string                    `json:"version,omitzero"`
 	Keys     []string                  `json:"keys,omitzero"`
-	Versions map[string]any            `json:"versions,omitzero"`
+	Versions map[string]string         `json:"versions,omitzero"`
 }
 
 const downloadLifetime = 5 * time.Minute
@@ -666,8 +684,12 @@ func (pg *resourcePages) delete(r *web.Request, trace trace, action *bind.Action
 	if err != nil {
 		return web.Fail(err)
 	}
+	version, err := pg.versionToDelete(r, record)
+	if err != nil {
+		return web.Fail(err)
+	}
 	err = trace.write(r, func(r *web.Request) error {
-		return pg.deleteLocked(r, writes, action, record)
+		return pg.deleteLocked(r, writes, action, record, version)
 	})
 	if err != nil {
 		return pg.actionFailed(r, err)
@@ -737,22 +759,78 @@ func (pg *resourcePages) current(ctx *web.Request, action *bind.Action, record a
 	if !compared {
 		return current, pg.offers(ctx, action, current)
 	}
-	version, err := pg.resource.recordVersion(ctx, current)
-	if err != nil {
+	if err := pg.sameRun(ctx, action, current, sent); err != nil {
 		return nil, err
-	}
-	if version.String() != sent {
-		label := pg.resource.Labels().In(ctx).ModelLabel
-		message := pg.panel.trans(ctx, "actions.changed_since_opened", map[string]string{"label": label})
-		return nil, &changedVersion{cause: web.Errorf(http.StatusConflict, "%s", message)}
 	}
 
 	return current, pg.offers(ctx, action, current)
 }
 
+// runVersion is the version that a page shows for a run of action on record: the form's for a Delete, which takes the
+// related records along, and the record's own for another.
+func (pg *resourcePages) runVersion(ctx context.Context, action *bind.Action, record any) (schema.StoredVersion, error) {
+	if action.Builtin == bind.BuiltinDelete {
+		return pg.resource.formVersion(ctx, record)
+	}
+
+	return pg.resource.recordVersion(ctx, record)
+}
+
+func (pg *resourcePages) shownVersion(ctx context.Context, action *bind.Action, record any) (*schema.RecordVersion, error) {
+	version, err := pg.runVersion(ctx, action, record)
+	if err != nil {
+		return nil, err
+	}
+	tag, err := pg.resource.tagged(record, version)
+
+	return &tag, err
+}
+
+// sameRun refuses a run over a version that record no longer has.
+func (pg *resourcePages) sameRun(ctx context.Context, action *bind.Action, record any, sent string) error {
+	version, err := pg.runVersion(ctx, action, record)
+	if err != nil || version.String() == sent {
+		return err
+	}
+	label := pg.resource.Labels().In(ctx).ModelLabel
+	message := pg.panel.trans(ctx, "actions.changed_since_opened", map[string]string{"label": label})
+
+	return &changedVersion{cause: web.Errorf(http.StatusConflict, "%s", message)}
+}
+
+// takesVersion reports whether the pages' runs of action carry their records' versions.
+func (pg *resourcePages) takesVersion(action *bind.Action) bool {
+	return requiresVersion(action) && pg.resource.checksVersion()
+}
+
+// versionToRun returns the version at which the request runs action on record, for an action that requires one. One that
+// the record has left is refused before the modal's input is read, and compared again on the locked record.
+func (pg *resourcePages) versionToRun(r *web.Request, action *bind.Action, record any) (string, error) {
+	if !pg.takesVersion(action) || precognitionOf(r) != nil {
+		return "", nil
+	}
+	version, err := pg.resource.expected(r.Header.Get("If-Match"), record)
+	if err != nil || version == "" {
+		return "", err
+	}
+
+	return version, pg.sameRun(r, action, record, version)
+}
+
+// versionToDelete returns the version at which the request deletes record: a list, which shows no version of the whole
+// form, names none.
+func (pg *resourcePages) versionToDelete(r *web.Request, record any) (string, error) {
+	named := r.Header.Get("If-Match")
+	if named == "" {
+		return "", nil
+	}
+
+	return pg.resource.expected(named, record)
+}
+
 func (pg *resourcePages) actionFailed(r *web.Request, err error) *web.Response {
 	status := web.StatusOf(err)
-	kept := []int{http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusTooManyRequests, http.StatusLocked}
+	kept := []int{http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusPreconditionRequired, http.StatusTooManyRequests, http.StatusLocked}
 	if status < http.StatusBadRequest || status >= http.StatusInternalServerError || slices.Contains(kept, status) {
 		return web.Fail(err)
 	}
@@ -906,6 +984,27 @@ func (run bulkRun) check() error {
 	return nil
 }
 
+// expected returns the version at which a run of an action that requires them runs on each of keys: none for *, and one
+// that no record has for a record that the request leaves out.
+func (run bulkRun) expected(keys []string) (map[string]string, error) {
+	if run.Versions == nil {
+		return nil, errVersionMissing
+	}
+	versions := make(map[string]string, len(keys))
+	for _, key := range keys {
+		named, _ := run.Versions[key].(string)
+		version, err := expectedVersion(named, key)
+		if err != nil {
+			version = noVersion
+		}
+		if version != "" {
+			versions[key] = version
+		}
+	}
+
+	return versions, nil
+}
+
 // Each record runs in its own transaction, and one that the user may not run on is rejected alone.
 func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	action, ok := findAction(pg.placed(placeToolbar), r.PathValue("action"))
@@ -935,7 +1034,7 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if selection.All && requiresVersion(action) {
+	if selection.All && pg.takesVersion(action) {
 		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(schema.StatusDanger).send(r)
 		return web.Back()
 	}
@@ -945,6 +1044,12 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	}
 	if keys == nil {
 		return web.Back()
+	}
+	var versions map[string]string
+	if pg.takesVersion(action) && precognitionOf(r) == nil {
+		if versions, err = selection.expected(keys); err != nil {
+			return web.Fail(err)
+		}
 	}
 	// A download counts as its link runs it.
 	if !action.Downloads {
@@ -959,7 +1064,7 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	run.versions, run.batch = selection.Versions, str.ULID()
+	run.versions, run.batch = versions, str.ULID()
 	if isQueued(action) {
 		return pg.queue(r, run, queuedBulk, keys)
 	}
@@ -1163,7 +1268,7 @@ func (pg *resourcePages) refusal(r *web.Request, run actionRun, key string, reco
 		if err != nil {
 			return nil, err
 		}
-		if version.String() != versionText(sent) {
+		if version.String() != sent {
 			return &bind.Skip{Reason: pg.panel.trans(r, "bulk_actions.changed_since_selected", nil)}, nil
 		}
 	}

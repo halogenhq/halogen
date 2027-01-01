@@ -118,22 +118,21 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	if len(value) == 0 {
 		value = jsontext.Value("null")
 	}
-	if column.Choice && !isChoice(r, column, value) {
-		var invalid validation.Errors
-		invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
-		return web.Fail(&web.InputError{Fields: invalid})
-	}
-	version, _, err := versionIn(cell)
-	if err != nil {
-		return web.Fail(err)
-	}
-	sent := write{kind: writeCell, values: map[string]jsontext.Value{name: value}, version: version}
+	sent := write{kind: writeCell, values: map[string]jsontext.Value{name: value}}
 	// A record that moves on the calendar takes its end along.
 	if end, ok := cell["end"]; ok && column.End != "" {
 		if access.IsLocked(column.End) {
 			return web.Abort(http.StatusForbidden)
 		}
 		sent.values[column.End] = end
+	}
+	if sent, err = writes.atVersion(r, record, sent); err != nil {
+		return web.Fail(err)
+	}
+	if column.Choice && !isChoice(r, column, value) {
+		var invalid validation.Errors
+		invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
+		return web.Fail(&web.InputError{Fields: invalid})
 	}
 	// The record stays locked from the cell's check to its save, so that a
 	// save that came first and disabled the cell stops this one.

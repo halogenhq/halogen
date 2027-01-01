@@ -21,7 +21,7 @@ func TestAnAdminRestoresAMembersNameAndNeverTheirPassword(t *testing.T) {
 	author := tests.Staff(t, ctx, models.RoleAuthor)
 	record := staffURL(author)
 	chief.From(record+"/edit").WithoutRedirects().
-		PatchJSON(record+"?_section=1", map[string]any{"name": "An Phạm", "password": "correct horse", "password_confirmation": "correct horse"}).
+		WithHeader("If-Match", "*").PatchJSON(record+"?_section=1", map[string]any{"name": "An Phạm", "password": "correct horse", "password_confirmation": "correct horse"}).
 		AssertFound()
 	renamed := halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "staff", author.ID, func(e halogen.StoredActivity[models.User]) bool {
 		return e.Event == "updated"

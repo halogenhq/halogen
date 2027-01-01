@@ -298,9 +298,9 @@ func (pg *resourcePages) lockForRun(a *bind.Action) bool {
 	return a.Undoable || requiresVersion(a) || pg.resource != nil && pg.resource.hasSoftDeletes() && (a.Builtin == bind.BuiltinDelete || a.Builtin == bind.BuiltinRestore || a.Builtin == bind.BuiltinForceDelete)
 }
 
-func (pg *resourcePages) deleteLocked(r *web.Request, writes *resource, action *bind.Action, record any) error {
-	return pg.runTransaction(r, action, pg.lockForRun(action), func(r *web.Request) error {
-		current, err := pg.current(r, action, record, "")
+func (pg *resourcePages) deleteLocked(r *web.Request, writes *resource, action *bind.Action, record any, version string) error {
+	return pg.runTransaction(r, action, version != "" || pg.lockForRun(action), func(r *web.Request) error {
+		current, err := pg.current(r, action, record, version)
 		if err != nil {
 			return err
 		}

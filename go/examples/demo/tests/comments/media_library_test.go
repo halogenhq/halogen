@@ -83,11 +83,11 @@ func TestAnEditorRenamesAnImageFromItsEditPage(t *testing.T) {
 	const edit = "/admin/forge/media/hanoi-meetup-room.jpg/edit"
 
 	page := editor.Get(edit).AssertOK().AssertInertia("Halogen/Resources/Edit").AssertProp("record.name", "hanoi-meetup-room.jpg")
-	version := page.Prop[string]("record.version")
+	version := page.Prop[string]("record.$version")
 	editor.Get("/admin/forge/media/hanoi-meetup-room.jpg").AssertNotFound()
 	editor.Get("/admin/forge/media/create").AssertNotFound()
 
-	editor.From(edit).WithoutRedirects().PatchJSON("/admin/forge/media/hanoi-meetup-room.jpg", map[string]any{"name": "hanoi-meetup-hall.jpg", "version": version}).
+	editor.From(edit).WithoutRedirects().WithHeader("If-Match", version).PatchJSON("/admin/forge/media/hanoi-meetup-room.jpg", map[string]any{"name": "hanoi-meetup-hall.jpg"}).
 		AssertRedirect("/admin/forge/media/hanoi-meetup-hall.jpg/edit")
 	client.Disk("local").AssertMissing("posts/hanoi-meetup-room.jpg").AssertExists("posts/hanoi-meetup-hall.jpg")
 	// An image has no page of its own, so its entry has no link.
@@ -95,7 +95,8 @@ func TestAnEditorRenamesAnImageFromItsEditPage(t *testing.T) {
 	if url, listed := log.Prop[schema.RecordURLs]("recordUrls")[log.Prop[string]("records.data.0.id")]; !listed || url != nil {
 		t.Errorf("the entry links to %v", url)
 	}
-	editor.From("/admin/forge/media/hanoi-meetup-hall.jpg/edit").PatchJSON("/admin/forge/media/hanoi-meetup-hall.jpg", map[string]any{"name": "hanoi-meetup-crowd.jpg", "version": version}).
+	renamed := editor.Get("/admin/forge/media/hanoi-meetup-hall.jpg/edit").AssertOK().Prop[string]("record.$version")
+	editor.From("/admin/forge/media/hanoi-meetup-hall.jpg/edit").WithHeader("If-Match", renamed).PatchJSON("/admin/forge/media/hanoi-meetup-hall.jpg", map[string]any{"name": "hanoi-meetup-crowd.jpg"}).
 		AssertUnprocessable().AssertInvalid("name")
 }
 
@@ -104,13 +105,13 @@ func TestARenameFromAPageThatAReplacedImageOvertookIsStale(t *testing.T) {
 	ctx := client.Context()
 	editor := tests.As(t, client, models.RoleEditor)
 	const edit = "/admin/forge/media/hanoi-meetup-room.jpg/edit"
-	version := editor.Get(edit).AssertOK().Prop[string]("record.version")
+	version := editor.Get(edit).AssertOK().Prop[string]("record.$version")
 
 	// A colleague replaces the photo with a larger one.
 	if err := storage.Use("local").Put(ctx, "posts/hanoi-meetup-room.jpg", []byte("a larger photo of the room")); err != nil {
 		t.Fatal(err)
 	}
-	editor.From(edit).PatchJSON("/admin/forge/media/hanoi-meetup-room.jpg", map[string]any{"name": "hanoi-meetup-hall.jpg", "version": version}).
+	editor.From(edit).WithHeader("If-Match", version).PatchJSON("/admin/forge/media/hanoi-meetup-room.jpg", map[string]any{"name": "hanoi-meetup-hall.jpg"}).
 		AssertOK().
 		AssertFlash("conflict.theirs.name", "hanoi-meetup-room.jpg")
 	client.Disk("local").AssertExists("posts/hanoi-meetup-room.jpg").AssertMissing("posts/hanoi-meetup-hall.jpg")
@@ -161,7 +162,7 @@ func TestTheBoardBrowsesTheLibraryAndWritersDont(t *testing.T) {
 	board.Get("/admin/forge/media").AssertOK().AssertProp("records.total", 2)
 	board.Get("/admin/forge/media/hanoi-meetup-room.jpg/edit").AssertForbidden()
 	// A refused save goes back with its denial as a toast.
-	board.From("/admin/forge/media").WithoutRedirects().PatchJSON("/admin/forge/media/hanoi-meetup-room.jpg", map[string]any{"name": "hanoi-meetup-hall.jpg"}).AssertFound()
+	board.From("/admin/forge/media").WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/forge/media/hanoi-meetup-room.jpg", map[string]any{"name": "hanoi-meetup-hall.jpg"}).AssertFound()
 	client.Disk("local").AssertExists("posts/hanoi-meetup-room.jpg")
 	for _, writer := range []models.Role{models.RoleAuthor, models.RoleContributor, models.RoleModerator} {
 		tests.As(t, client, writer).Get("/admin/forge/media").AssertForbidden()

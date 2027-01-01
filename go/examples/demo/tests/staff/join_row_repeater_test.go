@@ -103,7 +103,7 @@ func TestARepeaterOfJoinRowsSyncsTheLinksAndWritesEachJoinRow(t *testing.T) {
 	}
 
 	// A save keeps News with another start, drops Releases and adds Guides.
-	editor.From(base+"/edit").PatchJSON(base, map[string]any{
+	editor.From(base+"/edit").WithHeader("If-Match", "*").PatchJSON(base, map[string]any{
 		"name": member.Name,
 		"categories": []map[string]any{
 			{"id": news.ID, "lead_editor": false, "since": "2025-01-15"},
@@ -136,7 +136,7 @@ func TestAnItemOfJoinRowsChoosesASectionOnceAndOneThatExists(t *testing.T) {
 	editor := tests.AsUser(client, member).WithHeader("Accept", "application/json")
 	base := "/desks/desks/" + strconv.FormatInt(member.ID, 10)
 	save := func(items []map[string]any) *webtest.Response {
-		return editor.From(base+"/edit").PatchJSON(base, map[string]any{"name": member.Name, "categories": items})
+		return editor.From(base+"/edit").WithHeader("If-Match", "*").PatchJSON(base, map[string]any{"name": member.Name, "categories": items})
 	}
 
 	save([]map[string]any{{"id": news.ID}, {"id": news.ID}}).AssertInvalid("categories.1.id")

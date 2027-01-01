@@ -387,7 +387,7 @@ func (s *recordStore) updateRecord(ctx context.Context, r *resource, stored any,
 	if r.withoutVersionCheck {
 		version = ""
 	}
-	if version != "" && s.version == nil && w.check == nil {
+	if version != "" && (s.version == nil || version == noVersion) && w.check == nil {
 		if err := r.checkStoredVersion(ctx, stored, version); err != nil {
 			return err
 		}
@@ -491,8 +491,12 @@ func (r *resource) storedConflict(ctx context.Context, current any) error {
 		return err
 	}
 	access.Hide(theirs)
+	tag, err := r.tagged(current, version)
+	if err != nil {
+		return err
+	}
 
-	return &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
+	return &conflictError{schema.Conflict{Theirs: theirs, Version: tag}, version}
 }
 
 func (s *recordStore) deleteRecord(ctx context.Context, r *resource, record any) error {
@@ -507,9 +511,9 @@ func (s *recordStore) deleteRecord(ctx context.Context, r *resource, record any)
 	return s.delete(ctx, key)
 }
 
-func (s *recordStore) versionOf(record any) (schema.RecordVersion, bool) {
+func (s *recordStore) versionOf(record any) (schema.StoredVersion, bool) {
 	if s.version == nil {
-		return schema.RecordVersion{}, false
+		return schema.StoredVersion{}, false
 	}
 
 	return schema.StringVersion(s.version(record)), true
