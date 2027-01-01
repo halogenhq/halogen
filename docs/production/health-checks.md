@@ -251,7 +251,7 @@ The report has `problems` and `panels` at the top.:php[ On your own machine, `an
 | Path | Holds |
 |---|---|
 | `problems` | The number of findings and advisories, without [your own choices](#your-own-choices). |
-| `advisories[]` | The known problems of your version of Halogen, with `--advisories`. |
+| `advisories[]` | The known problems of your version of Halogen, with `--advisories`.:go[ It is missing when that version is unknown, since nothing was checked.]:php[ It is missing when that version is unknown, since nothing was checked.] |
 | `panels[].id`, `panels[].findings` | The name of a panel, and what is wrong with it. |
 | `panels[].resources[]` | The `slug` and the `findings` of each resource. Its `policy` pairs each `ability` with the `method` that answers it. |
 | `panels[].resources[].growth[]` | The advice for a resource whose table is large. It is missing when there is none. |

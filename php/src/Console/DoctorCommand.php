@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
-use Composer\InstalledVersions;
 use Halogen\Doctor\Advisories;
 use Halogen\Doctor\Analysis;
 use Halogen\Doctor\Checkup;
@@ -34,9 +33,8 @@ final class DoctorCommand extends Command
 
             return self::FAILURE;
         }
-        $version = InstalledVersions::getPrettyVersion('halogen/halogen') ?? 'dev';
         try {
-            $named = $this->option('advisories') ? $advisories->of($version) : null;
+            $named = $this->option('advisories') ? $advisories->named() : null;
         } catch (HttpClientException $error) {
             $this->components->error("The advisories of Halogen couldn't be fetched from GitHub: {$error->getMessage()}");
 
@@ -50,9 +48,9 @@ final class DoctorCommand extends Command
             $this->line(json_encode(['panels' => $panels, ...($named === null ? [] : ['advisories' => $named]), 'problems' => $problems, ...($advice === [] ? [] : ['analysis' => $advice])], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         } else {
             array_map($this->print(...), $panels);
-            array_map(fn (array $advisory) => $this->components->warn(Advisories::line($version, $advisory)), $named ?? []);
-            if ($named !== null && ! Advisories::isRelease($version)) {
-                $this->components->warn("Halogen {$version} is no release, so its advisories weren't checked.");
+            array_map(fn (array $advisory) => $this->components->warn($advisories->line($advisory)), $named ?? []);
+            if ($named === null && $this->option('advisories')) {
+                $this->components->warn("Halogen {$advisories->version} is no release, so its advisories weren't checked.");
             } elseif ($named === []) {
                 $this->components->info("No advisories name Halogen's version.");
             }

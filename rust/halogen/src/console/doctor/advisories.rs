@@ -4,7 +4,8 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 
 const URL: &str = "https://raw.githubusercontent.com/halogenhq/plugins/main/advisories.toml";
-const HALOGENS_URL: &str = "https://api.github.com/repos/halogenhq/halogen/security-advisories?per_page=100";
+const HALOGENS_URL: &str =
+    "https://api.github.com/repos/halogenhq/halogen/security-advisories?state=published&per_page=100";
 const LANGUAGE: &str = "rust";
 
 /// The plugin directory's advisories, its `advisories.toml`.
