@@ -535,7 +535,9 @@ func TestARelatedCustomColumnLoadsAPagesValuesAfterTheRowsInOneCall(t *testing.T
 
 type deskPhoto struct{ file string }
 
-func (p deskPhoto) NamedImage(context.Context) schema.NamedImage { return schema.NamedImage{Name: p.file} }
+func (p deskPhoto) NamedImage(context.Context) schema.NamedImage {
+	return schema.NamedImage{Name: p.file}
+}
 
 type deskGallery struct{}
 

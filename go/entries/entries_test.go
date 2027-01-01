@@ -976,7 +976,9 @@ type photo struct {
 	URL  *string `json:"url"`
 }
 
-func (p photo) NamedImage(context.Context) schema.NamedImage { return schema.NamedImage{Name: p.Name, URL: p.URL} }
+func (p photo) NamedImage(context.Context) schema.NamedImage {
+	return schema.NamedImage{Name: p.Name, URL: p.URL}
+}
 
 type album struct {
 	ID     int64   `json:"id"`
