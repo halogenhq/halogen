@@ -75,7 +75,7 @@ it('saves the price and the stock without the description', function () {
     actingAs(member(Role::Admin));
     $product = Product::query()->firstOrFail();
 
-    from("/admin/products/{$product->slug}/edit")->patch("/admin/products/{$product->slug}?_section=1", ['price' => '12.50', 'stock' => 3]);
+    from("/admin/products/{$product->slug}/edit")->patch("/admin/products/{$product->slug}?_section=1", ['price' => '12.50', 'stock' => 3], ['If-Match' => '*']);
     expect($product->refresh()->only('price', 'stock'))->toBe(['price' => '12.50', 'stock' => 3]);
 });
 

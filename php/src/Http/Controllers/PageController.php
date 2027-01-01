@@ -31,6 +31,7 @@ use Halogen\Http\ActionStates;
 use Halogen\Http\Catalog;
 use Halogen\Http\DashboardFilters;
 use Halogen\Http\DashboardLayouts;
+use Halogen\Http\EntityTag;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageForm;
 use Halogen\Http\PageResource;
@@ -138,7 +139,7 @@ final readonly class PageController
         $user = Auth::user();
         $factors = $isProfile && $user !== null ? $state->of($user) : null;
         $rendered = array_intersect_key($states->values->entries, array_flip($this->resource->resolveForm()->rendered($operation, $fields)));
-        $record = $mounted === null ? null : [...$states->values->entries, ...$values, ...$rendered, ...($version === null ? [] : ['version' => $version])];
+        $record = $mounted === null ? null : [...$states->values->entries, ...$values, ...$rendered, ...($version === null ? [] : ['$version' => EntityTag::of(PageForm::key($this->resource), $version)])];
         $formActions = $isSubmitted ? $this->states->of($this->resource, $this->actions->ofForm($this->resource, $shown, $operation)->all(), null) : new Map;
         $source = $this->resource->source();
         $header = $this->header();
@@ -252,16 +253,16 @@ final readonly class PageController
         ]);
     }
 
-    public function update(Request $request, PageSave $save, PanelDefinition $panel, PageForm $data, RecordForm $form, RecordWriter $writer, FileSaves $files, EmailVerification $verification, ActivityRecorder $log): RedirectResponse
+    public function update(PageSave $save, PanelDefinition $panel, PageForm $data, RecordForm $form, RecordWriter $writer, FileSaves $files, EmailVerification $verification, ActivityRecorder $log): RedirectResponse
     {
         /** @var FormPage<Input> $page */
         $page = $save->page;
         $back = redirect($this->resources->url($save->resource, 'index'));
         [$holder, $record] = [$save->resource->parentResource(), $save->resource->parentRecord()];
         try {
-            $run = function (FormPage $page) use ($request, $save, $data, $form, $files, $log): array {
+            $run = function (FormPage $page) use ($save, $data, $form, $files, $log): array {
                 $fields = $form->fields($save->resource, null);
-                $mounted = $data->current($page, $fields, $request->input('version'));
+                $mounted = $data->current($page, PageForm::key($save->resource), $fields, $save->version);
                 $held = $mounted === null ? [] : InputClass::values($mounted);
                 $values = $files->store($save->resource, $fields, $mounted === null ? new NoRecord : NoRecord::holding($held), $save->values());
                 $input = InputClass::make($page->data(), [...$held, ...$values]);
@@ -278,7 +279,7 @@ final readonly class PageController
                 ? DB::transaction(fn (): array => $run($page))
                 : $writer->submit($save->resource, $holder, $record, fn (PageResource $held): array => $held->page instanceof FormPage ? $run($held->page) : throw new LogicException('The page saves nothing.'));
         } catch (StaleRecord $stale) {
-            Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
+            $stale->flash();
 
             return $back;
         }
@@ -298,7 +299,6 @@ final readonly class PageController
         return is_string($next) ? redirect(SafeUrl::check($next)) : $back;
     }
 
-    /** The version of a record's page is what it shows, so that a save of the record's other fields overtakes nothing. */
     /** @return array<string, mixed> Of a page whose form places it where the user sees it. */
     private function aiAccess(ShownForm $shown, PanelDefinition $panel, Container $container): array
     {

@@ -38,7 +38,7 @@ it('opens the modal that the URL names', function () {
     $edit = wire(propsOf(get("/newsroom/forge/tags?edit={$tag->id}"), 'ResourcesIndexProps'));
 
     expect($create['recordModal'])->toBe(['downloadUrls' => [], 'fileUrls' => [], 'optionLabels' => []])
-        ->and(data_get($edit, 'recordModal.record'))->toHaveKeys(['id', 'name', 'version'])
+        ->and(data_get($edit, 'recordModal.record'))->toHaveKeys(['id', 'name', '$version'])
         ->and(data_get($edit, 'recordModal.record.name'))->toBe('Rust');
     modal("/newsroom/forge/tags?edit={$tag->id}")->assertOk()->assertJsonPath('props.recordModal.record.name', 'Rust')->assertJsonMissingPath('props.records');
 });
@@ -64,8 +64,8 @@ it('saves from the modal and goes back to the list as it was', function () {
         ->assertInertiaFlash('toasts.0.actions.0.url', '/newsroom/forge/tags/'.Tag::query()->where('name', 'Go')->sole()->id);
     expect(Tag::query()->where('name', 'Go')->sole()->publication_id)->toBe($tag->publication_id);
 
-    $version = modal("/newsroom/forge/tags?edit={$tag->id}")->json('props.recordModal.record.version');
-    $save = fn (string $name) => from($list)->patch("/newsroom/forge/tags/{$tag->id}", ['name' => $name, 'version' => $version], ['X-Inertia' => 'true']);
+    $version = modal("/newsroom/forge/tags?edit={$tag->id}")->json('props.recordModal.record.$version');
+    $save = fn (string $name) => from($list)->patch("/newsroom/forge/tags/{$tag->id}", ['name' => $name], ['X-Inertia' => 'true', 'If-Match' => $version]);
     $save('Rust language')->assertStatus(303)->assertRedirect($list)->assertSessionHas('inertia.flash_data.toasts.0.title', 'Tag saved');
     $save('Late')->assertStatus(303)->assertRedirect($list)->assertSessionHas('inertia.flash_data.conflict.theirs.name', 'Rust language');
     from($list)->post('/newsroom/forge/tags', ['name' => ''], ['X-Inertia' => 'true'])->assertRedirect($list)->assertSessionHasErrors('name');

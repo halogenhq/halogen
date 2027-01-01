@@ -94,9 +94,9 @@ function become(string $role): void
  * @param  array<string, mixed>  $input
  * @return TestResponse<Response>
  */
-function teach(string $path, array $input = [], string $method = 'post'): TestResponse
+function teach(string $path, array $input = [], string $method = 'post', string $version = '*'): TestResponse
 {
-    return from('/academy/forge/courses')->json($method, "/academy/forge/{$path}", $input, ['Accept' => 'text/html', 'X-Inertia' => 'true', 'X-Inertia-Version' => version('academy')]);
+    return from('/academy/forge/courses')->json($method, "/academy/forge/{$path}", $input, ['Accept' => 'text/html', 'X-Inertia' => 'true', 'X-Inertia-Version' => version('academy'), 'If-Match' => $version]);
 }
 
 /** @return list<array{string, string|null, string|null}> The event, the resource and the record's key of each entry. */

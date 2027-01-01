@@ -88,7 +88,7 @@ it('keeps a password that the user leaves blank, and shows it to no page', funct
     patchJson("/community/members/{$member->id}", ['password' => null, 'bio' => 'Hello'])->assertRedirect();
     expect($member->refresh()->only('password', 'bio'))->toBe(['password' => $stored, 'bio' => 'Hello']);
 
-    patchJson("/community/members/{$member->id}", ['password' => 'another-password', 'version' => 'stale']);
+    patchJson("/community/members/{$member->id}", ['password' => 'another-password'], ['If-Match' => etag($member, 'stale')]);
     $html = (string) get("/community/members/{$member->id}/edit")->assertOk()->getContent();
     expect(array_map(fn (string $text): bool => str_contains(stripslashes($html), $text), ['conflict', $stored]))->toBe([true, false]);
     expect($member->refresh()->password)->toBe($stored);

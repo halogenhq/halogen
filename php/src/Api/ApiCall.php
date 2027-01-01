@@ -6,6 +6,7 @@ namespace Halogen\Api;
 
 use Closure;
 use Halogen\Ai\ProgramEntry;
+use Halogen\Http\EntityTag;
 use Halogen\PanelResources;
 use Halogen\Records\Exposed;
 use Halogen\Records\ProgramRecords;

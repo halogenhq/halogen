@@ -127,7 +127,7 @@ it('shows what a page mounts to those who may read it, and why they can\'t save 
     expect($page->inertiaProps('page'))->toMatchArray(['slug' => 'site/settings', 'title' => 'Settings', 'submit' => true])
         ->and($page->inertiaProps('page.headerActions.0.name'))->toBe('purge-cache')
         ->and($page->inertiaProps('record'))->toBe([
-            'length' => '9 letters', 'name' => 'The Forge', 'tagline' => 'Written well', 'opens_on' => null, 'status' => 'draft', 'is_open' => true, 'version' => app(SettingsPage::class)->version(),
+            'length' => '9 letters', 'name' => 'The Forge', 'tagline' => 'Written well', 'opens_on' => null, 'status' => 'draft', 'is_open' => true, '$version' => etag('site/settings', app(SettingsPage::class)->version()),
         ])
         ->and($page->inertiaProps('formActions'))->toBe(['shout' => []])
         ->and($page->inertiaProps('breadcrumbs'))->toBe([['title' => 'Site', 'url' => '/studio/site'], ['title' => 'Settings']])
@@ -139,7 +139,7 @@ it('shows what a page mounts to those who may read it, and why they can\'t save 
     propsOf($read, 'PagesShowProps');
     expect($read->inertiaProps('page.submitDenial'))->toBe('Only admins change the settings.')
         ->and((array) $read->inertiaProps('page'))->not->toHaveKey('submit')
-        ->and((array) $read->inertiaProps('record'))->not->toHaveKeys(['version', 'fee', 'api_key'])
+        ->and((array) $read->inertiaProps('record'))->not->toHaveKeys(['$version', 'fee', 'api_key'])
         ->and($read->inertiaProps('formActions'))->toBe([]);
     patchJson('/studio/site/settings', ['name' => 'Mine'])->assertForbidden();
     postJson('/studio/site/settings/form-state', ['field' => 'name', 'state' => ['name' => 'x']])->assertForbidden();
@@ -178,7 +178,7 @@ it('runs the actions of a page through the test kit', function () {
 it('saves what the user changed of a page, and keeps the rest', function () {
     Event::fake([PageSaved::class]);
     actingAs(user('admin'));
-    from('/studio/site/settings')->patch('/studio/site/settings', ['name' => '  Anvil ', 'is_open' => false, 'tagline' => 'Ignored', 'opens_on' => '2027-01-02', 'status' => 'published', 'fee' => 9, 'version' => app(SettingsPage::class)->version()])
+    from('/studio/site/settings')->patch('/studio/site/settings', ['name' => '  Anvil ', 'is_open' => false, 'tagline' => 'Ignored', 'opens_on' => '2027-01-02', 'status' => 'published', 'fee' => 9], ['If-Match' => etag('site/settings', app(SettingsPage::class)->version())])
         ->assertRedirect('/studio/site/settings')->assertInertiaFlash('toasts.0.title', 'Saved');
 
     /** @var SettingsData $saved */
@@ -198,12 +198,12 @@ it('refuses what a page\'s form doesn\'t take', function () {
 
 it('writes nothing over another save, and tells what that one wrote', function () {
     actingAs(user('admin'));
-    $version = app(SettingsPage::class)->version();
+    $version = etag('site/settings', app(SettingsPage::class)->version());
     Cache::forever('settings', new SettingsData('Theirs'));
-    from('/studio/site/settings')->patch('/studio/site/settings', ['name' => 'Mine', 'version' => $version])
+    from('/studio/site/settings')->patch('/studio/site/settings', ['name' => 'Mine'], ['If-Match' => $version])
         ->assertRedirect('/studio/site/settings')
         ->assertInertiaFlash('conflict.theirs.name', 'Theirs')
-        ->assertInertiaFlash('conflict.version', app(SettingsPage::class)->version())
+        ->assertInertiaFlash('conflict.version', etag('site/settings', app(SettingsPage::class)->version()))
         ->assertInertiaFlashMissing('toasts');
     expect(app(SettingsPage::class)->mount()->name)->toBe('Theirs');
 });

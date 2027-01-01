@@ -133,15 +133,16 @@ it("counts a record's saves where the resource names a column of them", function
     Event::fake([RecordUpdated::class]);
     $forge = publication('forge');
     actingAs(editor($forge));
-    $url = '/newsroom/forge/issues/'.issue($forge, 'Spring')->id;
-    $version = fn (): mixed => data_get(json_decode((string) json_encode(propsOf(get("{$url}/edit"), 'ResourcesEditProps')), true), 'record.version');
+    $issue = issue($forge, 'Spring');
+    $url = "/newsroom/forge/issues/{$issue->id}";
+    $version = fn (): mixed => data_get(json_decode((string) json_encode(propsOf(get("{$url}/edit"), 'ResourcesEditProps')), true), 'record.$version');
 
-    expect($version())->toBe(0);
-    patchJson($url, ['title' => 'Summer', 'version' => 0])->assertRedirect("{$url}/edit");
-    expect($version())->toBe(1);
-    from("{$url}/edit")->patch($url, ['title' => 'Late', 'version' => 0])->assertSessionHas('inertia.flash_data.conflict.theirs.title', 'Summer');
-    patchJson($url, ['title' => 'Summer', 'version' => 1])->assertRedirect("{$url}/edit");
-    expect($version())->toBe(2);
+    expect($version())->toBe(etag($issue, 0));
+    patchJson($url, ['title' => 'Summer'], ['If-Match' => etag($issue, 0)])->assertRedirect("{$url}/edit");
+    expect($version())->toBe(etag($issue, 1));
+    from("{$url}/edit")->patch($url, ['title' => 'Late'], ['If-Match' => etag($issue, 0)])->assertSessionHas('inertia.flash_data.conflict.theirs.title', 'Summer');
+    patchJson($url, ['title' => 'Summer'], ['If-Match' => etag($issue, 1)])->assertRedirect("{$url}/edit");
+    expect($version())->toBe(etag($issue, 2));
     Event::assertDispatchedTimes(RecordUpdated::class, 1);
     Event::assertDispatched(fn (RecordUpdated $event): bool => $event->changes['title'] === 'Summer' && ! isset($event->changes['revision']));
 });

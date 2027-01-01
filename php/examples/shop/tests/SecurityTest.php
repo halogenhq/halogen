@@ -64,7 +64,6 @@ it('takes a product off the home page once its stock is gone', function () {
     $save = function (int $stock) use ($products, $product): void {
         /** @var array<string, mixed> $input */
         $input = $products->edit($product)->prop('record');
-        unset($input['version']);
         $products->update($product, [...$input, 'stock' => $stock])->assertSaved();
     };
 

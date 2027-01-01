@@ -15,6 +15,9 @@ abstract class PanelTestCase extends TestCase
 {
     use InteractsWithPanels;
 
+    /** @var array<string, string> A write goes over whatever its record holds, unless its test names a version. */
+    protected $defaultHeaders = ['If-Match' => '*'];
+
     protected function defineEnvironment($app): void
     {
         config([

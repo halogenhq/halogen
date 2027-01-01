@@ -26,6 +26,9 @@ abstract class TestCase extends BaseTestCase
 
     protected bool $seed = true;
 
+    /** @var array<string, string> A write goes over whatever its record holds, unless its test names a version. */
+    protected $defaultHeaders = ['If-Match' => '*'];
+
     /** @var array<array-key, mixed> */
     private array $replaced = [];
 

@@ -14,6 +14,7 @@ use Halogen\Http\OptionSave;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordValues;
+use Halogen\Http\RecordVersion;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedRecords;
 use Halogen\Http\StaleRecord;
@@ -29,9 +30,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
-use LogicException;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Creates and edits a related record from the field that chooses it. The related resource decides everything: its policy,
@@ -77,7 +76,7 @@ final readonly class OptionFormController
     {
         $form = $save->offered->createForm();
 
-        return $this->choose($save, $this->writer->create($save->related, fn (): array => $this->form->validate($request->all(), $save->related, null, $form), $form));
+        return $this->choose($save, $this->writer->create($save->related, fn (): array => $this->form->validate($request->request->all(), $save->related, null, $form), $form));
     }
 
     public function edit(AskedSelect $asked, #[RouteParameter('key')] string $key): JsonResponse
@@ -87,6 +86,7 @@ final readonly class OptionFormController
         $fields = $this->form->fields($related, $record);
         $entries = $this->entries->form($related, $related->resolveForm()->entries(), $record, Operation::Edit);
         $values = $this->values->form($related, $record, $fields, $entries->values->entries);
+        $version = RecordVersion::shown($related, $record);
 
         $schema = $related->resolveForm()->toSchema($this->actionSchema->editForm($related, $fields, $record), $this->choices->grant());
 
@@ -98,19 +98,19 @@ final readonly class OptionFormController
             resource: $related->path(),
             resourceUrl: $this->resources->url($related, 'index'),
             iconNodes: IconDrawings::in($schema) ?? Absent::Property,
-            // The page around the modal has a version of its own record, so this one sends none.
-            record: new Map(array_diff_key($values->attributes, $related->hasVersionCheck() ? ['version' => true] : [])),
+            record: new Map([...$values->attributes, ...($version === null ? [] : ['$version' => $version])]),
             recordKey: $this->routeKey($record),
         ));
     }
 
     public function update(Request $request, OptionSave $save): Response
     {
-        $record = $save->record ?? throw new LogicException('The route of an update names its record.');
         try {
-            return $this->choose($save, $this->writer->update($save->related, $record, $request->all(), isWhole: true));
+            return $this->choose($save, $this->writer->update($save->related, $save->updated(), $request->request->all(), fn (): ?string => $save->version, isWhole: true));
         } catch (StaleRecord $stale) {
-            throw new ConflictHttpException($stale->getMessage(), $stale);
+            $stale->flash();
+
+            return $this->answer->back($save->asked->resource);
         }
     }
 

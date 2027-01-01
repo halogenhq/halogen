@@ -44,7 +44,6 @@ it('puts the items of a cancelled order back on the shelf', function () {
     expect($product->refresh()->stock)->toBe($stock);
 
     $input = [...$input, 'notes' => 'Call first', 'status' => 'cancelled'];
-    unset($input['version']);
     $orders->update($order, $input)->assertSaved();
     expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
         ->and($product->refresh()->stock)->toBe($stock + $item->quantity);

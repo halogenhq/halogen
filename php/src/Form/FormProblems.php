@@ -23,7 +23,6 @@ use Halogen\Http\PageResource;
 use Halogen\Http\Pages\OfRecord;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
-use Halogen\ResourceWithoutPages;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
 use Halogen\Table\Computed;
@@ -57,9 +56,6 @@ final readonly class FormProblems
         foreach (array_unique($written) as $name) {
             $this->check->problems[] = "{$at}: two fields write [{$name}] on one page. Keep one, or hide one there.";
         }
-        if ($isPage && $resource->hasVersionCheck() && ! $resource instanceof ResourceWithoutPages && ! $resource instanceof PageResource && array_any($form->fields, fn (Field $field): bool => DeclarationCheck::isNamed($field) && $field->name() === 'version')) {
-            $this->check->problems[] = "{$at}: a save carries the version of its record in [version]. Name the field otherwise, or return false from hasVersionCheck().";
-        }
         foreach ($isItem ? [] : array_filter($form->fields, fn (Field $field): bool => $field->isDistinct) as $field) {
             $this->check->problems[] = "{$at}: [{$field->name()}] is `distinct()` among the items of a list, and it's in none.";
         }
@@ -74,6 +70,10 @@ final readonly class FormProblems
             }
         }
         $isOfRecords = ! $isModal && ! $isItem && ! $resource instanceof PageResource && ($isPage || $resource instanceof ManagedResource);
+        $count = $isOfRecords && $resource->hasVersionCheck() ? $resource->resolveVersion()?->name() : null;
+        if ($count !== null && array_any($form->fields, fn (Field $field): bool => DeclarationCheck::isNamed($field) && $field->name() === $count && ($field->writesOn(Operation::Create) || $field->writesOn(Operation::Edit)))) {
+            $this->check->problems[] = "{$at}: a field writes [{$count}], which counts the saves for the version check. Show it in the infolist or the table instead.";
+        }
         if ($form->disabledWhen !== null && ! $isOfRecords) {
             $this->check->problems[] = "{$at}: disabledWhen() reads the record that a resource's own form saves, and this form saves none. Disable its fields.";
         }

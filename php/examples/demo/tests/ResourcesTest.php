@@ -85,12 +85,17 @@ it('saves a draft by itself without a toast, and keeps it from overwriting the s
     $post = Post::query()->whereBelongsTo(persona(Role::Author))->where('published', false)->whereNull('cover')->firstOrFail();
     $posts = $this->panel(tenant: Publication::query()->where('slug', 'forge')->firstOrFail())->resource(PostResource::class);
     actingAs(persona(Role::Author));
-    $version = fn (): mixed => get("/admin/forge/posts/{$post->id}/edit")->assertInertia(fn (AssertableInertia $page) => $page->where('resource.autosave', 5000)->where('resource.formActionsAreSticky', true)->etc())->inertiaProps('record.version');
+    $version = function () use ($post): string {
+        $version = get("/admin/forge/posts/{$post->id}/edit")->assertInertia(fn (AssertableInertia $page) => $page->where('resource.autosave', 5000)->where('resource.formActionsAreSticky', true)->etc())->inertiaProps('record.$version');
+        assert(is_string($version));
 
-    $posts->autosave($post, ['title' => $post->title, 'excerpt' => 'Half', 'version' => $version()])->assertRedirect("/admin/forge/posts/{$post->id}/edit")->assertNotNotified();
+        return $version;
+    };
+
+    $posts->autosave($post, ['title' => $post->title, 'excerpt' => 'Half'], $version())->assertRedirect("/admin/forge/posts/{$post->id}/edit")->assertNotNotified();
     $mine = $version();
     Post::query()->whereKey($post->id)->update(['title' => 'Theirs', 'lock_version' => $post->refresh()->lock_version + 1]);
-    $posts->autosave($post, ['title' => $post->title, 'excerpt' => 'Whole', 'version' => $mine])->assertNotNotified();
+    $posts->autosave($post, ['title' => $post->title, 'excerpt' => 'Whole'], $mine)->assertNotNotified();
 
     expect(data_get(Session::get('inertia.flash_data'), 'conflict.theirs.title'))->toBe('Theirs')
         ->and($post->refresh()->excerpt)->toBe('Half');

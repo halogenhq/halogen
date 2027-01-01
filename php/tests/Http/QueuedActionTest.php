@@ -248,7 +248,7 @@ it('refuses a record that changed, went away or left the user meanwhile', functi
     $order = order($publication, 'F-1');
     $version = data_get(wire(propsOf(get('/depot/forge/orders'), 'ResourcesIndexProps')), "recordActions.{$order->id}.weigh.version");
     assert(is_string($version));
-    send("/depot/forge/orders/{$order->id}/actions/weigh?version=".urlencode($version), ['note' => 'Light']);
+    send("/depot/forge/orders/{$order->id}/actions/weigh", ['note' => 'Light'], version: $version);
     $change($order, $editor);
     work();
     expect(told($editor))->toMatchArray(['status' => 'danger', 'title' => $title])->and(Order::query()->where('note', 'Light')->count())->toBe(0);

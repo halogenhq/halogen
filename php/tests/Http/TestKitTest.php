@@ -113,8 +113,9 @@ it('reads the look of a button, and an action that stopped', function () {
 
     $stories->callAction('visit', $post, ['url' => 'refuse|Closed for the night.'])->assertActionHalted();
     $version = $stories->index()->prop("recordActions.{$post->id}.retitle.version");
+    assert(is_string($version));
     $post->forceFill(['title' => 'Go'])->save();
-    $stories->callAction(Retitle::class, $post, version: is_string($version) ? $version : null)->assertActionHalted();
+    $stories->callAction(Retitle::class, $post, version: $version)->assertActionHalted();
 });
 
 it('says what the page has where an assertion fails', function () {

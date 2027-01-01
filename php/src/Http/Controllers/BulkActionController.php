@@ -16,9 +16,11 @@ use Halogen\Http\ActionThrottle;
 use Halogen\Http\BulkActionRequest;
 use Halogen\Http\BulkOutcome;
 use Halogen\Http\Catalog;
+use Halogen\Http\EntityTag;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListRecords;
 use Halogen\Http\ListTables;
+use Halogen\Http\RecordVersion;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\Undos;
@@ -72,20 +74,21 @@ final readonly class BulkActionController
         if ($request->request->get('all') === true && $bound->isVersioned()) {
             return $this->refused('bulk_actions.requires_selection');
         }
+        $versions = $this->versions($request, $bound, $keys);
         if (count($keys) > $most) {
             return $this->refused('bulk_actions.too_many', ['max' => $most]);
         }
         if ($bound->own()->isDownload ?? false) {
-            return $this->link($bound, $keys, $asked->input(), $this->versions($request));
+            return $this->link($bound, $keys, $asked->input(), $versions);
         }
         $this->throttle->attempt($this->resource, $bound);
         if ($isQueued) {
-            $this->queue->start($this->resource, $bound, $keys, $asked->input(), $this->versions($request));
+            $this->queue->start($this->resource, $bound, $keys, $asked->input(), $versions);
 
             return $this->toList();
         }
         $undo = $bound->undoLog();
-        $outcome = $this->runner->onSelection($this->resource, $bound, $keys, $this->form->input($this->resource, $bound, $asked->input()), $this->versions($request), $undo);
+        $outcome = $this->runner->onSelection($this->resource, $bound, $keys, $this->form->input($this->resource, $bound, $asked->input()), $versions, $undo);
         if ($outcome instanceof ActionResult) {
             return $this->answer->of($request, $this->resource, $outcome, $undo);
         }
@@ -152,18 +155,27 @@ final readonly class BulkActionController
         return $this->answer->back($this->resource);
     }
 
-    /** @return array<string> */
-    private function versions(Request $request): array
+    /**
+     * The versions of the records as the list showed them, by key, without those that `*` takes as they are.
+     *
+     * @param  list<string>  $keys
+     * @return array<string>
+     */
+    private function versions(Request $request, BoundAction $bound, array $keys): array
     {
-        $versions = $request->request->all()['versions'] ?? [];
-
-        $sent = [];
-        foreach (is_array($versions) ? $versions : [] as $key => $version) {
-            // One that is no version matches none.
-            $sent[(string) $key] = is_scalar($version) ? (string) $version : '';
+        if (! $bound->isVersioned() || ! $this->resource->hasVersionCheck()) {
+            return [];
+        }
+        $sent = $request->request->all()['versions'] ?? throw RecordVersion::missing();
+        if (! is_array($sent)) {
+            throw new BadRequestHttpException("The selection's `versions` holds a version by route key.");
         }
 
-        return $sent;
+        // A record that it leaves out counts as changed.
+        return array_filter(array_combine($keys, array_map(
+            fn (string $key): ?string => is_string($sent[$key] ?? null) ? EntityTag::version($sent[$key], $key) : '',
+            $keys,
+        )), is_string(...));
     }
 
     /**
