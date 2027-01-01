@@ -127,6 +127,7 @@ function EditorField({
     // would differ.
     const settings = JSON.stringify({
         placeholder: placeholder ?? '',
+        captionPlaceholder: t('forms.fields.editor.caption_placeholder'),
         linkProtocols: component.linkProtocols ?? [],
         colors: component.textColors ?? [],
         resizableImages: !!component.resizableImages,

@@ -1,0 +1,3 @@
+kind: Added
+body: An image in a rich editor takes a caption below it, which the text stores as a `<figure>` with a `<figcaption>`.
+time: 2027-01-02T01:15:00+07:00

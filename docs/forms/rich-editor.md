@@ -131,7 +131,7 @@ You may limit the characters of the text using :rust[`max_length`]:go[`MaxLength
 
 ::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/max-length]{meta='title="app/Admin/ProductResource.php"'}
 
-Only the text counts. Formatting, links, images and line ends don't, and a mention counts as the name it shows. The editor lets someone write past the limit, where the count turns red, and the save asks for a shorter text.
+Only the text counts, the captions of images included. Formatting, links, images and line ends don't, and a mention counts as the name it shows. The editor lets someone write past the limit, where the count turns red, and the save asks for a shorter text.
 
 ## Choosing the text colors
 
@@ -204,6 +204,12 @@ The text keeps the path of a private image, not its URL. Use Halogen to [render 
 When someone selects an image, a button lets them write its alternative text. A screen reader reads this text aloud, and a browser shows it if the image doesn't load.
 
 An image that someone adds has an empty text, which tells a screen reader to skip it. That suits an image that is only a decoration. Your site receives the text in the `alt` attribute of the image.
+
+### Captioning an image
+
+When someone selects an image, the **Caption** button opens a line below it for words that every reader sees, such as who took the photo. They may format these words and link them. The down arrow moves from a selected image into its caption, Enter goes on below the image, and Backspace in an empty caption removes the caption alone.
+
+A caption doesn't replace the alternative text, so write both for an image that says something. Your site receives the image and its caption in a `<figure>`, with the words in its `<figcaption>`. An image without a caption stays a plain `<img>`.
 
 ### Resizing images
 

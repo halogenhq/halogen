@@ -48,6 +48,7 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `package-scripts.json` | What the generators of a component and a theme write to the application's `package.json` |
 | `validation-messages.json` | The key of core's catalog that words each validation message |
 | `rich-text-lengths.json` | How many characters the content of a rich editor has. Core counts them too |
+| `rich-text-captions.json` | What a rich editor keeps of an image's caption, and the content's plain text |
 | `rule-cases.json` | What `same` and `different` say of two fields |
 
 ## Assistant

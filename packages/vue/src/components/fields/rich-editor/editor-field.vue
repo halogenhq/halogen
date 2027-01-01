@@ -101,6 +101,7 @@ const shared = computed((): CollaborationTarget | null => {
 const settings = computed(() =>
     JSON.stringify({
         placeholder: component.placeholder ?? '',
+        captionPlaceholder: t('forms.fields.editor.caption_placeholder'),
         linkProtocols: component.linkProtocols ?? [],
         colors: component.textColors ?? [],
         resizableImages: !!component.resizableImages,

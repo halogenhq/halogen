@@ -22,6 +22,7 @@ final readonly class ContentDocument
     private const array PLAIN_NODES = [
         'doc', 'blockquote', 'bulletList', 'listItem', 'codeBlock', 'horizontalRule', 'hardBreak', 'lead', 'details',
         'detailsSummary', 'detailsContent', 'table', 'tableRow', 'gridColumn',
+        'figure', 'figcaption',
     ];
 
     private const array ALIGNMENTS = ['start', 'center', 'end', 'justify'];
@@ -93,7 +94,7 @@ final readonly class ContentDocument
      * Gives each attached image another file and URL.
      *
      * @param  Node  $node
-     * @param  Closure(string, string|null): (array{string, string|null}|null)  $file  Takes the file and the URL that the image has. Null takes the image away.
+     * @param  Closure(string, string|null): (array{string, string|null}|null)  $file  Takes the file and the URL that the image has. Null takes the image away, with the figure around it.
      * @return Node|null
      */
     public static function attach(array $node, Closure $file): ?array
@@ -108,7 +109,12 @@ final readonly class ContentDocument
             $node['attrs'] = ['id' => $given[0], ...($given[1] === null ? [] : ['src' => $given[1]])] + $attributes;
         }
         if (isset($node['content'])) {
-            $node['content'] = array_values(array_filter(array_map(fn (array $child): ?array => self::attach($child, $file), self::children($node)), is_array(...)));
+            $children = self::children($node);
+            $kept = array_map(fn (array $child): ?array => self::attach($child, $file), $children);
+            if (($node['type'] ?? null) === 'figure' && array_any($children, fn (array $child, int $index): bool => ($child['type'] ?? null) === 'image' && $kept[$index] === null)) {
+                return null;
+            }
+            $node['content'] = array_values(array_filter($kept, is_array(...)));
         }
 
         return $node;
@@ -144,6 +150,7 @@ final readonly class ContentDocument
             'lead' => self::wrap($inside, 'div', ['class' => 'lead']),
             'details' => self::wrap($inside, 'details'),
             'detailsSummary' => self::wrap($inside, 'summary'),
+            'figure', 'figcaption' => self::wrap($inside, (string) $node['type']),
             'detailsContent', 'gridColumn' => self::wrap($inside, 'div', ['data-type' => (string) $node['type']]),
             'table' => "<table><tbody>{$inside}</tbody></table>",
             'tableRow' => self::wrap($inside, 'tr'),
@@ -233,13 +240,11 @@ final readonly class ContentDocument
             case 'mergeTag':
                 return is_string($given['id'] ?? null) && $this->rules->isMergeTag($given['id']) ? [...$kept, 'attrs' => ['id' => $given['id']]] : null;
             default:
-                if (! in_array($type, self::PLAIN_NODES, true)) {
-                    $extension = array_find($this->rules->extensions, fn (RichContentExtension $one): bool => isset($one->nodes[$type]));
-                    if ($extension === null) {
-                        return null;
-                    }
-                    $attributes = self::scalars($given, $extension->nodes[$type]);
+                $extension = array_find($this->rules->extensions, fn (RichContentExtension $one): bool => isset($one->nodes[$type]));
+                if ($extension === null && ! in_array($type, self::PLAIN_NODES, true)) {
+                    return null;
                 }
+                $attributes = $extension === null ? [] : self::scalars($given, $extension->nodes[$type]);
         }
         $children = array_values(array_filter(array_map(fn (array $child): ?array => $this->node($child, $depth + 1), self::children($node))));
 
