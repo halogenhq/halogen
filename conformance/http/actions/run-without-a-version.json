@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "Publish requires the version that the editor saw. A run that names none, and one from a version that the post has left, publish nothing. So does a run on the selected posts without their versions, and one that leaves out the version of a post passes over it. A run over any version publishes the post.",
+    "description": "Publish requires the version that the editor saw. A run that names none, and one from a version that the post has left, publish nothing. So does a run on the selected posts without their versions, and one that leaves out the version of a post passes over it. Validating the modal alone needs no version, and publishes nothing either. A run over any version publishes the post.",
     "persona": "admin",
     "steps": [
         {
@@ -10,6 +10,15 @@
                 "component": "Halogen/Resources/Edit",
                 "props": { "record": { "id": 5, "published": false, "$etc": true }, "$etc": true }
             }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/publish",
+                "headers": { "precognition": "true" },
+                "json": {}
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true" } }
         },
         {
             "request": { "method": "POST", "path": "/admin/forge/posts/5/actions/publish", "json": {} },
