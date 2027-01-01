@@ -732,6 +732,9 @@ final readonly class PanelRoutes
         if (DiscussionAccess::has($panel, $resource)) {
             $routes += self::discussion($router, $slug);
         }
+        if ($class === $panel->accounts->profile && $panel->collaboration->switchesMail()) {
+            $routes['discussion-mail'] = $router->put("{$slug}/discussion-mail", [ProfileController::class, 'updateDiscussionMail']);
+        }
         if ($class === $panel->accounts->profile && $panel->accounts->deletesAccounts) {
             $routes['destroy'] = $router->delete($slug, [ProfileController::class, 'destroy']);
         }
@@ -771,6 +774,8 @@ final readonly class PanelRoutes
             'discussion.update' => $router->patch("{$under}/discussion/{message}", [DiscussionController::class, 'update']),
             'discussion.answer' => $router->post("{$under}/discussion/{message}/answer", [DiscussionController::class, 'answerAgain']),
             'discussion.destroy' => $router->delete("{$under}/discussion/{message}", [DiscussionController::class, 'destroy']),
+            'discussion.mute' => $router->post("{$under}/discussion/{message}/mute", [DiscussionController::class, 'mute']),
+            'discussion.unmute' => $router->delete("{$under}/discussion/{message}/mute", [DiscussionController::class, 'unmute']),
         ];
     }
 

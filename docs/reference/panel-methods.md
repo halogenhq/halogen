@@ -290,6 +290,7 @@ These methods let your team share views, write together and see who did what:
 | [Old entries](../resources/activity-log.md#deleting-old-entries) | `activity_log_retention` | `ActivityLogRetention` | `activityLogRetention` | Delete entries after a time. |
 | [Discussions](../panels/collaboration.md#set-up-discussions) | `discussions` | `Discussions` | `discussions` | Let your team comment on records. |
 | [Emails](../panels/collaboration.md#sending-an-email-too) | `discussion_mail` | `DiscussionMail` | `discussionMail` | Email those who are mentioned. |
+| [Mutes](../panels/collaboration.md#mute) | `discussion_mutes` | `DiscussionMutes` | `discussionMutes` | Let people mute a thread and turn the emails off. |
 | [Shared drafts](../panels/collaboration.md#setting-it-up) | `collaboration_drafts` | `CollaborationDrafts` | `collaborationDrafts` | Let several people write in one field. |
 | [Old drafts](../panels/collaboration.md#deleting-old-drafts) | `collaboration_draft_retention` | `CollaborationDraftRetention` | `collaborationDraftRetention` | Delete drafts after a time. |
 

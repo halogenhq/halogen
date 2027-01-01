@@ -15,6 +15,7 @@ pub(crate) mod dashboard;
 pub(crate) mod dashboard_layouts;
 pub(crate) mod database_notifications;
 pub(crate) mod devices;
+pub(crate) mod discussion_mail;
 pub(crate) mod discussions;
 pub(crate) mod email_authentication;
 pub(crate) mod email_authentication_codes;

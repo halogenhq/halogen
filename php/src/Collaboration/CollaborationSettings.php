@@ -23,4 +23,12 @@ final class CollaborationSettings
 
     /** @var list<DiscussionReason> */
     public array $discussionMail = [];
+
+    public bool $keepsMutes = false;
+
+    /** Whether the profile has the switch of the discussions' emails. */
+    public function switchesMail(): bool
+    {
+        return $this->discussions !== null && $this->discussionMail !== [] && $this->keepsMutes;
+    }
 }

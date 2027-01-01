@@ -30,6 +30,7 @@ it('lists what a discussion and a collaborative editor lack', function () {
         'DispatchResource: RichEditor [body] is collaborative, and the panel keeps no drafts: add collaborationDrafts() to the [faulty] panel.',
         'WirePage has discussions, which the panel keeps nowhere: add discussions() to the [faulty] panel.',
     ])
+        ->and(sharedProblems($panel()->discussionMutes())[0])->toBe('discussionMutes() keeps what users mute in the discussions: add discussions() to the [faulty] panel.')
         ->and(sharedProblems($panel()->discussions()->collaborationDrafts()))->toBe(['discussions() tells a user of a message under the bell: add databaseNotifications() to the [faulty] panel.'])
         ->and(sharedProblems($panel()->databaseNotifications()->discussions()->collaborationDrafts()))->toBe([]);
 });

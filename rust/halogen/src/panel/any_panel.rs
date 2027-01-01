@@ -541,6 +541,20 @@ impl<U: PanelUser> AnyPanel<U> {
         self.auth.profile.is_some_and(|profile| profile.page == page)
     }
 
+    pub(crate) fn profile_slug(&self) -> Option<&str> {
+        let profile = self.auth.profile?;
+        let page = self.pages.iter().find(|page| page.page_type() == profile.page)?;
+        Some(page.slug())
+    }
+
+    /// Whether the profile has the switch of the discussions' emails.
+    pub(crate) fn switches_discussion_mail(&self) -> bool {
+        self.features
+            .discussions
+            .as_ref()
+            .is_some_and(|discussions| discussions.mail.is_some() && discussions.mutes.is_some())
+    }
+
     pub(crate) fn find_page<P: Page<User = U>>(&self) -> laravel::Result<&Registered<P>> {
         self.pages
             .iter()

@@ -5,3 +5,7 @@
 {!! $action !!}: {!! $url !!}
 
 {!! $reason !!}
+@if ($profileUrl)
+
+{!! $turnOff !!}: {!! $profileUrl !!}
+@endif

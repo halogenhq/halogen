@@ -38,6 +38,7 @@ mod conversation;
 mod dashboard_layout;
 mod database_notification;
 mod discussion;
+mod discussion_mute;
 mod import;
 mod input;
 mod multi_factor_authentication;
@@ -399,6 +400,20 @@ pub fn activity_log_store(item: TokenStream) -> TokenStream {
 #[proc_macro_derive(DiscussionStore, attributes(discussion))]
 pub fn discussion_store(item: TokenStream) -> TokenStream {
     discussion::expand(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Implements `halogen::store::DiscussionMuteStore` on the `#[model]` of the threads that users muted
+/// and of the users who get no email of the discussions, which `halogen:install --discussions` writes with
+/// its migration: `#[derive(halogen::DiscussionMuteStore)]` with `#[discussion_mute(user = User)]`, after
+/// `#[model(table = "halogen_discussion_mutes")]`.
+///
+/// `user` is the panel's user model, `crate::models::User` by default. Read
+/// [Discussions](https://halogenhq.dev/rust/docs/0.x/panels/collaboration#discussions).
+#[proc_macro_derive(DiscussionMuteStore, attributes(discussion_mute))]
+pub fn discussion_mute_store(item: TokenStream) -> TokenStream {
+    discussion_mute::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

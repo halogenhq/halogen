@@ -185,6 +185,7 @@ func Panel() *halogen.Panel[models.User] {
 		// desk; a reply stays in the bell.
 		Discussions(Discussions).
 		DiscussionMail(halogen.DiscussionReasonMention).
+		DiscussionMutes(DiscussionMutes).
 		// A draft that nobody touched for a month goes with halogen:prune.
 		CollaborationDrafts(Drafts).
 		SavedViews(SavedViews).

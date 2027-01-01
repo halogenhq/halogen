@@ -94,7 +94,7 @@ A discussion is a list of messages beside a record. Your team may ask a question
 
 ### Setting it up [#set-up-discussions]
 
-This command writes the migration :rust[and a model]:go[of the table]:php[of the table, and the one of the notifications]:
+This command writes the migrations :rust[and the models]:go[of the tables]:php[of the tables, and the one of the notifications]:
 
 :::rust
 ```bash
@@ -114,7 +114,7 @@ php artisan halogen:install --discussions
 ```
 :::
 
-Run :rust[`laravel migrate`]:go[`laravel migrate`]:php[`php artisan migrate`], then :rust[add the table to the panel]:go[add the table to the panel]:php[turn discussions on for the panel]. It needs the [notification bell](notifications.md#database) as well:
+Run :rust[`laravel migrate`]:go[`laravel migrate`]:php[`php artisan migrate`], then :rust[add the messages to the panel]:go[add the messages to the panel]:php[turn discussions on for the panel]. It needs the [notification bell](notifications.md#database) as well:
 
 ::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/discussions-1]{meta='title="src/admin/mod.rs"'}
 
@@ -198,6 +198,23 @@ You may send an email for mentions, replies or both, using :rust[`discussion_mai
 ::include[../../php/examples/shop/docs/app/Collaboration/Snippets.php#panels/collaboration/discussions-6]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 There are two reasons: :rust[`DiscussionReason::Mention`]:go[`halogen.DiscussionReasonMention`]:php[`DiscussionReason::Mention`] and :rust[`DiscussionReason::Reply`]:go[`halogen.DiscussionReasonReply`]:php[`DiscussionReason::Reply`].
+
+### Letting people mute [#mute]
+
+A long thread may stop concerning someone who wrote in it once. Let your users choose what they hear, using :rust[`discussion_mutes`]:go[`DiscussionMutes`]:php[`discussionMutes`]:
+
+::include[../../rust/examples/shop/docs/panels/src/collaboration.rs#panels/collaboration/mutes-2]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/panels/collaboration/discussions/mutes/panel.go#panels/collaboration/mutes-2]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Collaboration/Snippets.php#panels/collaboration/mutes-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+The [install command](#set-up-discussions) writes the table that stores their choices. If your panel has discussions without it, run the command again. It adds what is missing and leaves the rest as it is.
+
+Your users then have two choices:
+
+- **Mute a thread.** The menu of its first message has **Mute thread**. They hear of no reply there until they unmute it. A mention still reaches them.
+- **Turn off the emails.** Their [profile](../users/profile.md) has a switch for the emails of this panel, and each email links to it. The notification bell still tells them.
 
 ### Testing
 
@@ -293,4 +310,5 @@ These methods turn on shared text and discussions, and decide who may take part.
 | Moderating | `moderate_discussion` | `ModerateDiscussion`, `ModerateDiscussionFor` | `moderateDiscussion`, `moderateDiscussionAbility` | Decide who may change the messages of others. |
 | Mentions | `#[discussion(search = [..])]` | `Search` | The columns in `discussions` | Choose the columns that find a colleague. |
 | Email | `discussion_mail` | `DiscussionMail` | `discussionMail` | Send an email for mentions, replies or both. |
+| Muting | `discussion_mutes` | `DiscussionMutes` | `discussionMutes` | Let people mute a thread and turn the emails off. |
 | Assistant | `AiAccess::discussion_fields` | `ai.Access.DiscussionFields` | `AiAccess::discussionFields` | Let your team ask the assistant, and choose the columns that it reads. |

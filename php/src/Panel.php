@@ -1440,6 +1440,17 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Lets each user mute a thread, from its first message's menu, and turn the emails of `discussionMail()` off on their
+     * profile. A mention tells a user in a muted thread too, and the bell shows what the emails leave out.
+     */
+    public function discussionMutes(): self
+    {
+        $this->collaboration->keepsMutes = true;
+
+        return $this;
+    }
+
     /** Leaves the records out of the command palette, which then finds the panel's pages alone. */
     public function withoutGlobalSearch(): self
     {

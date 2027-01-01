@@ -318,7 +318,7 @@ async fn an_installed_application_adds_what_the_doctor_and_the_skill_ask_for() {
 }
 
 /// The migrations of The Forge that `halogen:install` writes as they are, by the end of their files' names.
-const THE_FORGES_MIGRATIONS: [(&str, &str); 8] = [
+const THE_FORGES_MIGRATIONS: [(&str, &str); 9] = [
     (
         "_create_notifications_table.rs",
         include_str!("../../examples/demo/database/migrations/0001_01_01_000016_create_notifications_table.rs"),
@@ -339,6 +339,12 @@ const THE_FORGES_MIGRATIONS: [(&str, &str); 8] = [
         "_create_halogen_discussion_messages_table.rs",
         include_str!(
             "../../examples/demo/database/migrations/2026_12_08_154823_create_halogen_discussion_messages_table.rs"
+        ),
+    ),
+    (
+        "_create_halogen_discussion_mutes_table.rs",
+        include_str!(
+            "../../examples/demo/database/migrations/2027_01_01_090000_create_halogen_discussion_mutes_table.rs"
         ),
     ),
     (

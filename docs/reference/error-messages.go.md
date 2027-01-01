@@ -130,6 +130,7 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `export is queued` | Add `DatabaseNotifications`, which brings the link to the file. |
 | `discussions notify through` | Add `DatabaseNotifications`, which tells people about a message. |
 | `DiscussionMail mails` | Turn on discussions before their emails. |
+| `DiscussionMutes keeps` | Turn on discussions before their mutes. |
 | `needs a Profile` | Turn on the profile page, where users set up their second factor. |
 | `multi-factor authentication lists` … `twice` | Give each second factor an ID of its own. |
 | `SocialLogin needs at least one provider` | Name a service, such as Google. |

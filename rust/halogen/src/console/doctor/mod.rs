@@ -776,6 +776,16 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
             Err(error) => findings.push(failed("The table of discussion messages can't be read", &error)),
         }
     }
+    if let Some(mutes) = crate::discussions::mutes::store(panel) {
+        match mutes.has_table().await {
+            Ok(true) => {}
+            Ok(false) => findings.push(Finding::Blocker(
+                "The database has no table of muted discussions, which every discussion reads: run its migration."
+                    .to_owned(),
+            )),
+            Err(error) => findings.push(failed("The table of muted discussions can't be read", &error)),
+        }
+    }
     findings.extend(import_findings(panel).await);
     if let Err(error) = probe(panel.files.disk.as_deref()).await {
         let disk = panel.files.disk.as_deref().unwrap_or(&config.filesystems.default);

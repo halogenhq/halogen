@@ -559,6 +559,20 @@ type DiscussionAssistant struct {
 	Reads []string `json:"reads"`
 }
 
+// DiscussionMailState is the profile's switch of the discussions' emails, which the bell still tells
+// of.
+type DiscussionMailState struct {
+	// Enabled is whether the panel emails the user what its discussions tell them.
+	Enabled bool `json:"enabled"`
+	// URL is where a `PUT` of DiscussionMailWrite turns the emails on or off.
+	URL string `json:"url"`
+}
+
+// DiscussionMailWrite is the JSON body that `PUT {profile}/discussion-mail` takes.
+type DiscussionMailWrite struct {
+	Enabled bool `json:"enabled"`
+}
+
 // DiscussionMessage is a message of a discussion, as a reader sees it.
 type DiscussionMessage struct {
 	// Answer is on an answer of the assistant's alone.
@@ -585,6 +599,10 @@ type DiscussionMessage struct {
 	EditedAt *string `json:"editedAt,omitzero"`
 	// ID is the message's ID, a ULID.
 	ID string `json:"id"`
+	// IsMuted is whether the reader muted the thread that the message starts, with
+	// `POST {context}/discussion/{message}/mute`, which a `DELETE` takes back. Absent on a reply, and
+	// where the panel keeps no mutes.
+	IsMuted *bool `json:"isMuted,omitzero"`
 	// IsOwn is whether the reader wrote it, or asked for the answer.
 	IsOwn *bool `json:"isOwn,omitzero"`
 	// ParentID is the message that this one replies to, which is never a reply itself.
@@ -904,6 +922,9 @@ type PagesShowProps struct {
 	Devices Nullable[DevicesState] `json:"devices,omitzero"`
 	// Discussion is the page's discussion, when it has one.
 	Discussion Nullable[Discussion] `json:"discussion,omitzero"`
+	// DiscussionMail is the profile's switch of the discussions' emails, in a panel that sends them and
+	// keeps what a user muted.
+	DiscussionMail Nullable[DiscussionMailState] `json:"discussionMail,omitzero"`
 	// DownloadURLs is the signed URLs that download the files of the mounted data's `downloadable` fields,
 	// under their original names where the field keeps them.
 	DownloadURLs FileURLs `json:"downloadUrls"`

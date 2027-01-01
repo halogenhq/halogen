@@ -17,7 +17,10 @@ use crate::panel_id::PanelId;
 use crate::resource::BoxAbility;
 use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
 use crate::schema::{Key, KeyBinding};
-use crate::store::{ActivityLogStore, CollaborationDraftStore, DashboardLayoutStore, DiscussionStore, SavedViewStore};
+use crate::store::{
+    ActivityLogStore, CollaborationDraftStore, DashboardLayoutStore, DiscussionMuteStore, DiscussionStore,
+    SavedViewStore,
+};
 
 const GLOBAL_SEARCH_DEBOUNCE: Duration = Duration::from_millis(500);
 
@@ -367,6 +370,10 @@ impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
                     .to_owned(),
             );
         }
+        let (mail, mutes) = match self.features.discussions.take() {
+            Some(before) => (before.mail, before.mutes),
+            None => (None, None),
+        };
         self.features.discussions = Some(Discussions {
             store: crate::discussions::store::of::<S, U>(),
             notify: Arc::new(|users: Vec<U>, delivery| {
@@ -377,12 +384,32 @@ impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
                 })
             }),
             preferred_locale: <U as Receives<DiscussionChannel>>::preferred_locale,
-            mail: self
-                .features
-                .discussions
-                .take()
-                .and_then(|discussions| discussions.mail),
+            mail,
+            mutes,
         });
+        self
+    }
+
+    /// Lets each user mute a thread they wrote in, from its first message's menu, and turn the emails of
+    /// [`discussion_mail`](Self::discussion_mail) off on their profile. The model `S`, which
+    /// `#[derive(halogen::DiscussionMuteStore)]` declares and `halogen:install --discussions` writes, keeps
+    /// what they chose:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .database_notifications::<DatabaseNotification>()
+    ///     .discussions::<DiscussionMessage>()
+    ///     .discussion_mutes::<DiscussionMute>()
+    /// ```
+    ///
+    /// A mention notifies a user in a muted thread too, and the bell shows what the emails leave out.
+    pub fn discussion_mutes<S: DiscussionMuteStore<U> + laravel::model::Model>(mut self) -> Self {
+        let Some(discussions) = &mut self.features.discussions else {
+            self.checks
+                .problem("the users mute the panel's discussions: call `discussions::<S>()` first".to_owned());
+            return self;
+        };
+        discussions.mutes = Some(crate::discussions::mutes::of::<S, U>());
         self
     }
 

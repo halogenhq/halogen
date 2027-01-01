@@ -1285,6 +1285,38 @@
             ],
             "type": "object"
         },
+        "DiscussionMailState": {
+            "additionalProperties": false,
+            "description": "The profile's switch of the discussions' emails, which the bell still tells of.",
+            "properties": {
+                "enabled": {
+                    "description": "Whether the panel emails the user what its discussions tell them.",
+                    "type": "boolean"
+                },
+                "url": {
+                    "description": "Where a `PUT` of `DiscussionMailWrite` turns the emails on or off.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "enabled",
+                "url"
+            ],
+            "type": "object"
+        },
+        "DiscussionMailWrite": {
+            "additionalProperties": false,
+            "description": "The JSON body that `PUT {profile}/discussion-mail` takes.",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "enabled"
+            ],
+            "type": "object"
+        },
         "DiscussionMessage": {
             "additionalProperties": false,
             "description": "A message of a discussion, as a reader sees it.",
@@ -1328,6 +1360,10 @@
                 "id": {
                     "description": "The message's ID, a ULID.",
                     "type": "string"
+                },
+                "isMuted": {
+                    "description": "Whether the reader muted the thread that the message starts, with `POST {context}/discussion/{message}/mute`, which a `DELETE` takes back. Absent on a reply, and where the panel keeps no mutes.",
+                    "type": "boolean"
                 },
                 "isOwn": {
                     "description": "Whether the reader wrote it, or asked for the answer.",
@@ -2514,6 +2550,17 @@
                                 }
                             ],
                             "description": "The page's discussion, when it has one."
+                        },
+                        "discussionMail": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/$defs/DiscussionMailState"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The profile's switch of the discussions' emails, in a panel that sends them and keeps what a user muted."
                         },
                         "downloadUrls": {
                             "$ref": "./records.schema.json#/$defs/FileUrls",

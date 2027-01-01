@@ -291,7 +291,7 @@ func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 		AssertErrorOutputContains("_create_workflow_tables\", Run: workflow.CreateTables}` to `All`").
 		AssertErrorOutputContains("List it with `admin.Panel()` in Packages in `bootstrap/app.go`")
 	assertHolds(t, read(t, base, "admin/panel.go"),
-		"Renderer(renderer.New()).\n\t\tSavedViews(SavedViews).\n\t\tDashboardLayouts(DashboardLayouts).\n\t\tActivityLog(ActivityLog).\n\t\tDiscussions(Discussions).\n\t\tCollaborationDrafts(CollaborationDrafts)\n}",
+		"Renderer(renderer.New()).\n\t\tSavedViews(SavedViews).\n\t\tDashboardLayouts(DashboardLayouts).\n\t\tActivityLog(ActivityLog).\n\t\tDiscussions(Discussions).\n\t\tDiscussionMutes(DiscussionMutes).\n\t\tCollaborationDrafts(CollaborationDrafts)\n}",
 	)
 	assertHolds(t, read(t, base, "admin/saved_views.go"), `var SavedViews = savedviews.New("saved_views")`)
 	assertHolds(t, read(t, base, "admin/dashboard_layouts.go"), `var DashboardLayouts = dashboardlayouts.New("dashboard_layouts")`)
@@ -317,6 +317,8 @@ func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 	assertHolds(t, migration("activity_log"), `table.ULID("restored_from").Nullable()`)
 	assertHolds(t, migration("halogen_discussion_messages"), `Name("halogen_discussion_messages_context_index")`)
 	assertHolds(t, migration("halogen_discussion_messages"), `table.JSON("answer_read").Nullable()`)
+	assertHolds(t, read(t, base, "admin/discussion_mutes.go"), `var DiscussionMutes = discussions.NewMutes("halogen_discussion_mutes")`)
+	assertHolds(t, migration("halogen_discussion_mutes"), `table.String("user_id").References("operators").CascadeOnDelete()`, `table.Unique("user_id", "panel", "thread_id")`)
 	assertHolds(t, migration("halogen_collaboration_drafts"), `db.Exec(ctx, "ALTER TABLE halogen_collaboration_drafts MODIFY state longblob NOT NULL")`)
 	assertHolds(t, migration("imported_rows"), `table.Primary("import_id", "line")`)
 
