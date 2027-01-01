@@ -379,7 +379,7 @@ async fn an_actions_modal_names_the_choices_that_its_selects_start_with(app: App
         .acting_as(&EDITOR)
         .await
         .assert_halogen()
-        .equals("headerActions.0.optionLabels", &labels);
+        .equals("dashboard.headerActions.0.optionLabels", &labels);
 }
 
 #[laravel::test(app = create)]
