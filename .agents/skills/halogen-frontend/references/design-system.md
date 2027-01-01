@@ -16,7 +16,7 @@ Every renderer uses the CSS in `packages/core/css/` (D45). Document token change
 
 The tokens are shadcn's, with their meaning, so that the registry's components draw in Halogen's colours. Halogen adds the few that those lack, such as `--control`, the edge of an unchecked box, and `--header-height`. A size, a gap, a layer and a duration are Tailwind's own classes.
 
-`tokens.test.ts` checks the values in both themes and densities: 4.5:1 for text, 3:1 for a boundary, a ring and a chart's mark, a visible step between the dark surfaces, and the targets. When it fails, change the token.
+`tokens.test.ts` checks the values in both themes: 4.5:1 for text, 3:1 for a boundary and a ring, and 16 pixels for a text entry on touch. When it fails, change the token.
 
 A panel's own colours take the same roles. `rust/halogen/src/panel/branding/palette.rs` and `go/internal/palette/palette.go` derive them, with the same rules and the same tests, so change the two with `tokens.css`.
 
