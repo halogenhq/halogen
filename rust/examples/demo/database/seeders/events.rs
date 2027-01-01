@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use halogen_media_library::spatie_medialibrary::{MediaLibrary, ModelRef};
 use halogen_tags::spatie_tags::{self, HasTags};
 use laravel::db::{self, seeder, values};
-use laravel::model::create;
+use laravel::model::{Model, create};
 use laravel::storage;
 use laravel::time::Timestamp;
 use laravel::time::{ToSpan, civil};

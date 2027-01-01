@@ -9,6 +9,7 @@ use App\Models\Venue;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 use function Pest\Laravel\get;
@@ -25,7 +26,11 @@ function heldMeetup(int $hours, array $changes = []): Meetup
     return Meetup::query()->forceCreate(['title' => 'Rust night', 'venue_id' => Venue::query()->firstOrFail()->id, 'starts_at' => now()->subHours($hours), ...$changes]);
 }
 
-/** The organiser passes the tablet to the caretaker, who signs. */
+/**
+ * The organiser passes the tablet to the caretaker, who signs.
+ *
+ * @return TestResponse<Response>
+ */
 function handBack(Meetup $meetup): TestResponse
 {
     $picture = UploadedFile::fake()->image('signature.png', 40, 20);
