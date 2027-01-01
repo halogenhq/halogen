@@ -24,6 +24,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/queue"
 	"go.laravel.com/schedule"
+	dbschema "go.laravel.com/schema"
 	"go.laravel.com/workflow"
 
 	"halogenhq.dev/halogen"
@@ -95,6 +96,19 @@ func nightly(_ context.Context, s *schedule.Schedule) {
 	s.Call("newsletter", func(context.Context) error { return nil }).Cron("0 7 * * *")
 }
 
+// The migrations of every test's application, since those that need one on
+// PostgreSQL or MySQL share a database, which the first migrates.
+var migrations = append([]db.Migration{
+	{Name: "0001_01_01_000000_create_users_table", Run: func(ctx context.Context) error {
+		return dbschema.Create(ctx, "users", func(table *dbschema.Blueprint) {
+			table.ID()
+			table.String("name")
+		})
+	}},
+	{Name: "0001_01_01_000002_create_jobs_table", Run: queue.CreateTables},
+	{Name: "0001_01_01_000003_create_workflow_tables", Run: workflow.CreateTables},
+}, halogentest.FixtureMigrations...)
+
 // newApp returns an application with the panel, on SQLite in memory or on
 // the database that DATABASE_URL names, with the queue's and the workflows'
 // tables and the schedule monitor's. Its jobs run as they're dispatched, as the
@@ -112,15 +126,12 @@ func newApp(t testing.TB, options ...laraveltest.Option) *laraveltest.Client {
 	})
 
 	return laraveltest.New(t, laravel.Options{
-		Drivers:   []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages:  []laravel.Package{panel(plugin)},
-		Jobs:      []any{sendReset{}},
-		Workflows: []any{charge{}},
-		Schedule:  nightly,
-		Migrations: []db.Migration{
-			{Name: "0001_01_01_000002_create_jobs_table", Run: queue.CreateTables},
-			{Name: "0001_01_01_000003_create_workflow_tables", Run: workflow.CreateTables},
-		},
+		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
+		Packages:   []laravel.Package{panel(plugin)},
+		Jobs:       []any{sendReset{}},
+		Workflows:  []any{charge{}},
+		Schedule:   nightly,
+		Migrations: migrations,
 	}, append([]laraveltest.Option{env, laraveltest.RefreshDatabase}, options...)...)
 }
 
