@@ -87,7 +87,8 @@ pub struct ExposedAction {
     pub requires_version: bool,
     /// Whether it runs on the queue.
     pub is_queued: bool,
-    /// Whether it answers with a file, which only the panel's pages download, so that only they run it.
+    /// Whether it answers with a file, which only the panel's pages take, so that only they run it. One on
+    /// the queue leaves its file in the user's notifications instead.
     pub is_download: bool,
     /// The JSON Schema of its input, or none for an action that opens a URL.
     pub input: Option<Value>,
@@ -317,7 +318,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
             exposed.push(ExposedAction {
                 is_undoable: action.is_undoable(),
-                is_download: action.is_download(),
+                is_download: action.is_download() && !action.is_queued(),
                 ..ExposedAction::of(
                     action.schema_for(user).await?,
                     ActionTarget::Record,
@@ -337,7 +338,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
         if let Some(action) = record_less {
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
             exposed.push(ExposedAction {
-                is_download: action.is_download(),
+                is_download: action.is_download() && !action.is_queued(),
                 ..ExposedAction::of(
                     action.schema_for(user).await?,
                     ActionTarget::Resource,
@@ -352,7 +353,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
             let input = Some(action.input_json_schema(user).await?.to_value());
             exposed.push(ExposedAction {
                 is_undoable: action.is_undoable(),
-                is_download: action.is_download(),
+                is_download: action.is_download() && !action.is_queued(),
                 ..ExposedAction::of(
                     action.schema_for(user).await?,
                     ActionTarget::Records,

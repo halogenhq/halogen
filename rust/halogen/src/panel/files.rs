@@ -40,6 +40,14 @@ impl Default for Files {
     }
 }
 
+impl<U> AnyPanel<U> {
+    // Why a link to a file that the panel kept for a while finds none.
+    pub(crate) fn expired_message(&self) -> String {
+        let days = (self.files.exports_retention + 86_399) / 86_400;
+        self.trans("exports.expired", &[("days", &days)])
+    }
+}
+
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Refuses an upload, with a `422` on the file, once the uploads that one user's saves haven't
     /// taken yet would hold more than `bytes`. Without it, the per-user throttle of 60 uploads a

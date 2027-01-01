@@ -244,10 +244,9 @@ pub(crate) mod files {
     use laravel::inertia::{self, Props};
     use laravel::prelude::*;
     use laravel::storage::FileResponse;
-    use laravel::str::Ulid;
 
     use crate::events::{ExportDownloaded, dispatch_security};
-    use crate::export::{file_path, owner, place, workplace_owner};
+    use crate::export::{file_path, is_expired, owner, place, workplace_owner};
     use crate::form::disk;
     use crate::relation_manager::Managed;
     use crate::relation_manager::bind_for;
@@ -348,10 +347,9 @@ pub(crate) mod files {
         if !is_expired(path, panel.files.exports_retention) {
             return None;
         }
-        let days = (panel.files.exports_retention + 86_399) / 86_400;
         let error = PageError {
             status: 410,
-            message: panel.trans("exports.expired", &[("days", &days)]),
+            message: panel.expired_message(),
         };
         Some(
             inertia::render(PageComponent::Error, Props::new().with("error", error))
@@ -367,20 +365,6 @@ pub(crate) mod files {
             return Err(laravel::abort(404));
         }
         Ok(disk.download(path)?.name(name))
-    }
-
-    fn is_expired(path: &str, retention: i64) -> bool {
-        let id = path
-            .rsplit('/')
-            .next()
-            .unwrap_or_default()
-            .get(..26)
-            .unwrap_or_default();
-        let Ok(id) = id.parse::<Ulid>() else {
-            return false;
-        };
-        let written = i64::try_from(id.timestamp_ms()).unwrap_or(i64::MAX);
-        laravel::now().timestamp().as_millisecond() - written > retention * 1000
     }
 }
 

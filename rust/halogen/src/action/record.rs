@@ -9,10 +9,11 @@ use serde_json::{Map, Value};
 
 use super::builtin::{ReplacedWrite, Replica, ReplicateAction, ViewAction, assert_not_builtin, assert_own_transaction};
 use super::definition::{ActionDefinition, ActionSpec, Authorization, Denied, FillFn, PerRecord, RateLimit, Words};
+use super::files::makes_file;
 use super::impersonate::ImpersonateAction;
 use super::modal::RecordModal;
 use super::queued::assert_queueable;
-use super::result::{ActionResult, PendingQueue, is_downloading};
+use super::result::{ActionResult, PendingQueue};
 #[cfg(feature = "dev-mcp")]
 use super::run::declared_input;
 use super::run::{
@@ -52,6 +53,7 @@ pub struct RecordAction<U> {
     selected_records: Option<&'static str>,
     pub(super) kind: Kind<U>,
     downloads: bool,
+    openable: bool,
     replica: Option<Replica>,
     pub(super) requires_version: bool,
     undoable: bool,
@@ -230,6 +232,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 page: definition.url,
             })),
             downloads: definition.downloads,
+            openable: definition.openable,
             replica,
             requires_version: definition.requires_version,
             undoable: definition.undoable,
@@ -270,6 +273,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             selected_records: None,
             kind: Kind::Url(url, action.ability),
             downloads: false,
+            openable: false,
             replica: None,
             requires_version: false,
             undoable: false,
@@ -549,10 +553,10 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     /// as they are, so the caller narrows them to its scope first. Call
     /// [`authorize`](Self::authorize) first.
     ///
-    /// A download action's run, outside its download's link, stops once the input is valid, with
-    /// the [pending download](ActionResult::is_pending_download) that the link runs with. So does a
-    /// queued action's outside its job, with the [pending run](ActionResult::is_pending_queue) that
-    /// the job runs with.
+    /// The run of a download that the panel doesn't keep, outside its link, stops once the input is valid,
+    /// with the [pending download](ActionResult::is_pending_download) that the link runs with. So does
+    /// a queued action's outside its job, with the [pending run](ActionResult::is_pending_queue) that the
+    /// job runs with.
     ///
     /// The run stores the files that the modal's file fields uploaded for `uploads`, and returns them
     /// with the result, for the caller to [`settle`](StoredFiles::settle) as a save does. A run that fails
@@ -580,20 +584,21 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             let keys = input.remove(field).unwrap_or_else(|| Value::Array(Vec::new()));
             (field, keys)
         });
-        let downloads = self.downloads && !is_downloading();
-        if downloads || (self.queued && !super::queued::is_running()) {
+        let is_queueing = self.queued && !super::queued::is_running();
+        if is_queueing || self.waits_for_link() {
             runner.check(validated(form, user, RunInput::sent(input.clone(), check)).await?)?;
             if let Some((field, keys)) = selected {
                 input.insert(field.to_owned(), keys);
             }
-            let pending = if downloads {
-                ActionResult::pending_download(blank_passwords(form, input))
-            } else {
+            let input = blank_passwords(form, input);
+            let pending = if is_queueing {
                 ActionResult::pending_queue(PendingQueue {
-                    input: blank_passwords(form, input),
+                    input,
                     label: self.label_text(),
                     options: self.run.clone(),
                 })
+            } else {
+                ActionResult::pending_download(input)
             };
             return Ok((pending, StoredFiles::default()));
         }
@@ -612,7 +617,8 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 return Err(error);
             }
         };
-        match taking.during(&mut files, run).await {
+        let ran = taking.during(&mut files, run).await;
+        match ran.and_then(|result| result.declared(self.downloads, self.openable)) {
             Ok(result) => Ok((result, files)),
             failed => {
                 files.settle(&failed).await;
@@ -641,22 +647,13 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         self.undoable
     }
 
-    /// Whether the action answers with a file, which only a page's link downloads (see
-    /// [`ActionDefinition::downloads`]).
+    /// Whether the action answers with a file (see [`ActionDefinition::downloads`]).
     pub fn is_download(&self) -> bool {
         self.downloads
     }
 
-    // Its own name and its footer actions', of those that answer with a file.
-    pub(super) fn download_names(&self) -> impl Iterator<Item = &str> {
-        let footers = match &self.kind {
-            Kind::Run(run) => run.footers.as_slice(),
-            Kind::Url(..) => &[],
-        };
-        std::iter::once(self)
-            .chain(footers.iter().map(|footer| &footer.action))
-            .filter(|action| action.downloads)
-            .map(RecordAction::name)
+    fn waits_for_link(&self) -> bool {
+        self.downloads && !self.queued && !makes_file(self.openable)
     }
 
     /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that
@@ -791,8 +788,8 @@ impl<U: PanelUser> RecordAction<U> {
 
     /// Counts a run by `user` on the record whose route key is `key`, of the resource `slug`, against
     /// the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
-    /// A download action counts the run of its download's link, which runs it, rather than the request
-    /// that checks it, and a queued action the request that queues it, rather than its job. A run that
+    /// An action that waits for its download's link counts the link's run rather than the request that
+    /// checks it, and a queued action the request that queues it, rather than its job. A run that
     /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
     /// hasn't given recently is a `423`.
     pub(crate) async fn throttle(
@@ -803,7 +800,7 @@ impl<U: PanelUser> RecordAction<U> {
         check: Option<&Precognition>,
     ) -> laravel::Result<()> {
         confirmation::require::<U>(&self.schema, Some((slug, key)), check).await?;
-        if (self.downloads && !is_downloading()) || (self.queued && super::queued::is_running()) {
+        if self.waits_for_link() || (self.queued && super::queued::is_running()) {
             return Ok(());
         }
         throttle(

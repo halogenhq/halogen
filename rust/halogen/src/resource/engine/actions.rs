@@ -498,6 +498,9 @@ trait BulkRuns: Send + Sync {
 
     fn is_download(&self) -> bool;
 
+    /// Whether the run only tells which records its file would take.
+    fn waits_for_link(&self) -> bool;
+
     fn leaves_transactions(&self) -> bool;
 
     fn outcome(&self, keys: &[String]) -> BulkOutcome;
@@ -672,6 +675,10 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
         self.is_download()
     }
 
+    fn waits_for_link(&self) -> bool {
+        self.waits_for_link()
+    }
+
     fn leaves_transactions(&self) -> bool {
         self.leaves_transactions()
     }
@@ -758,8 +765,8 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
                 records.push(record);
                 ran_on.push(key.clone());
             }
-            // One left the user's reach since the first look, so the file has none.
-            if self.is_download() && records.len() < keys.len() {
+            // One left the user's reach since the first look, and the click's toast named the records of the file.
+            if is_downloading() && records.len() < keys.len() {
                 return Ok((Vec::new(), ActionResult::none()));
             }
             let result = trace.write(self.run_all(&mut records)).await?;
@@ -787,8 +794,8 @@ pub struct Selected<'a> {
 /// once its input passes the action's modal. Each record gets its own transaction, which
 /// `database_transactions` turns off, unless the run is atomic or takes the records together. A run
 /// during the request stops between two records once it has spent its time, and the outcome tells what
-/// it didn't get to. A download's run, outside its link, only tells which records the file would take,
-/// with the [pending download](ActionResult::is_pending_download) that the link runs with.
+/// it didn't get to. The run of a download that waits for its link only tells which records the file would
+/// take, with the [pending download](ActionResult::is_pending_download) that the link runs with.
 pub fn run_bulk<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
     user: &'a U,
@@ -800,7 +807,7 @@ pub fn run_bulk<'a, U: PanelUser>(
         let Selected { keys, versions, input } = selected;
         action.throttle(user, engine.slug(), input.check.as_ref()).await?;
         let names_viewed = input.names_viewed;
-        let pending = (action.is_download() && !is_downloading()).then(|| input.values.clone());
+        let pending = action.waits_for_link().then(|| input.values.clone());
         let run = action.prepare(user, input).await?.versions(versions);
         let mut outcome = run_on_keys(&*engine, &run, keys, database_transactions, names_viewed).await?;
         if let Some(input) = pending {
@@ -955,17 +962,15 @@ fn run_on_keys<'a>(
         if allowed.is_empty() {
             return Ok(outcome);
         }
-        if run.is_download() {
-            if !is_downloading() {
-                for key in &allowed {
-                    outcome.set(key, None, RecordOutcome::Succeeded);
-                }
-                return Ok(outcome);
+        if run.waits_for_link() {
+            for key in &allowed {
+                outcome.set(key, None, RecordOutcome::Succeeded);
             }
-            // The toast of the click named the records of the file, so it has all of them or none.
-            if allowed.len() < keys.len() {
-                return Ok(outcome);
-            }
+            return Ok(outcome);
+        }
+        // The toast of the click named the records of the file, so it has all of them or none.
+        if is_downloading() && allowed.len() < keys.len() {
+            return Ok(outcome);
         }
         queued::records_started();
         if run.is_all_records() {

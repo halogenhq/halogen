@@ -11,9 +11,9 @@ use super::actions::{assert_new, find_record_less, record_less_states};
 use super::badges::ActionBadges;
 use super::builtin::{assert_not_builtin, assert_own_transaction, own_ability};
 use super::definition::{self, ActionSpec, Words};
+use super::files::makes_file;
 use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
-use super::result::is_downloading;
 use super::run::{
     ActionsAccess, ModalAccess, RunInput, assert_no_uploads, blank_passwords, check_modal, failed, input_json_schema,
     modal_access, modal_with, throttle, validated,
@@ -996,12 +996,6 @@ impl<U: Send + Sync + 'static> BulkActionsSpec<U> {
         self.record_less().map(RecordLessAction::name).collect()
     }
 
-    pub(crate) fn download_names(&self) -> impl Iterator<Item = &str> {
-        self.actions()
-            .filter(|action| action.is_download())
-            .map(BulkRecordAction::name)
-    }
-
     /// The names of the bulk actions that `record` allows `user` to run on it.
     pub async fn allowed(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Vec<String>> {
         let mut names = Vec::new();
@@ -1208,6 +1202,7 @@ pub struct BulkRecordAction<U> {
     without_database_transactions: bool,
     destructive: bool,
     downloads: bool,
+    openable: bool,
     form: Option<FormSpec>,
     runner: Box<dyn BulkRunner<U>>,
 }
@@ -1292,6 +1287,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
             without_database_transactions: definition.without_database_transactions,
             destructive: definition.destructive,
             downloads: definition.downloads,
+            openable: definition.openable,
             form: definition.form,
             runner,
         }
@@ -1369,6 +1365,11 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
     /// Whether the action answers with a file (see [`ActionDefinition::downloads`]).
     pub(crate) fn is_download(&self) -> bool {
         self.downloads
+    }
+
+    // Whether a run only tells which records its file would take, and leaves it to its link.
+    pub(crate) fn waits_for_link(&self) -> bool {
+        self.downloads && !self.queued && !makes_file(self.openable)
     }
 
     /// Whether the action is a [`BulkCollectionAction`], whose `handle` takes every allowed record at
@@ -1471,7 +1472,7 @@ impl<U: PanelUser> BulkRecordAction<U> {
     pub(crate) async fn throttle(&self, user: &U, slug: &str, check: Option<&Precognition>) -> laravel::Result<()> {
         crate::accounts::confirmation::require::<U>(&self.schema, None, check).await?;
         // The run of a download's link counts, which makes the file.
-        if (self.downloads && !is_downloading()) || (self.queued && super::queued::is_running()) {
+        if self.waits_for_link() || (self.queued && super::queued::is_running()) {
             return Ok(());
         }
         throttle(
@@ -1556,6 +1557,10 @@ impl<U: Send + Sync + 'static> BulkRun<'_, U> {
         self.action.downloads
     }
 
+    pub(crate) fn waits_for_link(&self) -> bool {
+        self.action.waits_for_link()
+    }
+
     pub(crate) fn action(&self) -> &BulkRecordAction<U> {
         self.action
     }
@@ -1577,7 +1582,10 @@ impl<U: Send + Sync + 'static> BulkRun<'_, U> {
     pub fn run_all<'a>(&'a self, records: &'a mut Vec<ErasedRecord<'static>>) -> BoxFuture<'a, ActionResult> {
         match &self.handler {
             BulkHandler::Each(_) => failed(self.misrun("the records together")),
-            BulkHandler::Together(handler) => handler.run(self.user, records),
+            BulkHandler::Together(handler) => Box::pin(async move {
+                let result = handler.run(self.user, records).await?;
+                result.declared(self.action.downloads, self.action.openable)
+            }),
         }
     }
 
