@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 use super::definition::{self, Words};
 use super::record_less::Runner;
+use super::result::Answers;
 use super::run::{
     RunInput, assert_no_option_forms, assert_no_uploads, check_modal, input_json_schema, modal_for, ran_on_panel,
     throttle, validated,
@@ -83,6 +84,7 @@ pub(crate) struct AnyPanelAction<U> {
     runner: Box<dyn Runner<U>>,
     destructive: bool,
     without_database_transactions: bool,
+    answers: Answers,
 }
 
 impl<U: PanelUser> AnyPanelAction<U> {
@@ -120,6 +122,7 @@ impl<U: PanelUser> AnyPanelAction<U> {
         );
         Self {
             schema: definition.to_schema(A::NAME),
+            answers: definition.answers(),
             words: definition.words(),
             visible: definition.visible,
             disabled: definition.disabled,
@@ -167,12 +170,10 @@ impl<U: PanelUser> AnyPanelAction<U> {
         let input = input_json_schema(self.form.as_ref(), user, || self.runner.json_schema()).await?;
         let mut schema = definition::localized(self.schema.clone(), &self.words);
         schema.schema = modal_for(self.form.as_ref(), user).await?;
-        Ok(ExposedAction::of(
-            schema,
-            ActionTarget::Resource,
-            self.destructive,
-            Some(input.to_value()),
-        ))
+        Ok(ExposedAction {
+            reveals: self.answers.reveals,
+            ..ExposedAction::of(schema, ActionTarget::Resource, self.destructive, Some(input.to_value()))
+        })
     }
 
     async fn authorize(&self, user: &U) -> laravel::Result<()> {
@@ -201,7 +202,7 @@ impl<U: PanelUser> AnyPanelAction<U> {
         crate::accounts::confirmation::require::<U>(&self.schema, None, check).await?;
         throttle(self.rate_limit.as_ref(), user, &format!("panel|{}", self.name()), check).await?;
         let values = validated(self.form.as_ref(), user, input).await?;
-        let result = self.runner.run(user, values)?.await?;
+        let result = self.runner.run(user, values)?.await?.declared(self.answers)?;
         ran_on_panel(user, self.name()).await?;
         Ok(result)
     }

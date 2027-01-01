@@ -74,6 +74,27 @@ pub mod color_the_records {
     }
 }
 
+pub mod color_each_record {
+    use crate::models::*;
+    use halogen::Color;
+    use halogen::table::*;
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        let table = table.columns([TextColumn::new(Product::name)]);
+        //#region tables/calendar/color-with
+        table.calendar(
+            Calendar::new(Product::sale_starts_at)
+                .end(Product::sale_ends_at)
+                .title(Product::sku)
+                .color_with(|product: &Product| match product.sku.split('-').next() {
+                    Some("AUD") => Some(Color::Info),
+                    Some("BAG") => Some(Color::Success),
+                    _ => None,
+                }),
+        )
+        //#endregion tables/calendar/color-with
+    }
+}
+
 pub mod open_on_the_week {
     use crate::models::*;
     use halogen::table::*;

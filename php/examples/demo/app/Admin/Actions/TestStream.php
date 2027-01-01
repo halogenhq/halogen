@@ -28,6 +28,7 @@ final class TestStream extends FormAction
         return $action->label(__('Test stream'))->rateLimit(Limit::perMinute(10));
     }
 
+    /** @param Columns<Meetup> $columns */
     public function handle(FormState $state, Columns $columns): ActionResult
     {
         $address = $state->get($columns->stream_url);

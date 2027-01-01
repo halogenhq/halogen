@@ -27,6 +27,7 @@ final class PublishNow extends FormAction
         return $action->label(__('Publish now'));
     }
 
+    /** @param Columns<Post> $columns */
     public function handle(FormState $state, Columns $columns): null
     {
         $state->set($columns->published, true)->set($columns->published_at, now());

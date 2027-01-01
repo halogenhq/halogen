@@ -19,6 +19,7 @@ final class Praise extends FormAction
         return $action->requiresConfirmation()->rateLimit(Limit::perMinute(2));
     }
 
+    /** @param Columns<Talk> $columns */
     public function handle(FormState $state, Columns $columns): ActionResult
     {
         abort_if($state->get($columns->title) === null, 422, 'Name the talk first.');

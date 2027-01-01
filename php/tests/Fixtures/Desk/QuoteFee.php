@@ -22,6 +22,7 @@ final class QuoteFee extends FormAction
         ]);
     }
 
+    /** @param Columns<Post> $columns */
     public function handle(FormState $state, Columns $columns, QuoteFeeInput $input): ActionResult
     {
         $state->set($columns->fee, number_format($input->hours * 40, 2, '.', ''));

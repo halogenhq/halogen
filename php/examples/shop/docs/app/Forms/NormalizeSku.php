@@ -6,7 +6,6 @@ namespace Docs\Forms;
 
 // #region forms/text-input/22
 use App\Models\Product;
-use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\FormAction;
 use Halogen\Eloquent\Columns;
@@ -35,7 +34,8 @@ final class NormalizeSku extends FormAction
             ->rateLimit(Limit::perHour(30));
     }
 
-    public function handle(FormState $state, Columns $product): ?ActionResult
+    /** @param Columns<Product> $product */
+    public function handle(FormState $state, Columns $product): null
     {
         $state->set($product->sku, Str::upper($state->get($product->sku) ?? ''));
 

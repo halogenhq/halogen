@@ -316,7 +316,7 @@ final readonly class ProgramActions
     }
 
     /**
-     * Of a password, a file that comes in and a file that goes out, only the panel's pages take care.
+     * Of a password, a file that comes in, a file that goes out and a value that shows once, only the panel's pages take care.
      *
      * @param  \Halogen\Resource<Model>  $resource
      */
@@ -329,6 +329,9 @@ final readonly class ProgramActions
         }
         if ($own?->isDownload && ! $own->isQueued) {
             throw new HttpException(406, 'This action answers with a file, which only the panel\'s pages download: run it there.');
+        }
+        if ($own?->isRevealing) {
+            throw new HttpException(406, 'This action answers with values that only the panel\'s pages show: run it there.');
         }
         if (array_any(iterator_to_array(FormTree::declared($fields), false), fn (Field $field): bool => ProgramRecords::isFile($field) && $field->requiresOn(Operation::Create))) {
             throw new HttpException(406, 'This action takes a file, which only the panel\'s pages upload: run it there.');

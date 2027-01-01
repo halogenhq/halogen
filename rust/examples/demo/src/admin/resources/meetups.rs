@@ -608,12 +608,18 @@ impl halogen::ResourceHooks for MeetupResource {
             // Organisers look up what is on in a city, which the list shows only as the venue's name, and the
             // meetup of a talk on its agenda.
             .searchable(((Meetup::venue, Venue::city), (Meetup::agenda_items, AgendaItem::title)))
-            // Organisers spread the nights over the month, and drag one to the day that the venue has free.
+            // Organisers spread the nights over the month, and drag one to the day that the venue has free. A workshop and
+            // a social, as their titles say, stand out from the talks.
             .calendar(
                 Calendar::new(Meetup::starts_at)
                     .end(Meetup::ends_at)
                     .title(Meetup::title)
-                    .color(Color::custom("chlorine")),
+                    .color(Color::custom("chlorine"))
+                    .color_with(|meetup: &Meetup| match meetup.kind {
+                        MeetupKind::Talk => None,
+                        MeetupKind::Workshop => Some(Color::Warning),
+                        MeetupKind::Social => Some(Color::Success),
+                    }),
             )
             // Before they book a venue, they look at which nights of the month it is taken.
             .planner(

@@ -204,8 +204,14 @@ func onPanel(scope string) runPlace {
 // each on its own.
 func (pg *resourcePages) run(r *web.Request, run actionRun) (runAnswer, error) {
 	ran, err := pg.runOnIts(r, run)
-	if err != nil || ran.result == nil || ran.result.Download == nil {
+	if err != nil || ran.result == nil {
 		return ran, err
+	}
+	if ran.result.Revealed != nil && !run.action.Reveals {
+		return runAnswer{}, errUndeclaredReveal
+	}
+	if ran.result.Download == nil {
+		return ran, nil
 	}
 	if !run.action.Downloads {
 		return runAnswer{}, errUndeclaredDownload

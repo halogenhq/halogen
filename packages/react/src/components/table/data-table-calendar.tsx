@@ -289,8 +289,7 @@ export function DataTableCalendar({
                             <MarkedDay
                                 number={day.dayNumberText}
                                 isToday={day.isToday}
-                                count={rowsOn(day.date).length}
-                                color={color}
+                                colors={shows.dotColors(rowsOn(day.date))}
                             />
                         ) : (
                             <DayNumber isToday={day.isToday}>{day.dayNumberText}</DayNumber>
@@ -369,9 +368,6 @@ function useMonthRoom(frame: RefObject<HTMLElement | null>) {
 
 const NO_EVENTS: EventInput[] = [];
 
-// The most dots that a day of a narrow month has the room for.
-const DOTS = 3;
-
 function DayNumber({ isToday, children }: { isToday: boolean; children: ReactNode }) {
     return (
         <span
@@ -386,22 +382,12 @@ function DayNumber({ isToday, children }: { isToday: boolean; children: ReactNod
 }
 
 // A day of a month that has no room for its records' titles, with a dot for each.
-function MarkedDay({
-    number,
-    isToday,
-    count,
-    color,
-}: {
-    number: string;
-    isToday: boolean;
-    count: number;
-    color: Color;
-}) {
+function MarkedDay({ number, isToday, colors }: { number: string; isToday: boolean; colors: Color[] }) {
     return (
         <>
             <DayNumber isToday={isToday}>{number}</DayNumber>
             <span className="flex h-2 items-center gap-1">
-                {Array.from({ length: Math.min(count, DOTS) }, (_, index) => (
+                {colors.map((color, index) => (
                     <span key={index} data-dot="" className={cn('size-2 rounded-full', colorClass(color, 'mark'))} />
                 ))}
             </span>

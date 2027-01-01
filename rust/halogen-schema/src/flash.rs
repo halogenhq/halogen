@@ -29,6 +29,8 @@ pub struct Flash {
     /// The recovery codes that setting app authentication up, or replacing the codes, just made,
     /// which the page shows this once.
     pub recovery_codes: Option<Vec<String>>,
+    /// The values that an action's run reveals, which the page shows this once in a dialog.
+    pub revealed_values: Option<RevealedValues>,
     /// The assistant's call whose run the request undid, which the open conversation marks.
     pub undone: Option<UndoneCall>,
 }
@@ -53,4 +55,26 @@ pub struct Conflict {
     pub theirs: Map<String, Value>,
     /// The current version, which the next save sends in `If-Match`.
     pub version: String,
+}
+
+/// The values that an action's run shows once, such as a key that it just made. Nothing keeps them:
+/// no notification, log or answer to a program has them, and neither does the next page.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RevealedValues {
+    /// The dialog's title.
+    pub title: String,
+    /// The sentence under the title, in place of the one that asks the user to copy the values now.
+    pub description: Option<String>,
+    /// The values, in order.
+    pub values: Vec<RevealedValue>,
+}
+
+/// A value that an action's run reveals, beside a button that copies it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RevealedValue {
+    /// What the value is, such as "API key".
+    pub label: String,
+    /// The value.
+    pub value: String,
 }

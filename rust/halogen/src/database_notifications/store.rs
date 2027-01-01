@@ -72,8 +72,8 @@ pub trait DatabaseNotificationStore<U>: Send + Sync + 'static {
     /// Deletes all the user's notifications.
     fn clear(user: &U) -> impl Future<Output = laravel::Result<()>> + Send;
 
-    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their notifications. It returns how many rows it deleted, or
-    /// `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their notifications. It returns how
+    /// many rows it deleted, or `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
     fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
         let _ = user;
         async { Ok(None) }

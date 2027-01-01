@@ -22,6 +22,7 @@ final class DatabaseSeeder extends Seeder
             MediaSeeder::class,
             HealthSeeder::class,
             OperationsSeeder::class,
+            WebhookSeeder::class,
             ActivitySeeder::class,
         ]);
     }

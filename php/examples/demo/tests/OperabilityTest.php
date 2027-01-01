@@ -90,7 +90,7 @@ it('asks a policy once for each answer of a page that only reads', function () {
 
     // The posts' policy asks the categories' and the staff's own by itself, the plugins' other lists ask for what their first
     // pages do, and the panel's access is asked again in the tenant.
-    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toBe(['view-panel null', 'viewAny '.json_encode(Category::class), 'viewAny '.json_encode(User::class), 'viewRedirects null', ...array_fill(0, 5, 'viewOperations null')]);
+    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toEqualCanonicalizing(['view-panel null', 'viewAny '.json_encode(Category::class), 'viewAny '.json_encode(User::class), 'viewRedirects null', ...array_fill(0, 5, 'viewOperations null'), ...array_fill(0, 2, 'viewWebhooks null')]);
 });
 
 it('finds nothing wrong with The Forge', function () {
@@ -99,7 +99,7 @@ it('finds nothing wrong with The Forge', function () {
     $admin = data_get($report, 'panels.0');
 
     expect(data_get($report, 'problems'))->toBe(0)
-        ->and(array_column(data_get($admin, 'plugins'), 'id'))->toBe(['redirects', 'headline-notice', 'health', 'backup', 'operations', 'permissions', 'media-library', 'email-texts', 'maps', 'barcodes', 'tags', 'translatable'])
+        ->and(array_column(data_get($admin, 'plugins'), 'id'))->toBe(['redirects', 'headline-notice', 'health', 'backup', 'operations', 'webhooks', 'permissions', 'media-library', 'email-texts', 'maps', 'barcodes', 'tags', 'translatable'])
         ->and(data_get($admin, 'plugins.1'))->toBe(['id' => 'headline-notice', 'name' => HeadlineNotice::class, 'version' => InstalledVersions::getPrettyVersion('halogen/headline-notice'), 'schema' => 1, 'assetModules' => [['module' => '/vendor/headline-notice/headline-notice.js', 'renderer' => null]]])
         ->and(data_get($admin, 'themes'))->toBe([['id' => 'forge-theme', 'contract' => 3]])
         ->and(data_get($admin, 'resources.0.policy.0'))->toBe(['ability' => 'view_any', 'method' => 'PostPolicy::view_any'])

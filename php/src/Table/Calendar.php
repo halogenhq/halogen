@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Table;
 
+use Closure;
 use DateTimeInterface;
 use Halogen\Eloquent\Column;
 use Halogen\Schema\Absent;
@@ -21,6 +22,8 @@ use Illuminate\Database\Eloquent\Model;
 final class Calendar
 {
     private Color|CustomColor|Absent $color = Absent::Property;
+
+    private ?Closure $colorOf = null;
 
     private CalendarView $view = CalendarView::Month;
 
@@ -59,6 +62,21 @@ final class Calendar
         return $this;
     }
 
+    /**
+     * The color of each record, or null for the calendar's own. The list's rows keep their look. Nobody reads a color alone,
+     * so the title says what it does.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(TModel): (Color|CustomColor|null)  $color
+     */
+    public function colorUsing(Closure $color): self
+    {
+        $this->colorOf = $color;
+
+        return $this;
+    }
+
     public function defaultView(CalendarView $view): self
     {
         $this->view = $view;
@@ -72,6 +90,14 @@ final class Calendar
         $this->span->moves = false;
 
         return $this;
+    }
+
+    /** @internal */
+    public function colorOf(Model $record): Color|CustomColor|null
+    {
+        $color = $this->colorOf === null ? null : ($this->colorOf)($record);
+
+        return $color instanceof Color || $color instanceof CustomColor ? $color : null;
     }
 
     /** @internal */

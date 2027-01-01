@@ -93,6 +93,12 @@ final class AdminPolicy
         return $user->role->canEdit();
     }
 
+    /** The editors deal with the syndication partners, and read which readers' mail came back. */
+    public function keepsTheWebhooks(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
     /** The community team, who keep the subscribers, word the emails they get. */
     public function wordsEmails(User $user): bool
     {

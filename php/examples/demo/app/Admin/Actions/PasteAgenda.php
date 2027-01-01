@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Admin\Actions;
 
 use App\Models\Meetup;
-use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\FormAction;
 use Halogen\Eloquent\Columns;
@@ -43,7 +42,8 @@ final class PasteAgenda extends FormAction
             ->modalSubmitActionLabel(__('Add slots'));
     }
 
-    public function handle(FormState $state, Columns $meetup, PasteAgendaInput $input): ?ActionResult
+    /** @param Columns<Meetup> $meetup */
+    public function handle(FormState $state, Columns $meetup, PasteAgendaInput $input): null
     {
         foreach (explode("\n", $input->lines) as $line) {
             $line = Str::squish($line);

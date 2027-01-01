@@ -1,7 +1,7 @@
 import { cspNonce } from '@halogenhq/core';
 import { html, LitElement, nothing } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { Printer } from 'lucide-static';
+import { ChevronDown, Printer } from 'lucide-static';
 import { draw } from './draw.js';
 import { icon } from './icons.js';
 import { BUTTON, PRIMARY } from './parts.js';
@@ -81,28 +81,30 @@ class BarcodesLabels extends LitElement {
                     ${field(
                         `${id}-paper`,
                         t('paper'),
-                        html`<select id="${id}-paper" class="halogen-input" @change=${this.#choosePaper}>
-                            ${this.props.sizes.map(
+                        select(
+                            `${id}-paper`,
+                            this.#choosePaper,
+                            this.props.sizes.map(
                                 ({ name }, index) =>
                                     html`<option value=${index} ?selected=${index === this._size}>${name}</option>`,
-                            )}
-                        </select>`,
+                            ),
+                        ),
                     )}
                     ${
                         hasQuantities
                             ? field(
                                   `${id}-copies`,
                                   t('copies'),
-                                  html`<select
-                                      id="${id}-copies"
-                                      class="halogen-input"
-                                      @change=${({ target }) => (this._isByQuantity = target.value === 'quantity')}
-                                  >
-                                      <option value="quantity" ?selected=${this._isByQuantity}>
-                                          ${t('byQuantity')}
-                                      </option>
-                                      <option value="one" ?selected=${!this._isByQuantity}>${t('oneOfEach')}</option>
-                                  </select>`,
+                                  select(
+                                      `${id}-copies`,
+                                      ({ target }) => (this._isByQuantity = target.value === 'quantity'),
+                                      html`<option value="quantity" ?selected=${this._isByQuantity}>
+                                              ${t('byQuantity')}
+                                          </option>
+                                          <option value="one" ?selected=${!this._isByQuantity}>
+                                              ${t('oneOfEach')}
+                                          </option>`,
+                                  ),
                               )
                             : field(
                                   `${id}-copies`,
@@ -186,6 +188,17 @@ class BarcodesLabels extends LitElement {
         this._start = 1;
     }
 }
+
+const select = (id, choose, options) => html`
+    <span class="relative block">
+        <select id=${id} class="halogen-input appearance-none pe-8!" @change=${choose}>
+            ${options}
+        </select>
+        <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-muted-foreground"
+            >${icon(ChevronDown)}</span
+        >
+    </span>
+`;
 
 const field = (id, name, control) => html`
     <div class="flex min-w-32 flex-col gap-1.5">

@@ -420,7 +420,13 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                     ]),
             ])
             // Organisers spread the nights over the month, and drag one to the day that the venue has free.
-            ->calendar(Calendar::make($meetup->starts_at)->end($meetup->ends_at)->title($meetup->title)->color(new CustomColor('chlorine')))
+            ->calendar(Calendar::make($meetup->starts_at)->end($meetup->ends_at)->title($meetup->title)->color(new CustomColor('chlorine'))
+                // A workshop and a social, as their titles say, stand out from the talks.
+                ->colorUsing(fn (Meetup $meetup): ?Color => match ($meetup->kind) {
+                    MeetupKind::Talk => null,
+                    MeetupKind::Workshop => Color::Warning,
+                    MeetupKind::Social => Color::Success,
+                }))
             // Before they book a venue, they look at which nights of the month it is taken.
             ->planner(Planner::make($meetup->starts_at)->end($meetup->ends_at)->relationship($meetup->venue->name)->nullable()->title($meetup->title)->color(new CustomColor('chlorine'))->defaultView(PlannerView::Month))
             // By the city that hosts a meetup too, and by a talk on its agenda.

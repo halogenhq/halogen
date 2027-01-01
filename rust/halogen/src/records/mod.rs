@@ -1301,7 +1301,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     /// [`Forbidden`](ResourceError::Forbidden) when the user may not run it,
     /// [`Stale`](ResourceError::Stale) when a record isn't at its version, and
     /// [`Failed`](ResourceError::Failed) for an action that asks for a password, opens a URL, downloads
-    /// a file or requires one, which only the panel's pages run.
+    /// a file, requires one or reveals values, which only the panel's pages run.
     pub async fn run(
         &self,
         name: &str,
@@ -1632,6 +1632,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 "This action answers with a file, which only the panel's pages download: run it there.",
             ));
         }
+        action.refuse_to_reveal()?;
         if action.requires_file {
             return Err(laravel::abort_with(
                 406,

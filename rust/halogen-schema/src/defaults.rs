@@ -321,6 +321,8 @@ fn checked() -> Vec<Checked> {
         RepeaterColumn,
         Resource,
         Responsive<u8>,
+        RevealedValue,
+        RevealedValues,
         RichEditor,
         RichEditorBlock,
         RichEditorBlockForm,

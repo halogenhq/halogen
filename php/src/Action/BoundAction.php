@@ -19,12 +19,14 @@ use Halogen\Form\OptionSettings;
 use Halogen\Form\Select;
 use Halogen\Form\Step;
 use Halogen\Form\TagsInput;
+use Halogen\Http\BulkOutcome;
 use Halogen\Http\Catalog;
 use Halogen\Http\UndoLog;
 use Halogen\I18n\Words;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Support\Name;
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 use ReflectionFunction;
 use SensitiveParameter;
 
@@ -159,6 +161,21 @@ final readonly class BoundAction
     }
 
     /**
+     * The answer of a run, whose values to reveal the definition has to declare.
+     *
+     * @template TAnswer of BulkOutcome|ActionResult|null
+     *
+     * @param  TAnswer  $answer
+     * @return TAnswer
+     */
+    public function answered(BulkOutcome|ActionResult|null $answer): BulkOutcome|ActionResult|null
+    {
+        return ! $answer instanceof ActionResult || $answer->revealed === null || $this->own()?->isRevealing
+            ? $answer
+            : throw new LogicException("[{$this->name}] answered with values to reveal: call reveals() in its definition.");
+    }
+
+    /**
      * What keeps the action from its place or from a run, for the boot check.
      *
      * @return list<string>
@@ -175,6 +192,8 @@ final readonly class BoundAction
                 || $asksRecord($own?->disabled) || $asksRecord($this->pageBadge())
                 || $this->definition instanceof UrlAction && $asksRecord($this->definition->url)),
             'can\'t download a file: it runs on each record by itself. Extend BulkCollectionAction, which makes one file of the selection.' => $own?->isDownload && $this->handler instanceof BulkAction,
+            'can\'t reveal values: it runs on each record by itself. Extend BulkCollectionAction, which answers once for the selection.' => $own?->isRevealing && $this->handler instanceof BulkAction,
+            'reveals() values, which only the page that ran it shows: drop that, or its queued(), downloads() and openable().' => $own?->isRevealing && ($own->isQueued || $own->isDownload),
             'takes files, which an action on one record or on none can, and one that downloads can\'t.' => ! $this->takesUploads()
                 && array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof TakesUploads && $field->takesFiles()),
             'has a timeout() or withoutOverlapping(), which a run on the queue alone has: call queued().' => $own !== null && ! $own->isQueued && ($own->timeout !== null || $own->isExclusive),
@@ -188,7 +207,7 @@ final readonly class BoundAction
             'reads its modal from one record, and runs on none, or on many.' => $this->kind !== ActionKind::Record
                 && ($own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null || $this->footers !== []),
             'reads the ticked rows with accessSelectedRecords(), which a record\'s action alone can.' => $own?->selected !== null && $this->kind !== ActionKind::Record,
-            'runs on the form as the user fills it in: keep slideOver(), its modal\'s closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.' => $this->kind === ActionKind::Form
+            'runs on the form as the user fills it in: keep slideOver(), its modal\'s closures, its version, download, revealed values, undo, footer, key bindings, count and row patch out of its definition.' => $this->kind === ActionKind::Form
                 && $own !== null && ! $own->isOfForm(),
             'runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, as an editor with attachments does, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation(). Ask for such a value on the form itself.' => $this->kind === ActionKind::Form
                 && (array_any(iterator_to_array(FormTree::declared($this->fields)), self::asksServer(...))

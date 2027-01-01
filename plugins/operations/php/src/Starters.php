@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Operations;
 
 use Halogen\CurrentPanel;
-use Illuminate\Contracts\Auth\Authenticatable;
+use Halogen\UserNames;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 
@@ -65,16 +65,9 @@ final readonly class Starters
         $names = [];
         foreach (array_unique(array_filter($keys, is_string(...))) as $key) {
             $user = $provider?->retrieveById($key);
-            $names[$key] = $user === null ? $key : self::name($user, $key);
+            $names[$key] = $user === null ? $key : app(UserNames::class)->of($user);
         }
 
         return $names;
-    }
-
-    private static function name(Authenticatable $user, string $key): string
-    {
-        $name = data_get($user, 'name');
-
-        return is_string($name) && $name !== '' ? $name : $key;
     }
 }

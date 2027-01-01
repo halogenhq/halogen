@@ -295,8 +295,7 @@
                         <MarkedDay
                             number={day.dayNumberText}
                             isToday={day.isToday}
-                            count={rowsOn(day.date).length}
-                            {color}
+                            colors={shows.dotColors(rowsOn(day.date))}
                         />
                     {:else}
                         <DayNumber isToday={day.isToday}>{day.dayNumberText}</DayNumber>

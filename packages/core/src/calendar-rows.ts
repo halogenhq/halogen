@@ -16,9 +16,11 @@ import {
     type CalendarSpan,
 } from './calendar-span';
 import type { CellEdit } from './cell-write';
+import { isColor } from './color-map';
 import type {
     Calendar,
     CalendarView,
+    Color,
     RecordAbilities,
     Records,
     RecordUrls,
@@ -27,6 +29,9 @@ import type {
 } from './contract.gen';
 import { recordTitle, rowTarget } from './record';
 import { isPanelUrl } from './url';
+
+// The most dots that a day of a narrow month has the room for.
+const DOTS = 3;
 
 // What the calendar reads of a renderer's row.
 type CalendarRow = {
@@ -78,6 +83,7 @@ export function calendarRows<Row extends CalendarRow>({
     const canResize = (row: Row) => !calendar.withoutMoves && canWrite(row, calendar.end);
     const titleOf = ({ record }: Row) =>
         calendar.title ? String(record[calendar.title] ?? '') : recordTitle(resource, record);
+    const colorOf = ({ record }: Row) => (isColor(record.$layoutColor) ? record.$layoutColor : undefined);
     // An event leads to its record's page whatever a click on a row does, unless that opens the preview.
     const previews = (row: Row) => resource.table.recordClick === 'preview' && row.clicks;
     const page = { ...resource, table: { ...resource.table, recordClick: undefined } };
@@ -123,6 +129,7 @@ export function calendarRows<Row extends CalendarRow>({
                         interactive: !!url || previews(row),
                         startEditable: canMove(row),
                         durationEditable: canResize(row),
+                        extendedProps: { color: colorOf(row) },
                     },
                 ];
             }),
@@ -132,6 +139,9 @@ export function calendarRows<Row extends CalendarRow>({
                 const span = spanOf(calendar, row.record);
                 return !!span && takesDay(calendar, span, dayText(day, zone), zone);
             }),
+        // Those of the dots that stand for a day's records where their titles have no room.
+        dotColors: (rows: Row[]): Color[] =>
+            rows.slice(0, DOTS).map((row) => colorOf(row) ?? calendar.color ?? 'primary'),
         // What a drop writes. A record without an end keeps none.
         dropped: (row: Row, event: PlacedEvent) => {
             const to = placedSpan(calendar, event);

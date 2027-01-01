@@ -5,6 +5,7 @@ package bootstrap
 import (
 	"context"
 
+	webhookclient "github.com/spatie/laravel-webhook-client-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -50,12 +51,20 @@ func Options() laravel.Options {
 		Seeders:      seeders.All,
 		Views:        resources.Views,
 		Services:     laravel.BuildServices(services.New),
-		Packages:     []laravel.Package{console.New[models.User](), admin.MediaLibrary(), panel, admin.NewPersonas(panel), write.Panel()},
+		Packages:     []laravel.Package{console.New[models.User](), admin.MediaLibrary(), panel, admin.NewPersonas(panel), write.Panel(), newsletterCalls()},
 		Translations: lang.Files,
 		Schedule:     tasks,
 		Listeners:    append(admin.Listeners(), laravel.Listen(login.WatchForGuesses)),
 		Jobs:         []any{admin.ReindexPost{}, admin.SendIssueEmail{}, login.WarnOfGuesses{}},
 	}
+}
+
+// The newsletter's provider calls /webhooks/newsletter outside the website's
+// middleware, since it has no session and no token against forgery.
+func newsletterCalls() *webhookclient.Package {
+	return webhookclient.New(func(cfg *webhookclient.Config) {
+		cfg.Endpoints = []webhookclient.Endpoint{admin.Newsletter.Endpoint("/webhooks/newsletter")}
+	})
 }
 
 // The panels sweep their stale files on a schedule of their own. The
@@ -70,4 +79,7 @@ func tasks(_ context.Context, s *schedule.Schedule) {
 	s.Command("backup:monitor").DailyAt("09:00")
 	// The monitor keeps a month of the tasks' runs.
 	s.Command("schedule-monitor:prune").DailyAt("02:00")
+	// The calls of the newsletter's provider, which name its readers, go after
+	// a month.
+	s.Command("webhook-client:prune").Daily()
 }

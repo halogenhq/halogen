@@ -25,6 +25,7 @@ import { AssistantOwner } from '@/components/assistant/assistant-button';
 import { EnvironmentLine } from '@/components/environment-indicator';
 import ErrorBoundary from '@/components/error-boundary.vue';
 import ActionFile from '@/components/files/action-file.vue';
+import RevealedValues from '@/components/actions/revealed-values.vue';
 import ImpersonationBanner from '@/components/impersonation-banner.vue';
 import NetworkStatus from '@/components/network-status.vue';
 import { QueuedRuns } from '@/components/queued-runs';
@@ -206,6 +207,7 @@ const widths = computed(() => {
                 <NetworkStatus />
                 <QueuedRuns />
                 <ActionFile />
+                <RevealedValues />
                 <SidePanelDock>
                     <div
                         :class="

@@ -2,6 +2,8 @@
 package admin
 
 import (
+	"strings"
+
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -41,6 +43,29 @@ func GreenSalesTable(p *models.Product) *table.Table {
 }
 
 //#endregion tables/calendar/color
+
+//#region tables/calendar/color-with
+
+// SalesByKindTable colors each sale by the kind of product that its SKU
+// starts with.
+func SalesByKindTable(p *models.Product) *table.Table {
+	return table.New(table.NewTextColumn(&p.Name)).
+		Calendar(table.NewCalendar(&p.SaleStartsAt).
+			End(&p.SaleEndsAt).
+			Title(&p.SKU).
+			ColorFunc(func(product *models.Product) schema.Color {
+				switch kind, _, _ := strings.Cut(product.SKU, "-"); kind {
+				case "AUD":
+					return schema.ColorInfo
+				case "BAG":
+					return schema.ColorSuccess
+				default:
+					return ""
+				}
+			}))
+}
+
+//#endregion tables/calendar/color-with
 
 //#region tables/calendar/default-view
 

@@ -12,6 +12,7 @@
         SelectRowCheckbox,
         useRows,
     } from '@/components/table/data-table-cells';
+    import { cn } from '@/lib/cn';
     import CardFact from './card-fact.svelte';
 
     // The corner at the end of the facts' line, whose room the line keeps. A mouse finds the checkbox there and drags the
@@ -50,6 +51,8 @@
     } = $props();
     const rows = useRows();
     const record = $derived(row.record);
+    // Over the card's own surface.
+    const tint = $derived(rows.tint(row.record, 0, 'pinned'));
     const places = $derived(cardPlaces(columns, linkColumn, rows.linkColumns, record));
     // As on the cards of a phone, a swatch leads the line under the title.
     const lead = $derived(
@@ -78,7 +81,10 @@
 </script>
 
 <CardBox
-    class="flex-col flex-nowrap items-stretch gap-1 border-transparent bg-card-raised shadow-xs contrast-more:border-border"
+    class={cn(
+        'flex-col flex-nowrap items-stretch gap-1 border-transparent bg-card-raised shadow-xs contrast-more:border-border',
+        tint,
+    )}
     state={row}
     isCell
 >
@@ -148,7 +154,7 @@
     {/if}
     <RowExpansionPanel />
     <div class={CHECKBOX}><SelectRowCheckbox /></div>
-    <div class={HANDLE}>
+    <div class={cn(HANDLE, tint)}>
         {#if isMovable}
             <BoardHandle value={row.key} {label} {instructions} />
         {/if}

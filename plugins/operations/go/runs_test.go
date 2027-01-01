@@ -21,7 +21,6 @@ import (
 	"go.laravel.com/notificationtest"
 	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
-	dbschema "go.laravel.com/schema"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -105,22 +104,15 @@ func staffPanel(plugin *operations.Plugin[staffer]) *halogen.Panel[staffer] {
 }
 
 // newStaffApp returns an application of Ada and Bao whose jobs wait on the
-// database queue for a worker, with what the plugin keeps.
+// database queue for a worker, with what the plugin keeps. The schedule monitor
+// brings its tables, which the other tests read.
 func newStaffApp(t *testing.T, plugin *operations.Plugin[staffer]) *laraveltest.Client {
 	t.Helper()
 	client := laraveltest.New(t, laravel.Options{
-		Drivers:  []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages: []laravel.Package{staffPanel(plugin), console.New[staffer]()},
-		Jobs:     []any{sendReminder{}, countView{}, sendReset{}},
-		Migrations: append([]db.Migration{
-			{Name: "0001_01_01_000000_create_users_table", Run: func(ctx context.Context) error {
-				return dbschema.Create(ctx, "users", func(table *dbschema.Blueprint) {
-					table.ID()
-					table.String("name")
-				})
-			}},
-			{Name: "0001_01_01_000002_create_jobs_table", Run: queue.CreateTables},
-		}, halogentest.FixtureMigrations...),
+		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
+		Packages:   []laravel.Package{staffPanel(plugin.ScheduleMonitor()), console.New[staffer]()},
+		Jobs:       []any{sendReminder{}, countView{}, sendReset{}},
+		Migrations: migrations,
 	}, laraveltest.Env(map[string]string{
 		"APP_KEY":      "base64:aGFsb2dlbi1vcGVyYXRpb25zLXRlc3Qta2V5LTMyYnk=",
 		"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:"),

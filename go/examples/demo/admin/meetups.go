@@ -452,13 +452,25 @@ func meetupTable(m *models.Meetup) *table.Table {
 		// as the venue's name, and the meetup of a talk on its agenda.
 		Searchable(&m.Venue.City, table.NewRelatedSearch(&m.AgendaItems, func(a *models.AgendaItem) *string { return &a.Title })).
 		// Organisers spread the nights over the month, and drag one to the
-		// day that the venue has free.
-		Calendar(table.NewCalendar(&m.StartsAt).End(&m.EndsAt).Title(&m.Title).Color(schema.CustomColor("chlorine"))).
+		// day that the venue has free. A workshop and a social, as their
+		// titles say, stand out from the talks.
+		Calendar(table.NewCalendar(&m.StartsAt).End(&m.EndsAt).Title(&m.Title).Color(schema.CustomColor("chlorine")).ColorFunc(calendarColor)).
 		// Before they book a venue, they look at which nights of the month it is
 		// taken.
 		Planner(table.NewPlanner(&m.StartsAt).End(&m.EndsAt).Relationship(&m.Venue, &m.Venue.Name).Title(&m.Title).
 			Color(schema.CustomColor("chlorine")).DefaultView(schema.PlannerViewMonth)).
 		DefaultSortBy(table.NewNamedSort("next_occurrence", table.SortDirectionAsc).OrderFunc(nextOccurrence))
+}
+
+func calendarColor(m *models.Meetup) schema.Color {
+	switch m.Kind {
+	case models.MeetupKindWorkshop:
+		return schema.ColorWarning
+	case models.MeetupKindSocial:
+		return schema.ColorSuccess
+	default:
+		return ""
+	}
 }
 
 // The sponsors' share of a meetup's seats: half of them, or all.

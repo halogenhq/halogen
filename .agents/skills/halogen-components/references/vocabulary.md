@@ -68,6 +68,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | board | A layout with a column of cards for each value of an enum or each related record | kanban, pipeline |
 | tree | A table whose rows stand under their parents, records of the same list | hierarchy, nested set, outline |
 | calendar | A layout that places records on the days and hours they take | schedule, timeline |
+| layout color | The color that a calendar gives one record, in place of its own. A row's tint, which a board's card takes too, is the record color | event color, category color |
 | planner | A layout with a row for each related record, such as a room, over the hours of a day or the days of a week or a month | scheduler, timeline, resource view |
 | unavailable time | A stretch that a planner's row isn't free, which it shades and which refuses nothing | blocked time, busy slot |
 | lens | Another list at `{resource}/lenses/{lens}` with its own table and query | view, report, segment |
@@ -109,6 +110,9 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | version | What a write carries to detect a stale record | revision, lock |
 | join row | The row linking two records in a many-to-many relation | pivot, pivot row, link |
 | related value | A field value stored outside the record and saved in its transaction. It can hold links, a repeater's records, a layout's related record, join rows or a plugin's rows | relation field, virtual field, extra input |
+| webhook | An address that the Webhooks plugin sends events to, with its secret. `Endpoint` in code | subscription, hook |
+| delivery | One event sent to one webhook, with its tries | message, webhook call |
+| received call | A call that the application received from a sender | incoming webhook, webhook |
 | signature | What the Signature plugin keeps of a record: a picture, drawn or typed, with the signer's name, the statement and the time. It doesn't prove who signed | digital signature, e-signature, autograph |
 | signer | The person who signs, by the name that they typed. The user who is signed in on the device collects the signature | signatory, signee |
 | origin | Where a write came from, such as a panel page, an MCP client, the HTTP API or the assistant | source, channel, client |
@@ -242,6 +246,7 @@ Follow [the contract](../../../../contract/README.md) for booleans. Write the se
 | Chart groups from column values | `Partition::of` takes a boolean or a column with options | `widgets.NewValuesPartition` takes a boolean or a column with `Options` or `EnumOptions` |
 | Card image | `ImageColumn::card_image()` | `CardImage()` |
 | Kept file | What a run made that the panel stores for a while: an openable action's, a relation manager's and a queued one's. `downloads()` alone elsewhere streams through a one-time link | The same |
+| Revealed values | What an action shows once, in a dialog that copies each: `reveals()` declares it and `ActionResult::reveal(RevealedValues::new(title).value(label, value))` answers with it. Not a secret, which is a value that a form or an `ActionChange` hides | `Reveals()`, and `action.Reveal(action.NewRevealedValues(title).Value(label, value))` |
 | File viewer | The dialog that shows a stored image, PDF, audio or video over the page. `openable()` turns it on for a `FileUpload`, an `ImageEntry`, an `ImageColumn` or the file that an action answers with, and a `FileEntry` always has it. A file's `viewer` on the wire comes from its first bytes. Not a preview, which is a write's or the docs' | `Openable()` and `entries.NewFileEntry` |
 | Icon counts | `IconColumn::summarize` takes `Count::new().icons()`. `Count::icons` splits the count by boolean value or the column's named icons | `Summarize(table.NewCount().Icons())`. The column's own `Icons` maps values to drawings |
 | Progress bar | `ProgressColumn` and `ProgressEntry` over a number, a `count` or a `sum`. `max` takes the column that fills the bar, `max_value` a number and `max_with` a closure. `Stat::target` is the same bar toward a goal or a limit | `table.NewProgressColumn`, `NewCountProgressColumn` and `NewSumProgressColumn`, with `Max`, `MaxValue` and `MaxFunc`. The entries follow. `Stat.Target` |

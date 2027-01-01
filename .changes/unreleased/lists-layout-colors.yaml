@@ -1,0 +1,3 @@
+kind: Added
+body: A calendar gives each record a color of its own with `color_with`, `ColorFunc` or `colorUsing`, and a board's card takes the color of its row.
+time: 2027-01-01T22:50:00.000000+07:00

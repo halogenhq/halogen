@@ -53,6 +53,9 @@ func TestACalendarRefusesWhatItCantShow(t *testing.T) {
 		"its Calendar shows every record of its days at once": func(s *session) *table.Table {
 			return table.New(table.NewTextColumn(&s.Title)).CursorPaginate().Calendar(table.NewCalendar(&s.StartsAt))
 		},
+		"its Calendar's ColorFunc reads a *writer, but the table lists session: write it over *session": func(s *session) *table.Table {
+			return table.New(table.NewTextColumn(&s.Title)).Calendar(table.NewCalendar(&s.StartsAt).ColorFunc(func(*writer) schema.Color { return "" }))
+		},
 	} {
 		probe, s := bindProbe[session]()
 		if _, err := build(s).BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), problem) {
@@ -61,14 +64,38 @@ func TestACalendarRefusesWhatItCantShow(t *testing.T) {
 	}
 }
 
+func TestACalendarColorsARecordOnItsDaysAlone(t *testing.T) {
+	probe, s := bindProbe[session]()
+	calendar := table.NewCalendar(&s.StartsAt).ColorFunc(func(s *session) schema.Color {
+		if s.Title == "Workshop" {
+			return schema.ColorWarning
+		}
+		return ""
+	})
+	bound, err := table.New(table.NewTextColumn(&s.Title)).Calendar(calendar).BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	onCalendar := schema.TableQuery{Layout: schema.ListLayoutCalendar}
+	if color := bound.LayoutColor(onCalendar, &session{Title: "Workshop"}); color != schema.ColorWarning {
+		t.Errorf("the calendar gives a workshop %q", color)
+	}
+	if color := bound.LayoutColor(onCalendar, &session{Title: "Talk"}); color != "" {
+		t.Errorf("the calendar gives a talk %q", color)
+	}
+	if color := bound.LayoutColor(schema.TableQuery{}, &session{Title: "Workshop"}); color != "" {
+		t.Errorf("the rows give a workshop %q", color)
+	}
+}
+
 func TestACalendarThatHidesItsEndMovesNothing(t *testing.T) {
 	probe, s := bindProbe[session]()
-	bound, err := table.New(table.NewTextColumn(&s.Title)).Calendar(table.NewCalendar(&s.StartsAt).End(&s.EndsAt)).BindTable(probe, "")
+	bound, err := table.New(table.NewTextColumn(&s.Title)).Calendar(table.NewCalendar(&s.StartsAt).End(&s.EndsAt).ColorFunc(func(*session) schema.Color { return schema.ColorWarning })).BindTable(probe, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	isOut := func(name string) bool { return name == "ends_at" }
-	if shown := bound.Calendar.Without(isOut); shown.Start != "starts_at" || shown.End != "" || len(shown.Editable) != 0 {
+	if shown := bound.Calendar.Without(isOut); shown.Start != "starts_at" || shown.End != "" || len(shown.Editable) != 0 || shown.Color == nil {
 		t.Errorf("the calendar moves %v from %s to %q", shown.Editable, shown.Start, shown.End)
 	}
 	if got, err := json.Marshal(bind.ShownCalendar(bound.Schema.Calendar, isOut)); err != nil || string(got) != `{"start":"starts_at","withoutMoves":true}` {

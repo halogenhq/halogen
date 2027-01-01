@@ -104,11 +104,13 @@ func clearReceipt(d *delivery) auth.Ability[user] {
 
 func policy[M any]() halogen.Policy[M, user] {
 	return halogen.Policy[M, user]{
-		ViewAny: everyone,
-		Create:  everyoneButBao,
-		View:    func(*M) auth.Ability[user] { return everyone() },
-		Update:  func(*M) auth.Ability[user] { return everyoneButBao() },
-		Delete:  onlyAda[M],
+		ViewAny:     everyone,
+		Create:      everyoneButBao,
+		View:        func(*M) auth.Ability[user] { return everyone() },
+		Update:      func(*M) auth.Ability[user] { return everyoneButBao() },
+		Delete:      onlyAda[M],
+		Restore:     onlyAda[M],
+		ForceDelete: onlyAda[M],
 	}
 }
 
@@ -123,7 +125,8 @@ type handOverInput struct {
 	Late    bool             `json:"late"`
 }
 
-// handOver signs a delivery, in a transaction that a late one rolls back.
+// handOver signs a delivery, in a transaction that a late one rolls back,
+// once it wrote the delivery's title.
 type handOver struct{}
 
 func (handOver) Definition(d *action.Definition[delivery, handOverInput]) *action.Definition[delivery, handOverInput] {
@@ -137,6 +140,10 @@ func (handOver) Authorize(_ context.Context, u *user, _ *delivery) error {
 }
 
 func (handOver) Handle(ctx context.Context, d *delivery, _ *user, input handOverInput) (*action.Result, error) {
+	d.Title = "At the door"
+	if err := model.Save(ctx, d); err != nil {
+		return nil, err
+	}
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if _, err := receipt().Sign(ctx, d, input.Receipt); err != nil {
 			return err
@@ -171,12 +178,15 @@ func deliveries() *halogen.Resource[delivery, user] {
 		}).
 		RecordActions(action.NewRecordAction(handOver{}), action.NewReplicateAction(), action.NewDeleteAction()).
 		API(func(*delivery) *api.Access { return api.NewReadAccess().Create().Update() }).
-		AfterSave(func(_ context.Context, d *delivery) error {
-			if d.Title == doomed {
-				return web.Errorf(http.StatusConflict, "The save fails late.")
-			}
-			return nil
-		})
+		AfterCreate(failIfDoomed).
+		AfterSave(failIfDoomed)
+}
+
+func failIfDoomed(_ context.Context, d *delivery) error {
+	if d.Title == doomed {
+		return web.Errorf(http.StatusConflict, "The save fails late.")
+	}
+	return nil
 }
 
 func parcels() *halogen.Resource[parcel, user] {

@@ -11,6 +11,7 @@ mod operations;
 mod publications;
 mod roles;
 mod staff;
+mod webhooks;
 
 use laravel::db::seeder;
 use laravel::str::Ulid;
@@ -25,6 +26,7 @@ pub use operations::operations;
 pub use publications::publications;
 pub use roles::roles;
 pub use staff::staff;
+pub use webhooks::webhooks;
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
@@ -36,6 +38,7 @@ pub async fn database() -> laravel::Result<()> {
     audience().await?;
     health().await?;
     operations().await?;
+    webhooks().await?;
     activity().await?;
 
     Ok(())

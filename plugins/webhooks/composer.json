@@ -1,0 +1,28 @@
+{
+    "name": "halogen/webhooks",
+    "description": "Webhooks that the application sends and receives in a Halogen panel.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "webhooks"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-webhooks"
+    },
+    "require": {
+        "php": "^8.4",
+        "guzzlehttp/psr7": "^2.6 || ^3.0",
+        "halogen/halogen": "^0.11",
+        "spatie/laravel-webhook-client": "^3.7",
+        "spatie/laravel-webhook-server": "^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Webhooks\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\Webhooks\\WebhooksServiceProvider"]
+        }
+    }
+}

@@ -54,8 +54,8 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 	sheet := "E-mail,First name,Last name,Interests,Locale\r\n" +
 		strings.ToUpper(known.Email) + ",Renamed,,\"weekly, events\",en\r\n" +
 		"mai.tran@example.com,Mai,Tran,releases,vi\r\n"
-	admin := tests.As(t, client, models.RoleAdmin)
-	halogentest.Import(admin.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet), nil).
+	owner := tests.As(t, client, models.RoleAdmin)
+	halogentest.Import(owner.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet), nil).
 		AssertRedirect("/admin/forge/subscribers").
 		AssertProp("queuedRuns.0.label", "Import Subscribers").
 		AssertProp("queuedRuns.0.records", 2)

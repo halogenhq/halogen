@@ -26,6 +26,7 @@ use Halogen\ResourceAdditions;
 use Halogen\Schema;
 use Halogen\Schema\Color;
 use Halogen\Schema\ColumnLayout;
+use Halogen\Schema\CustomColor;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\EmptyStateComponent;
 use Halogen\Schema\FiltersLayout;
@@ -1034,7 +1035,7 @@ final class Table
      *
      * @template TModel of Model
      *
-     * @param  Closure(TModel): (Color|null)  $color
+     * @param  Closure(TModel): (Color|CustomColor|null)  $color
      */
     public function recordColorUsing(Closure $color): self
     {
