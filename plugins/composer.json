@@ -27,6 +27,7 @@
                     "halogen/media-library": "dev-main",
                     "halogen/operations": "dev-main",
                     "halogen/permissions": "dev-main",
+                    "halogen/redirects": "dev-main",
                     "halogen/settings": "dev-main",
                     "halogen/tags": "dev-main",
                     "halogen/translatable": "dev-main"
@@ -44,6 +45,7 @@
         "halogen/media-library": "dev-main",
         "halogen/operations": "dev-main",
         "halogen/permissions": "dev-main",
+        "halogen/redirects": "dev-main",
         "halogen/settings": "dev-main",
         "halogen/tags": "dev-main",
         "halogen/translatable": "dev-main"
@@ -68,6 +70,7 @@
             "Halogen\\MediaLibrary\\Tests\\": "media-library/php/tests/",
             "Halogen\\Operations\\Tests\\": "operations/php/tests/",
             "Halogen\\Permissions\\Tests\\": "permissions/php/tests/",
+            "Halogen\\Redirects\\Tests\\": "redirects/php/tests/",
             "Halogen\\Settings\\Tests\\": "settings/php/tests/",
             "Halogen\\Tags\\Tests\\": "tags/php/tests/",
             "Halogen\\Translatable\\Tests\\": "translatable/php/tests/"

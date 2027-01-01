@@ -120,7 +120,11 @@ impl AssertsQueuedActions for QueueFake {
     fn queued_run<R: Resource<U> + Default, S: QueuedActions, U>(&self) -> (Vec<S::Job>, S::Finished) {
         let slug = R::default().identity().slug().to_owned();
         let prefix = format!("{BATCH_PREFIX}{slug}.");
-        queued_batch::<S>(self, |name| name.starts_with(&prefix), &slug)
+        // A resource that its configuration files in a cluster runs under its path, as `website/redirects`.
+        let in_cluster = format!("/{slug}.");
+        let of_resource =
+            |name: &str| name.starts_with(&prefix) || name.starts_with(BATCH_PREFIX) && name.contains(&in_cluster);
+        queued_batch::<S>(self, of_resource, &slug)
     }
 
     #[track_caller]

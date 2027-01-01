@@ -10,6 +10,7 @@ require (
 	github.com/halogenhq/halogen-media-library/go v0.3.0
 	github.com/halogenhq/halogen-operations/go v0.3.0
 	github.com/halogenhq/halogen-permissions/go v0.3.0
+	github.com/halogenhq/halogen-redirects/go v0.0.0
 	github.com/halogenhq/halogen-settings/go v0.3.0
 	github.com/halogenhq/halogen-tags/go v0.3.0
 	github.com/halogenhq/halogen-translatable/go v0.3.0
@@ -28,7 +29,6 @@ require (
 	go.opentelemetry.io/otel/sdk v1.48.0
 	golang.org/x/text v0.45.0
 	halogenhq.dev/halogen v0.10.0
-	redirects v0.0.0
 )
 
 require (
@@ -125,8 +125,6 @@ require (
 
 replace halogenhq.dev/halogen => ../..
 
-replace redirects => ./plugins/redirects
-
 replace (
 	github.com/halogenhq/halogen-backup/go => ../../../plugins/backup/go
 	github.com/halogenhq/halogen-health/go => ../../../plugins/health/go
@@ -134,6 +132,7 @@ replace (
 	github.com/halogenhq/halogen-media-library/go => ../../../plugins/media-library/go
 	github.com/halogenhq/halogen-operations/go => ../../../plugins/operations/go
 	github.com/halogenhq/halogen-permissions/go => ../../../plugins/permissions/go
+	github.com/halogenhq/halogen-redirects/go => ../../../plugins/redirects/go
 	github.com/halogenhq/halogen-settings/go => ../../../plugins/settings/go
 	github.com/halogenhq/halogen-tags/go => ../../../plugins/tags/go
 	github.com/halogenhq/halogen-translatable/go => ../../../plugins/translatable/go

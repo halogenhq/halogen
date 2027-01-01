@@ -84,6 +84,7 @@ final class Declarations
         array_map($check->pages->accountPage(...), $check->accounts);
         if ($panel !== null) {
             self::filesDisk($check, $panel);
+            self::policyDisks($check, $panel);
         }
         if ($panel?->renderer !== null) {
             self::unlistedComponents($check, new AssetModules($panel));
@@ -132,6 +133,15 @@ final class Declarations
             $check->problems[] = "The panel's filesDisk() [{$panel->filesDisk}], {$where}, {$storage->problem()}";
         } elseif ($storage->isPublic() && ! $panel->security->allowsPublicFilesDisk) {
             $check->problems[] = "The panel's {$what} on [{$panel->filesDisk}], a public disk, where anyone reads them. Name a private one with `filesDisk()`.";
+        }
+    }
+
+    private static function policyDisks(DeclarationCheck $check, PanelDefinition $panel): void
+    {
+        foreach ($panel->security->contentSecurityPolicy->disks as $disk) {
+            if (config("filesystems.disks.{$disk}") === null) {
+                $check->problems[] = "The panel's contentSecurityPolicyDisk() [{$disk}] names a disk that config/filesystems.php lacks.";
+            }
         }
     }
 

@@ -47,7 +47,9 @@ it('fills in the texts of the plugins that the application has', function () {
 
     ScratchTestCase::command('halogen:lang', ['locale' => 'es'])->assertSuccessful();
 
-    expect(File::json(lang_path('es.json')))->toMatchArray(['Video' => 'Vídeo'])->not->toHaveKey('No archives');
+    $lines = File::json(lang_path('es.json'));
+    expect($lines)->toMatchArray(['Video' => 'Vídeo'])
+        ->and($lines)->not->toHaveKey('No archives');
 });
 
 it('leaves a language that Halogen speaks and a file that it can\'t read', function () {

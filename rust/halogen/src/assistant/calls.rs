@@ -11,7 +11,7 @@ use super::provider::{ToolCall, ToolDefinition, ToolResult};
 use super::steps::Frozen;
 use crate::ai::tools::{Answer, Approval, Proposal, Refusal, Reply, Tool, ToolError, Toolbox};
 use crate::ai::{Grant, Scope};
-use crate::events::{AuthorizationDenied, Origin, dispatch_security};
+use crate::events::{AiToolOutcome, AuthorizationDenied, Origin, dispatch_security};
 use crate::icon_nodes;
 use crate::macro_support::pinned;
 use crate::offered;
@@ -248,7 +248,14 @@ impl<U: PanelUser> Calls<'_, U> {
         }
         if let (crate::screens::show::NAME, Some(calls)) = (call.name.as_str(), &self.calls_url) {
             let url = format!("{calls}/{}/screen", crate::resource::key_segment(&call.id));
-            return match crate::screens::show::call(&self.toolbox(), arguments, &url).await {
+            let toolbox = self.toolbox();
+            let shown = crate::screens::show::call(&toolbox, arguments, &url).await;
+            let outcome = shown
+                .as_ref()
+                .map_or_else(Refusal::outcome, |_| AiToolOutcome::Answered);
+            // The model reads the screen's figures, and the user its records.
+            pinned(|| toolbox.tell(&call.name, None, outcome, 0)).await;
+            return match shown {
                 Ok((value, screen)) => Called::Ran {
                     result: ToolResult {
                         id: call.id.clone(),

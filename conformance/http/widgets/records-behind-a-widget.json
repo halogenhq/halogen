@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A chart's values and a table widget lead to the records behind them. Each status of the audience's pie opens the subscribers of that status, a section of the dashboard's doughnut opens its published posts, and the pending comments open the comments' list. The doughnut's values lead nowhere once the dashboard keeps some days of publication, which the posts list has no filter for.",
+    "description": "A chart's values and a table widget lead to the records behind them. Each status of the audience's pie opens the subscribers of that status, a section of the dashboard's doughnut opens its published posts, and the pending comments open the comments' list. The doughnut's values lead nowhere once the dashboard keeps a period of publication, which the posts list has no filter for.",
     "persona": "admin",
     "steps": [
         {
@@ -73,7 +73,7 @@
             "request": {
                 "method": "GET",
                 "path": "/admin/forge",
-                "query": { "filters[from]": "2026-10-01", "filters[to]": "2026-10-07" },
+                "query": { "filters[period]": "week" },
                 "inertia": true,
                 "partial": { "component": "Halogen/Dashboard", "only": ["widget:posts-by-category"] }
             },

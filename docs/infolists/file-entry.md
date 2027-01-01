@@ -84,7 +84,7 @@ Halogen reads each file from its disk every time the page opens. This takes long
 
 ### Files on another address
 
-The panel serves PDFs itself, but the browser loads images, audio and video straight from the disk. If the disk has an address of its own, such as an S3 bucket, add the address to your [content security policy](../production/security.md#allowing-another-address). Allow it for images, and for audio and video if you keep any there.
+The panel serves PDFs itself, but the browser loads images, audio and video straight from the disk. If the disk has an address of its own, such as an S3 bucket, allow the disk in your [content security policy](../production/security.md#allowing-the-files-of-a-disk).
 
 ## Choosing the kind of URL
 

@@ -1,0 +1,25 @@
+{
+    "name": "halogen/redirects",
+    "description": "The website's redirects in a Halogen panel, with the old addresses of renamed records and the pages that are missing.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "redirects", "404"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-redirects"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.11"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\Redirects\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\Redirects\\RedirectsServiceProvider"]
+        }
+    }
+}

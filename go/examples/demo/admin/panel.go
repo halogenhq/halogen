@@ -29,15 +29,18 @@ import (
 
 	"demo/admin/widgets"
 	"demo/models"
+	headlinenotice "demo/plugins/headline-notice"
 	"demo/policies"
 	"demo/renderers"
 	"demo/resources"
 	"demo/themes/forge"
-	"redirects"
 )
 
 // panels declares what this package's panel shows its users.
 var panels = halogen.For[models.User]()
+
+// workflow is what the assistant and the staff's AI clients read of how the newsroom works.
+const workflow = "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it."
 
 type (
 	// Resource is a resource of the records M in this package's panel.
@@ -73,6 +76,7 @@ func Panel() *halogen.Panel[models.User] {
 	subscribers.HeaderWidgets(
 		halogenwidgets.New(widgets.AudienceGrowth{}).On(halogenwidgets.PageIndex),
 		halogenwidgets.New(widgets.SubscribersByStatus{Subscribers: subscribers, Statuses: subscriberStatuses}).On(halogenwidgets.PageIndex),
+		halogenwidgets.New(widgets.SignUps{}).On(halogenwidgets.PageIndex),
 	)
 	agenda := AgendaItems(meetups).HeaderWidgets(halogenwidgets.New(widgets.AgendaOverview{}).On(halogenwidgets.PageIndex))
 	// A meetup's pages: its details, its logistics, and its programme, whose
@@ -195,7 +199,7 @@ func Panel() *halogen.Panel[models.User] {
 		// a client from their account. An admin's agent purges the page cache
 		// from Settings, once the admin confirms it.
 		OAuth(OAuth).
-		MCP(mcp.New().Action[PurgeCache]()).
+		MCP(mcp.New().Instructions(workflow).Action[PurgeCache]()).
 		// The newsroom's scripts, the weekly digest and the moderators'
 		// hourly sweep, call /admin/{publication}/api with a staff member's
 		// personal access token. A client that a member connects with OAuth
@@ -213,7 +217,7 @@ func Panel() *halogen.Panel[models.User] {
 				return NewLive(provider, script.For(user)), nil
 			}
 			return script.For(user), nil
-		}).Instructions("A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.").
+		}).Instructions(workflow).
 			SuggestionsFunc(script.QuestionsFor).ShareScreensFor(policies.ShareScreens).DailyTokenBudget(50_000).
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}), halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee))).
 		ActivityLog(Activity).ActivityLogPage(policies.ViewActivity).ActivityLogExport(policies.ExportActivity).ActivityLogRetention(365*24*time.Hour).
@@ -233,9 +237,10 @@ func Panel() *halogen.Panel[models.User] {
 			Components("NextMeetup")).
 		Theme(renderer.Theme).
 		ThemePreset(forge.Theme()).
-		// The plugin keeps the old links of the posts, which it lists with
-		// its Check a link page in the Website cluster, beside the
-		// publication's settings, and its link to Search Console under the
+		// A post whose headline changes keeps its old address, in the Website
+		// cluster beside the publication's settings, with the addresses that
+		// readers missed. The writer of a headline reads that a better one
+		// breaks no link, and the editors open Search Console from the
 		// cluster's desk. The publication's settings, which the Settings page
 		// edits and the website reads, are in the Settings plugin's table.
 		// The admins' backups have an item of their own at the desk, so that
@@ -247,7 +252,8 @@ func Panel() *halogen.Panel[models.User] {
 		// organisers pin them. The editor-in-chief narrows what each persona
 		// may do on the Roles page, beside the staff.
 		Plugins(
-			redirects.New[models.User](posts, postLinks{}).Cluster(Website),
+			websiteRedirects(),
+			headlinenotice.New(posts).NavigationGroup(deskAdministration),
 			websiteHealth(),
 			nightlyBackups(),
 			queuedWork(),

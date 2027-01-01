@@ -1,13 +1,10 @@
 <script lang="ts">
-// The widest bar, in pixels, and the widest that says its total.
-const WIDEST = 64;
-const WIDEST_TOTAL = 56;
 const RADIUS = 4;
 </script>
 
 <script setup lang="ts">
 import { barPlaces, type CartesianLayout, type Size } from '@halogenhq/core/chart-layout';
-import { seriesKey, type CartesianShape, type ChartRow } from '@halogenhq/core/chart-shape';
+import { seriesKey, widestBar, type CartesianShape, type ChartRow } from '@halogenhq/core/chart-shape';
 import { Orientation } from '@unovis/ts';
 import { VisGroupedBar, VisStackedBar, VisXYContainer } from '@unovis/vue';
 import { computed } from 'vue';
@@ -42,7 +39,7 @@ const frame = computed(() => {
 
 const bars = computed(() => {
     const count = isStacked.value ? 1 : layout.series.length;
-    const { width, step } = barPlaces(layout.band, count, withTotals ? WIDEST_TOTAL : WIDEST);
+    const { width, step } = barPlaces(layout.band, count, widestBar(withTotals));
     const padding = (step - width) / step;
     return isStacked.value ? { barWidth: width } : { groupWidth: step * (count + padding), barPadding: padding };
 });

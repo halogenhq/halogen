@@ -130,4 +130,20 @@ func TestAModeratorsClientIsDeniedTheStaffListAsASecurityEvent(t *testing.T) {
 		return e.Panel == "/admin" && e.Actor == fmt.Sprint(moderator.ID) && e.Method == http.MethodPost && e.Path == "/admin/mcp" &&
 			e.Origin.Kind == schema.ActivityOriginKindMCP && e.Origin.Client == "MCP client"
 	})
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.AIToolCalled) bool {
+		return e.Resource == "staff" && e.Records == 0 && e.Outcome == halogen.AIToolOutcomeRefused
+	})
+}
+
+func TestAClientsReadTellsWhoReadHowManyRecordsOfWhat(t *testing.T) {
+	client := tests.New(t)
+	events := eventtest.New(client)
+	admin, forge := tests.Staff(t, client.Context(), models.RoleAdmin), tests.Forge(t, client.Context())
+
+	clientOf(t, client, admin).Tool("get-record", map[string]any{"resource": "staff", "key": admin.ID}).AssertOK()
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.AIToolCalled) bool {
+		return e.Panel == "/admin" && e.Actor == fmt.Sprint(admin.ID) && e.Tenant == fmt.Sprint(forge.ID) &&
+			e.Origin.Kind == schema.ActivityOriginKindMCP && e.Origin.Client == "MCP client" &&
+			e.Tool == "get-record" && e.Resource == "staff" && e.Records == 1 && e.Outcome == halogen.AIToolOutcomeAnswered
+	})
 }

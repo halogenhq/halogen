@@ -34,7 +34,7 @@ Two skills come with the packages that they describe, linked into `.agents/skill
 
 ## The workspace
 
-One npm workspace with one lock file covers `packages/*`, `examples/forge/frontend`, `examples/forge/plugins/redirects` and `conformance/browser`. Node's version is in `.node-version`, a dependency's in its manifest. Check a version at its registry, then `npm install <package> --workspace <name>`.
+One npm workspace with one lock file covers `packages/*`, `examples/forge/frontend`, `examples/forge/plugins/headline-notice` and `conformance/browser`. Node's version is in `.node-version`, a dependency's in its manifest. Check a version at its registry, then `npm install <package> --workspace <name>`.
 
 - Vite and Vitest resolve `@halogenhq/core` through the `@halogenhq/source` condition, so the renderer sees an edit to core without a build.
 - Format from inside the package, so that `npx oxfmt` reads its `.oxfmtrc.json`.

@@ -21,10 +21,50 @@ import (
 	"demo/policies"
 )
 
+// Period is the days up to today that the home dashboard covers. The browser
+// keeps its name, so that the same choice covers other days the next
+// morning.
+type Period string
+
+// The periods of the home dashboard.
+const (
+	PeriodWeek    Period = "week"
+	PeriodMonth   Period = "month"
+	PeriodQuarter Period = "quarter"
+)
+
+// Periods are the periods in the order of the filter.
+var Periods = []Period{PeriodWeek, PeriodMonth, PeriodQuarter}
+
+// Label returns the period's label.
+func (p Period) Label() string {
+	switch p {
+	case PeriodWeek:
+		return "Last 7 days"
+	case PeriodQuarter:
+		return "Last 90 days"
+	default:
+		return "Last 30 days"
+	}
+}
+
+func (p Period) days() int {
+	switch p {
+	case PeriodWeek:
+		return 7
+	case PeriodQuarter:
+		return 90
+	default:
+		return 30
+	}
+}
+
 // DashboardFilters is what the dashboards' widgets read: the days they
-// cover, the last 30 unless set, and the section of the posts they count,
-// every section unless set.
+// cover, the last 30 unless set, which the home dashboard takes as a period
+// and the audience's from one day to another, and the section of the posts
+// they count, every section unless set.
 type DashboardFilters struct {
+	Period     *Period          `json:"period"`
 	From       *date.Date       `json:"from"`
 	To         *date.Date       `json:"to"`
 	CategoryID *int64           `json:"category_id"`
@@ -32,13 +72,17 @@ type DashboardFilters struct {
 }
 
 // Days returns the first and the last day that the filters cover, today in
-// the reader's time zone and the 29 days before it unless set.
+// the reader's time zone and the days of the period before it unless set.
 func (f *DashboardFilters) Days(ctx context.Context) (date.Date, date.Date) {
 	to := date.TodayIn(ctx, i18n.Timezone(ctx))
 	if f.To != nil {
 		to = *f.To
 	}
-	from := to.AddDays(-29)
+	period := PeriodMonth
+	if f.Period != nil {
+		period = *f.Period
+	}
+	from := to.AddDays(1 - period.days())
 	if f.From != nil {
 		from = *f.From
 		if to.Before(from) {
@@ -49,11 +93,13 @@ func (f *DashboardFilters) Days(ctx context.Context) (date.Date, date.Date) {
 	return from, to
 }
 
+// HasDays reports whether the filters name any days.
+func (f *DashboardFilters) HasDays() bool { return f.Period != nil || f.From != nil || f.To != nil }
+
 // AudienceOverview is the dashboard's row of the newsroom's figures: the
-// readers who subscribed in the last 30 days against the 30 before them, or
-// in the last 7 or 90 days or the month so far, with the last 30 days as a
-// sparkline, for the staff who may see readers, the comments waiting for a
-// moderator, and the meetups still to come.
+// readers who subscribed in the dashboard's period against as many days
+// before, with each day in a sparkline, for the staff who may see readers,
+// the comments waiting for a moderator, and the meetups still to come.
 type AudienceOverview struct {
 	// Queue returns the URL of the moderation queue's Pending tab.
 	Queue func(ctx context.Context) (string, error)
@@ -67,13 +113,12 @@ func (w AudienceOverview) Content(ctx context.Context, c *widgets.Context[models
 			return c.Scope(model.Query[models.Subscriber]()).WhereEq("status", models.SubscriberStatusSubscribed)
 		}
 		created := func(s *models.Subscriber) *time.Time { return &s.CreatedAt }
-		days, err := widgets.NewTrend(subscribed(), created).Per(schema.IntervalDay).Last(30).Count(ctx)
+		from, to := c.Filters().Days(ctx)
+		days, err := widgets.NewTrend(subscribed(), created).Per(schema.IntervalDay).Between(from, to).Count(ctx)
 		if err != nil {
 			return nil, err
 		}
-		stat, err := widgets.NewStatAggregate(subscribed()).ComparePrevious(created, 30).
-			Ranges(c, schema.StatRangeDays(7), schema.StatRangeDays(30), schema.StatRangeDays(90), schema.StatRangeMonthToDate, schema.StatRangeQuarterToDate).
-			Label("New subscribers").Count(ctx)
+		stat, err := widgets.NewStatAggregate(subscribed()).CompareBetween(created, from, to).Label("New subscribers").Count(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -103,7 +148,7 @@ func (w AudienceOverview) Content(ctx context.Context, c *widgets.Context[models
 // the posts published since the month began, and the highest of them.
 type WriterFees struct{}
 
-// Heading says the month, which the dashboard's days don't change.
+// Heading says the month, which the dashboard's period doesn't change.
 func (WriterFees) Heading(ctx context.Context, _ *widgets.Context[models.User, DashboardFilters]) string {
 	return lang.Get(ctx, "Writer fees this month")
 }
@@ -151,7 +196,7 @@ func (PostsByCategory) Heading(ctx context.Context, c *widgets.Context[models.Us
 func (w PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.Chart, error) {
 	filters := c.Filters()
 	posts := c.Scope(model.Query[models.Post]()).WhereEq("published", true)
-	if filters.From != nil || filters.To != nil {
+	if filters.HasDays() {
 		from, to := filters.Days(ctx)
 		zone := i18n.Timezone(ctx)
 		posts = posts.WhereGe("published_at", from.In(zone).UTC()).WhereLt("published_at", to.AddDays(1).In(zone).UTC())

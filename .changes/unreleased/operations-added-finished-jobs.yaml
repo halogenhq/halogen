@@ -1,0 +1,3 @@
+kind: Added
+body: 'The Operations plugin''s Finished jobs page, which `finished_jobs()` in Rust, `FinishedJobs()` in Go and `finishedJobs()` in PHP turn on. It lists the jobs and the panels'' queued actions that ended, with how long each took, and keeps them for a week unless you set another period.'
+time: 2027-01-01T20:32:00.000000+07:00

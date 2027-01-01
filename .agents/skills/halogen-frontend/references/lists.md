@@ -128,7 +128,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 
 ## Rows
 
-- **The keyboard** moves along the rows on one tab stop (`./rows`), with the keys of `ROW_KEYS`, which the shortcut sheet lists. A field and a cell's open popup keep their keys. When the focused row leaves, its neighbour takes the focus.
+- **The keyboard** moves along the rows on one tab stop (`./rows`), with the keys of `ROW_KEYS`, which the shortcut sheet lists. A field and a cell's open popup keep their keys. Enter in a cell's text input goes down its column, and Shift+Enter up it (`focusCellBeside`). When the focused row leaves, its neighbour takes the focus.
 - **A click** follows the row's link, or does what `recordClick` says. A control in the row, a cell with `data-without-click` and a text selection don't count.
 - **A pinned cell** is opaque, and draws the row's fill over its own surface as a gradient, since the registry's hover is translucent. Core's `css/patterns/record-row.css` draws the focus ring over the pins.
 - **A height** is at least 40 px, or 48 px in a comfortable table.
@@ -179,7 +179,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 
 - A widget's data is the prop `widget:<name>`, sent with the page, deferred or asked for in view, behind a skeleton of its size. One that fails offers to try again alone.
 - A widget draws again with its own data alone, a host's included, so no other answer draws a chart again.
-- A chart takes its card's width, a round one too, and its legend wraps in a narrow card. It has its table beside it for who can't see it, dashes the line to a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
+- A chart takes its card's width, a round one too, and its legend wraps in a narrow card. It has its table beside it for who can't see it, dashes the line to a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis. A bar or a slice with an address in `urls` opens it, through `markClicks` of `./chart-shape`.
 - **A widget stands in a `WidgetFrame`**, a `Card` with its title and its actions in the header. A chart is `CHART_HEIGHT.regular` of core's `./chart` high, `compact` above a list or `band` beside its tabs' counts, and its placeholder holds that height, so a row of them lines up. A stats overview lays its tiles out by `statPlaces` of core's `./grid`.
 - The widgets above a list fold behind a button, which `userStorageKey` keeps by user and list. Until the user chooses, a phone starts folded, and a chart beside its tabs' counts below `BAND_FOLDS_BELOW`, where it would stand under them. `pageStarter` leaves out the code of a chart that starts folded.
 - A screen's parts reuse what draws them elsewhere (`components/screens/screen-view.tsx`): figures as `StatsOverviewWidget`, a chart as `ChartWidget`, a table as `ScreenTable`, a record as `RecordView` and a host's widget as its registered component, each with the data of its part's own `dataUrl`.

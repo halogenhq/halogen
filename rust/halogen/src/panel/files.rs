@@ -169,6 +169,14 @@ fn disk_problems<U>(panel: &AnyPanel<U>, filesystems: &Filesystems) -> Vec<Strin
             ));
         }
     }
+    for name in panel.http.content_security_policy.disks() {
+        if !filesystems.disks.contains_key(name) {
+            problems.push(format!(
+                "the panel's `content_security_policy_disk` is `{name}`, which the `filesystems` configuration \
+                 doesn't have: add the disk, or name another"
+            ));
+        }
+    }
     problems
 }
 
@@ -226,6 +234,18 @@ mod tests {
         let problems = disk_problems(&panel().files_disk("archive"), &filesystems);
         assert!(
             problems[0].contains("which the `filesystems` configuration doesn't have"),
+            "{problems:?}"
+        );
+
+        let problems = disk_problems(
+            &panel()
+                .content_security_policy_disk("public")
+                .content_security_policy_disk("archive"),
+            &filesystems,
+        );
+        assert_eq!(problems.len(), 2, "the default disk and the unknown one: {problems:?}");
+        assert!(
+            problems[1].starts_with("the panel's `content_security_policy_disk` is `archive`"),
             "{problems:?}"
         );
 

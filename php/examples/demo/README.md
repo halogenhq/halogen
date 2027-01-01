@@ -49,11 +49,11 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 | `app/Stores` | Media, a record store over the articles' images |
 | `app/Events` | What the mailing and the website tell the panel's lists |
 | `routes/web.php`, `app/Http`, `resources/views` | The website: its home page, a post with its readers' comments, a draft's preview, the house style, the login and the link that confirms a reader's address |
-| `plugins/redirects` | [The Redirects plugin](plugins/redirects/README.md), a package that Composer installs from its path |
+| `plugins/headline-notice` | [The Headline notice plugin](plugins/headline-notice/README.md), a package that Composer installs from its path |
 | `themes/forge` | The house style of both panels, a copy of `examples/forge/theme/theme.css` |
 | `lang/vi.json`, `public` | Links into `examples/forge`: the Vietnamese words, the logos, the icons and the frontend's build |
 | `database/migrations`, `database/settings`, `database/seeders` | The tables, the settings' first values, and a seeder for each desk. The seed's files are in `examples/forge/media` |
-| `config` | The settings of the services above, of Spatie's backup, permission and media library packages, and the posts whose links the Redirects plugin keeps |
+| `config` | The settings of the services above, and of Spatie's backup, permission and media library packages |
 | `tests` | The application's tests |
 | `bench` | The [benchmark](#running-the-benchmark), with the servers' configuration |
 

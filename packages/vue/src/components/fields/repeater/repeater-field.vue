@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { errorId, initialValues, shownFields, type FormValues } from '@halogenhq/core';
 import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
-import { listAbilities, itemsOf } from '@halogenhq/core/list-fields';
-import { computed, useId, useTemplateRef } from 'vue';
+import { foldsTogether, listAbilities, itemsOf, type Fold } from '@halogenhq/core/list-fields';
+import { computed, shallowRef, useId, useTemplateRef } from 'vue';
 import { FieldHeading, FieldHelperText, LEGEND_ROW } from '@/components/fields/field-label';
-import { AddButton, ItemList, useItemKeys, useListEdits, type ListFieldProps } from '@/components/fields/item-list';
+import {
+    AddButton,
+    FoldButtons,
+    ItemList,
+    useItemKeys,
+    useListEdits,
+    type ListFieldProps,
+} from '@/components/fields/item-list';
 import { SortableInstructions } from '@/components/fields/sortable';
 import { SharedTips } from '@/components/patterns/tip';
 import { FieldError, FieldSet } from '@/components/ui/field';
@@ -25,6 +32,7 @@ const { store } = context;
 const t = useTranslator();
 const instructions = useId();
 const root = useTemplateRef('root');
+const fold = shallowRef<Fold>();
 
 const count = useFormSelector(store, (form) => itemsOf(form, component.name).length);
 const { keys, initial } = useItemKeys(store, () => component.name);
@@ -75,6 +83,7 @@ const EMPTY = cn(LEGEND_ROW, 'justify-between [&>[role=alert]]:basis-full [&>p]:
             :aria-labelledby="`${id}-legend`"
             class="grid grid-cols-1 gap-3 outline-none"
         >
+            <FoldButtons v-if="foldsTogether(component, count)" @fold="(next) => (fold = next)" />
             <SharedTips v-if="count > 0">
                 <RepeaterTable v-if="component.table?.length" :component="component" :can="can">
                     <ItemList :keys="keys" :reorderable="can.reorder" @reorder="edit.reorder">
@@ -101,6 +110,7 @@ const EMPTY = cn(LEGEND_ROW, 'justify-between [&>[role=alert]]:basis-full [&>p]:
                     <CardItem
                         v-bind="row(index, itemKey, sortable)"
                         :collapsed="!!component.collapsed && initial.has(itemKey)"
+                        :fold="fold"
                         :adds-between="can.add && !!component.addBetween && !grid && index < count - 1"
                         @add="add(index + 1)"
                     />
