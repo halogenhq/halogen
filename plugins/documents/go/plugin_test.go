@@ -28,6 +28,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/console"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
@@ -211,7 +212,7 @@ func newApp(t testing.TB) (*laraveltest.Client, *pdf.FakeDriver) {
 	fake := &pdf.FakeDriver{}
 	client := laraveltest.New(t, laravel.Options{
 		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
-		Packages:   []laravel.Package{panel(plugin(fake))},
+		Packages:   []laravel.Package{panel(plugin(fake)), console.New[member]()},
 		Migrations: []db.Migration{{Name: "2027_01_01_000001_create_orders_table", Run: createOrders}},
 		Views:      views,
 	},
@@ -457,7 +458,7 @@ func TestTheDocumentsPageListsOpensEmailsAndDeletesTheKeptFiles(t *testing.T) {
 	as(client, bao).Get(documents+"?filter[made_at]=today").AssertOK().AssertProp("records.total", 1)
 	as(client, bao).Get(documents+"?filter[made_at]=yesterday").AssertOK().AssertProp("records.total", 0)
 
-	opened := halogentest.CallAction(as(client, bao), at, "open-kept-document", nil).AssertFound().Flash[schema.FileDetails]("file")
+	opened := halogentest.CallAction(as(client, bao), at, "open-kept-document", nil).AssertRedirect("/admin/orders").Flash[schema.FileDetails]("file")
 	if opened.Name != "Invoice 1001.pdf" {
 		t.Errorf("the page opens %+v", opened)
 	}
@@ -472,7 +473,7 @@ func TestTheDocumentsPageListsOpensEmailsAndDeletesTheKeptFiles(t *testing.T) {
 	halogentest.AssertNotified(t, halogentest.CallAction(as(client, ada), at, "email-kept-document", to), schema.StatusDanger, "The record no longer exists.")
 
 	halogentest.CallAction(as(client, bao), at, "delete", nil).AssertForbidden()
-	halogentest.CallAction(as(client, ada), at, "delete", nil).AssertFound()
+	halogentest.CallAction(as(client, ada), at, "delete", nil).AssertRedirect(documents)
 	client.AssertDatabaseEmpty(kept)
 	client.Disk("local").AssertMissing(invoice.Path)
 }
