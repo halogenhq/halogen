@@ -97,6 +97,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
         '/admin/forge/meetups?layout=calendar',
         '/admin/forge/website/redirects',
         '/admin/forge/website/missing-pages',
+        '/admin/forge/confirm-subscription/en/edit',
     ]) {
         await visit(page, path);
     }

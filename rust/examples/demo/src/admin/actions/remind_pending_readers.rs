@@ -2,9 +2,9 @@ use halogen::action::ResourceAction;
 use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
 use laravel::lang;
-use laravel::mail;
 
-use crate::admin::resources::{SubscriberResource, confirmation_email};
+use crate::admin::resources::SubscriberResource;
+use crate::mail::ask_to_confirm;
 use crate::models::{Publication, Subscriber, SubscriberPolicy, SubscriberStatus, User};
 
 /// Mails the link that confirms their address again to every reader of the title who hasn't opened the first. A list
@@ -32,14 +32,13 @@ impl ResourceAction<SubscriberResource> for RemindPendingReaders {
     }
 
     async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        let publication = halogen::tenancy::key::<Publication>()?;
         let pending = Subscriber::query()
-            .filter(Subscriber::publication_id.eq(halogen::tenancy::key::<Publication>()?))
+            .filter(Subscriber::publication_id.eq(publication))
             .filter(Subscriber::status.eq(SubscriberStatus::Pending))
             .get()
             .await?;
-        for reader in &pending {
-            mail::to(&reader.email).queue(confirmation_email(reader)?).await?;
-        }
+        ask_to_confirm(publication, &pending).await?;
         Ok(ActionResult::success(lang::choice!(
             pending.len(),
             "One pending reader was reminded",

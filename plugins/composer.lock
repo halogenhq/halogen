@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "dd0514eb8fd4694d0405125d7de89ce1",
+    "content-hash": "a30de0139824f25bac5dae68b23eb405",
     "packages": [
         {
             "name": "brick/math",
@@ -1275,6 +1275,50 @@
             }
         },
         {
+            "name": "halogen/email-texts",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "./email-texts"
+            },
+            "require": {
+                "halogen/halogen": "^0.11",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\EmailTexts\\EmailTextsServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\EmailTexts\\": "php/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Lets your team word the emails that an application sends, in each language, from a Halogen panel.",
+            "keywords": [
+                "email",
+                "halogen",
+                "halogen-plugin",
+                "laravel",
+                "mail",
+                "templates"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-email-texts"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "halogen/feature-flags",
             "version": "dev-main",
             "dist": {
@@ -1367,6 +1411,7 @@
             },
             "suggest": {
                 "ext-curl": "Reads the documents of AI clients and the keys of an identityProvider().",
+                "ext-iconv": "Reads the CSV files of an import's csvEncoding().",
                 "firebase/php-jwt": "Verifies what an identityProvider() signs (^7.3).",
                 "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
                 "laravel/ai": "Answers the panel's users with assistant(), through the providers of config/ai.php (^1.7).",
@@ -12428,6 +12473,7 @@
     "stability-flags": {
         "halogen/backup": 20,
         "halogen/barcodes": 20,
+        "halogen/email-texts": 20,
         "halogen/feature-flags": 20,
         "halogen/halogen": 20,
         "halogen/health": 20,

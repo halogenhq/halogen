@@ -2808,6 +2808,7 @@ dependencies = [
  "halogen",
  "halogen-backup",
  "halogen-barcodes",
+ "halogen-email-texts",
  "halogen-forge-theme",
  "halogen-headline-notice",
  "halogen-health",
@@ -2834,6 +2835,17 @@ dependencies = [
  "tracing-subscriber",
  "ulid",
  "yrs",
+]
+
+[[package]]
+name = "halogen-email-texts"
+version = "0.11.0-dev.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "laravel-rust",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

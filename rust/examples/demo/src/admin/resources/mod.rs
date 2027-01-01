@@ -22,8 +22,6 @@ pub use meetups::{MeetupResource, week_badge};
 pub use posts::{PostResource, Shelf};
 pub(crate) use posts::{reading_time_filter, unique_slug};
 pub use staff::{StaffInput, StaffResource};
-pub use subscribers::{
-    SubscriberExportOptions, SubscriberImportOptions, SubscriberInput, SubscriberResource, confirmation_email,
-};
+pub use subscribers::{SubscriberExportOptions, SubscriberImportOptions, SubscriberInput, SubscriberResource};
 pub use tags::TagResource;
 pub use venues::VenueResource;

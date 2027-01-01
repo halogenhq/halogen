@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use app::admin::resources::{SubscriberImportOptions, SubscriberResource};
+use app::mail::ConfirmSubscription;
 use app::models::{ActivityEntry, Publication, Role, Subscriber, SubscriberStatus, User};
 use app::write::Write;
 use halogen::import::{DurableImport, IMPORTED_ROWS_TABLE, QueuedImport};
@@ -17,7 +18,7 @@ use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
 use laravel::db::{self, Json};
-use laravel::mail::{self, Message};
+use laravel::mail;
 use laravel::model::create;
 use laravel::storage::Disk;
 use laravel::stream::TryStreamExt;
@@ -123,8 +124,8 @@ async fn the_new_readers_of_a_sheet_are_asked_to_confirm_when_the_organizer_want
     };
     let sheet = "Email,First name\r\nann@example.com,Ann\r\nchi@example.com,Chi\r\n";
     import(sheet, ImportMapping::new().options(confirmed)).await;
-    mail.assert_queued_times::<Message>(1);
-    mail.assert_queued_where::<Message>(|queued| queued.has_to("chi@example.com"));
+    mail.assert_queued_times::<ConfirmSubscription>(1);
+    mail.assert_queued_where::<ConfirmSubscription>(|queued| queued.has_to("chi@example.com"));
     Ok(())
 }
 
