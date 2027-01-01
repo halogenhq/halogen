@@ -1,12 +1,6 @@
 name: Set up Node
 description: Installs the Node release that .node-version names.
 inputs:
-  cache:
-    description: npm to restore npm's cache, or empty for none, as a release job takes it.
-    default: npm
-  cache-dependency-path:
-    description: The lock files that key npm's cache.
-    default: package-lock.json
   registry-url:
     description: The registry that npm publishes to.
     default: ''
@@ -16,7 +10,6 @@ runs:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version-file: .node-version
-        cache: ${{ inputs.cache }}
-        package-manager-cache: ${{ inputs.cache != '' }}
-        cache-dependency-path: ${{ inputs.cache-dependency-path }}
+        # npm ci takes as long with npm's cache, which fills the repository's quota.
+        package-manager-cache: false
         registry-url: ${{ inputs.registry-url }}
