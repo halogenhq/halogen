@@ -23,7 +23,10 @@ it('brings what the Signature plugin boots with', function () {
 /** @param array<string, mixed> $changes */
 function heldMeetup(int $hours, array $changes = []): Meetup
 {
-    return Meetup::query()->forceCreate(['title' => 'Rust night', 'venue_id' => Venue::query()->firstOrFail()->id, 'starts_at' => now()->subHours($hours), ...$changes]);
+    // Venues book by the quarter hour.
+    $start = now()->subHours($hours)->startOfHour();
+
+    return Meetup::query()->forceCreate(['title' => 'Rust night', 'venue_id' => Venue::query()->firstOrFail()->id, 'starts_at' => $start, 'ends_at' => $start->copy()->addHours(2), 'languages' => ['vi'], ...$changes]);
 }
 
 /**
