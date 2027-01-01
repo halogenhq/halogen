@@ -11,6 +11,7 @@ import {
     get,
     inVietnamese,
     labelled,
+    layOutInputGroups,
     press,
     said,
     sayVietnamese,
@@ -144,6 +145,13 @@ export function runFields({ mount }: FieldsOptions): void {
                 await form.field({ ...tagged, readOnly: true }, 'Hi');
                 await labelled('Title');
                 expect(screen.queryByRole('button', { name: 'Insert a merge tag' })).toBeNull();
+            });
+
+            it('opens its merge tags on its whole box', async () => {
+                await form.field({ ...text, mergeTags: [{ name: 'first_name', label: 'First name' }] }, 'Hi');
+                const width = layOutInputGroups();
+                await click(await get('button', 'Insert a merge tag'));
+                expect((await get('menu')).style.getPropertyValue('--anchor-width')).toBe(width);
             });
 
             it('takes a password, and reveals it on demand', async () => {

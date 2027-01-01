@@ -47,7 +47,7 @@ function handed(): array
 }
 
 /** What the bell's last message opens. */
-function offered(Editor $editor): string
+function offeredRun(Editor $editor): string
 {
     return textOf(data_get(told($editor), 'actions.0.runUrl'));
 }
@@ -104,7 +104,7 @@ it('offers the file of a queued run under the bell', function (Item $action, str
         ->and(data_get(told($editor), 'actions'))->toHaveCount(1)
         ->and(data_get(told($editor), 'actions.0'))->toMatchArray(['label' => $label, 'markAsRead' => true]);
 
-    send(offered($editor), [])->assertRedirect('http://localhost/depot/forge/orders');
+    send(offeredRun($editor), [])->assertRedirect('http://localhost/depot/forge/orders');
     $file = handed();
     expect($file['name'])->toBe('Nhãn F-1.pdf')->and(isset($file['viewer']))->toBe($opens)
         ->and(get(textOf($file['downloadUrl']))->assertOk()->streamedContent())->toBe("%PDF-1.4\nF-1");
@@ -119,7 +119,7 @@ it('gives the file of a queued run to its user alone, while they reach the list'
     $order = order($publication, 'F-1');
     send("/depot/forge/orders/{$order->id}/actions/print-label", []);
     work();
-    $url = offered($editor);
+    $url = offeredRun($editor);
     $editor->publications()->attach(publication('mill'));
 
     depot();
@@ -143,7 +143,7 @@ it('gives the file of a run on one record while its user may view the record', f
     $order = order($publication, 'F-1');
     send("/depot/forge/orders/{$order->id}/actions/print-label", []);
     work();
-    $url = offered($editor);
+    $url = offeredRun($editor);
 
     $order->forceFill(['status' => OrderStatus::Sent])->save();
     send($url, [])->assertRedirect();
@@ -166,7 +166,7 @@ it("keeps the file of a run for the panel's days alone", function () {
     Date::setTestNow(now()->addDays(2)->addMinute());
     touch(Storage::disk('local')->path($files[0]), now()->subDays(3)->getTimestamp());
     foreach ([1, 0] as $left) {
-        send(offered($editor), [])->assertRedirect();
+        send(offeredRun($editor), [])->assertRedirect();
         expect(Session::has('inertia.flash_data.file'))->toBeFalse()
             ->and(toasted())->toMatchArray(['status' => 'danger', 'title' => 'Files are kept for 2 days. Run it again for a new one.'])
             ->and(Storage::disk('local')->allFiles())->toHaveCount($left);

@@ -39,7 +39,7 @@ final class Barcodes implements Plugin
     /**
      * @internal What the search of a code reads: each column, with the resource that opens its records.
      *
-     * @var list<array{Column<Model, mixed>, class-string<\Halogen\Resource<Model>>}>
+     * @var list<array{Column<Model, mixed>, class-string<\Halogen\Resource<*>>}>
      */
     public private(set) array $lookups = [];
 

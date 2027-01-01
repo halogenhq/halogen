@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Signature;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\CurrentPanel;
 use Halogen\Eloquent\Column;
 use Halogen\Entries\CustomEntry;
@@ -102,7 +103,7 @@ final class Signature extends RelatedValue
      * The input of an action's modal, which its `Input` holds as a `NewSignature` and its handler gives to `sign()`. Name it as
      * the signature.
      *
-     * @param  Column<*, mixed>  $column
+     * @param  Column<Model|Input, mixed>  $column
      */
     public function input(Column $column): CustomField
     {

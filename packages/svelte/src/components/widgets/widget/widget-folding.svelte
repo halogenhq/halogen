@@ -1,5 +1,6 @@
 <script lang="ts">
-    import type { Widget } from '@halogenhq/core';
+    import { widgetNames, type Widget } from '@halogenhq/core';
+    import { usePage } from '@inertiajs/svelte';
     import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
     import type { Snippet } from 'svelte';
     import { Button } from '@/components/patterns/button';
@@ -14,10 +15,11 @@
     const fold = useFold();
     const shown = $derived(fold.shown);
     const id = $props.id();
-    const headings = $derived(widgets.flatMap((widget) => widget.heading ?? []));
+    const page = usePage();
+    const names = $derived(widgetNames(widgets, page.props));
     const label = $derived.by(() => {
-        if (headings.length === 0) return t(shown ? 'widgets.hide_unnamed' : 'widgets.show_unnamed');
-        const named = { headings: new Intl.ListFormat(locale.current).format(headings) };
+        if (names.length === 0) return t(shown ? 'widgets.hide_unnamed' : 'widgets.show_unnamed');
+        const named = { headings: new Intl.ListFormat(locale.current).format(names) };
         return t(shown ? 'widgets.hide' : 'widgets.show', named);
     });
 </script>
