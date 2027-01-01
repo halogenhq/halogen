@@ -29,11 +29,11 @@ import (
 
 	"demo/admin/widgets"
 	"demo/models"
+	headlinenotice "demo/plugins/headline-notice"
 	"demo/policies"
 	"demo/renderers"
 	"demo/resources"
 	"demo/themes/forge"
-	"redirects"
 )
 
 // panels declares what this package's panel shows its users.
@@ -233,9 +233,10 @@ func Panel() *halogen.Panel[models.User] {
 			Components("NextMeetup")).
 		Theme(renderer.Theme).
 		ThemePreset(forge.Theme()).
-		// The plugin keeps the old links of the posts, which it lists with
-		// its Check a link page in the Website cluster, beside the
-		// publication's settings, and its link to Search Console under the
+		// A post whose headline changes keeps its old address, in the Website
+		// cluster beside the publication's settings, with the addresses that
+		// readers missed. The writer of a headline reads that a better one
+		// breaks no link, and the editors open Search Console from the
 		// cluster's desk. The publication's settings, which the Settings page
 		// edits and the website reads, are in the Settings plugin's table.
 		// The admins' backups have an item of their own at the desk, so that
@@ -247,7 +248,8 @@ func Panel() *halogen.Panel[models.User] {
 		// organisers pin them. The editor-in-chief narrows what each persona
 		// may do on the Roles page, beside the staff.
 		Plugins(
-			redirects.New[models.User](posts, postLinks{}).Cluster(Website),
+			websiteRedirects(),
+			headlinenotice.New(posts).NavigationGroup(deskAdministration),
 			websiteHealth(),
 			nightlyBackups(),
 			queuedWork(),

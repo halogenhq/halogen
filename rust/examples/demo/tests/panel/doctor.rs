@@ -13,6 +13,7 @@ use app::admin::resources::PostResource;
 use app::models::{Tag, User};
 use halogen::Plugin;
 use halogen_backup::Backup;
+use halogen_headline_notice::HeadlineNotice;
 use halogen_health::Health;
 use halogen_maps::Maps;
 use halogen_media_library::MediaLibraryPlugin;
@@ -48,7 +49,7 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
         .await
         .assert_successful()
         .assert_output_contains("redirects (Redirects)")
-        .assert_output_contains("redirects/redirects.js (custom elements)");
+        .assert_output_contains("headline-notice/headline-notice.js (custom elements)");
 
     let command = app.command("halogen:doctor --json").await;
     command.assert_successful();
@@ -67,9 +68,17 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
             {
                 "id": "redirects",
                 "name": "Redirects",
-                "version": <Redirects<PostResource> as Plugin<User>>::VERSION,
+                "version": <Redirects as Plugin<User>>::VERSION,
                 "schema": 1,
-                "assetModules": [{ "module": "redirects/redirects.js", "renderer": null }],
+                "assetModules": [],
+                "configSection": "none",
+            },
+            {
+                "id": "headline-notice",
+                "name": "HeadlineNotice",
+                "version": <HeadlineNotice<PostResource> as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [{ "module": "headline-notice/headline-notice.js", "renderer": null }],
                 "configSection": "set",
             },
             {
@@ -158,7 +167,7 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn an_advisory_of_the_directory_names_the_redirects_plugin(app: Application) -> laravel::Result<()> {
-    let version = <Redirects<PostResource> as Plugin<User>>::VERSION.expect("the plugin's crate has a version");
+    let version = <Redirects as Plugin<User>>::VERSION.expect("the plugin's crate has a version");
     let advisories = format!(
         r#"
             [[advisory]]

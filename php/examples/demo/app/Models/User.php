@@ -10,7 +10,6 @@ use Halogen\Accounts\HasImpersonation;
 use Halogen\Accounts\HasSocialLogin;
 use Halogen\Accounts\MultiFactorAuthenticatable;
 use Halogen\Accounts\SocialAccount;
-use Halogen\Redirects\KeepsLinks;
 use Halogen\Tenancy\HasDefaultTenant;
 use Halogen\Tenancy\HasTenants;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -32,7 +31,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @implements HasTenants<Publication>
  */
 #[Hidden(['password', 'remember_token'])]
-final class User extends Authenticatable implements HasDefaultTenant, HasImpersonation, HasLocalePreference, HasSocialLogin, HasTenants, KeepsLinks, MustVerifyEmail
+final class User extends Authenticatable implements HasDefaultTenant, HasImpersonation, HasLocalePreference, HasSocialLogin, HasTenants, MustVerifyEmail
 {
     use HasRoles;
     use MultiFactorAuthenticatable;
@@ -91,16 +90,6 @@ final class User extends Authenticatable implements HasDefaultTenant, HasImperso
     public function canBeImpersonated(): bool
     {
         return ! $this->isAdmin();
-    }
-
-    public function canKeepLinks(): bool
-    {
-        return $this->role->canEdit();
-    }
-
-    public function canReadLinks(): bool
-    {
-        return $this->role->canEdit() || $this->role === Role::Viewer;
     }
 
     public function panelTenants(): Collection

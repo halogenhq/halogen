@@ -29,8 +29,8 @@ use halogen::{
     ResourcePage, SubNavigationPosition, ThemeColor, ability,
 };
 use halogen_forge_theme::Forge;
+use halogen_headline_notice::HeadlineNotice;
 use halogen_maps::Maps;
-use halogen_redirects::Redirects;
 use halogen_translatable::Translatable;
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
@@ -38,7 +38,7 @@ use laravel::time::ToSpan;
 
 use self::actions::{ClearMyDrafts, ResetDemo};
 use self::auth::StaffLogin;
-use self::navigation::{Desk, WebsiteCluster};
+use self::navigation::Desk;
 use self::pages::{EditPublicationProfilePage, PurgeCache, RegisterPublicationPage};
 use self::resources::{PostResource, Shelf};
 use self::widgets::{NextMeetupData, PostsPerWeek, WriterFees};
@@ -297,9 +297,11 @@ pub fn panel() -> Panel<User> {
         .asset_module(renderer.asset_module().components([NextMeetupData::COMPONENT]))
         .theme(renderer.theme())
         .theme_preset::<Forge>()
-        // The plugin keeps the old links of the posts, which it lists with its Check a link page in the Website
-        // cluster, beside the publication's settings, and its link to Search Console under the cluster's desk.
-        .plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())
+        // A post whose headline changes keeps its old address, in the Website cluster beside the publication's settings,
+        // with the addresses that readers missed.
+        .plugin_with(redirects::redirects())
+        // The writer of a headline reads that a better one breaks no link, and the editors open Search Console.
+        .plugin_with(HeadlineNotice::<PostResource>::default().navigation_group(Desk::Administration))
         .plugin_with(health::health())
         // The admins' backups of the database and the covers, with an item of their own at the desk, so that the
         // sidebar counts a destination that missed its night's archive.

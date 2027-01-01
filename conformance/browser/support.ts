@@ -567,7 +567,7 @@ export const nextMeetup = () => new Date(Date.parse(process.env.SEEDED_AT!) + 6 
 export const cards = (page: Page, name: string) => page.getByRole('list', { name, exact: true }).getByRole('listitem');
 
 // The seed gives each of the first three published posts, post 1 among them, an old link: its own with `-first-look`.
-export const redirectsNotice = (page: Page, withOldLinks = true) =>
+export const headlineNotice = (page: Page, withOldLinks = true) =>
     page.getByText(
         withOldLinks
             ? /^Renamed posts keep their old \/read\/ links\. This post's old links lead here: \/read\/forge\/[a-z0-9-]+-first-look\.$/

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The Redirects plugin's resource and Check a link page, which the panel files in the Website cluster with the plugin's configuration: an editor opens each under the cluster's path, with the cluster's sub-navigation and its icons' drawings and, on the list and the create page, its breadcrumb, all in the editor's Vietnamese, each linked by its path; their own paths outside the cluster lead nowhere, and a writer, who has no need of the links, is refused the list.",
+    "description": "The Redirects plugin's redirects and missing pages, which the panel files in the Website cluster with the plugin's configuration: an editor opens each under the cluster's path, with the cluster's sub-navigation and its icons' drawings and, on the redirects' list and create page, its breadcrumb, all in the editor's Vietnamese, each linked by its path; their own paths outside the cluster lead nowhere, and a writer, who has no need of them, is refused both lists.",
     "persona": "editor",
     "steps": [
         {
@@ -17,12 +17,12 @@
                     "subNavigation": [
                         { "label": "Cài đặt", "icon": "settings", "url": "/admin/forge/website/settings" },
                         { "label": "Liên kết chuyển hướng", "icon": "arrow-right-left", "url": "/admin/forge/website/redirects", "isActive": true },
-                        { "label": "Kiểm tra liên kết", "icon": "search", "url": "/admin/forge/website/check-link" }
+                        { "label": "Trang không tồn tại", "icon": "search-x", "url": "/admin/forge/website/missing-pages" }
                     ],
                     "iconNodes": {
                         "settings": [["path", {"d": "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"}], ["circle", {"cx": "12", "cy": "12", "r": "3"}]],
                         "arrow-right-left": [["path", {"d": "m16 3 4 4-4 4"}], ["path", {"d": "M20 7H4"}], ["path", {"d": "m8 21-4-4 4-4"}], ["path", {"d": "M4 17h16"}]],
-                        "search": [["path", {"d": "m21 21-4.34-4.34"}], ["circle", {"cx": "11", "cy": "11", "r": "8"}]],
+                        "search-x": [["path", {"d": "m13.5 8.5-5 5"}], ["path", {"d": "m8.5 8.5 5 5"}], ["circle", {"cx": "11", "cy": "11", "r": "8"}], ["path", {"d": "m21 21-4.3-4.3"}]],
                         "$etc": true
                     },
                     "$etc": true
@@ -43,19 +43,23 @@
                     "subNavigation": [
                         { "label": "Cài đặt", "icon": "settings", "url": "/admin/forge/website/settings" },
                         { "label": "Liên kết chuyển hướng", "icon": "arrow-right-left", "url": "/admin/forge/website/redirects", "isActive": true },
-                        { "label": "Kiểm tra liên kết", "icon": "search", "url": "/admin/forge/website/check-link" }
+                        { "label": "Trang không tồn tại", "icon": "search-x", "url": "/admin/forge/website/missing-pages" }
                     ],
                     "$etc": true
                 }
             }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/website/check-link" },
+            "request": { "method": "GET", "path": "/admin/forge/website/missing-pages" },
             "response": {
                 "status": 200,
-                "component": "Halogen/Pages/Show",
+                "component": "Halogen/Resources/Index",
                 "props": {
-                    "page": { "slug": "website/check-link", "title": "Kiểm tra liên kết", "$etc": true },
+                    "resource": {
+                        "slug": "website/missing-pages",
+                        "breadcrumbs": [{ "title": "Trang web", "url": "/admin/forge/website" }],
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }
@@ -65,11 +69,15 @@
             "response": { "status": 404 }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/check-link" },
+            "request": { "method": "GET", "path": "/admin/forge/missing-pages" },
             "response": { "status": 404 }
         },
         {
             "request": { "method": "GET", "path": "/admin/forge/website/redirects", "persona": "author" },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/missing-pages", "persona": "author" },
             "response": { "status": 403 }
         }
     ]

@@ -15,7 +15,7 @@ The examples on this page use Stock alerts, a small plugin that shows an admin h
 
 ::include[../../php/examples/shop/docs/app/Plugins/Added/AdminPanelProvider.php#extending/plugins/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-You may find plugins that others have published in the [plugin directory](https://halogenhq.dev/plugins). To write your own, read [Building a Plugin](build-a-plugin.md).
+Halogen's own plugins cover tasks that many teams have, such as [roles](https://halogenhq.dev/plugins/permissions), [backups](https://halogenhq.dev/plugins/backup) and the [old addresses of a website](https://halogenhq.dev/plugins/redirects). You find them, and those that others have published, in the [plugin directory](https://halogenhq.dev/plugins). To write your own, read [Building a Plugin](build-a-plugin.md).
 
 ## Installing a plugin [#install]
 

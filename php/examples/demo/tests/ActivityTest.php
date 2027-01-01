@@ -117,7 +117,7 @@ it("names a meetup's slots and a cluster's links by their whole path", function 
     $slot = AgendaItem::query()->firstOrFail();
     $agenda = "/admin/forge/meetups/{$slot->meetup_id}/agenda-items";
     from($agenda)->patch("{$agenda}/{$slot->id}", ['title' => 'Welcome', 'starts_at' => '18:30'])->assertSessionHasNoErrors();
-    post('/admin/forge/website/redirects', ['from_path' => '/read/forge/old', 'to_path' => '/read/forge/new', 'status' => 'found'])->assertSessionHasNoErrors();
+    post('/admin/forge/website/redirects', ['from_path' => '/read/forge/old', 'to_path' => '/read/forge/new', 'status' => 'temporary'])->assertSessionHasNoErrors();
 
     foreach (['meetups/agenda-items' => 'updated', 'website/redirects' => 'created'] as $resource => $event) {
         expect(data_get(activityOf('forge', ['filter' => ['resource' => [$resource]]]), 'records.data.*.entry.event'))->toBe([$event]);
