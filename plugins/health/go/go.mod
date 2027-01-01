@@ -3,7 +3,7 @@ module github.com/halogenhq/halogen-health/go
 go 1.27.5
 
 require (
-	github.com/spatie/laravel-health-go v0.1.3
+	github.com/spatie/laravel-health-go v0.1.4
 	go.laravel.com v0.7.0
 	halogenhq.dev/halogen v0.10.0
 )
@@ -43,13 +43,13 @@ require (
 	github.com/mazznoer/csscolorparser v0.2.0 // indirect
 	github.com/microcosm-cc/bluemonday v1.0.27 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
-	github.com/nyaruka/phonenumbers/v2 v2.1.2 // indirect
+	github.com/nyaruka/phonenumbers/v2 v2.1.3 // indirect
 	github.com/oklog/ulid/v2 v2.1.2 // indirect
 	github.com/philhofer/fwd v1.2.0 // indirect
 	github.com/power-devops/perfstat v0.0.0-20260916203055-22a1a467d9f0 // indirect
 	github.com/pquerna/otp v1.5.0 // indirect
 	github.com/redis/go-redis/v9 v9.23.0 // indirect
-	github.com/reearth/ygo v1.63.0 // indirect
+	github.com/reearth/ygo v1.65.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/robfig/cron/v3 v3.0.1 // indirect
 	github.com/rs/cors v1.11.1 // indirect
