@@ -1,6 +1,5 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::Ident;
 
 use super::lifecycle::Lifecycle;
 
@@ -198,21 +197,6 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
             user: &#user,
         ) -> ::core::option::Option<::std::string::String> {
             #form_locked
-        }
-    }
-}
-
-pub(super) fn current_version(resource: &Ident, user: &syn::Path) -> TokenStream {
-    quote! {
-        /// The record's version token (D24), which an action that requires one compares.
-        async fn current_version(
-            resource: &::halogen::macro_support::DeclaredResource<'_, #user>,
-            model: &ResourceModel,
-        ) -> ::laravel::Result<::core::option::Option<Value>> {
-            resource
-                .edit_form()
-                .current_version(&::halogen::ErasedRecord::new(::core::stringify!(#resource), model))
-                .await
         }
     }
 }

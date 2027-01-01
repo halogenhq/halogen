@@ -478,6 +478,7 @@
     "errors.page_failed": "Trang này bị lỗi",
     "errors.component_threw": "Thành phần bị lỗi",
     "errors.expired": "Trang đã hết hạn nên chưa lưu được gì. Thử lại.",
+    "errors.version_missing": "Trang này đã cũ nên chưa thay đổi gì. Tải lại trang rồi thử lại.",
     "errors.request_id": "Mã yêu cầu: :id",
     "errors.session_ended": "Phiên đăng nhập đã kết thúc",
     "errors.updated": "Trang quản trị đã được cập nhật",

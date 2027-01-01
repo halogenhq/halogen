@@ -26,6 +26,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/2",
+                "headers": { "if-match": "*" },
                 "json": { "title": "Laravel for Rust in practice", "tags": ["1", "2", "5"] }
             },
             "response": { "status": 422, "json": { "errors": { "tags": "$any" }, "$etc": true } }
@@ -34,6 +35,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/2",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts/2/edit",
                 "json": { "title": "Laravel for Rust in practice", "tags": ["1"] }
@@ -55,6 +57,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/2",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts/2/edit",
                 "json": { "title": "Laravel for Rust in practice", "tags": [] }

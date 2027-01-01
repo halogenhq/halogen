@@ -219,7 +219,7 @@ func plansALead(t *testing.T, page, field, component string) {
 	if err := json.Unmarshal([]byte(answer.Body), &modal); err != nil || modal.Heading != "Edit meetup" {
 		t.Errorf("the edit modal is %q: %v", modal.Heading, err)
 	}
-	editor.From(edit).PatchJSON(fields+key+"?parent=meetup", map[string]any{"title": "Rust Hanoi #13", "starts_at": starts.Format(time.RFC3339)}).
+	editor.From(edit).WithHeader("If-Match", "*").PatchJSON(fields+key+"?parent=meetup", map[string]any{"title": "Rust Hanoi #13", "starts_at": starts.Format(time.RFC3339)}).
 		AssertOK().
 		AssertFlash("option.value", strconv.FormatInt(planned.ID, 10)).
 		AssertFlash("option.label", "Rust Hanoi #13")

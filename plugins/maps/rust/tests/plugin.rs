@@ -220,6 +220,7 @@ async fn a_save_writes_both_columns_and_refuses_half_a_place(app: Application) -
     let loft = venue("Loft", Some((21.0245, 105.8532))).await?;
     let save = async |latitude: Option<f64>, longitude: Option<f64>| {
         app.patch(format!("/admin/venues/{}", loft.id))
+            .header("if-match", "*")
             .json(json!({
                 "name": "Loft", "latitude": latitude, "longitude": longitude, "gate_latitude": null, "gate_longitude": null,
             }))
@@ -241,6 +242,7 @@ async fn an_ability_keeps_the_place_of_those_who_lack_it(app: Application) -> la
     let loft = venue("Loft", None).await?;
     for (user, gate) in [(BAO, None), (ADA, Some("21.0245".parse::<Decimal>()?))] {
         app.patch(format!("/admin/venues/{}", loft.id))
+            .header("if-match", "*")
             .json(json!({
                 "name": "Loft", "latitude": null, "longitude": null, "gate_latitude": "21.0245", "gate_longitude": "105.8532",
             }))

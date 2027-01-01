@@ -79,7 +79,7 @@
                         },
                         "versions": {
                             "$ref": "#/$defs/RecordVersions",
-                            "description": "The selected records' versions as the page showed them, for an action that requires them."
+                            "description": "The selected records' versions as the page showed them, for an action that requires them: a run without them is refused, and a record that they leave out is one that changed since."
                         }
                     },
                     "required": [
@@ -502,23 +502,14 @@
             "type": "object"
         },
         "RecordVersion": {
-            "description": "A record's version, which a save that requires one sends back: an integer, or a string such as a timestamp.",
-            "anyOf": [
-                {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                },
-                {
-                    "type": "string"
-                }
-            ]
+            "description": "The version of a record, or of the page whose own form it is: the strong entity tag that the panel's HTTP API sends as its `ETag`, quotes included. It is opaque, so send it back as it came. Where a request names a version, `*` stands for whichever the record has.",
+            "type": "string"
         },
         "RecordVersions": {
             "additionalProperties": {
                 "$ref": "#/$defs/RecordVersion"
             },
-            "description": "The version token (D24) of each record of a table's page that a bulk action requiring versions\nmay select, by route key, which the action's run sends back for the selected records.",
+            "description": "The version of each record of a table's page, by route key, which a cell's write, a move and a bulk action's run send back. A table that writes no cell and moves no record holds only those that an action requiring versions may select.",
             "type": "object"
         },
         "ResourceRecord": {
@@ -562,6 +553,10 @@
                     },
                     "description": "The URL that answers the `RecordPeek` of the related record of each entry that peeks at it, by name. A record that the user may not view isn't among them.",
                     "type": "object"
+                },
+                "$version": {
+                    "$ref": "#/$defs/RecordVersion",
+                    "description": "The record's version, which a save of its form sends in `If-Match`. Absent for a resource that checks no versions."
                 },
                 "$title": {
                     "description": "The record's title, which its pages and toasts show in place of its title attribute: what the resource's `record_title` gives the record, or the value of a title attribute that the translation driver translates, in the content locale that the page shows or the driver's fallback, and empty where neither holds one.",

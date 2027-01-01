@@ -65,14 +65,14 @@ it('writes every record or none', function () {
     $posts = [article(['title' => 'One']), article(['title' => 'Skipped']), article(['title' => 'Failing']), article(['title' => 'Two'])];
     actingAs(user('admin'));
 
-    runOn('publish-together', ['keys' => keysOf(...$posts)]);
+    runOn('publish-together', ['keys' => keysOf(...$posts), 'versions' => array_fill_keys(keysOf(...$posts), '*')]);
     expect(toasted())->toBe([
         'status' => 'danger',
         'title' => 'Held back.',
         'body' => '2 not attempted: The feed is down. Skipped skipped: Already in print. Failing failed: The feed is down.',
     ])->and(published())->toBe([]);
 
-    runOn('publish-together', ['keys' => keysOf($posts[0], $posts[3])]);
+    runOn('publish-together', ['keys' => keysOf($posts[0], $posts[3]), 'versions' => array_fill_keys(keysOf($posts[0], $posts[3]), '*')]);
     expect(toasted())->toBe(['status' => 'success', 'title' => 'All out.'])->and(published())->toBe(['One', 'Two']);
 });
 
@@ -84,6 +84,10 @@ it('leaves a record that changed since the user selected it', function () {
 
     runOn('publish-together', ['keys' => keysOf($post), 'versions' => [$post->id => $version]]);
     expect(toasted()['body'])->toBe('Changed skipped: changed since you selected it.')->and(published())->toBe([]);
+    runOn('publish-together', ['keys' => keysOf($post), 'versions' => ['0' => '*']]);
+    expect(toasted()['body'])->toBe('Changed skipped: changed since you selected it.')->and(published())->toBe([]);
+    runOn('publish-together', ['keys' => keysOf($post)]);
+    expect(toasted()['title'])->toBe('This page is out of date, so nothing was changed. Reload it and try again.')->and(published())->toBe([]);
     runOn('publish-together', ['all' => true]);
     expect(toasted()['title'])->toBe('Select the records on this page. This action can\'t run on every match at once.');
 });

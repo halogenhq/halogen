@@ -1,7 +1,7 @@
 import { router, type FormDataConvertible } from '@inertiajs/core';
 import { resourceCacheTag } from './cache-tags';
-import type { Column, Records } from './contract.gen';
-import { afterVisits, withRecordPatch } from './writes';
+import type { Column, Records, RecordVersion } from './contract.gen';
+import { afterVisits, ifMatch, withRecordPatch } from './writes';
 
 // Calls `onError` with the field's error when the server refuses the value. A cell without a write shows its value
 // alone.
@@ -15,7 +15,7 @@ export type CellEdit = {
     slug: string;
     keyName: string;
     key: string;
-    version: () => string | number | undefined;
+    version: () => RecordVersion | undefined;
     only?: string[];
 };
 
@@ -26,8 +26,9 @@ export function cellWrite(edit: CellEdit, column: Column): CellWrite {
         void afterVisits().then(() =>
             router.patch(
                 edit.url,
-                { value, version: edit.version() ?? null },
+                { value },
                 {
+                    headers: ifMatch(edit.version()),
                     preserveScroll: true,
                     preserveState: true,
                     ...(edit.only && { only: edit.only, preserveUrl: true }),

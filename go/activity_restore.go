@@ -349,7 +349,11 @@ func (pg *resourcePages) previewRestore(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		preview.Version, w.version = &version, version.String()
+		tag, err := pg.resource.tagged(restore.record, version)
+		if err != nil {
+			return web.Fail(err)
+		}
+		preview.Version, w.version = &tag, version.String()
 	}
 	changes, err := pg.resource.previewUpdate(r, restore.record, w)
 	if err != nil {
@@ -368,14 +372,18 @@ func (pg *resourcePages) previewRestore(r *web.Request) *web.Response {
 }
 
 // restoreValues puts back the earlier values of the fields that the body names, through the record's form, over the
-// version that the preview gave, and goes back with a toast: none when they hold them already, and nothing written when
-// a save overtook the preview.
+// version that If-Match names, the preview's, and goes back with a toast: none when they hold them already, and nothing
+// written when a save overtook the preview.
 func (pg *resourcePages) restoreValues(r *web.Request) *web.Response {
 	restore, err := pg.restoreOf(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	body, err := validate.Values(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	version, err := pg.resource.expected(r.Header.Get("If-Match"), restore.record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -394,15 +402,13 @@ func (pg *resourcePages) restoreValues(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if w.version, _, err = versionIn(body); err != nil {
-		return web.Fail(err)
-	}
+	w.version = version
 	label := pg.resource.Labels().In(r).ModelLabel
 	mark := restoreMark{pg.panel.path, pg.resource.logName(), restore.key, restore.entry.id}
 	unchanged := false
 	err = db.Transaction(r, func(ctx context.Context) error {
 		// A save since the preview makes the restore stale, though the record holds the values that it restores.
-		if w.version != "" && pg.resource.checksVersion() {
+		if w.version != "" {
 			version, same, err := pg.resource.sameVersion(ctx, restore.record, w)
 			if err != nil {
 				return err

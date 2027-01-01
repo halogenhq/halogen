@@ -155,7 +155,7 @@ A cell saves without the form, so test who may change it. In Shop, staff can't f
 
 ::include[../../php/examples/shop/tests/Samples/FeatureAProductTest.php#tables/editable-cells/5]{meta='title="tests/Feature/FeatureAProductTest.php"'}
 
-If the list sends the version of each record, pass it on :rust[with `versions`]:go[as the last argument, which `TableRecordVersion` reads from the list]:php[as the last argument]. To test [reordering](../tables/reordering.md), call :rust[`reorder`]:go[`Reorder`]:php[`reorder`] with the keys in their new order. For a [tree](../tables/tree.md#testing-a-move), call :rust[`move_record`]:go[`Move`]:php[`move`] with the record's new parent.
+If the list sends the version of each record, pass it on :rust[with `versions`]:go[as the last argument, which `TableRecordVersion` reads from the list]:php[as the last argument]. Without one, the kit writes over any version. To test [reordering](../tables/reordering.md), call :rust[`reorder`]:go[`Reorder`]:php[`reorder`] with the keys in their new order. For a [tree](../tables/tree.md#testing-a-move), call :rust[`move_record`]:go[`Move`]:php[`move`] with the record's new parent.
 
 ### Testing rows from another source
 
@@ -362,7 +362,7 @@ Use `upload` for the Create form and `edit_upload` for the Edit form. An action 
 
 ### Testing a stale save
 
-Two people may edit the same order at once. To test this, keep the version from the first page, change the order, then save with the old version:
+Two people may edit the same order at once. To test this, keep `record.$version` from the first page, change the order, then save :rust[with that version, using `version` on the form data]:go[with that version, using `AtVersion`]:php[with that version as the last argument]:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/mod.rs#test-and-deploy/test-resources/6]{meta='title="tests/orders.rs"'}
 
@@ -370,7 +370,7 @@ Two people may edit the same order at once. To test this, keep the version from 
 
 ::include[../../php/examples/shop/tests/Samples/StaleOrderTest.php#test-and-deploy/test-resources/6]{meta='title="tests/Feature/StaleOrderTest.php"'}
 
-The save must write nothing. The values that the other person saved are in `conflict.theirs`.
+The save must write nothing. The values that the other person saved are in `conflict.theirs`. Without a version, the kit saves over any version, as `If-Match: *` does.
 
 ### Filling the form from a link
 

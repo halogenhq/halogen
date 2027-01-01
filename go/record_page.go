@@ -39,7 +39,7 @@ import (
 // The page opens to the users whom the resource's policy lets view the
 // record, and whom its VisibleFor lets open it, and its form submits for
 // those whom the policy lets update it, unless SubmitFor names another
-// ability. Each save carries the record's version, so that it can't
+// ability. Each save names the record's version, so that it can't
 // silently overwrite a save that came since, as an edit page's can't.
 type RecordPage[D, M any, U auth.Authenticatable] struct {
 	page   *Page[D, U]
@@ -285,13 +285,7 @@ func isRecordInDatabase(ctx context.Context) bool {
 	return !ctx.Value(recordFrameKey{}).(recordFrame).resource.isStored()
 }
 
-func recordVersionOn(ctx context.Context) (schema.RecordVersion, error) {
-	frame := ctx.Value(recordFrameKey{}).(recordFrame)
-
-	return frame.resource.recordVersion(ctx, recordOnPage(ctx))
-}
-
-func (rp *recordPage) lock(r *web.Request, sent string, versioned bool) (*web.Request, error) {
+func (rp *recordPage) lock(r *web.Request, sent string) (*web.Request, error) {
 	frame := r.Context().Value(recordFrameKey{}).(recordFrame)
 	locked, err := frame.resource.lockRecord(r, recordOnPage(r))
 	if err != nil {
@@ -307,7 +301,7 @@ func (rp *recordPage) lock(r *web.Request, sent string, versioned bool) (*web.Re
 	if err := rp.maySubmit(r); err != nil {
 		return nil, err
 	}
-	if !versioned {
+	if sent == "" {
 		return r, nil
 	}
 	version, err := frame.resource.recordVersion(r, locked)
@@ -329,7 +323,12 @@ func (rp *recordPage) lock(r *web.Request, sent string, versioned bool) (*web.Re
 		}
 	}
 
-	return nil, &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
+	tag, err := frame.resource.tagged(locked, version)
+	if err != nil {
+		return nil, err
+	}
+
+	return nil, &conflictError{schema.Conflict{Theirs: theirs, Version: tag}, version}
 }
 
 func (rp *recordPage) resourceOn(ctx context.Context) *resource {

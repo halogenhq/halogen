@@ -98,7 +98,7 @@ func TestATreeWithoutAMostTakesASectionAtAnyDepthButUnderItsOwn(t *testing.T) {
 		t.Fatalf("Opinion holds %q", got)
 	}
 	web := category(t, client, "web")
-	editor.PatchJSON(menuPath+"/news", map[string]any{"name": "News", "parent_id": web.ID}).AssertUnprocessable().AssertInvalid("parent_id")
+	editor.WithHeader("If-Match", "*").PatchJSON(menuPath+"/news", map[string]any{"name": "News", "parent_id": web.ID}).AssertUnprocessable().AssertInvalid("parent_id")
 	halogentest.Move(editor, menuPath, "news", "web", nil).AssertFound()
 	if got := under(t, client, ""); got != "news" {
 		t.Errorf("the top holds %q, not News alone", got)

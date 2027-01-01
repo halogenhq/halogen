@@ -5,9 +5,17 @@ const NONE: Component[] = [];
 </script>
 
 <script setup lang="ts">
-import { colorClass, failed, resetFailedParts, resourceCacheTag, type Action, type FormValues } from '@halogenhq/core';
+import {
+    colorClass,
+    failed,
+    ifMatch,
+    resetFailedParts,
+    resourceCacheTag,
+    type Action,
+    type FormValues,
+} from '@halogenhq/core';
 import { actionLabel, alignmentOf } from '@halogenhq/core/action-items';
-import { runBody, runUrl, filledValues } from '@halogenhq/core/action-run';
+import { runBody, filledValues } from '@halogenhq/core/action-run';
 import { uploadTarget } from '@halogenhq/core/upload';
 import {
     computed,
@@ -112,8 +120,9 @@ function send() {
         return optimistically({ action, url, slug, options, loaded }, () => emit('update:open', false), t);
     store.submit(
         'post',
-        runUrl(url, options.version),
+        url,
         {
+            headers: ifMatch(options.version),
             ...(options.only && { only: options.only }),
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(slug),

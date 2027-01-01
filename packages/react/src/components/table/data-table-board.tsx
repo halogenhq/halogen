@@ -150,7 +150,8 @@ export function DataTableBoard({
         write({
             method: 'patch',
             url: edit.url,
-            data: () => ({ value: moved.to === '' ? null : moved.to, version: edit.version() ?? null }),
+            version: edit.version,
+            data: () => ({ value: moved.to === '' ? null : moved.to }),
             optimistic: (props) => {
                 const { records, boardColumns } = withMovedCard(props as unknown as PageProps, board, keyName, moved);
                 return { records, boardColumns };

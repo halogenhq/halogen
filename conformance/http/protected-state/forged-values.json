@@ -7,6 +7,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/2",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts/2/edit",
                 "json": {
@@ -16,8 +17,7 @@
                     "fee": 9999999,
                     "featured": true,
                     "published": true,
-                    "published_at": "2026-01-01T09:00:00Z",
-                    "version": 0
+                    "published_at": "2026-01-01T09:00:00Z"
                 }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/2/edit" }
@@ -37,7 +37,6 @@
                         "featured": false,
                         "published": false,
                         "published_at": null,
-                        "version": 1,
                         "$etc": true
                     },
                     "$etc": true

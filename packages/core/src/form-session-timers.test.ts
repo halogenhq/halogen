@@ -8,7 +8,7 @@ import { translator } from './i18n';
 import { restoreDraft } from './remember';
 
 const key = 'halogen:posts:1';
-const record = { id: 1, title: 'Spring', body: 'Text', version: 3 };
+const record = { id: 1, title: 'Spring', body: 'Text', $version: '"v3"' };
 const fields = [
     { component: 'TextInput', name: 'title', label: 'Title', required: false },
     { component: 'TextInput', name: 'body', label: 'Body', required: false },
@@ -70,7 +70,7 @@ function hide(state: DocumentVisibilityState) {
     document.dispatchEvent(new Event('visibilitychange'));
 }
 
-const draft = (title: string) => ({ version: 3, values: { title, body: 'Text' } });
+const draft = (title: string) => ({ version: '"v3"', values: { title, body: 'Text' } });
 
 function page(props: object): Page {
     return { component: 'Halogen/Resources/Edit', props, url: '/admin/posts/1/edit', version: null } as unknown as Page;
@@ -180,7 +180,7 @@ describe('the draft', () => {
         });
         const components = [...fields, { ...fields[0], name: 'password', type: 'password' }] as Component[];
         const resource = { slug: 'posts', recordRouteKeyName: 'id', form: { components } };
-        const saved = { id: 1, title: 'Spring', body: 'As saved', version: 1 };
+        const saved = { id: 1, title: 'Spring', body: 'As saved', $version: '"v1"' };
         const landed = page({ resource, record: saved });
         const create = () => {
             const { session } = open({
@@ -195,26 +195,26 @@ describe('the draft', () => {
         };
 
         create().options.onBeforeUpdate?.(landed);
-        expect(restoreDraft(key, 1), 'the user typed nothing since').toBeUndefined();
+        expect(restoreDraft(key, '"v1"'), 'the user typed nothing since').toBeUndefined();
 
         const { session, options } = create();
         session.setValue('title', 'Spring issue');
         session.setValue('password', 'correct horse');
         const locked = page({ resource: { ...resource, form: { components, locked: true } }, record: saved });
         options.onBeforeUpdate?.(locked);
-        expect(restoreDraft(key, 1), 'the page locks its form').toBeUndefined();
+        expect(restoreDraft(key, '"v1"'), 'the page locks its form').toBeUndefined();
         const fixed = components.map((field) => ({ ...field, disabledOn: ['edit'] }));
         options.onBeforeUpdate?.(page({ resource: { ...resource, form: { components: fixed } }, record: saved }));
-        expect(restoreDraft(key, 1), 'the page locks the field').toBeUndefined();
+        expect(restoreDraft(key, '"v1"'), 'the page locks the field').toBeUndefined();
         options.onBeforeUpdate?.({ ...landed, component: 'Halogen/Resources/View' });
-        expect(restoreDraft(key, 1), 'the page holds no form').toBeUndefined();
+        expect(restoreDraft(key, '"v1"'), 'the page holds no form').toBeUndefined();
         options.onBeforeUpdate?.(landed);
         const values = { title: 'Spring issue', body: 'As saved' };
-        expect(restoreDraft(key, 1)).toEqual(values);
+        expect(restoreDraft(key, '"v1"')).toEqual(values);
         expect(remembered.has(key), 'the page has no entry in the history yet').toBe(false);
         await options.onSuccess?.(landed);
         options.onFinish?.({} as never);
-        expect(remembered.get(key)).toEqual({ version: 1, values });
+        expect(remembered.get(key)).toEqual({ version: '"v1"', values });
     });
 
     it('is forgotten while a save runs, and remembered when the save fails', async () => {
@@ -237,7 +237,7 @@ describe('the draft', () => {
         vi.runAllTimers();
         session.submit('patch', endpoint.url);
         await start(saves[0]);
-        await finish(saves[0], page({ record: { ...record, title: 'Spring i', version: 4 } }));
+        await finish(saves[0], page({ record: { ...record, title: 'Spring i', $version: '"v4"' } }));
         vi.runAllTimers();
         expect(form().isDirty).toBe(false);
         expect(remembered.get(key)).toBeNull();
@@ -269,7 +269,7 @@ describe('autosave', () => {
         expect(form().autosave).toBe('saving');
 
         await start(saves[0]);
-        await finish(saves[0], page({ record: { ...record, title: 'Spring is', version: 4 } }));
+        await finish(saves[0], page({ record: { ...record, title: 'Spring is', $version: '"v4"' } }));
         expect(form().autosave).toBe('saved');
         vi.runAllTimers();
         expect(saves).toHaveLength(1);
@@ -280,7 +280,7 @@ describe('autosave', () => {
         type(session, ['Spring i']);
         session.submit('patch', endpoint.url);
         await start(saves[0]);
-        await finish(saves[0], page({ record: { ...record, title: 'Spring i', version: 4 } }));
+        await finish(saves[0], page({ record: { ...record, title: 'Spring i', $version: '"v4"' } }));
         session.setValue('body', 'Shared text');
         vi.runAllTimers();
         expect(saves).toHaveLength(1);
@@ -338,7 +338,7 @@ describe('autosave', () => {
         vi.advanceTimersByTime(autosave.delay);
         expect(saves, 'one save at a time').toHaveLength(1);
 
-        await finish(saves[0], page({ record: { ...record, title: 'Spring i', version: 4 } }));
+        await finish(saves[0], page({ record: { ...record, title: 'Spring i', $version: '"v4"' } }));
         expect(form().values.title).toBe('Spring is');
         vi.advanceTimersByTime(autosave.delay);
         expect(saves).toHaveLength(2);

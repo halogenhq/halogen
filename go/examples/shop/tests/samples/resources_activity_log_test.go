@@ -35,8 +35,8 @@ func TestAnOrdersEarlierNotesComeBackFromItsTimeline(t *testing.T) {
 	record := "/admin/orders/" + order.Number
 	edit := browser.Get(record + "/edit").AssertOK()
 	input := halogentest.ReadFormPage(t, edit).Submitted()
-	input["notes"], input["version"] = "Gift wrap", edit.Prop[any]("record.version")
-	halogentest.ResourceAt("/admin/orders").SubmittedFrom(t, edit).Update(t, browser, order.Number, input).AssertRedirect(record + "/edit")
+	input["notes"] = "Gift wrap"
+	halogentest.ResourceAt("/admin/orders").SubmittedFrom(t, edit).AtVersion(edit.Prop[schema.RecordVersion]("record.$version")).Update(t, browser, order.Number, input).AssertRedirect(record + "/edit")
 	changed := halogentest.AssertActivityLogged(t, client.Context(), activity.ActivityLog, "/admin", "orders", order.ID,
 		func(entry halogen.StoredActivity[models.User]) bool { return entry.Event == "updated" })
 
@@ -48,7 +48,7 @@ func TestAnOrdersEarlierNotesComeBackFromItsTimeline(t *testing.T) {
 	restore := strings.TrimPrefix(*entries[at].RestoreURL, "http://example.com")
 	preview := browser.GetJSON(restore).AssertOK().AssertJSONPath("changes.0.new", "Leave at the door").JSON[schema.ActivityRestorePreview]()
 
-	browser.From(record).PostJSON(restore, map[string]any{"fields": []string{"notes"}, "version": preview.Version}).
+	browser.From(record).WithHeader("If-Match", string(*preview.Version)).PostJSON(restore, map[string]any{"fields": []string{"notes"}}).
 		AssertFlash("toasts.0.status", "success")
 	client.AssertDatabaseHas("orders", db.Values{"id": order.ID, "notes": "Leave at the door"})
 	halogentest.AssertActivityLogged(t, client.Context(), activity.ActivityLog, "/admin", "orders", order.ID,

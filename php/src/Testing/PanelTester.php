@@ -268,8 +268,9 @@ final readonly class PanelTester
      * @internal
      *
      * @param  array<mixed>  $input
+     * @param  string|null  $version  What the write goes over, or `*` for whatever the record holds.
      */
-    public function write(string $method, string $path, array $input, string $from): PanelResponse
+    public function write(string $method, string $path, array $input, string $from, ?string $version = null): PanelResponse
     {
         // The browser showed the toasts of the write before.
         Session::forget('inertia.flash_data');
@@ -279,6 +280,7 @@ final readonly class PanelTester
             'Referer' => $this->url($from),
             'X-Inertia' => 'true',
             'X-Requested-With' => 'XMLHttpRequest',
+            ...($version === null ? [] : ['If-Match' => $version]),
         ]));
     }
 

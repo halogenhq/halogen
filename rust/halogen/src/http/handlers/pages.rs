@@ -2,6 +2,7 @@ use std::any::TypeId;
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use laravel::http::HeaderMap;
 use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 use laravel::session::Session;
@@ -18,14 +19,15 @@ use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
 use crate::macro_support::{dispatch_write, written_by};
 use crate::page::{
-    self, AnyPage, MountedRecord, Page, Registered, Submitted, TABLE, VERSION, changes, denial, mounted_record, object,
+    self, AnyPage, MountedRecord, Page, Registered, Submitted, TABLE, changes, denial, mounted_record, object,
     transaction,
 };
 use crate::panel::AnyPanel;
 use crate::render_hook;
-use crate::resource::{Write, WriteKind, starting_values};
+use crate::resource::{Conflict, Write, WriteKind, starting_values};
 use crate::schema::{self, PageComponent, Status};
 use crate::tenancy::Segments;
+use crate::version::{ExpectedVersion, VersionMissing, etag};
 use crate::widgets::{Location, props};
 use crate::{Notification, Panel};
 
@@ -73,7 +75,8 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         Some(data) => {
             let mut mounted = mounted_record(page.form(), operation, data, &access).await?;
             if let Some(version) = version {
-                mounted.record.insert(VERSION.to_owned(), version.into());
+                let tag = etag(page.slug(), &version.into());
+                mounted.record.insert(schema::RECORD_VERSION.to_owned(), tag.into());
             }
             (Some(std::mem::take(&mut mounted.record)), mounted)
         }
@@ -183,21 +186,23 @@ pub(crate) async fn update<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     session: Session,
-    Json(mut input): Json<Map<String, Value>>,
+    headers: HeaderMap,
+    Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let page = panel.find_page::<P>()?;
     P::authorize(&user).await?.authorize()?;
     page::authorize_submit::<P>(&user).await?.authorize()?;
-    let sent = if P::HAS_VERSION {
-        input.remove(VERSION).filter(|version| !version.is_null())
+    // Validating isn't saving, so a save since the page opened is no conflict yet.
+    let expected = if P::HAS_VERSION && Precognition::current().is_none() {
+        ExpectedVersion::of_request(&headers, page.slug())
     } else {
-        None
+        ExpectedVersion::Any
     };
-    let transactions = panel.writes.database_transactions || sent.is_some();
+    let transactions = panel.writes.database_transactions || expected.is_compared();
     let mut stored = StoredFiles::default();
     let submitted = transaction(
         transactions,
-        Box::pin(submit(&panel, page, &user, input, sent, &mut stored)),
+        Box::pin(submit(&panel, page, &user, input, expected, &mut stored)),
     )
     .await;
     stored.settle(&submitted).await;
@@ -207,7 +212,7 @@ pub(crate) async fn update<P: Page, I: PanelId>(
     let url = panel.url(&format!("/{}", page.slug()));
     match submitted {
         Ok(Submitted::Conflict(conflict)) => {
-            inertia::flash("conflict", conflict)?;
+            inertia::flash("conflict", conflict.flashed(page.slug()))?;
             Ok(Redirect::back().into_response())
         }
         Ok(Submitted::Saved(result)) => {
@@ -231,27 +236,31 @@ async fn submit<P: Page>(
     page: &Registered<P>,
     user: &P::User,
     input: Map<String, Value>,
-    sent: Option<Value>,
+    expected: ExpectedVersion,
     stored: &mut StoredFiles,
 ) -> laravel::Result<Submitted> {
-    let current = match &sent {
-        Some(_) => P::version(user).await?.map(Value::from),
-        None => None,
+    let current = match expected {
+        ExpectedVersion::Any => None,
+        _ => P::version(user).await?.map(Value::from),
     };
-    // Validating isn't saving, so a save since the page opened is no conflict yet.
-    let overtaken = current.filter(|current| sent.as_ref() != Some(current) && Precognition::current().is_none());
-    let mounted = match (P::mount(user).await?, overtaken) {
+    let data = P::mount(user).await?;
+    // A page without data showed no version to name.
+    if data.is_some() && current.is_some() && expected == ExpectedVersion::Missing {
+        return Err(VersionMissing::error());
+    }
+    let overtaken = current.filter(|current| !expected.allows(current));
+    let mounted = match (data, overtaken) {
         (Some(data), Some(version)) => {
             let access = page.form().access(user).await?;
             let theirs = mounted_record(page.form(), Operation::Edit, data, &access)
                 .await?
                 .record;
-            return Ok(Submitted::Conflict(schema::Conflict { theirs, version }));
+            return Ok(Submitted::Conflict(Conflict::new(theirs, version)));
         }
         (Some(data), None) => Some(object(serde_json::to_value(&data)?)?),
         (None, _) => None,
     };
-    let write = Write::sent(WriteKind::Form, input, Precognition::current());
+    let write = Write::unversioned(WriteKind::Form, input).asking(Precognition::current());
     let (data, files) = page.validate(panel, user, write, mounted.clone()).await?;
     *stored = files;
     let changes = match serde_json::to_value(&data)? {

@@ -147,7 +147,7 @@ it('creates, updates and deletes a record of a store', function () {
     Event::assertDispatched(RecordCreated::class, fn (RecordCreated $event): bool => $event->record->getKey() === 'gala');
 
     // A new name moves the record, whose page has another URL then.
-    $flyers->update('gala', [...flyerForm('gala-2027', 'Spring gala'), 'version' => 'r1'])->assertRedirect('/kiosk/flyers/gala-2027/edit');
+    $flyers->update('gala', flyerForm('gala-2027', 'Spring gala'), etag('gala', 'r1'))->assertRedirect('/kiosk/flyers/gala-2027/edit');
     expect(array_keys(FlyerStore::$flyers))->toBe(['gala-2027'])->and(FlyerStore::$calls)->toContain('update gala r1');
     Event::assertDispatched(RecordUpdated::class, fn (RecordUpdated $event): bool => $event->record->getKey() === 'gala-2027' && $event->changes['name'] === 'gala-2027');
 
@@ -184,12 +184,12 @@ it('refuses a stale save with what the store holds', function () {
     /** @var KioskTestCase $this */
     FlyerStore::print('gala');
     $flyers = $this->flyers();
-    expect($flyers->edit('gala')->prop('record.version'))->toBe('r1');
+    expect($flyers->edit('gala')->prop('record.$version'))->toBe(etag('gala', 'r1'));
     FlyerStore::print('gala', ['title' => 'Theirs', 'revision' => 2]);
 
-    $flyers->update('gala', [...flyerForm('gala', 'Mine'), 'version' => 'r1']);
+    $flyers->update('gala', flyerForm('gala', 'Mine'), etag('gala', 'r1'));
     expect(session('inertia.flash_data.conflict'))->not->toBeNull()
-        ->and(data_get(wire(session('inertia.flash_data.conflict')), 'version'))->toBe('r2')
+        ->and(data_get(wire(session('inertia.flash_data.conflict')), 'version'))->toBe(etag('gala', 'r2'))
         ->and(data_get(wire(session('inertia.flash_data.conflict')), 'theirs.title'))->toBe('Theirs')
         ->and(FlyerStore::$flyers['gala']['title'])->toBe('Theirs');
 });
@@ -202,8 +202,8 @@ it('refuses a save that another overtakes as the store writes', function () {
         $hook !== 'beforeSave' ?: FlyerStore::print('gala', ['title' => 'Theirs', 'revision' => 2]);
     };
 
-    $flyers->update('gala', [...flyerForm('gala', 'Mine'), 'version' => 'r1']);
-    expect(data_get(wire(session('inertia.flash_data.conflict')), 'version'))->toBe('r2')
+    $flyers->update('gala', flyerForm('gala', 'Mine'), etag('gala', 'r1'));
+    expect(data_get(wire(session('inertia.flash_data.conflict')), 'version'))->toBe(etag('gala', 'r2'))
         ->and(FlyerStore::$flyers['gala']['title'])->toBe('Theirs');
 });
 
@@ -234,7 +234,7 @@ it('keeps the uploads of a write that the store took, and deletes those of one t
 it('writes a cell of the list', function () {
     /** @var KioskTestCase $this */
     FlyerStore::print('gala');
-    $this->flyers()->updateColumn((new Columns(Flyer::class))->title, 'Autumn gala', 'gala', 'r1')->assertSessionHasNoErrors();
+    $this->flyers()->updateColumn((new Columns(Flyer::class))->title, 'Autumn gala', 'gala', etag('gala', 'r1'))->assertSessionHasNoErrors();
 
     expect(FlyerStore::$flyers['gala'])->toMatchArray(['title' => 'Autumn gala', 'revision' => 2]);
 });

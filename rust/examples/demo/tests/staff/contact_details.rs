@@ -164,13 +164,14 @@ async fn a_viewer_reads_the_details_and_a_moderator_opens_none(app: Application)
     Ok(())
 }
 
-/// The version of the record that `page` shows `user`: the form's `record.version`.
-async fn version_on(user: &User, page: TestRequest) -> Value {
+/// The version of the record that `page` shows `user`: the form's `record.$version`.
+async fn version_on(user: &User, page: TestRequest) -> String {
     page.acting_as_past_challenge(user)
         .await
         .assert_halogen()
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the form's record has a version")
 }
 
@@ -232,7 +233,7 @@ async fn the_contact_details_and_the_profile_never_overwrite_each_others_saves(
         .await
         .assert_halogen()
         .component("Halogen/Pages/Show")
-        .flash("conflict.version", &current)
+        .flash("conflict.version", current.as_str())
         .flash("conflict.theirs.email", "moved@theforge.dev")
         .missing_flash("toasts");
     let kept = User::find_or_fail(author.id).await?;

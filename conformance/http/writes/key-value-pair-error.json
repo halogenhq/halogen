@@ -7,6 +7,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/venues/1",
+                "headers": { "if-match": "*" },
                 "json": {
                     "name": "The Forge Loft",
                     "address": "12 Hang Bai, Hoan Kiem",
@@ -27,6 +28,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/venues/1",
+                "headers": { "if-match": "*" },
                 "json": {
                     "name": "The Forge Loft",
                     "address": "12 Hang Bai, Hoan Kiem",

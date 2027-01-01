@@ -1,0 +1,3 @@
+kind: Fixed
+body: "**Laravel PHP:** A save reads its values from the body alone, so a field named `locale` doesn't take the `locale` of the address."
+time: 2027-01-01T14:16:00+07:00

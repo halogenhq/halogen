@@ -411,19 +411,21 @@ func (r *Resource[M, U]) Simple() *Resource[M, U] {
 }
 
 // Version names the integer column that holds each record's version, which
-// every save increments, by a pointer into p, a probe of the model. A save
-// that carries an older version than the record's writes nothing, and the
-// form merges the other save's values. Without it, a record's version is its
-// updated_at, when the model has one, or else a hash of the edit page's
-// fields, which misses a change to a column that the form doesn't show.
+// every save increments, by a pointer into p, a probe of the model, and which
+// no field of the form may write. A save names the version that its page
+// showed in If-Match. One that names an older version than the record's
+// writes nothing, and the form merges the other save's values. One that names
+// none is a 428. Without Version, a record's version is its updated_at, when
+// the model has one, or else a hash of the edit page's fields, which misses a
+// change to a column that the form doesn't show.
 func (r *Resource[M, U]) Version[V ~int | ~int32 | ~int64](field func(p *M) *V) *Resource[M, U] {
 	r.engine.version = resolvedOver(func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) })
 
 	return r
 }
 
-// WithoutVersionCheck lets a save write over a record whatever version it
-// carries.
+// WithoutVersionCheck lets a save write over a record whatever its version,
+// which the resource's pages don't show.
 func (r *Resource[M, U]) WithoutVersionCheck() *Resource[M, U] {
 	r.engine.withoutVersionCheck = true
 
@@ -434,7 +436,7 @@ func (r *Resource[M, U]) WithoutVersionCheck() *Resource[M, U] {
 // deletes outside the transaction that the panel's DatabaseTransactions
 // wraps them in, such as a create whose AfterCreate sends mail that mustn't
 // wait for a commit. A write that needs a transaction of its own still runs
-// in one: a save that sends its record's version, a create or a save that
+// in one: a save that names its record's version, a create or a save that
 // links records through a belongs-to-many field, and a save of a form that
 // FormLockedFunc locks or whose tree select leaves the record out.
 func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
@@ -637,7 +639,7 @@ func (r *Resource[M, U]) BeforeSave(hook func(ctx context.Context, record *M) er
 
 // AfterSave sets the hook that runs once the resource saved record. An
 // error halts the request, and rolls the save back in a panel with database
-// transactions, or when the save sends the record's version or the form
+// transactions, or when the save names the record's version or the form
 // links records through a belongs-to-many field.
 func (r *Resource[M, U]) AfterSave(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
 	r.engine.lifecycle.afterSave = hookOver(hook)
@@ -1148,8 +1150,8 @@ func (r *resource) bootProblems() []error {
 	}
 	problems = append(problems, narrowingProblems(form.Inputs, r.users.Type())...)
 	for _, input := range form.Inputs {
-		if input.Field.Column == "version" && !r.withoutVersionCheck {
-			problems = append(problems, input.Site.At(fmt.Errorf("its form has a field named version, the key that a save's version takes: rename its column, or opt out with WithoutVersionCheck")))
+		if counter := r.resolved.versionField; counter != nil && input.Field.Column == counter.Column && (input.Writes(schema.OperationCreate) || input.Writes(schema.OperationEdit)) {
+			problems = append(problems, input.Site.At(fmt.Errorf("its form has a field for %s, the column that its Version names, which each save counts up: remove the field", counter.Column)))
 		}
 		if input.UniqueWhere != nil && input.UniqueIn != modelType {
 			problems = append(problems, input.Site.At(fmt.Errorf("its %s field's UniqueWhere narrows a query of another model than %s: write it over *model.Builder[%s]", input.Field.Column, modelType.Name(), modelType.Name())))
@@ -1848,7 +1850,7 @@ func (r *resource) attributes(ctx context.Context, by reader, record any) (schem
 		return nil, err
 	}
 	// A save compares the stored record's version, whatever the page shows.
-	version, err := r.formVersion(ctx, record)
+	version, err := r.shownAt(ctx, record, r.formVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -1875,11 +1877,9 @@ func (r *resource) attributes(ctx context.Context, by reader, record any) (schem
 	if err := r.addTranslatedTitle(ctx, attributes, record); err != nil {
 		return nil, err
 	}
-	encoded, err := json.Marshal(version)
-	if err != nil {
-		return nil, err
+	if version != nil {
+		attributes[schema.RecordVersionKey] = version
 	}
-	attributes["version"] = jsontext.Value(encoded)
 
 	return attributes, nil
 }

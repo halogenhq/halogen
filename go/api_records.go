@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/etag"
 	"halogenhq.dev/halogen/internal/httpapi"
 )
 
@@ -157,7 +158,7 @@ func (p *panel) apiShow(r *web.Request, place apiPlace, key string) *web.Respons
 	if err != nil {
 		return web.Fail(err)
 	}
-	if record.etag != "" && httpapi.NoneMatchFails(r.Header.Get("If-None-Match"), record.etag) {
+	if record.etag != "" && etag.NoneMatchFails(r.Header.Get("If-None-Match"), record.etag) {
 		return web.NoContent().WithStatus(http.StatusNotModified).WithHeader("ETag", record.etag).WithHeader("Cache-Control", apiCacheControl)
 	}
 
@@ -235,7 +236,7 @@ func (c *apiCall) precondition(r *web.Request, record any) (version string, stal
 	if err != nil {
 		return "", false, err
 	}
-	sent, ok := httpapi.ParseIfMatch(header).VersionOf(key, current)
+	sent, ok := etag.ParseIfMatch(header).VersionOf(key, current)
 	if !ok || sent.String() != current.String() {
 		return "", true, nil
 	}
@@ -314,7 +315,7 @@ func (p *panel) apiDestroy(r *web.Request, place apiPlace, key string) *web.Resp
 	if stale {
 		return call.stale(r, key)
 	}
-	if httpapi.ParseIfMatch(r.Header.Get("If-Match")).Any {
+	if etag.ParseIfMatch(r.Header.Get("If-Match")).Any {
 		version = ""
 	}
 	if err := call.delete(r, record, version); errors.Is(err, errStale) {

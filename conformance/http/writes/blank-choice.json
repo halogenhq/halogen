@@ -7,7 +7,8 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
-                "json": { "title": "TypeScript 6 in practice", "visibility": "   ", "version": 0 }
+                "headers": { "if-match": "*" },
+                "json": { "title": "TypeScript 6 in practice", "visibility": "   " }
             },
             "response": { "status": 422, "json": { "message": "$any", "errors": { "visibility": "$any" } } }
         },
@@ -15,7 +16,8 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
-                "json": { "title": "TypeScript 6 in practice", "visibility": "", "version": 0 }
+                "headers": { "if-match": "*" },
+                "json": { "title": "TypeScript 6 in practice", "visibility": "" }
             },
             "response": { "status": 422, "json": { "message": "$any", "errors": { "visibility": "$any" } } }
         },
@@ -23,7 +25,8 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
-                "json": { "title": "TypeScript 6 in practice", "visibility": null, "version": 0 }
+                "headers": { "if-match": "*" },
+                "json": { "title": "TypeScript 6 in practice", "visibility": null }
             },
             "response": { "status": 422, "json": { "message": "$any", "errors": { "visibility": "$any" } } }
         },
@@ -31,9 +34,10 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/posts/5",
+                "headers": { "if-match": "*" },
                 "inertia": true,
                 "from": "/admin/forge/posts/5/edit",
-                "json": { "title": "TypeScript 6 in practice", "version": 0 }
+                "json": { "title": "TypeScript 6 in practice" }
             },
             "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
         },

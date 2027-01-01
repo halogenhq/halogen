@@ -65,7 +65,7 @@ func TestAnAfterHookRunsBeforeItsWritesEvent(t *testing.T) {
 
 	admin.PostJSON("/journal/rooms", venue("Hue Hall", "Huế", nil)).AssertFound()
 	room := "/journal/rooms/" + itoa(venueNamed(t, client, "Hue Hall").ID)
-	admin.PatchJSON(room, venue("Hue Loft", "Huế", nil)).AssertFound()
+	admin.WithHeader("If-Match", "*").PatchJSON(room, venue("Hue Loft", "Huế", nil)).AssertFound()
 	halogentest.CallAction(admin, room, "delete", nil).AssertFound()
 
 	if want := []string{"AfterCreate", "created", "AfterSave", "updated", "AfterDelete", "deleted"}; !slices.Equal(steps, want) {

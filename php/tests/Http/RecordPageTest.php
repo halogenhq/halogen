@@ -74,16 +74,28 @@ it('has no page of a record out of reach', function (string $where) {
 
 it('refuses a save from what the record no longer holds, and one that gives it to another tenant', function () {
     $course = course(academy());
-    $version = data_get(wire(propsOf(get("/academy/forge/courses/{$course->id}/invite"), 'PagesShowProps')), 'record.version');
+    $version = data_get(wire(propsOf(get("/academy/forge/courses/{$course->id}/invite"), 'PagesShowProps')), 'record.$version');
+    assert(is_string($version));
     // Another field of the record overtakes nothing here.
     $course->forceFill(['stage' => 'open'])->save();
-    teach("courses/{$course->id}/invite", ['title' => 'First', 'version' => $version], 'patch');
+    teach("courses/{$course->id}/invite", ['title' => 'First'], 'patch', $version);
     expect($course->refresh()->title)->toBe('First');
-    teach("courses/{$course->id}/invite", ['title' => 'Second', 'version' => $version], 'patch');
+    teach("courses/{$course->id}/invite", ['title' => 'Second'], 'patch', $version);
     expect($course->refresh()->title)->toBe('First');
 
     teach("courses/{$course->id}/invite", ['title' => 'Given away', 'invite_code' => 'anvil'], 'patch');
     expect($course->refresh()->title)->toBe('First');
+});
+
+it('has no version where the record\'s resource checks none, and ignores one', function () {
+    CourseResource::$checksVersions = false;
+    $course = course(academy());
+    $record = data_get(wire(propsOf(get("/academy/forge/courses/{$course->id}/invite"), 'PagesShowProps')), 'record');
+    expect(array_key_exists('title', (array) $record))->toBeTrue()->and(array_key_exists('$version', (array) $record))->toBeFalse();
+    foreach (['First' => '', 'Second' => '"another"'] as $title => $version) {
+        teach("courses/{$course->id}/invite", ['title' => $title], 'patch', $version);
+        expect($course->refresh()->title)->toBe($title);
+    }
 });
 
 it('checks a unique value against every other record', function () {

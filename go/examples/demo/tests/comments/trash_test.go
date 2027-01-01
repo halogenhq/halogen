@@ -118,7 +118,7 @@ func TestTheTrashKeepsACommentsScreenshotsUntilItIsEmptied(t *testing.T) {
 			AssertOK().
 			JSON[map[string]string]()["token"]
 		comment := client.Find[models.Comment](key)
-		admin.From(queue).WithoutRedirects().PatchJSON(fmt.Sprintf("%s/%v", queue, key), map[string]any{
+		admin.From(queue).WithoutRedirects().WithHeader("If-Match", "*").PatchJSON(fmt.Sprintf("%s/%v", queue, key), map[string]any{
 			"post_id": comment.PostID, "author_name": comment.AuthorName, "author_email": comment.AuthorEmail, "status": comment.Status,
 			"body": "It panics here:\n\n![The panic](" + token + ")", "lock_version": comment.LockVersion,
 		}).AssertFound()
@@ -151,7 +151,7 @@ func TestTheModeratorWorksUnderThePostsViewPolicy(t *testing.T) {
 	manager := post + "/relations/comments/1/actions/"
 	moderator.Get(post + "/edit").AssertForbidden()
 	halogentest.ReadRelationManager(t, moderator.Get(page).AssertOK(), "comments").AssertCanSeeTableRecords(1).AssertRecordActionVisible(1, "approve")
-	moderator.From(page).WithoutRedirects().PostJSON(manager+"approve", map[string]any{}).AssertFound()
+	moderator.From(page).WithoutRedirects().WithHeader("If-Match", "*").PostJSON(manager+"approve", map[string]any{}).AssertFound()
 	undo := halogentest.UndoURL(t, moderator.Get(page).AssertOK())
 	moderator.From(page).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
 	c := client.Find[models.Comment](1)

@@ -15,12 +15,7 @@ pub(super) struct Version {
 
 impl Version {
     pub(super) fn of(declaration: &Declaration) -> Self {
-        let Declaration {
-            args,
-            resource,
-            attribute,
-            ..
-        } = *declaration;
+        let Declaration { args, resource, .. } = *declaration;
         let version_check = !args.without_version_check;
         let column = match (&args.version, version_check) {
             (_, false) => quote!(::core::option::Option::None),
@@ -44,14 +39,16 @@ impl Version {
                 record.update().increment(#column, 1).await?;
             )
         });
-        let check_field = version_check.then(|| {
+        let check_field = args.version.as_ref().filter(|_| version_check).map(|_| {
             quote! {
-                if form.fields().any(|field| field.name() == "version") {
+                if let ::core::option::Option::Some(counter) = #column
+                    && form.fields().any(|field| field.name() == counter)
+                {
                     problems.push(::std::format!(
-                        "{} can't show a field named `version`: the edit page's record holds the record's version there. \
-                         Add `without_version_check` to `{}`",
+                        "{} can't show a field of `{}`, the version column that counts its saves: leave it out of the \
+                         form",
                         ::core::stringify!(#resource),
-                        #attribute,
+                        counter,
                     ));
                 }
             }

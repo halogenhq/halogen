@@ -37,6 +37,8 @@ class CourseResource extends Resource
     /** @var (Closure(Columns<Course>): Table)|null */
     public static ?Closure $lens = null;
 
+    public static bool $checksVersions = true;
+
     protected string $model = Course::class;
 
     public function tenantOwnershipRelationship(Columns $course): Relation
@@ -57,6 +59,11 @@ class CourseResource extends Resource
     public function isRestorable(): bool
     {
         return true;
+    }
+
+    public function hasVersionCheck(): bool
+    {
+        return self::$checksVersions;
     }
 
     public function form(Columns $course): Form

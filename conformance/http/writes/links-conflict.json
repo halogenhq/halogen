@@ -15,21 +15,21 @@
             },
             "response": {
                 "status": 200,
-                "json": { "record": { "id": 5, "tags": ["5"], "version": { "$capture": "read" }, "$etc": true }, "$etc": true }
+                "json": { "record": { "id": 5, "tags": ["5"], "$version": { "$capture": "read" }, "$etc": true }, "$etc": true }
             }
         },
         {
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3/relations/posts/5",
+                "headers": { "if-match": "{read}" },
                 "inertia": true,
                 "from": "/admin/forge/staff/3/edit?relation=posts",
                 "json": {
                     "title": "TypeScript 6 in practice",
                     "stage": "pitch",
                     "category_id": 1,
-                    "tags": ["1", "5"],
-                    "version": "{read}"
+                    "tags": ["1", "5"]
                 }
             },
             "response": { "status": 303, "redirect": "/admin/forge/staff/3/edit?relation=posts" }
@@ -47,6 +47,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/staff/3/relations/posts/5",
+                "headers": { "if-match": "{read}" },
                 "persona": "admin",
                 "inertia": true,
                 "from": "/admin/forge/staff/3/edit?relation=posts",
@@ -54,8 +55,7 @@
                     "title": "TypeScript 6 in practice",
                     "stage": "pitch",
                     "category_id": 1,
-                    "tags": ["2", "5"],
-                    "version": "{read}"
+                    "tags": ["2", "5"]
                 }
             },
             "response": { "status": 303, "redirect": "/admin/forge/staff/3/edit?relation=posts" }

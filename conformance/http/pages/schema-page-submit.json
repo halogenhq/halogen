@@ -38,6 +38,7 @@
             "request": {
                 "method": "PATCH",
                 "path": "/admin/forge/website/settings",
+                "headers": { "if-match": "*" },
                 "persona": "editor",
                 "inertia": true,
                 "from": "/admin/forge/website/settings",

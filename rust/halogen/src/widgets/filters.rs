@@ -61,7 +61,7 @@ async fn decode<F: Input, U: Send + Sync + 'static>(
         Operation::Create,
         user,
         // A dashboard's filters come with its page's visit, which no Precognition request makes.
-        Write::new(WriteKind::Form, input, None),
+        Write::unversioned(WriteKind::Form, input),
         None,
         Rules::new(),
         &[],

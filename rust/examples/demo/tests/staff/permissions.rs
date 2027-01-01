@@ -161,6 +161,7 @@ async fn the_editor_in_chief_takes_the_activity_log_from_the_viewers_for_their_n
         .filter(|ability| ability != "AdminPolicy::view_activity")
         .collect();
     app.patch(format!("/admin/forge/roles/{}", viewers.id))
+        .header("if-match", "*")
         .json(json!({ "name": "viewer", "abilities": narrowed }))
         .acting_as_past_challenge(&chief)
         .await

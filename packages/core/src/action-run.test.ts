@@ -9,7 +9,6 @@ import {
     opensModal,
     postRun,
     runBody,
-    runUrl,
     type ActionRunOptions,
     filledValues,
 } from './action-run';
@@ -44,9 +43,10 @@ describe('createActionRun', () => {
         const listener = vi.fn();
         session.subscribe(listener);
         const onSuccess = vi.fn();
-        session.run(action('publish'), '/admin/posts/7/actions/publish', null, { version: 3, onSuccess });
+        session.run(action('publish'), '/admin/posts/7/actions/publish', null, { version: '"v3"', onSuccess });
         const [url, body, visit] = sent();
-        expect(url).toBe('/admin/posts/7/actions/publish?version=3');
+        expect(url).toBe('/admin/posts/7/actions/publish');
+        expect(visit.headers).toEqual({ 'If-Match': '"v3"' });
         expect(body).toEqual({});
         expect(visit.only).toEqual(['table']);
         expect(session.getSnapshot().running).toBe('/admin/posts/7/actions/publish');
@@ -108,7 +108,7 @@ describe('createActionRun', () => {
                 action('sync', { resourceAction: true }),
             ],
         });
-        const link = { action: 'publish', record: 'a/b', records: [], versions: {}, version: '3' };
+        const link = { action: 'publish', record: 'a/b', records: [], versions: {}, version: '"v3"' };
         expect(session.openLink({ ...link, record: null }), 'without a record').toBe(false);
         expect(session.openLink({ ...link, action: 'edit' }), 'which leads to a page').toBe(false);
         expect(session.openLink({ ...link, action: 'sync' }), 'which runs on no record').toBe(false);
@@ -121,7 +121,7 @@ describe('createActionRun', () => {
             opened: {
                 action: { name: 'publish', requiresConfirmation: true },
                 url: '/admin/posts/a%2Fb/actions/publish',
-                options: { authorize: true, key: 'a/b', version: '3' },
+                options: { authorize: true, key: 'a/b', version: '"v3"' },
             },
             open: true,
         });
@@ -162,14 +162,6 @@ describe('postRun', () => {
 });
 
 describe('what a run posts', () => {
-    it("adds the record's version to the endpoint, after the query that it has", () => {
-        expect(runUrl('/run', undefined)).toBe('/run');
-        expect(runUrl('/run', 3)).toBe('/run?version=3');
-        expect(runUrl('/run?tab=drafts', '2026-12-17 09:00:00')).toBe(
-            '/run?tab=drafts&version=2026-12-17+09%3A00%3A00',
-        );
-    });
-
     it("posts a bulk action's selection beside its input", () => {
         expect(runBody(undefined, { note: 'x' })).toEqual({ note: 'x' });
         expect(runBody({ keys: ['1'] }, { note: 'x' })).toEqual({ keys: ['1'], input: { note: 'x' } });

@@ -690,14 +690,15 @@ async fn a_custom_entry_shows_what_a_related_values_field_loads(
 }
 
 /// The version that the contact's edit page opens with.
-async fn opened(app: &Application, staff: &User, customer: i64) -> Value {
+async fn opened(app: &Application, staff: &User, customer: i64) -> String {
     app.halogen()
         .edit::<ContactResource>(customer)
         .acting_as(staff)
         .await
         .assert_halogen()
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the edit page's record has a version")
 }
 
@@ -708,7 +709,7 @@ async fn the_edit_pages_version_holds_what_a_related_value_versions(
     let staff = User::factory().staff().create().await?;
     let customer = Customer::factory().create().await?;
     let edit = app.halogen().edit_url::<ContactResource>(customer.id);
-    let save = |name: &str, version: Value| {
+    let save = |name: &str, version: String| {
         FormData::new().set(Customer::name, name).version(version)
     };
 
@@ -865,14 +866,15 @@ async fn stores() -> laravel::Result<()> {
 }
 
 /// The version that the supplier's edit page opens with.
-async fn opened_delivery(app: &Application, staff: &User, supplier: i64) -> Value {
+async fn opened_delivery(app: &Application, staff: &User, supplier: i64) -> String {
     app.halogen()
         .edit::<DeliveryResource>(supplier)
         .acting_as(staff)
         .await
         .assert_halogen()
-        .prop("record.version")
-        .cloned()
+        .prop("record.$version")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .expect("the edit page's record has a version")
 }
 
@@ -910,17 +912,17 @@ async fn a_related_value_goes_through_every_write_of_its_record(
     });
 
     let edit = app.halogen().edit_url::<DeliveryResource>(supplier.id);
-    let save = |stores: &[&str], version: Value| {
+    let save = |stores: &[&str]| {
         json!({
             "name": "Acme Parts",
             "email": "parts@example.com",
             "stores": stores,
-            "version": version,
         })
     };
     let version = opened_delivery(&app, &staff, supplier.id).await;
     app.halogen()
-        .update_raw::<DeliveryResource>(supplier.id, save(&["danang"], version.clone()))
+        .versions([(supplier.id, version.as_str())])
+        .update_raw::<DeliveryResource>(supplier.id, save(&["danang"]))
         .acting_as(&staff)
         .from(&edit)
         .follow_redirects()
@@ -938,7 +940,8 @@ async fn a_related_value_goes_through_every_write_of_its_record(
 
     // The page opened before that save holds the stores that it overtook.
     app.halogen()
-        .update_raw::<DeliveryResource>(supplier.id, save(&["hanoi"], version))
+        .versions([(supplier.id, version)])
+        .update_raw::<DeliveryResource>(supplier.id, save(&["hanoi"]))
         .acting_as(&staff)
         .from(&edit)
         .follow_redirects()

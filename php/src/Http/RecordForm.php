@@ -158,14 +158,14 @@ final readonly class RecordForm
         $seen = $this->fields($resource, $record, $form);
         $isWhole = self::isWhole($request);
         if ($request->isAttemptingPrecognition()) {
-            $this->check($request, $resource, $seen, $request->all(), ($form ?? $resource->resolveForm())->layouts(), $record, isWhole: $isWhole, button: $button);
+            $this->check($request, $resource, $seen, $request->request->all(), ($form ?? $resource->resolveForm())->layouts(), $record, isWhole: $isWhole, button: $button);
 
             return;
         }
-        $this->confirmInstead($resource, ($form ?? $resource->resolveForm())->fields, $seen, $request->all(), $record, button: $button);
+        $this->confirmInstead($resource, ($form ?? $resource->resolveForm())->fields, $seen, $request->request->all(), $record, button: $button);
         $asked = self::passwords([...$resource->resolveForm()->fields, ...$seen]);
         if ($asked !== []) {
-            $this->confirm($asked, $this->validated($resource, $seen, $request->all(), $record, isWhole: $isWhole, button: $button));
+            $this->confirm($asked, $this->validated($resource, $seen, $request->request->all(), $record, isWhole: $isWhole, button: $button));
         }
     }
 

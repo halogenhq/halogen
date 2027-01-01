@@ -17,6 +17,7 @@ use crate::panel::AnyPanel;
 use crate::records::{Interface, ResourceError, UserRecords};
 use crate::resource::{PageReader, Seen};
 use crate::schema::{self, ActivityKind};
+use crate::version::{ExpectedVersion, VersionMissing, etag};
 use crate::{PanelUser, Resource};
 
 /// The event of a restore's entry, which names the entry that it restored from.
@@ -287,17 +288,23 @@ impl<'a, U: PanelUser> Restore<'a, U> {
     pub(crate) async fn preview(&self, fields: &[String]) -> Result<schema::ActivityRestorePreview, ResourceError> {
         let values = self.values(fields)?;
         let version = self.resource.reads().record_version(self.record.record()).await?;
-        let changes = self.records().preview_update(self.key, version.clone(), values).await?;
+        let changes = self
+            .records()
+            .preview_update(self.key, ExpectedVersion::of_program(version.clone()), values)
+            .await?;
         let changes = self.narrowing.named_changes(self.panel, self.user, &changes).await?;
         Ok(schema::ActivityRestorePreview {
             icon_nodes: icon_nodes::of(&changes),
             changes,
-            version,
+            version: version.map(|version| etag(self.key, &version)),
         })
     }
 
     /// Restores `fields`, unless a save since `version`, the one that the preview read, overtook it.
-    pub(crate) async fn apply(&self, fields: &[String], version: Option<Value>) -> Result<Restored, ResourceError> {
+    pub(crate) async fn apply(&self, fields: &[String], version: ExpectedVersion) -> Result<Restored, ResourceError> {
+        if version == ExpectedVersion::Missing && self.resource.schema().has_version_check() {
+            return Err(VersionMissing::error().into());
+        }
         let values = self.values(fields)?;
         let records = self.records();
         if records
@@ -316,7 +323,7 @@ impl<'a, U: PanelUser> Restore<'a, U> {
             entry: self.stored.id.clone(),
         };
         context::add_hidden(RESTORING, restoring);
-        let updated = records.update(self.key, version, values).await;
+        let updated = records.save(self.key, version, values).await;
         context::forget_hidden(RESTORING);
         updated.map(|_| Restored::Saved)
     }

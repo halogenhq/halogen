@@ -64,9 +64,19 @@ final readonly class CellWrite
         $writable = array_filter($seen, fn (Field $field): bool => $field->writesOn(Operation::Edit));
         abort_unless(array_all($values, fn (mixed $value, string $name): bool => array_any($writable, fn (Field $field): bool => $field->name() === $name)), 403);
         abort_if($this->column?->isDisabled($record) ?? false, 403);
+    }
+
+    /**
+     * @param  list<Field>  $seen
+     * @param  array<mixed>  $values
+     *
+     * @throws ValidationException
+     */
+    public function validate(array $seen, array $values): void
+    {
         // A card moves to the columns of the board, whatever the cell of the same column offers.
         if (! ($this->column?->takes($values[$this->name]) ?? false) && ! ($this->board?->takes($values[$this->name]) ?? false) && $this->calendar === null && ! $this->isOfTree) {
-            $field = array_find($writable, fn (Field $field): bool => $field->name() === $this->name);
+            $field = array_find($seen, fn (Field $field): bool => $field->name() === $this->name);
 
             throw ValidationException::withMessages([$this->name => __('validation.in', ['attribute' => $field?->attribute() ?? $this->name])]);
         }

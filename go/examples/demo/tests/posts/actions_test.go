@@ -28,13 +28,13 @@ func TestAnEditorPublishesTheDraftAsTheirPageShowedIt(t *testing.T) {
 
 	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
 	state := halogentest.AssertRecordActionVisible(t, page, "publish")
-	if state.Version == nil || state.Version.String() != "0" {
+	if state.Version == nil || *state.Version != page.Prop[schema.RecordVersion]("record.$version") {
 		t.Fatalf("Publish carries the version %v, not the page's", state.Version)
 	}
 
 	// A save since the page opened moves the post's version: the run
 	// publishes nothing.
-	editor.WithoutRedirects().PatchJSON("/admin/forge/posts/5", map[string]any{"title": "TypeScript 6, in practice"}).AssertFound()
+	editor.WithoutRedirects().WithHeader("If-Match", "*").PatchJSON("/admin/forge/posts/5", map[string]any{"title": "TypeScript 6, in practice"}).AssertFound()
 	halogentest.CallActionAsShown(editor.WithoutRedirects(), "/admin/forge/posts/5", "publish", *state.Version, nil).AssertFound()
 	if post := client.Find[models.Post](5); post.Published {
 		t.Fatal("a run from a version that a save overtook published the post")

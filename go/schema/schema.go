@@ -1401,8 +1401,8 @@ type RecordActionState struct {
 	Tooltip *string `json:"tooltip,omitzero"`
 	// URL is the page that a URL action opens for the record.
 	URL *string `json:"url,omitzero"`
-	// Version is the record's version as the page or the row shows it, which the run of an action that
-	// requires one sends back as `?version=`: an integer, or text.
+	// Version is the record's version as the page or the row shows it, which the action's run sends in
+	// `If-Match`: for an action that requires one, and for the Delete of an Edit page.
 	Version *RecordVersion `json:"version,omitzero"`
 }
 
