@@ -125,6 +125,12 @@ upgrade() {
   stop
   echo '::endgroup::'
 
+  # The command adds the tables of what is new in a feature that the application has, such as the muted discussions.
+  echo '::group::Install the features again'
+  install_features
+  artisan migrate
+  echo '::endgroup::'
+
   echo '::group::Compare the tables with a new install'
   rm -r database/migrations
   cp -R "$scratch/migrations" database/migrations
