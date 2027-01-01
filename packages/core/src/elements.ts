@@ -27,8 +27,8 @@ export const HALOGEN_CHANGE = 'halogen-change';
 // A page element may dispatch it with its title and breadcrumbs, which the panel's layout shows.
 export const HALOGEN_LAYOUT = 'halogen-layout';
 
-// Any element may dispatch it, bubbling, with the URL of a page of the panel, which opens as a link's does: without loading
-// the panel again, and after the question about unsaved changes.
+// Any element may dispatch it, bubbling, with the URL of a page of the panel, which opens as a link's does: without
+// loading the panel again, and after the question about unsaved changes.
 export const HALOGEN_VISIT = 'halogen-visit';
 
 export type HalogenVisitDetail = { url: string };
