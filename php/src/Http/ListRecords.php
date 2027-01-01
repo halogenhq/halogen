@@ -78,7 +78,10 @@ final class ListRecords
         if ($asked->layout === ListLayout::Calendar && $asked->calendar !== null && $asked->date !== null) {
             $table->calendar?->keep($query, $asked->calendar, $asked->date);
         } elseif ($asked->layout === ListLayout::Board && $table->board !== null) {
-            BoardLanes::keep($query, $table->board, app(BoardLanes::class)->of($table->board));
+            BoardLanes::keep($query, $table->board->column, app(BoardLanes::class)->of($table->board));
+        } elseif ($asked->layout === ListLayout::Planner && $asked->planner !== null && $asked->date !== null && ($row = $table->planner?->row()) !== null) {
+            BoardLanes::keep($query, $row, app(BoardLanes::class)->of($table->planner));
+            $table->planner->keep($query, $asked->planner, $asked->date);
         }
 
         return $query;

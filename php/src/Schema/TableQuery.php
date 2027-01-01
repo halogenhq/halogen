@@ -28,5 +28,6 @@ final readonly class TableQuery extends WireObject
         public ListLayout|Absent $layout = Absent::Property,
         public Map|Absent $limits = Absent::Property,
         public string|Absent $locale = Absent::Property,
+        public PlannerView|Absent $planner = Absent::Property,
     ) {}
 }

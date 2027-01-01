@@ -74,6 +74,7 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\IconSize;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\Operation;
+use Halogen\Schema\PlannerView;
 use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\Status;
@@ -83,6 +84,7 @@ use Halogen\Table\Count;
 use Halogen\Table\FormFilter;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Indicator;
+use Halogen\Table\Planner;
 use Halogen\Table\ProgressColumn;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Sort;
@@ -407,6 +409,8 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             ])
             // Organisers spread the nights over the month, and drag one to the day that the venue has free.
             ->calendar(Calendar::make($meetup->starts_at)->end($meetup->ends_at)->title($meetup->title)->color(new CustomColor('chlorine')))
+            // Before they book a venue, they look at which nights of the month it is taken.
+            ->planner(Planner::make($meetup->starts_at)->end($meetup->ends_at)->relationship($meetup->venue->name)->nullable()->title($meetup->title)->color(new CustomColor('chlorine'))->defaultView(PlannerView::Month))
             // By the city that hosts a meetup too, and by a talk on its agenda.
             ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
             ->defaultSortBy([Sort::using('next_occurrence', self::byNextOccurrence(...))])

@@ -107,7 +107,7 @@ final readonly class PanelTester
     {
         $page = $this->get($path);
 
-        return property_exists($page->props, 'records') ? $page : $page->with($this->reload($path, $page, 'records', 'query', 'groups', 'can', 'recordActions', 'recordIconNodes', 'recordUrls', 'bulkActions', 'recordVersions', 'pageSummaries', 'boardColumns', 'recordParents', 'searchCapped'));
+        return property_exists($page->props, 'records') ? $page : $page->with($this->reload($path, $page, 'records', 'query', 'groups', 'can', 'recordActions', 'recordIconNodes', 'recordUrls', 'bulkActions', 'recordVersions', 'pageSummaries', 'boardColumns', 'plannerRows', 'recordParents', 'searchCapped'));
     }
 
     private function reload(string $path, HalogenPage $page, string ...$props): HalogenPage

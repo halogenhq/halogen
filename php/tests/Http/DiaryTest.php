@@ -111,6 +111,16 @@ describe('a calendar on a dashboard', function () {
             ->and(data_get(appointments('appointments', 'appointments[layout]=board'), 'query.layout'))->toBe('calendar');
     });
 
+    it('shows the planner beside it, on the view and the date that the page asks for', function () {
+        $rota = appointments('repair-rota', 'repair-rota[date]=2031-03-01');
+
+        expect(data_get($rota, 'records.data.*.title'))->toEqualCanonicalizing(['Radio', 'Clock', 'Private'])
+            ->and($rota['query'])->toMatchArray(['layout' => 'planner', 'planner' => 'month', 'date' => '2031-03-01'])
+            ->and($rota['plannerRows'])->toBe([['value' => null]])
+            ->and(data_get($rota, 'resource.table'))->not->toHaveKey('calendar')->toHaveKey('planner')
+            ->and(data_get(appointments('repair-rota', 'repair-rota[date]=2031-03-10&repair-rota[planner]=day'), 'records.data.*.title'))->toEqualCanonicalizing(['Radio', 'Private']);
+    });
+
     it('loads as it scrolls into view, across the grid', function () {
         expect(data_get(wire(get('/diary/diary')->assertOk()->inertiaProps('dashboard')), 'widgets.0'))
             ->toMatchArray(['component' => 'CalendarWidget', 'name' => 'appointments', 'columnSpan' => ['default' => 'full'], 'whenVisible' => true]);

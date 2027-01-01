@@ -9,6 +9,7 @@ use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\CalendarView;
+use Halogen\Schema\ListLayout;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -33,7 +34,7 @@ final class WidgetCalendar
      */
     public function __construct(Columns $of)
     {
-        $this->table = (new WidgetTable($of))->onCalendar(null);
+        $this->table = (new WidgetTable($of))->onLayout(ListLayout::Calendar);
     }
 
     /**
@@ -43,7 +44,7 @@ final class WidgetCalendar
      */
     public function view(CalendarView $view): self
     {
-        $this->table->onCalendar($view);
+        $this->table->onLayout(ListLayout::Calendar, $view);
 
         return $this;
     }

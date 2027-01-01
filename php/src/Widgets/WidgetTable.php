@@ -9,6 +9,8 @@ use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\CalendarView;
+use Halogen\Schema\ListLayout;
+use Halogen\Schema\PlannerView;
 use Halogen\Table\Sort;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -58,8 +60,8 @@ final class WidgetTable
     /** @internal */
     public private(set) bool $hasRecordActions = false;
 
-    /** @internal */
-    public private(set) bool $isCalendar = false;
+    /** @internal What the widget shows in place of the table's rows. */
+    public private(set) ?ListLayout $layout = null;
 
     /**
      * @internal
@@ -187,10 +189,11 @@ final class WidgetTable
      *
      * @return $this
      */
-    public function onCalendar(?CalendarView $view): self
+    public function onLayout(ListLayout $layout, CalendarView|PlannerView|null $view = null): self
     {
-        $this->isCalendar = true;
-        $this->opens['calendar'] = $view?->value;
+        $this->layout = $layout;
+        // Each layout's view goes by the layout's name.
+        $this->opens[$layout->value] = $view?->value;
 
         return $this;
     }

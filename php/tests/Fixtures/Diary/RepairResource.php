@@ -13,6 +13,7 @@ use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\PageHeading;
 use Halogen\Table\Calendar;
+use Halogen\Table\Planner;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
@@ -59,7 +60,8 @@ final class RepairResource extends Resource
             TextInputColumn::make($repair->title),
             TextColumn::make($repair->due_at)->visibleFor('seeCode'),
         ])->filters([TernaryFilter::make($repair->paid)])->recordActions([Finish::class])->toolbarActions([FinishSelected::class])
-            ->calendar(Calendar::make($repair->due_at)->withoutMoves());
+            ->calendar(Calendar::make($repair->due_at)->withoutMoves())
+            ->planner(Planner::make($repair->due_at)->relationship($repair->mechanic->name)->nullable()->withoutMoves());
     }
 
     public function api(Columns $repair): ApiAccess

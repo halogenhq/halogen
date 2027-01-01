@@ -2,20 +2,25 @@
 
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordUpdated;
 use Halogen\Schema\CalendarView;
+use Halogen\Schema\PlannerView;
 use Halogen\Table\Board;
 use Halogen\Table\Calendar;
 use Halogen\Table\Pagination;
+use Halogen\Table\Planner;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\TextInputColumn;
 use Halogen\Tests\Fixtures\Models\User;
+use Halogen\Tests\Fixtures\Workshop\Mechanic;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Fixtures\Workshop\Stage;
+use Halogen\Tests\Parity\Post;
 use Halogen\Tests\WorkshopTestCase;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\Event;
@@ -136,6 +141,140 @@ describe('the calendar', function () {
         $write('title', ['value' => 'Radio'])->assertNotFound();
         expect($late->refresh()->ends_at?->toIso8601ZuluString())->toBe('2031-03-06T13:00:00Z');
     });
+});
+
+/**
+ * The repairs in a row for each mechanic.
+ *
+ * @param  Columns<Repair>  $repair
+ */
+function rota(Columns $repair, ?Closure $unavailable = null): Table
+{
+    $planner = Planner::make($repair->due_at)->end($repair->ends_at)->relationship($repair->mechanic->name)->nullable()->title($repair->title)->hours('08:00', '18:00');
+
+    return Table::make([TextColumn::make($repair->title)])->defaultSort($repair->id)->planner($unavailable === null ? $planner : $planner->unavailableUsing($unavailable));
+}
+
+describe('the planner', function () {
+    $keyOf = fn (string $name): int => Mechanic::query()->where('name', $name)->sole()->id;
+
+    beforeEach(function () {
+        [$ada, $bob, $ghost] = [mechanic('Ada'), mechanic('Bob'), mechanic('Ghost')];
+        repairs(rota(...));
+        // The panel's zone is seven hours ahead.
+        repair(['title' => 'Late', 'mechanic_id' => $ada->id, 'due_at' => '2031-03-04 17:30:00', 'ends_at' => '2031-03-04 19:00:00']);
+        repair(['title' => 'Open', 'due_at' => '2031-03-05 02:00:00']);
+        repair(['title' => 'Haunted', 'mechanic_id' => $ghost->id, 'due_at' => '2031-03-05 02:00:00']);
+        repair(['title' => 'Long', 'mechanic_id' => $bob->id, 'due_at' => '2031-03-30 11:00:00', 'ends_at' => '2031-04-02 11:00:00']);
+    });
+
+    it('shows a row for each related record, with its records and the time that it is not free', function () use ($keyOf) {
+        [$ada, $bob, $asked] = [$keyOf('Ada'), $keyOf('Bob'), []];
+        repairs(fn (Columns $repair): Table => rota($repair, function (array $rows, CarbonImmutable $from, CarbonImmutable $until) use ($ada, &$asked): array {
+            $asked[] = [$rows, $from->toIso8601ZuluString(), $until->toIso8601ZuluString()];
+
+            return [[$ada, $from->addHours(12), $from->addHours(13)], [999, $from, $until]];
+        }));
+        $planner = bench('layout=planner&date=2031-03-05');
+
+        expect($planner['query'])->toMatchArray(['layout' => 'planner', 'planner' => 'day', 'date' => '2031-03-05'])
+            ->and(data_get($planner, 'resource.table.planner'))->toEqual(['start' => 'due_at', 'end' => 'ends_at', 'row' => 'mechanic_id', 'title' => 'title', 'hours' => ['from' => '08:00', 'until' => '18:00']])
+            ->and($planner['plannerRows'])->toEqual([
+                ['value' => null],
+                ['value' => (string) $ada, 'label' => 'Ada', 'unavailable' => [['start' => '2031-03-05T05:00:00.000000Z', 'end' => '2031-03-05T06:00:00.000000Z']]],
+                ['value' => (string) $bob, 'label' => 'Bob'],
+            ])
+            ->and(data_get($planner, 'records.data.*.title'))->toBe(['Late', 'Open'])
+            ->and(data_get($planner, 'records.data.*.mechanic_id'))->toBe([$ada, null])
+            ->and($asked)->toBe([[[$ada, $bob], '2031-03-04T17:00:00Z', '2031-03-05T17:00:00Z']])
+            ->and(bench()['plannerRows'])->toBeNull();
+    });
+
+    it('shows the records of its days', function (string $query, array $titles) {
+        expect(data_get(bench("layout=planner&{$query}"), 'records.data.*.title'))->toBe($titles);
+    })->with([
+        ['planner=month&date=2031-03-15', ['Late', 'Open', 'Long']],
+        ['planner=month&date=2031-04-20', ['Long']],
+        ['planner=week&date=2031-03-08', ['Late', 'Open']],
+        ['planner=day&date=2031-03-04', []],
+        ['planner=year&date=2031-04-01', ['Long']],
+    ]);
+
+    it('has no row of a related record for a user who lists none', function () {
+        switchTo(user('writer', 'writer@example.com'));
+        $planner = bench('layout=planner&date=2031-03-05');
+        expect($planner['plannerRows'])->toBe([['value' => null]])->and(data_get($planner, 'records.data.*.title'))->toBe(['Open']);
+    });
+
+    it('moves a record to another time and another row at once', function () use ($keyOf) {
+        $bob = $keyOf('Bob');
+        $late = Repair::query()->where('title', 'Late')->sole();
+        $move = fn (array $sent) => patchJson("/workshop/repairs/{$late->id}/columns/due_at", $sent);
+
+        $move(['value' => '2031-03-06T10:00:00Z', 'end' => '2031-03-06T12:00:00Z', 'row' => (string) $bob])->assertRedirect();
+        expect($late->refresh()->only('mechanic_id'))->toBe(['mechanic_id' => $bob])
+            ->and($late->due_at?->toIso8601ZuluString())->toBe('2031-03-06T10:00:00Z')
+            ->and($late->ends_at?->toIso8601ZuluString())->toBe('2031-03-06T12:00:00Z');
+
+        $move(['value' => '2031-03-07T10:00:00Z', 'end' => '2031-03-07T12:00:00Z', 'row' => '999'])->assertUnprocessable()->assertJsonValidationErrorFor('mechanic_id');
+        $move(['value' => '2031-03-07T10:00:00Z', 'end' => '2031-03-07T12:00:00Z'])->assertRedirect();
+        expect($late->refresh()->mechanic_id)->toBe($bob);
+        $move(['value' => '2031-03-07T10:00:00Z', 'end' => '2031-03-07T12:00:00Z', 'row' => null])->assertRedirect();
+        expect($late->refresh()->mechanic_id)->toBeNull();
+        patchJson("/workshop/repairs/{$late->id}/columns/mechanic_id", ['value' => (string) $bob])->assertNotFound();
+    });
+});
+
+it("asks the board's rule for a move to another row of the planner by the same column", function () {
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->planner(Planner::make($repair->due_at)->relationship($repair->mechanic->name)->nullable())
+        ->board(Board::relationship($repair->mechanic->name)->canMoveUsing(fn (Repair $repair, ?int $to): bool => $to !== null)));
+    $ada = mechanic('Ada');
+    $repair = repair(['mechanic_id' => $ada->id, 'due_at' => '2031-03-05 02:00:00']);
+    $move = fn (array $sent) => patchJson("/workshop/repairs/{$repair->id}/columns/due_at", ['value' => '2031-03-06T02:00:00Z', ...$sent]);
+
+    $move(['row' => null])->assertForbidden();
+    $move(['row' => (string) $ada->id])->assertRedirect();
+    $move([])->assertRedirect();
+    expect($repair->refresh()->mechanic_id)->toBe($ada->id);
+});
+
+it('shows columns of days by the week, and tells when a row is not free until the last of them', function () {
+    $post = new Columns(Post::class);
+    $asked = [];
+    $planner = Planner::make($post->embargo_on)->relationship($post->author->name)->unavailableUsing(function (array $rows, CarbonImmutable $from, CarbonImmutable $until) use (&$asked): array {
+        $asked = [$rows, $from->format('Y-m-d H:i'), $until->format('Y-m-d H:i')];
+
+        return [[3, $from, $from->addDay()]];
+    });
+
+    expect($planner->viewOf(null))->toBe(PlannerView::Week)
+        ->and($planner->viewOf(PlannerView::Day))->toBe(PlannerView::Week)
+        ->and($planner->viewOf(PlannerView::Month))->toBe(PlannerView::Month)
+        ->and(wire($planner->unavailable(['3', '4'], PlannerView::Month, '2031-02-14')))->toEqual(['3' => [['start' => '2031-02-01', 'end' => '2031-02-02']]])
+        ->and($asked)->toBe([[3, 4], '2031-02-01 00:00', '2031-02-28 00:00'])
+        ->and($planner->unavailable([], PlannerView::Month, '2031-02-14'))->toBe([]);
+});
+
+it('names what a planner can not show', function () {
+    $repair = new Columns(Repair::class);
+    $post = new Columns(Post::class);
+    $planner = fn (): Planner => Planner::make($repair->due_at)->relationship($repair->mechanic->name);
+
+    expect($planner()->hours('18:00', '00:00')->problems())->toBe([])
+        ->and($planner()->hours('00:00', '24:00')->problems())->toBe([])
+        ->and($planner()->hours('18:00', '08:00')->optionsLimit(0)->problems())->toBe(['shows no row: give optionsLimit() one at least.', "has hours that end at [08:00], which isn't after [18:00]."])
+        ->and($planner()->hours('8:00', '18:00')->problems())->toContain("shows the hours from [8:00] until [18:00], which aren't two times of a day such as 08:00.")
+        ->and(Planner::make($repair->due_at)->problems())->toBe(['has no rows: call relationship().'])
+        ->and(Planner::make($post->embargo_on)->relationship($post->author->name)->defaultView(PlannerView::Day)->hours('08:00', '18:00')->problems())->toBe([
+            'starts a record at [embargo_on], a day, which has no hours: open it on the week or the month.',
+            'starts a record at [embargo_on], a day, which has no hours: drop hours().',
+        ])
+        ->and(Table::make([])->calendar(Calendar::make($repair->due_at)->end($repair->ends_at))->planner($planner()->end($repair->created_at))->problems())
+        ->toBe(['calendar() and planner() start a record at one column and end it at two. A move writes one end, so give both the same.'])
+        ->and(Table::make([])->infiniteScroll()->planner($planner())->problems())
+        ->toBe(['board() loads more of each column on its own, and calendar() and planner() every record of their days. Drop them, or the pages by cursor.'])
+        ->and(tableProblems(fn (Columns $repair): Table => Table::make([])->planner(Planner::make($repair->created_at)->relationship($repair->mechanic->name))))
+        ->toBe(['the planner writes [created_at] through the form\'s field of that column, which the form needs on the edit page.']);
 });
 
 it('offers no layout by a column that the user may not see', function () {

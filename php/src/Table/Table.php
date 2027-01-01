@@ -298,6 +298,9 @@ final class Table
     /** @internal */
     public private(set) ?Calendar $calendar = null;
 
+    /** @internal */
+    public private(set) ?Planner $planner = null;
+
     /**
      * @internal
      *
@@ -706,7 +709,7 @@ final class Table
     {
         $table = clone $this;
         $table->filters = array_values(array_filter($this->filters, fn (Filter $filter): bool => ! $filter instanceof TrashedFilter));
-        [$table->board, $table->calendar, $table->position, $table->parent, $table->maxDepth] = [null, null, null, null, null];
+        [$table->board, $table->calendar, $table->planner, $table->position, $table->parent, $table->maxDepth] = [null, null, null, null, null, null];
 
         return $table;
     }
@@ -921,6 +924,14 @@ final class Table
     public function calendar(Calendar $calendar): self
     {
         $this->calendar = $calendar;
+
+        return $this;
+    }
+
+    /** Lets the user see the records in a row for each related record too, `?layout=planner`. */
+    public function planner(Planner $planner): self
+    {
+        $this->planner = $planner;
 
         return $this;
     }
@@ -1145,7 +1156,7 @@ final class Table
             'a source counts its rows itself. Drop countLimit().' => $this->countLimit !== null,
             'tabs() narrow a query, which a source has none of. Use a filter.' => $this->tabs !== [],
             'groups() order a query, which a source has none of.' => $this->groups !== [],
-            'board() and calendar() narrow a query, which a source has none of.' => $this->board !== null || $this->calendar !== null,
+            'board(), calendar() and planner() narrow a query, which a source has none of.' => $this->board !== null || $this->calendar !== null || $this->planner !== null,
             'reorderable() writes the positions, which a source has none of.' => $this->position !== null,
             'tree() reads a relation, which a row of a source has none of.' => $this->parent !== null,
             'expand() reads one record, which a page has no URL for.' => ! $isOfStore && $this->expansion !== null,
@@ -1294,7 +1305,8 @@ final class Table
             "filtersFormMaxHeight() [{$this->filtersFormMaxHeight}] is no height such as 24rem or 60vh." => $this->filtersFormMaxHeight !== null && preg_match('/^(?=.*[1-9])\d+(\.\d+)?(px|rem|em|vh|dvh|svh)$/D', $this->filtersFormMaxHeight) !== 1,
             'filtersFormSchema() lays a filter out twice.' => count(array_unique($laidOut)) < count($laidOut),
             'filtersFormSchema() names '.implode(' and ', $unknown).', which no filter is.' => $unknown !== [],
-            'board() loads more of each column on its own, and calendar() every record of its days. Drop them, or the pages by cursor.' => ($this->board !== null || $this->calendar !== null) && $this->pagination->isByCursor(),
+            'board() loads more of each column on its own, and calendar() and planner() every record of their days. Drop them, or the pages by cursor.' => ($this->board !== null || $this->calendar !== null || $this->planner !== null) && $this->pagination->isByCursor(),
+            'calendar() and planner() start a record at one column and end it at two. A move writes one end, so give both the same.' => $this->hasTwoEnds(),
             'reorderable() lists the records by its column alone. Drop defaultSort(), or sort by that column.' => $this->position !== null && array_map(fn (Sort $level): ?string => $level->column?->name(), $this->defaultSort) !== [$this->position->name()],
             'reorderable() shows every record on one page. Drop the pages by cursor.' => $this->position !== null && $this->pagination !== Pagination::None,
             'reorderable() orders the whole list, and only() keeps some of it off the board. Drop only().' => $this->position !== null && ($this->board->leavesOut ?? false),
@@ -1322,5 +1334,13 @@ final class Table
             'a tab has no name.' => in_array('', $tabs, true),
             "defaultTab() [{$this->defaultTab}] is none of the tabs." => $this->defaultTab !== null && ! in_array($this->defaultTab, $tabs, true),
         ]));
+    }
+
+    private function hasTwoEnds(): bool
+    {
+        [$calendar, $planner] = [$this->calendar?->span, $this->planner?->span];
+
+        return $calendar !== null && $planner !== null && $calendar->moves && $planner->moves && $calendar->end !== null && $planner->end !== null
+            && $calendar->start->name() === $planner->start->name() && $calendar->end->name() !== $planner->end->name();
     }
 }

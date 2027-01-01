@@ -10,6 +10,7 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\I18n\Translations;
 use Halogen\Resource;
+use Halogen\Schema\ListLayout;
 use Halogen\Schema\SearchMode;
 use Halogen\Schema\SortLevel;
 use Halogen\Table\Board;
@@ -18,6 +19,7 @@ use Halogen\Table\Column;
 use Halogen\Table\Filter;
 use Halogen\Table\Group;
 use Halogen\Table\Ordering;
+use Halogen\Table\Planner;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
@@ -56,6 +58,7 @@ final class ListTable
         public private(set) array $groups = [],
         public private(set) ?Board $board = null,
         public private(set) ?Calendar $calendar = null,
+        public private(set) ?Planner $planner = null,
         public private(set) bool $isReorderable = false,
         public private(set) ?Tree $tree = null,
         public readonly SearchMode $searchMode = SearchMode::Contains,
@@ -250,13 +253,13 @@ final class ListTable
     }
 
     /**
-     * The columns that each record carries for the board and the calendar, whether or not a cell shows them.
+     * The columns that each record carries for the board, the calendar and the planner, whether or not a cell shows them.
      *
      * @return list<string>
      */
     public function carried(): array
     {
-        $columns = [...($this->board === null ? [] : [$this->board->column]), ...($this->calendar?->columns() ?? [])];
+        $columns = array_filter([$this->board?->column, ...($this->calendar?->span->columns() ?? []), ...($this->planner?->span->columns() ?? []), $this->planner?->row()]);
 
         return array_values(array_unique(array_map(fn (ModelColumn $column): string => $column->name(), $columns)));
     }
@@ -265,17 +268,18 @@ final class ListTable
     public function asRows(): self
     {
         $table = clone $this;
-        [$table->board, $table->calendar, $table->isReorderable, $table->tree] = [null, null, false, null];
+        [$table->board, $table->calendar, $table->planner, $table->isReorderable, $table->tree] = [null, null, null, false, null];
         $table->columns = array_map(fn (Column $column): Column => $column->isLazy ? $column->withRows() : $column, $table->columns);
 
         return $table;
     }
 
-    /** The table for its calendar alone, on another page than the resource's own list. */
-    public function asCalendar(): self
+    /** The table for its calendar or its planner alone, on another page than the resource's own list. */
+    public function onLayout(ListLayout $layout): self
     {
         $table = $this->asRows();
-        $table->calendar = $this->calendar;
+        $table->calendar = $layout === ListLayout::Calendar ? $this->calendar : null;
+        $table->planner = $layout === ListLayout::Planner ? $this->planner : null;
 
         return $table;
     }

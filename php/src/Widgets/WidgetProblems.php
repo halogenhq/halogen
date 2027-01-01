@@ -70,6 +70,9 @@ final readonly class WidgetProblems
             if ($shown instanceof CalendarWidget && $nested !== null && $nested->resolveTable()->calendar === null) {
                 $this->check->problems[] = "{$onIt} shows the calendar of ".$nested::class.', whose table has none. Give it one with `calendar()`.';
             }
+            if ($shown instanceof PlannerWidget && $nested !== null && $nested->resolveTable()->planner === null) {
+                $this->check->problems[] = "{$onIt} shows the planner of ".$nested::class.', whose table has none. Give it one with `planner()`.';
+            }
             if ($widget->ability !== null) {
                 $this->check->abilities->ability($onIt, $widget->abilityModel ?? $model, $widget->ability, takesRecord: $widget->abilityModel === null && $model !== null && ($isOfRecord || ! in_array(HeaderPage::Index, $widget->pages, true)));
             }

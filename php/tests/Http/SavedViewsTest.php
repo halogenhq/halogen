@@ -95,6 +95,7 @@ it('keeps what the query sets, and nothing that the user has no part of', functi
     ['filter[]=', 'filter[]='],
     ['layout=board&limits[done]=40', 'layout=board'],
     ['layout=calendar', ''],
+    ['layout=planner&planner=week', ''],
 ]);
 
 it('shares a view with those who list the resource, where the policy lets its owner', function () {

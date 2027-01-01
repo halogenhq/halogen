@@ -156,13 +156,23 @@ final readonly class TableProblems
             $this->named($resource, "{$at}: the board", $table->board->column);
             array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at}: the board {$problem}", $table->board->problems()));
         }
-        foreach ($table->calendar?->columns() ?? [] as $column) {
-            $this->named($resource, "{$at}: the calendar", $column);
+        foreach (['the calendar' => $table->calendar?->span, 'the planner' => $table->planner?->span] as $layout => $span) {
+            foreach ($span?->columns() ?? [] as $column) {
+                $this->named($resource, "{$at}: {$layout}", $column);
+            }
+            foreach ($span?->moved() ?? [] as $column) {
+                $written[] = [$layout, $column->name(), false];
+            }
         }
-        foreach ($table->calendar?->moved() ?? [] as $column) {
-            $written[] = ['the calendar', $column->name(), false];
+        array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at}: the calendar {$problem}", $table->calendar?->span->problems() ?? []));
+        array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at}: the planner {$problem}", $table->planner?->problems() ?? []));
+        $row = $table->planner?->row();
+        if ($row !== null) {
+            $this->named($resource, "{$at}: the planner", $row);
+            if ($table->planner->span->moves) {
+                $written[] = ['the planner', $row->name(), true];
+            }
         }
-        array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at}: the calendar {$problem}.", $table->calendar?->problems() ?? []));
         if ($table->position !== null) {
             $this->named($resource, "{$at}: reorderable()", $table->position);
             $this->check->abilities->ability("{$at}: reorderable()", $resource->model(), 'reorder', false);
@@ -178,7 +188,7 @@ final readonly class TableProblems
         }
         if ($resource instanceof ManagedResource) {
             if (! $resource->isNested() && ($written !== [] || $table->position !== null)) {
-                $this->check->problems[] = "{$at}: a relation manager has no cell that writes, no board, no calendar and no order of its own. Edit its records with an action.";
+                $this->check->problems[] = "{$at}: a relation manager has no cell that writes, no board, no calendar, no planner and no order of its own. Edit its records with an action.";
             }
 
             return;

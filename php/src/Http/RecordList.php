@@ -22,6 +22,7 @@ use Halogen\Schema\IconElement;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
+use Halogen\Schema\PlannerRow;
 use Halogen\Schema\RecordAbility;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordGroup;
@@ -221,6 +222,13 @@ final class RecordList
         $this->read();
 
         return $this->boardColumns;
+    }
+
+    /** @return list<PlannerRow>|null The rows of the planner, or null for another layout. */
+    public function plannerRows(): ?array
+    {
+        return $this->table->planner === null || $this->asked->planner === null || $this->asked->date === null ? null
+            : app(BoardLanes::class)->rows($this->table->planner, $this->asked->planner, $this->asked->date);
     }
 
     /**
@@ -572,7 +580,7 @@ final class RecordList
         if ($this->asked->layout === ListLayout::Board && $this->table->board !== null) {
             return $this->onBoard($query, $this->table->board, $perPage);
         }
-        if ($this->asked->layout === ListLayout::Calendar) {
+        if ($this->asked->layout === ListLayout::Calendar || $this->asked->layout === ListLayout::Planner) {
             $most = $this->table->declared->maxSelectableRecords;
             $records = $this->ordered(clone $query)->limit($most)->get();
 
