@@ -1,8 +1,8 @@
-use halogen::action::Actions;
+use halogen::action::{ActionName, Actions};
 use halogen::entries::{Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
-use halogen::{Action, ActionName, HasColor, HasOptions, Icon, schema};
+use halogen::{Action, HasColor, HasOptions, Icon, schema};
 use laravel::db::Json;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
