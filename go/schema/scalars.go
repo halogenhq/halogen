@@ -71,21 +71,27 @@ func StringKey(s string) RecordKey {
 	return RecordKey{intOrString{text: s, isString: true}}
 }
 
-// RecordVersion is a record's version, which a save that requires one sends back: an integer, or a
-// string such as a timestamp.
-type RecordVersion struct {
+// RecordVersion is the version of a record, or of the page whose own form it is: the strong entity
+// tag that the panel's HTTP API sends as its ETag, quotes included. It is opaque, so send it back as
+// it came. Where a request names a version, * stands for whichever the record has.
+type RecordVersion string
+
+// StoredVersion is the version that a record holds, which its RecordVersion is the tag over, as the
+// MCP server's tools and the application's own code carry it: an integer, or a string such as a
+// timestamp.
+type StoredVersion struct {
 	intOrString
 }
 
 // IntVersion returns the version that is the integer n, written as a string past JSON's exact
 // range.
-func IntVersion(n int64) RecordVersion {
-	return RecordVersion{newInt(n)}
+func IntVersion(n int64) StoredVersion {
+	return StoredVersion{newInt(n)}
 }
 
 // StringVersion returns the version that is the text s.
-func StringVersion(s string) RecordVersion {
-	return RecordVersion{intOrString{text: s, isString: true}}
+func StringVersion(s string) StoredVersion {
+	return StoredVersion{intOrString{text: s, isString: true}}
 }
 
 type intOrString struct {

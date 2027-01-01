@@ -293,7 +293,7 @@ func inferredSchema(t reflect.Type) (*jsonschema.Schema, error) {
 	object := &jsonschema.Schema{Type: "object"}
 	own := map[reflect.Type]*jsonschema.Schema{
 		reflect.TypeFor[recordKey]():              textOrInteger,
-		reflect.TypeFor[schema.RecordVersion]():   textOrInteger,
+		reflect.TypeFor[schema.StoredVersion]():   textOrInteger,
 		reflect.TypeFor[schema.RecordGroup]():     object,
 		reflect.TypeFor[schema.TableSummaries]():  object,
 		reflect.TypeFor[resourceDescription]():    object,

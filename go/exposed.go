@@ -22,7 +22,6 @@ import (
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
-	"halogenhq.dev/halogen/internal/httpapi"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
@@ -521,7 +520,7 @@ func remarshal(value, into any) error {
 type exposedRecord struct {
 	key        string
 	attributes schema.ResourceRecord
-	version    schema.RecordVersion
+	version    schema.StoredVersion
 	etag       string
 	record     any
 	// The resource as the user sees it on the record, the zero value for a record that the host represents.
@@ -559,8 +558,6 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	if err != nil {
 		return exposedRecord{}, err
 	}
-	// The version is the entity tag, which the answer carries beside the attributes.
-	delete(attributes, "version")
 	routeKey, err := e.resource.routeKeyOf(record)
 	if err != nil {
 		return exposedRecord{}, err
@@ -571,14 +568,14 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 			return exposedRecord{}, err
 		}
 	}
-	var etag string
+	var tag schema.RecordVersion
 	if !e.resource.withoutVersionCheck {
-		if etag, err = httpapi.ETag(routeKey, version); err != nil {
+		if tag, err = tagOf(routeKey, version); err != nil {
 			return exposedRecord{}, err
 		}
 	}
 
-	return exposedRecord{key: routeKey, attributes: attributes, version: version, etag: etag, record: record, shown: view.Resource, labels: view.OptionLabels}, nil
+	return exposedRecord{key: routeKey, attributes: attributes, version: version, etag: string(tag), record: record, shown: view.Resource, labels: view.OptionLabels}, nil
 }
 
 // readingPaths is the context on which a program reads the path of a private file, and where the answer gives addresses,
@@ -846,7 +843,7 @@ func (e exposed) readyDelete(r *web.Request, record any, version string) (func()
 			}
 			record = current
 		}
-		return pg.deleteLocked(tx, writes, action, record)
+		return pg.deleteLocked(tx, writes, action, record, "")
 	}
 
 	return func() error {

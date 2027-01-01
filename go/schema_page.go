@@ -299,11 +299,11 @@ func (pg *Page[D, U]) MountFunc(mount func(ctx context.Context, user *U) (*D, er
 }
 
 // VersionFunc checks each save against the version of what MountFunc gives,
-// such as its row's updated_at, which the form sends back. When another save
-// changed it since the page opened, the save writes nothing, and the form
+// such as its row's updated_at, which the form names in If-Match. When another
+// save changed it since the page opened, the save writes nothing, and the form
 // merges the other save's values with the user's, asking where both changed a
-// field, as an edit page's does. A page without one, or whose version is
-// empty, takes every save.
+// field, as an edit page's does. A save that names none is a 428. A page
+// without a version, or whose version is empty, takes every save.
 //
 //	VersionFunc(func(ctx context.Context, _ *models.User) (string, error) {
 //		settings, err := model.Query[models.Setting]().LockForUpdate().First(ctx)
@@ -314,7 +314,7 @@ func (pg *Page[D, U]) MountFunc(mount func(ctx context.Context, user *U) (*D, er
 //	})
 //
 // The page reads it before MountFunc, so a save between the two is a conflict
-// rather than lost. A save that carries a version reads it again in a database
+// rather than lost. A save that names a version reads it again in a database
 // transaction, whatever the panel's DatabaseTransactions, so that
 // LockForUpdate keeps another save waiting until this one ends.
 func (pg *Page[D, U]) VersionFunc(version func(ctx context.Context, user *U) (string, error)) *Page[D, U] {
@@ -469,9 +469,6 @@ func (pg *schemaPage) boot() error {
 	if pg.submit == nil && pg.version != nil {
 		problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so it has no save to check: remove its VersionFunc", pg.place(pg.slug)))
 	}
-	if pg.version != nil && slices.ContainsFunc(pg.inputs, func(input bind.Input) bool { return input.Field.Column == versionKey }) {
-		problems = append(problems, fmt.Errorf("%s has a VersionFunc, whose version its form sends under the name of its field version: rename the field", pg.place(pg.slug)))
-	}
 	problems = append(problems, pg.bootParts(bound)...)
 	pg.bootErr = pg.site.At(errors.Join(problems...))
 
@@ -568,10 +565,10 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		}
 	}
 	// Before the mount, so that a save between the two is a conflict rather than lost.
-	var version string
-	if pg.version != nil && denial == nil {
+	var version jsontext.Value
+	if pg.submit != nil && denial == nil {
 		var err error
-		if version, err = pg.version(r); err != nil {
+		if version, err = pg.pageVersion(r); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -663,19 +660,8 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		if props.FileDetails, err = upload.FileDetails(r, pg.inputs, record, upload.Viewer{}); err != nil {
 			return web.Fail(err)
 		}
-		if pg.record != nil && page.Submit != nil {
-			version, err := recordVersionOn(r)
-			if err != nil {
-				return web.Fail(err)
-			}
-			if record[versionKey], err = json.Marshal(version); err != nil {
-				return web.Fail(err)
-			}
-		}
-		if version != "" && page.Submit != nil {
-			if record[versionKey], err = json.Marshal(version); err != nil {
-				return web.Fail(err)
-			}
+		if version != nil {
+			record[schema.RecordVersionKey] = version
 		}
 		props.Record = schema.NewNullable(record)
 	}
@@ -857,15 +843,13 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 		return prepared(r, values, pg.inputs, pg.stepHooks, operation, *asked, err)
 	}
 	// A record page's save holds its record locked until it ends, and asks
-	// about it again there. A save that carries the version that the page
-	// showed compares it with the current one.
-	sent, versioned := "", false
-	if pg.record != nil || pg.version != nil {
-		var malformed error
-		if sent, versioned, malformed = versionIn(values); malformed != nil {
-			return web.Fail(malformed)
-		}
+	// about it again there. A save at the version that the page showed
+	// compares it with the current one.
+	sent, refused := pg.expected(r, data)
+	if refused != nil {
+		return pg.failed(p, r, refused)
 	}
+	versioned := sent != ""
 	if err == nil {
 		err = checkCurrentPasswords(r, sentForm.Fields(checked.Validated), values)
 	}
@@ -878,7 +862,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	submit := func(r *web.Request) error {
 		if versioned || locks {
 			var err error
-			if r, err = pg.keepsVersion(r, sent, versioned); err != nil {
+			if r, err = pg.keepsVersion(r, sent); err != nil {
 				return err
 			}
 		}
@@ -918,7 +902,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 		err = submit(r)
 	}
 	if conflict, ok := errors.AsType[*conflictError](err); ok {
-		inertia.Flash(r, "conflict", conflict.Conflict)
+		conflict.flash(r)
 		return web.Back()
 	}
 	if err != nil {
@@ -948,12 +932,55 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	return web.RedirectRoute(p.routeName(pg.path(), "show"), routeParams(r)...)
 }
 
-// What a form's record carries its version under, as a resource's does.
-const versionKey = "version"
-
-func (pg *schemaPage) keepsVersion(r *web.Request, sent string, versioned bool) (*web.Request, error) {
+// pageVersion returns the version that the page's form shows, as JSON, or nil for one that takes every save.
+func (pg *schemaPage) pageVersion(ctx context.Context) (jsontext.Value, error) {
 	if pg.record != nil {
-		return pg.record.lock(r, sent, versioned)
+		resource := pg.record.resourceOn(ctx)
+		return resource.shownAt(ctx, recordOnPage(ctx), resource.recordVersion)
+	}
+	if pg.version == nil {
+		return nil, nil
+	}
+	version, err := pg.version(ctx)
+	if err != nil || version == "" {
+		return nil, err
+	}
+	tag, err := tagOf(pg.path(), schema.StringVersion(version))
+	if err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(tag)
+}
+
+// expected returns the version at which the page's save runs, as its If-Match names it: "" for any, and on a page that
+// takes every save. A page that shows the defaults of its fields, without data, has no version to name.
+func (pg *schemaPage) expected(r *web.Request, data any) (string, error) {
+	named := r.Header.Get("If-Match")
+	if data == nil && named == "" {
+		return "", nil
+	}
+	if pg.record != nil {
+		return pg.record.resourceOn(r).expected(named, recordOnPage(r))
+	}
+	if pg.version == nil {
+		return "", nil
+	}
+	sent, err := expectedVersion(named, pg.path())
+	if !errors.Is(err, errVersionMissing) {
+		return sent, err
+	}
+	// The page showed none for an empty version.
+	if version, failed := pg.version(r); failed != nil || version == "" {
+		return "", failed
+	}
+
+	return "", err
+}
+
+func (pg *schemaPage) keepsVersion(r *web.Request, sent string) (*web.Request, error) {
+	if pg.record != nil {
+		return pg.record.lock(r, sent)
 	}
 	version, err := pg.version(r)
 	if err != nil || version == "" || version == sent {
@@ -972,7 +999,12 @@ func (pg *schemaPage) keepsVersion(r *web.Request, sent string, versioned bool) 
 		return nil, err
 	}
 
-	return nil, &conflictError{Conflict: schema.Conflict{Theirs: theirs, Version: schema.StringVersion(version)}}
+	tag, err := tagOf(pg.path(), schema.StringVersion(version))
+	if err != nil {
+		return nil, err
+	}
+
+	return nil, &conflictError{schema.Conflict{Theirs: theirs, Version: tag}, schema.StringVersion(version)}
 }
 
 // What a save changes of stored, which is nil on a page without a mount.

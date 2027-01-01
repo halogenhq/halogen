@@ -383,7 +383,7 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 			return readyRun{}, err
 		}
 		if run.versions.any {
-			var own schema.RecordVersion
+			var own schema.StoredVersion
 			own, err = e.resource.recordVersion(r, record)
 			version = own.String()
 		} else {
@@ -499,7 +499,7 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 	if err != nil {
 		return readyRun{}, err
 	}
-	var versions map[string]any
+	var versions map[string]string
 	if e.takesVersions(action, run.versions) && !run.versions.any {
 		if versions, err = e.ownVersions(r, keys, run.versions); err != nil {
 			return readyRun{}, err
@@ -551,7 +551,7 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 
 // A record that is gone has no version to compare, and its run rejects it. The application's own code may send the versions
 // of some records alone.
-func (e exposed) ownVersions(r *web.Request, keys []string, sent sentVersions) (map[string]any, error) {
+func (e exposed) ownVersions(r *web.Request, keys []string, sent sentVersions) (map[string]string, error) {
 	missing := &missingVersions{}
 	asked := map[string]string{}
 	for _, key := range keys {
@@ -565,7 +565,7 @@ func (e exposed) ownVersions(r *web.Request, keys []string, sent sentVersions) (
 		return nil, missing
 	}
 	// Every version is checked before any refusal, which names each record that changed.
-	versions := map[string]any{}
+	versions := map[string]string{}
 	var staleKeys []string
 	var stale []any
 	for _, key := range keys {

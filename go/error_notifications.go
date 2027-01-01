@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -75,7 +76,7 @@ func (p *panel) failure(r *web.Request, err error) *web.Response {
 	// The account scope sends a refusal with a destination to the confirm page.
 	scope := accountsession.From(r)
 	confirms := status == http.StatusLocked && scope != nil && scope.Destination != ""
-	if p.errorNotifications.disabled || confirms {
+	if p.errorNotifications.disabled || confirms || errors.Is(err, errVersionMissing) {
 		return web.Fail(err)
 	}
 	if status == http.StatusForbidden {

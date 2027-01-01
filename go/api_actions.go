@@ -21,6 +21,7 @@ import (
 
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/etag"
 	"halogenhq.dev/halogen/internal/httpapi"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -142,10 +143,10 @@ func (c *apiCall) runAction(r *web.Request, name string, bulk bool) (*web.Respon
 // If-Match: * runs on the records whatever their versions.
 func ifMatched(r *web.Request) sentVersions {
 	header := r.Header.Get("If-Match")
-	asked := httpapi.ParseIfMatch(header)
+	asked := etag.ParseIfMatch(header)
 
 	return sentVersions{sent: header != "", any: asked.Any, of: func(key string) (string, bool) {
-		version, ok := asked.VersionOf(key, schema.RecordVersion{})
+		version, ok := asked.VersionOf(key, schema.StoredVersion{})
 		return version.String(), ok
 	}}
 }
