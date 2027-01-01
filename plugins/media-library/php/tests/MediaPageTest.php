@@ -42,7 +42,7 @@ final class MediaPageTest extends TestCase
         $this->flushSession();
         $this->actingAs(Member::named('Chi'));
         $this->media()->index()->assertCanSeeTableRecords($photo, $paper);
-        foreach (['rename-media' => ['name' => 'Mine'], 'regenerate-conversions' => [], 'delete' => []] as $action => $input) {
+        foreach (['edit-media' => ['name' => 'Mine'], 'regenerate-conversions' => [], 'delete' => []] as $action => $input) {
             $this->media()->callAction($action, $photo, $input)->assertForbidden();
         }
         $this->assertSame(['Boat'], $this->names($meetup));
@@ -77,16 +77,54 @@ final class MediaPageTest extends TestCase
         $list('search=notes')->assertCanSeeTableRecords($paper)->assertCountTableRecords(1);
     }
 
-    public function test_a_media_is_renamed_and_deleted_with_its_files(): void
+    public function test_a_media_is_edited_and_deleted_with_its_files(): void
     {
         $photo = $this->photo(Meetup::query()->create(['title' => 'Harbour night']), 'Boat');
-        $this->media()->callAction('rename-media', $photo, ['name' => ''])->assertInvalid('name');
-        $this->media()->callAction('rename-media', $photo, ['name' => 'The boat'])->assertNotified(Status::Success, 'The media is renamed.');
+        $this->media()->callAction('edit-media', $photo, ['name' => ''])->assertInvalid('name');
+        $this->media()->callAction('edit-media', $photo, ['name' => 'The boat'])->assertNotified(Status::Success, 'The media is saved.');
         $this->assertSame(['The boat', 'Boat.png'], [$photo->refresh()->name, $photo->file_name]);
 
         $this->media()->callAction('delete', $photo)->assertValid();
         $this->assertModelMissing($photo);
         $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_the_page_edits_the_texts(): void
+    {
+        $photo = $this->photo(Meetup::query()->create(['title' => 'Harbour night']), 'Boat');
+        $edit = fn (array $texts) => $this->media()->callAction('edit-media', $photo, ['name' => 'Boat', 'texts' => $texts]);
+        $edit(['properties' => ['alt' => ['en' => 'A red boat'], 'credit' => 'Lan Phan'], 'decorative' => false])->assertValid();
+        $this->assertSame(['alt' => ['en' => 'A red boat'], 'credit' => 'Lan Phan'], $photo->refresh()->custom_properties);
+        $edit(['properties' => ['credit' => str_repeat('a', 256)]])->assertInvalid(['texts' => 'Credit of Boat is longer than 255 characters.']);
+        $edit(['properties' => [], 'decorative' => true])->assertValid();
+        $this->assertSame(['alt' => '', 'credit' => 'Lan Phan'], $photo->refresh()->custom_properties);
+    }
+
+    /** Each engine reads a path of its JSON in a way of its own. */
+    public function test_the_list_finds_the_texts_and_the_images_without_one(): void
+    {
+        $meetup = Meetup::query()->create(['title' => 'Harbour night']);
+        $with = function (string $name, array $properties) use ($meetup): Media {
+            $photo = $this->photo($meetup, $name);
+            $photo->forceFill(['custom_properties' => $properties])->save();
+
+            return $photo;
+        };
+        $bare = $with('Bare', []);
+        $null = $with('Null', ['alt' => null]);
+        $decorative = $with('Decorative', ['alt' => '', 'credit' => 'Ảnh: Lan']);
+        $half = $with('Half', ['alt' => ['en' => 'A red boat']]);
+        $whole = $with('Whole', ['alt' => ['en' => 'A blue pier', 'vi' => 'Cầu tàu xanh'], 'credit' => 'Minh Trần']);
+        $notes = $meetup->addMedia(UploadedFile::fake()->createWithContent('notes.txt', 'Bring rope.'))->toMediaCollection('papers');
+        $list = fn (string $query) => $this->panel('admin')->list("media-library?{$query}");
+
+        $list('filter[has_alternative_text]=0')->assertCanSeeTableRecords($bare, $null, $half)->assertCountTableRecords(3);
+        $list('filter[has_alternative_text]=1')->assertCanSeeTableRecords($decorative, $whole)->assertCountTableRecords(2);
+        foreach (['RED' => $half, 'blue' => $whole, 'cầu TÀU' => $whole, 'minh' => $whole, 'lan' => $decorative, 'notes' => $notes] as $search => $found) {
+            $list('search='.urlencode($search))->assertCanSeeTableRecords($found)->assertCountTableRecords(1);
+        }
+        // The keys of the JSON aren't texts of it.
+        $list('search=credit')->assertCountTableRecords(0);
     }
 
     public function test_an_original_downloads_and_its_conversions_regenerate_on_the_queue(): void

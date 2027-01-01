@@ -61,6 +61,7 @@ use Halogen\HasNavigationBadge;
 use Halogen\I18n\Timezone;
 use Halogen\Maps\Coordinates;
 use Halogen\MediaLibrary\MediaCollection;
+use Halogen\MediaLibrary\MediaProperty;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\ResourceRelationManager;
@@ -588,7 +589,18 @@ final class MeetupResource extends Resource implements HasNavigationBadge
 
     private static function photos(): MediaCollection
     {
-        return MediaCollection::make('photos')->preview('thumb');
+        return MediaCollection::make('photos')->preview('thumb')->properties(self::photoTexts());
+    }
+
+    /**
+     * What the event page says with each photo. A photo often comes up on the night, so neither holds its save, and the
+     * editors describe the rest on the Photos page.
+     *
+     * @return list<MediaProperty>
+     */
+    public static function photoTexts(): array
+    {
+        return [MediaProperty::alternativeText(), MediaProperty::credit()];
     }
 
     /** @return array<string, string> The levels' labels, by value. */

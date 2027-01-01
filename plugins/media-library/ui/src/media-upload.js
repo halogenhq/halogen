@@ -5,12 +5,13 @@ import { icon } from './icons.js';
 import { MediaList } from './media-list.js';
 import { mediaTile } from './media-tile.js';
 import { BUTTON, OUTLINE } from './parts.js';
+import { textsLine } from './text-fields.js';
 import { formatSize, translator } from './words.js';
 
 /**
  * The `MediaUpload` field's component: a media collection of the record, in its order, which the user uploads to, copies
- * existing files to, reorders, renames, crops and empties. The panel draws the field's label, helper text and error
- * around it, and its file picker is the control that the label names.
+ * existing files to, reorders, renames, crops, describes and empties. The panel draws the field's label, helper text and
+ * error around it, and its file picker is the control that the label names.
  * @typedef {import('../resources/js/halogen/media-upload.schema').MediaUploadProps} Props
  * @typedef {import('@halogenhq/core').HalogenFieldElement<Props, import('./media-list.js').Value>} Field
  * @typedef {import('./media-list.js').Entry} Entry
@@ -29,6 +30,7 @@ export class MediaUpload extends LitElement {
         _dragged: { state: true },
         _target: { state: true },
         _cropped: { state: true },
+        _details: { state: true },
         _isChoosing: { state: true },
         _status: { state: true },
     };
@@ -61,6 +63,9 @@ export class MediaUpload extends LitElement {
         // The media in the image editor.
         /** @type {Entry | undefined} */
         this._cropped = undefined;
+        // The media in the window of their texts, and the place of the one that it opened with.
+        /** @type {{ items: import('./details-editor.js').Item[], at: number } | undefined} */
+        this._details = undefined;
         this._isChoosing = false;
         this._status = '';
     }
@@ -88,6 +93,7 @@ export class MediaUpload extends LitElement {
 
     willUpdate() {
         if (this.disabled || !this.isConnected) this._isChoosing = false;
+        if (this.disabled) this._details = undefined;
         if (this.disabled || !this.#list.entries.includes(this._cropped)) this._cropped = undefined;
     }
 
@@ -95,6 +101,7 @@ export class MediaUpload extends LitElement {
         super.disconnectedCallback();
         this._isChoosing = false;
         this._cropped = undefined;
+        this._details = undefined;
     }
 
     render() {
@@ -157,6 +164,7 @@ export class MediaUpload extends LitElement {
                       </button>`
                     : nothing}
                 ${this._cropped ? this.#editor(this._cropped) : nothing} ${this._isChoosing ? this.#files() : nothing}
+                ${this._details ? this.#texts(this._details) : nothing}
                 <p class="sr-only" role="status">${this._status}</p>
             </div>
         `;
@@ -177,6 +185,7 @@ export class MediaUpload extends LitElement {
     /** @param {Entry} entry */
     #item(entry, index) {
         const list = this.#list;
+        const { fields, texts } = list.details(entry);
         return html`
             <li
                 class="flex flex-wrap items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm text-foreground data-dragging:opacity-50 data-drop:outline-2 data-drop:outline-primary data-failed:border-destructive!"
@@ -201,12 +210,17 @@ export class MediaUpload extends LitElement {
                     disabled: this.disabled,
                     isMovable: list.isMovable(entry),
                     isCroppable: list.isCroppable(entry),
+                    line:
+                        fields.length > 0 && !entry.error
+                            ? textsLine(fields, texts, this.props?.languages ?? [], this.t)
+                            : undefined,
                     isFirst: index === 0,
                     isLast: index === list.entries.length - 1,
                     onGrab: (isHeld) => (this._grabbed = isHeld ? entry : undefined),
                     onRename: (name) => list.change(entry, { name }),
                     onStep: (by) => this.#step(entry, by),
                     onCrop: () => this.#openEditor(entry),
+                    onDescribe: () => this.#openDetails(entry),
                     onRemove: () => this.#remove(entry),
                 })}
             </li>
@@ -225,6 +239,21 @@ export class MediaUpload extends LitElement {
                 @crop=${(event) => this.#list.change(entry, { crop: event.detail })}
                 @close=${() => (this._cropped = undefined)}
             ></media-library-crop>
+        `;
+    }
+
+    #texts({ items, at }) {
+        return html`
+            <media-library-details
+                .dialogId=${`${this.controlId || 'media-library'}-details`}
+                .items=${items}
+                .at=${at}
+                .languages=${this.props?.languages ?? []}
+                .t=${this.t}
+                @describe=${({ detail }) =>
+                    this.#list.describe(detail.filter(({ entry }) => this.#list.entries.includes(entry)))}
+                @close=${() => (this._details = undefined)}
+            ></media-library-details>
         `;
     }
 
@@ -262,6 +291,22 @@ export class MediaUpload extends LitElement {
     async #openEditor(entry) {
         await import('./crop-editor.js');
         this._cropped = entry;
+    }
+
+    /** @param {Entry} entry */
+    async #openDetails(entry) {
+        await import('./details-editor.js');
+        const list = this.#list;
+        const entries = list.entries.filter((other) => !other.error && list.details(other).fields.length > 0);
+        this._details = {
+            items: entries.map((other) => ({
+                entry: other,
+                name: other.name,
+                picture: list.preview(other) && (list.original(other) ?? list.preview(other)),
+                ...list.details(other),
+            })),
+            at: entries.indexOf(entry),
+        };
     }
 
     #copy(options) {

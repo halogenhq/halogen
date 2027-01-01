@@ -417,6 +417,7 @@ The panel comes from `halogen::panel::<User>().await?`, as in [knowing which pan
 | [Scope](../users/authorization.md#reuse-the-scope-in-your-own-code) | `scoped_query` | Start a query from the records of a model that a user reaches. |
 | Address | `id`, `path`, `domain` | Tell which panel this is and where it answers. |
 | Languages | `locale`, `locales` | Read the languages of the panel. |
+| [Content languages](../forms/translatable-fields.md) | `content_locales` | Read the languages that its records are written in. |
 | Renderer | `renderer` | Read the ID of the package that draws the pages. |
 | Resources | `resources`, `has_resource` | List the resources, or look for one by its type, as in `has_resource::<OrderResource>()`. |
 | Plugins | `plugin_ids`, `has_plugin` | List the plugins, or look for one by its type, as in `has_plugin::<StockAlerts>()`. |
@@ -457,6 +458,7 @@ The value that `Info` returns also has `HasTenancy`, and finds a resource by its
 | `pages` | The classes of its pages. |
 | `locale` | The language it starts in. |
 | `locales` | The languages it has texts for. |
+| `contentLocales` | The names of the [languages that its records are written in](../forms/translatable-fields.md), by their tags. |
 
 To check that a panel starts, use `assertPanelBoots` [in a test](../testing/index.md#starting-the-panel).
 :::

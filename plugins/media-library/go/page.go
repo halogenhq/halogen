@@ -138,11 +138,16 @@ type MediaFile struct {
 	// Conversions are the names of the conversions that it has.
 	Conversions []string `json:"conversions"`
 	// Preview is its preview, as the plugin's Preview names it.
-	Preview   *string   `json:"preview"`
-	CreatedAt time.Time `json:"created_at"`
+	Preview *string `json:"preview"`
+	// HasAlternativeText is whether an image has an alternative text or is
+	// decorative, where the plugin declares one.
+	HasAlternativeText *bool `json:"has_alternative_text"`
+	// Texts are its texts, as the plugin's Properties declare them.
+	Texts     MediaTextsValue `json:"texts"`
+	CreatedAt time.Time       `json:"created_at"`
 }
 
-func fileOf(ctx context.Context, m spatie.Media, links *links, preview string) (MediaFile, error) {
+func fileOf(ctx context.Context, m spatie.Media, links *links, preview string, texts mediaTexts) (MediaFile, error) {
 	shown, err := links.preview(ctx, m, preview)
 	if err != nil {
 		return MediaFile{}, err
@@ -160,6 +165,7 @@ func fileOf(ctx context.Context, m spatie.Media, links *links, preview string) (
 		Owner: m.OwnerType, OwnerDetail: m.OwnerID,
 		Collection: m.CollectionName, MIMEType: m.MIMEType, Kind: kindOf(m.MIMEType), Size: m.Size,
 		Conversions: conversions, Preview: shown, CreatedAt: m.CreatedAt,
+		HasAlternativeText: texts.describes(m.CustomProperties, m.MIMEType), Texts: textsValue(m, texts),
 	}, nil
 }
 
@@ -174,19 +180,29 @@ func (MediaFiles[U]) Capabilities() halogen.SourceCapabilities {
 	return halogen.SourceCapabilities{
 		Sortable:   []string{"id", "name"},
 		Searchable: true,
-		Filterable: []string{"owner_type", "collection", "kind"},
+		Filterable: []string{"owner_type", "collection", "kind", "has_alternative_text"},
 	}
 }
 
 // Records returns the page of media that query asks for.
 func (MediaFiles[U]) Records(ctx context.Context, query halogen.SourceQuery, _ *U) (halogen.SourcePage[MediaFile], error) {
 	var page halogen.SourcePage[MediaFile]
+	plugin, err := settingsOf(ctx)
+	if err != nil {
+		return page, err
+	}
+	texts := plugin.pageTexts()
 	media := model.Query[spatie.Media]()
 	if search := query.Search; search != "" {
 		media = media.WhereGroup(func(q *model.Builder[spatie.Media]) *model.Builder[spatie.Media] {
-			return q.WhereContains("name", search).OrWhereGroup(func(q *model.Builder[spatie.Media]) *model.Builder[spatie.Media] {
-				return q.WhereContains("file_name", search)
-			})
+			q = q.WhereContains("name", search)
+			for _, column := range append(texts.paths(), "file_name") {
+				q = q.OrWhereGroup(func(q *model.Builder[spatie.Media]) *model.Builder[spatie.Media] {
+					return q.WhereContains(column, search)
+				})
+			}
+
+			return q
 		})
 	}
 	if owner := query.Filters["owner_type"].Value; owner != "" {
@@ -197,6 +213,12 @@ func (MediaFiles[U]) Records(ctx context.Context, query halogen.SourceQuery, _ *
 	}
 	if kind := MediaKind(query.Filters["kind"].Value); slices.Contains(mediaKinds, kind) {
 		media = kind.narrow(media)
+	}
+	switch query.Filters["has_alternative_text"].Value {
+	case "1", "true":
+		media = texts.narrow(media, true)
+	case "0", "false":
+		media = texts.narrow(media, false)
 	}
 	total, err := media.Count(ctx)
 	if err != nil {
@@ -237,7 +259,7 @@ func filesOf(ctx context.Context, media []spatie.Media) ([]MediaFile, error) {
 	files := make([]MediaFile, len(media))
 	owners := map[string][]string{}
 	for at, m := range media {
-		if files[at], err = fileOf(ctx, m, links, plugin.pagePreview()); err != nil {
+		if files[at], err = fileOf(ctx, m, links, plugin.pagePreview(), plugin.pageTexts()); err != nil {
 			return nil, err
 		}
 		if !slices.Contains(owners[m.OwnerType], m.OwnerID) {
@@ -342,45 +364,77 @@ func (DownloadMedia[U]) Handle(ctx context.Context, file *MediaFile, _ *U, _ str
 	}), nil
 }
 
-// RenameInput is the name that [RenameMedia] gives a media.
-type RenameInput struct {
-	Name string `json:"name"`
+// EditMediaInput is the name and the texts that [EditMedia] gives a media.
+type EditMediaInput struct {
+	Name  string           `json:"name"`
+	Texts *MediaTextsValue `json:"texts,omitzero"`
 }
 
-// RenameMedia renames a media, which keeps its file's name.
-type RenameMedia[U MediaUser] struct{}
+// EditMedia edits a media's name and the texts that the plugin declares. Its
+// file keeps its name.
+type EditMedia[U MediaUser] struct{ hasTexts bool }
 
-// Definition labels the action and asks for the name.
-func (RenameMedia[U]) Definition(d *action.Definition[MediaFile, RenameInput]) *action.Definition[MediaFile, RenameInput] {
-	return d.Label("Rename").
+// Definition labels the action and asks for the name and the texts.
+func (a EditMedia[U]) Definition(d *action.Definition[MediaFile, EditMediaInput]) *action.Definition[MediaFile, EditMediaInput] {
+	return d.Label("Edit").
 		Icon(schema.IconPencil).
-		Schema(func(in *RenameInput) []form.Component {
-			return []form.Component{form.NewTextInput(&in.Name).Label("Name").Required().MaxLength(longestName)}
+		Schema(func(in *EditMediaInput) []form.Component {
+			fields := []form.Component{form.NewTextInput(&in.Name).Label("Name").Required().MaxLength(longestName)}
+			if a.hasTexts {
+				fields = append(fields, form.NewCustomField(&in.Texts, mediaTextsComponent).
+					Props(textsProps(mediaTexts{})).
+					PropsFunc(func(ctx context.Context) (any, error) {
+						plugin, err := settingsOf(ctx)
+						if err != nil {
+							return nil, err
+						}
+
+						return textsProps(plugin.pageTexts()), nil
+					}).
+					Label("Texts").
+					HiddenLabel())
+			}
+
+			return fields
 		}).
-		FillFunc(func(_ context.Context, file *MediaFile) (RenameInput, error) {
-			return RenameInput{Name: file.Name}, nil
+		FillFunc(func(_ context.Context, file *MediaFile) (EditMediaInput, error) {
+			return EditMediaInput{Name: file.Name, Texts: &file.Texts}, nil
 		})
 }
 
-// Authorize lets the users who change the media library rename a media.
-func (RenameMedia[U]) Authorize(ctx context.Context, user *U, _ *MediaFile) error {
+// Authorize lets the users who change the media library edit a media.
+func (EditMedia[U]) Authorize(ctx context.Context, user *U, _ *MediaFile) error {
 	return Manage[U]()(ctx, user)
 }
 
-// Handle renames the media.
-func (RenameMedia[U]) Handle(ctx context.Context, file *MediaFile, _ *U, input RenameInput) (*action.Result, error) {
+// Handle saves the media's name and texts.
+func (EditMedia[U]) Handle(ctx context.Context, file *MediaFile, _ *U, input EditMediaInput) (*action.Result, error) {
+	plugin, err := settingsOf(ctx)
+	if err != nil {
+		return nil, err
+	}
 	library := spatie.From(ctx)
 	m, err := library.Find(ctx, file.ID)
 	if err != nil {
 		return nil, err
 	}
 	m.Name = strings.TrimSpace(input.Name)
+	if texts := plugin.pageTexts(); !texts.isEmpty() {
+		var sent sentTexts
+		if input.Texts != nil {
+			sent = sentTexts{input.Texts.Properties, input.Texts.Decorative}
+		}
+		if problem := texts.problem(ctx, m.CustomProperties, m.MIMEType, sent, m.Name); problem != "" {
+			return nil, refusedAt("texts", problem)
+		}
+		m.CustomProperties = texts.apply(m.CustomProperties, m.MIMEType, sent)
+	}
 	if err := library.Save(ctx, &m); err != nil {
 		return nil, err
 	}
 	file.Name = m.Name
 
-	return action.Success(lang.Get(ctx, "The media is renamed.")), nil
+	return action.Success(lang.Get(ctx, "The media is saved.")), nil
 }
 
 // RegenerateConversions queues a media's conversions on Spatie's queue,
@@ -436,10 +490,18 @@ func mediaResource[U MediaUser](p *Plugin[U]) *halogen.StoreResource[MediaFile, 
 		WithoutEditPage().
 		WithoutViewPage().
 		Form(func(*MediaFile) *form.Form { return form.New() }).
-		Table(mediaTable[U]).
+		Table(func(f *MediaFile) *table.Table {
+			media := mediaTable[U](f)
+			if (mediaTexts{properties: p.properties}).alternativeText() != nil {
+				media.Filters(table.NewTernaryFilter(&f.HasAlternativeText).
+					Label("Alternative text").TrueLabel("With alternative text").FalseLabel("Without alternative text"))
+			}
+
+			return media
+		}).
 		RecordActions(
 			action.NewRecordAction(DownloadMedia[U]{}),
-			action.NewRecordAction(RenameMedia[U]{}),
+			action.NewRecordAction(EditMedia[U]{hasTexts: len(p.properties) > 0}),
 			action.NewRecordAction(RegenerateConversions[U]{}),
 			action.NewDeleteAction(),
 		)

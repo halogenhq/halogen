@@ -1,6 +1,9 @@
 package schema
 
-import "encoding/json/jsontext"
+import (
+	"context"
+	"encoding/json/jsontext"
+)
 
 // BulkActionRun is the JSON body of a bulk action's run, `POST {resource}/bulk-actions/{action}`
 // and a relation manager's: the records that it runs on, beside the modal's input.
@@ -122,12 +125,12 @@ type NamedImage struct {
 }
 
 // NamedImage returns the image itself, a [Pictured].
-func (i NamedImage) NamedImage() NamedImage { return i }
+func (i NamedImage) NamedImage(context.Context) NamedImage { return i }
 
 // Pictured is an item of a plugin's value that an image column or an image entry shows, such as a media
-// of a collection.
+// of a collection. Its name and its caption read in the language of ctx.
 type Pictured interface {
-	NamedImage() NamedImage
+	NamedImage(ctx context.Context) NamedImage
 }
 
 // RecordAbilities is what the user may do to each record of a table's page, by route key.

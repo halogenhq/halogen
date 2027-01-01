@@ -18,6 +18,7 @@ use Halogen\Schema\Icon;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
+use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -120,15 +121,19 @@ final class MediaResource extends Resource
             // @phpstan-ignore property.notFound (Of Spatie's migration.)
             TextColumn::make($media->created_at)->label(__('Added'))->since(),
         ])
-            ->searchable([$media->file_name])
+            ->searchable([$media->file_name, ...array_map(fn (string $path): Column => new Column($this->model, $path), $this->plugin->texts()->paths())])
             ->filters([
                 SelectFilter::make($media->model_type)->label(__('Owner'))->optionsUsing(fn (): array => $this->held('model_type')),
                 SelectFilter::make($media->collection_name)->label(__('Collection'))->optionsUsing(fn (): array => $this->held('collection_name')),
                 SelectFilter::query('kind')->label(__('Type'))->options(array_combine(array_column(MediaKind::cases(), 'value'), array_map(fn (MediaKind $kind): string => $kind->label(), MediaKind::cases())))
                     ->queryUsing(fn (Builder $query, array $kinds) => MediaKind::from($kinds[0])->narrow($query)),
+                ...($this->plugin->texts()->hasAlternativeText() ? [
+                    TernaryFilter::query('has_alternative_text')->label(__('Alternative text'))->trueLabel(__('With alternative text'))->falseLabel(__('Without alternative text'))
+                        ->queryUsing(fn (Builder $query, bool $isDescribed) => $this->plugin->texts()->narrow($query, $isDescribed)),
+                ] : []),
             ])
             ->defaultSort($media->id, SortDirection::Descending)
-            ->recordActions([DownloadMedia::class, RenameMedia::class, RegenerateConversions::class, DeleteAction::make()])
+            ->recordActions([DownloadMedia::class, EditMedia::class, RegenerateConversions::class, DeleteAction::make()])
             ->emptyStateHeading(__('No media'))
             ->emptyStateDescription(__('The media that a record\'s form uploads show here.'))
             ->emptyStateIcon(Icon::Images);
@@ -164,8 +169,9 @@ final class MediaResource extends Resource
     private function previews(Collection $page): iterable
     {
         $links = new Links;
+        $texts = $this->plugin->texts();
 
-        return $page->toBase()->mapWithKeys(fn (Media $media): array => [$media->id => [new NamedImage($media->name, $links->preview($media, $this->plugin->preview))]]);
+        return $page->toBase()->mapWithKeys(fn (Media $media): array => [$media->id => [new NamedImage($texts->shown($media)[0], $links->preview($media, $this->plugin->preview))]]);
     }
 
     /** @return array<string> The values of the column that the media have, each its own label. */
