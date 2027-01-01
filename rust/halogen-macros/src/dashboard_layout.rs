@@ -38,6 +38,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             .filter(#ident::dashboard.eq(dashboard))
     };
 
+    let forget_user = crate::forget::forget_user(&user, &[crate::forget::delete(ident)]);
+
     Ok(quote! {
         impl ::halogen::store::DashboardLayoutStore<#user> for #ident {
             async fn layout(
@@ -73,6 +75,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 .await?;
                 ::core::result::Result::Ok(())
             }
+
+            #forget_user
 
             async fn delete(user: &#user, panel: &str, dashboard: &str) -> ::laravel::Result<()> {
                 #mine.delete().await?;

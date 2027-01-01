@@ -154,7 +154,7 @@ func TestAHostRewordsOneVietnameseMessageAndKeepsTheRest(t *testing.T) {
 
 func TestTranslationsRefuseAMisspeltKey(t *testing.T) {
 	err := translator(t).Add("vi", []byte(`{"resources.creatd": "Đã tạo", "actions.delet": "Xoá"}`))
-	if err == nil || err.Error() != `the vi translations name messages that Halogen doesn't have: "actions.delet", "resources.creatd"` {
+	if err == nil || err.Error() != `the vi translations name messages that Halogen doesn't have, so correct or remove them: "actions.delet", "resources.creatd"` {
 		t.Errorf("the error is %v", err)
 	}
 }

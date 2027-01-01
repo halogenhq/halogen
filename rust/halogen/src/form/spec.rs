@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use super::expr::fields_read;
 use super::field::FieldAbility;
 use super::save_button::SaveButtonSpec;
-use super::{Field, FieldAccess, StepSpec, format_items, item_form_fields, json_schema};
+use super::{Field, FieldAccess, SchemaError, StepSpec, format_items, item_form_fields, json_schema};
 use crate::accounts::current_password::takes_password;
 use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
@@ -115,6 +115,29 @@ pub(crate) fn html_entry_problem(form: &FormSpec, owner: &str) -> Option<String>
 }
 
 impl FormSpec {
+    /// `problem` with the line in front of it that makes the field `name`, of the form or of its items.
+    pub(crate) fn placed(&self, name: &str, problem: String) -> String {
+        let of_items = || {
+            item_form_fields(self.fields())
+                .into_iter()
+                .find(|(path, field)| path == name || field.name() == name)
+                .map(|(_, field)| field)
+        };
+        match self.fields().find(|field| field.name() == name).or_else(of_items) {
+            Some(field) => field.site().of(problem),
+            None => problem,
+        }
+    }
+
+    /// `error` as `owner`'s, with the line that makes the field at fault in front.
+    pub(crate) fn problem(&self, owner: &str, error: &SchemaError) -> String {
+        let problem = format!("{owner}: {error}");
+        match error.fields().first() {
+            Some(field) => self.placed(field, problem),
+            None => problem,
+        }
+    }
+
     pub(crate) fn add(&mut self, components: Vec<Box<dyn FormComponentSpec>>) {
         self.components.extend(components);
     }

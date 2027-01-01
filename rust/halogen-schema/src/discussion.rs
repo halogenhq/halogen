@@ -70,6 +70,10 @@ pub struct DiscussionMessage {
     pub author: Option<DiscussionUser>,
     /// On an answer of the assistant's alone.
     pub answer: Option<DiscussionAnswer>,
+    /// Whether the reader muted the thread that the message starts, with
+    /// `POST {context}/discussion/{message}/mute`, which a `DELETE` takes back. Absent on a reply, and where
+    /// the panel keeps no mutes.
+    pub is_muted: Option<bool>,
     /// Whether the reader wrote it, or asked for the answer.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub is_own: bool,
@@ -164,6 +168,24 @@ pub struct DiscussionThread {
     /// What the assistant would read: none for a reader who may not ask it, and where the resource names no
     /// fields for it.
     pub assistant: Option<DiscussionAssistant>,
+}
+
+/// The profile's switch of the discussions' emails, which the bell still tells of.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DiscussionMailState {
+    /// Whether the panel emails the user what its discussions tell them.
+    pub enabled: bool,
+    /// Where a `PUT` of [`DiscussionMailWrite`] turns the emails on or off.
+    pub url: String,
+}
+
+/// The JSON body that `PUT {profile}/discussion-mail` takes.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DiscussionMailWrite {
+    /// Whether the panel emails the user what its discussions tell them.
+    pub enabled: bool,
 }
 
 /// What a post or an edit answers: the message as its author sees it, and the users whom it

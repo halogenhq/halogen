@@ -127,7 +127,7 @@ func (t *sourceTable) check(c SourceCapabilities) error {
 		{list.Reorder != nil, "Reorderable, which writes the positions through a model's query"},
 	} {
 		if modelOnly.has {
-			problems = append(problems, fmt.Errorf("the table has %s: the source lists the records itself, from the list's query", modelOnly.what))
+			problems = append(problems, fmt.Errorf("the table has %s: the source lists the records itself, from the list's query, so remove it", modelOnly.what))
 		}
 	}
 	sortable := slices.Clone(list.Sortable)
@@ -140,22 +140,22 @@ func (t *sourceTable) check(c SourceCapabilities) error {
 	}
 	for _, column := range sortable {
 		if !slices.Contains(c.Sortable, column) {
-			problems = append(problems, fmt.Errorf("the source cannot sort by %s", column))
+			problems = append(problems, fmt.Errorf("the source cannot sort by %s: sort by it and name it in Sortable, or remove the sort", column))
 		}
 	}
 	if (!optional.Value(list.Schema.WithoutPagination) || len(c.Sortable) > 0) && !slices.Contains(c.Sortable, t.key) {
-		problems = append(problems, fmt.Errorf("the source must sort by the row key %s to keep rows in order", t.key))
+		problems = append(problems, fmt.Errorf("the source must sort by the row key %s to keep rows in order: sort by it last, and name it in Sortable", t.key))
 	}
 	if len(list.Searchable) > 0 && !c.Searchable {
-		problems = append(problems, errors.New("the source cannot search"))
+		problems = append(problems, errors.New("the source cannot search: search there and set Searchable, or remove the search"))
 	}
 	for _, filter := range list.Filters {
 		if !slices.Contains(c.Filterable, filter.Name) {
-			problems = append(problems, fmt.Errorf("the source cannot apply filter %s", filter.Name))
+			problems = append(problems, fmt.Errorf("the source cannot apply filter %s: apply it and name it in Filterable, or remove the filter", filter.Name))
 		}
 	}
 	for _, name := range bind.CustomSummaries(list.Summaries) {
-		problems = append(problems, fmt.Errorf("the source has no query for the aggregate of the custom summary %s", name))
+		problems = append(problems, fmt.Errorf("the source has no query for the aggregate of the custom summary %s: remove it", name))
 	}
 	return errors.Join(problems...)
 }

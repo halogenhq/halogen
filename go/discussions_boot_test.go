@@ -49,6 +49,15 @@ func TestDiscussionMailNeedsDiscussionsAndAUserWhoReceivesMail(t *testing.T) {
 	}
 }
 
+func TestDiscussionMutesNeedDiscussions(t *testing.T) {
+	message := boot(t, halogen.NewPanel("admin", everyone).
+		Renderer(halogentest.NewFixtureRenderer()).
+		DiscussionMutes(discussions.NewMutes("halogen_discussion_mutes")))
+	if want := "the admin panel's DiscussionMutes keeps what users mute in its discussions: add Discussions to the panel"; !strings.Contains(message, want) {
+		t.Fatalf("the boot fails with %s, without %q", message, want)
+	}
+}
+
 func TestAResourceWithDiscussionsAndACollaborativeFieldNeedsThePanelsStores(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).

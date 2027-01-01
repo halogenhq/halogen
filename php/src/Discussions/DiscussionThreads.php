@@ -25,7 +25,7 @@ final readonly class DiscussionThreads
 {
     private const int PER_PAGE = 50;
 
-    public function __construct(private PanelDefinition $panel, private SharedPanel $shared, private Messages $messages, private DiscussionUsers $users, private MessageBody $body) {}
+    public function __construct(private PanelDefinition $panel, private SharedPanel $shared, private Messages $messages, private DiscussionUsers $users, private MessageBody $body, private Mutes $mutes) {}
 
     /** @param bool $mayAsk Whether the assistant takes the reader's questions. */
     public function page(DiscussionContext $context, Authenticatable $reader, ?string $before, ?string $seen, bool $mayAsk): DiscussionThread
@@ -53,6 +53,14 @@ final readonly class DiscussionThreads
         return new DiscussionPosted($this->messages([$message], $context, $writer)[0], array_values($unnotified));
     }
 
+    /** @return string The ID of the message, which starts a thread. */
+    public function opening(DiscussionContext $context, string $id): string
+    {
+        $message = $this->messages->find($this->users, $context, $id);
+
+        return $message !== null && $message->parent === null ? $message->id : abort(404);
+    }
+
     /** A discussion shows nobody's email address, which else names a user without a name. */
     public function user(Authenticatable $user): DiscussionUser
     {
@@ -68,8 +76,12 @@ final readonly class DiscussionThreads
      */
     private function messages(array $messages, DiscussionContext $context, Authenticatable $reader): array
     {
+        $keepsMutes = $this->panel->collaboration->keepsMutes;
+        $threads = array_map(fn (StoredMessage $message): string => $message->id, array_filter($messages, fn (StoredMessage $message): bool => $message->parent === null));
+        $muted = $keepsMutes ? $this->mutes->muted($reader, array_values($threads)) : [];
+
         return array_map(fn (StoredMessage $message): DiscussionMessage => $message->answer === null
-            ? $this->message($message, $context, $reader)
+            ? $this->message($message, $context, $reader, $keepsMutes && $message->parent === null ? in_array($message->id, $muted, true) : Absent::Property)
             : $this->answer($message, new DiscussionAnswer($message->answer, $message->read ?? Absent::Property), $context, $reader), $messages);
     }
 
@@ -91,7 +103,7 @@ final readonly class DiscussionThreads
         );
     }
 
-    private function message(StoredMessage $message, DiscussionContext $context, Authenticatable $reader): DiscussionMessage
+    private function message(StoredMessage $message, DiscussionContext $context, Authenticatable $reader, bool|Absent $isMuted): DiscussionMessage
     {
         $isOwn = $message->isBy($reader);
         $canEdit = ! $message->isDeleted && ($isOwn || $context->canModerate);
@@ -106,6 +118,7 @@ final readonly class DiscussionThreads
             canEdit: $canEdit ?: Absent::Property,
             deleted: $message->isDeleted ?: Absent::Property,
             editedAt: $message->editedAt?->toJSON() ?? Absent::Property,
+            isMuted: $isMuted,
             isOwn: $isOwn ?: Absent::Property,
             parentId: $message->parent ?? Absent::Property,
         );

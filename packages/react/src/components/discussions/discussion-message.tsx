@@ -12,6 +12,9 @@ type Props = {
     onReply?: () => void;
     onEdit?: () => void;
     onDelete?: () => void;
+    // Whether the reader muted the thread that the message starts, where its replies notify them.
+    isMuted?: boolean;
+    onMute?: () => void;
     // Asks the assistant once more for an answer that failed.
     onAskAgain?: () => void;
     // The message's editor, in place of its text while the reader edits it.
@@ -31,7 +34,7 @@ export function DiscussionMessage(props: Props) {
     );
 }
 
-function UserMessage({ message, onReply, onEdit, onDelete, editor }: Props) {
+function UserMessage({ message, onReply, onEdit, onDelete, isMuted, onMute, editor }: Props) {
     const t = useTranslator();
     const html = useMemo(() => DOMPurify.sanitize(message.bodyHtml), [message.bodyHtml]);
     const [confirming, setConfirming] = useState(false);
@@ -57,13 +60,13 @@ function UserMessage({ message, onReply, onEdit, onDelete, editor }: Props) {
                     // Rendered from Markdown and sanitized on the server, and sanitized again here.
                     <div className="rich-content text-sm wrap-anywhere" dangerouslySetInnerHTML={{ __html: html }} />
                 ))}
-            {!editor && !message.deleted && (onReply || onEdit || onDelete) && (
+            {!editor && (isMuted !== undefined || (!message.deleted && (onReply || onEdit || onDelete))) && (
                 <MessageActions>
                     {confirming ? (
                         <ConfirmDelete id={message.id} onDelete={onDelete} onCancel={() => setConfirming(false)} />
                     ) : (
                         <>
-                            {onReply && (
+                            {onReply && !message.deleted && (
                                 <Button variant="ghost" size="xs" data-message-action="reply" onClick={onReply}>
                                     {t('discussions.reply')}
                                 </Button>
@@ -71,6 +74,11 @@ function UserMessage({ message, onReply, onEdit, onDelete, editor }: Props) {
                             {onEdit && message.canEdit && (
                                 <Button variant="ghost" size="xs" data-message-action="edit" onClick={onEdit}>
                                     {t('discussions.edit')}
+                                </Button>
+                            )}
+                            {isMuted !== undefined && (
+                                <Button variant="ghost" size="xs" data-message-action="mute" onClick={onMute}>
+                                    {t(isMuted ? 'discussions.unmute' : 'discussions.mute')}
                                 </Button>
                             )}
                             {onDelete && message.canDelete && (

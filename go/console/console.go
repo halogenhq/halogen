@@ -101,6 +101,7 @@ func (*Console[U]) Register(app *laravel.Registrar) error {
 		&doctorCommand{},
 		&ssrCommand{},
 		&pruneCommand{},
+		&forgetUserCommand{},
 		&downCommand{},
 		&upCommand{},
 		&openAPICommand{},
@@ -119,6 +120,7 @@ type panel interface {
 	Checkup(ctx context.Context) (doctor.Report, error)
 	ServerRendering(ctx context.Context) (ssr.Rendering, bool)
 	Prune(ctx context.Context, deleted func(name string, count int64)) (int, error)
+	ForgetUser(ctx context.Context, id string) ([]halogen.Forgotten, error)
 	OpenAPIDocument(ctx context.Context) (jsontext.Value, bool, error)
 }
 

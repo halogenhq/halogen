@@ -183,7 +183,7 @@ final readonly class RelyingParty
         $isLocal = $host === 'localhost' || str_ends_with($host, '.localhost');
         // Browsers offer WebAuthn to a secure context alone, and none to an address.
         if ($host === '' || str_starts_with($host, '[') || filter_var($host, FILTER_VALIDATE_IP) !== false || ! ($scheme === 'https' || $scheme === 'http' && $isLocal)) {
-            throw new LogicException("passkeys() needs an `app.url` that is https with a domain, or http://localhost, and it is [{$url}].");
+            throw new LogicException("passkeys() needs an `app.url` that is https with a domain, or http://localhost, and it is [{$url}]. Set APP_URL to such an address.");
         }
 
         return [$host, "{$scheme}://{$host}".(is_int($port) ? ":{$port}" : '')];

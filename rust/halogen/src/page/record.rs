@@ -504,7 +504,7 @@ where
         let name = format!("{owner}'s record page `{}`", P::SLUG);
         let mut problems = Vec::new();
         if let Err(error) = self.form.check(&[]) {
-            problems.push(format!("{name}'s form: {error}"));
+            problems.push(self.form.problem(&format!("{name}'s form"), &error));
         }
         problems.extend(live_fields_problem(&self.form, &format!("{name}'s form")));
         problems.extend(after_validation_problem(&self.form, &format!("{name}'s form")));

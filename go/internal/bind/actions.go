@@ -502,7 +502,7 @@ func StateProblems(form Form, owner string) []error {
 	}
 	for path, input := range FieldsOf(form.Inputs, "") {
 		if input.StateUpdated != nil {
-			problems = append(problems, input.Site.At(fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", owner, path)))
+			problems = append(problems, input.Site.At(fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state, so remove it", owner, path)))
 		}
 	}
 

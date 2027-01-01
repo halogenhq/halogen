@@ -14,10 +14,11 @@
                         "/props/record/abilities/Audience · SubscriberPolicy::view_any": "Denied",
                         "/props/record/abilities/Settings · SettingsPage::authorize_submit": "$absent",
                         "/props/record/abilities/Settings · AdminPolicy::update_settings": "Denied",
+                        "/props/record/abilities/Print labels · FindByCode::authorize": "$absent",
                         "/props/record/abilities/batches · RetryBatch::authorize": "Depends on the record",
                         "/props/record/abilities/The Forge · RedirectPolicy::create": "$absent"
                     },
-                    "note": "A dashboard's check is its own authorize in Rust, named by the dashboard's OWNER, and a VisibleFor ability in Go; a schema page's submit check is its own authorize_submit in Rust and its SubmitFor ability in Go. Operations retries a batch's failed jobs in Go alone, since Laravel Rust has no public retry of a batch. The Headline notice plugin's link to Search Console has a check without a name in Go, where a name belongs to one ability."
+                    "note": "A dashboard's check is its own authorize in Rust, named by the dashboard's OWNER, and a VisibleFor ability in Go; a schema page's submit check is its own authorize_submit in Rust and its SubmitFor ability in Go. Operations retries a batch's failed jobs in Go alone, since Laravel Rust has no public retry of a batch. The Headline notice plugin's link to Search Console has a check without a name in Go, where a name belongs to one ability. The search for a scanned code asks the check of its page in Go, and names its own in Rust."
                 },
                 "php": {
                     "replace": {
@@ -126,7 +127,9 @@
                         "/props/record/abilities/meetups · TestStream::authorize": "$absent",
                         "/props/record/abilities/meetups · TopicPolicy::create": "Denied",
                         "/props/record/abilities/meetups · UploadSlides::authorize": "$absent",
-                        "/props/record/abilities/missing pages · MissingPagePolicy::view": "Depends on the record",
+                        "/props/record/abilities/missing pages · MissingPagePolicy::delete": "Denied",
+                        "/props/record/abilities/missing pages · MissingPagePolicy::update": "Denied",
+                        "/props/record/abilities/missing pages · MissingPagePolicy::view": "Denied",
                         "/props/record/abilities/missing pages · AddRedirect::authorize": "$absent",
                         "/props/record/abilities/missing pages · AddRedirects::authorize": "$absent",
                         "/props/record/abilities/missing pages · IgnorePage::authorize": "$absent",
@@ -157,12 +160,17 @@
                         "/props/record/abilities/posts · SyncPartnerFeed::authorize": "$absent",
                         "/props/record/abilities/posts · UserPolicy::view_any": "$absent",
                         "/props/record/abilities/Profile · Gate::view_panel": "Allowed",
+                        "/props/record/abilities/Print labels · Gate::use_barcodes": "Allowed",
+                        "/props/record/abilities/Print labels · FindByCode::authorize": "$absent",
+                        "/props/record/abilities/Print labels · LabelsPage::authorize": "$absent",
                         "/props/record/abilities/Profile · AdminPolicy::view_panel": "$absent",
                         "/props/record/abilities/Publication profile · Gate::update_publication": "Denied",
                         "/props/record/abilities/Publication profile · PublicationPolicy::update": "$absent",
                         "/props/record/abilities/Queues · Gate::view_operations": "Denied",
                         "/props/record/abilities/Queues · OperationsPolicy::view_any": "$absent",
-                        "/props/record/abilities/redirects · RedirectPolicy::view": "Depends on the record",
+                        "/props/record/abilities/redirects · RedirectPolicy::delete": "Denied",
+                        "/props/record/abilities/redirects · RedirectPolicy::update": "Denied",
+                        "/props/record/abilities/redirects · RedirectPolicy::view": "Denied",
                         "/props/record/abilities/redirects · CheckLink::authorize": "$absent",
                         "/props/record/abilities/Register publication · Gate::create_publication": "Denied",
                         "/props/record/abilities/Register publication · PublicationPolicy::create": "$absent",
@@ -246,7 +254,7 @@
                         "/props/record/abilities/workflow runs · OperationsPolicy::view_any": "$absent",
                         "/props/record/abilities/workflow runs · RetryRun::authorize": "$absent"
                     },
-                    "note": "A check in PHP is an ability of the Gate, of a model's policy or of a plugin's, so a page, a dashboard and an action name the one that they ask for in place of an authorize or a policy of their own. Two that ask for the same one are one check, and an export or an import without an ability of its own isn't one. The policies of The Forge's topics, photos and images have their models' names. The meetup's topics list the ability to create a topic. A meetup's photos list the abilities that offer a file of the Media page. Laravel has no workflow runs, and Backup's and Operations' policies ask for the user alone."
+                    "note": "A check in PHP is an ability of the Gate, of a model's policy or of a plugin's, so a page, a dashboard and an action name the one that they ask for in place of an authorize or a policy of their own. Two that ask for the same one are one check, and an export or an import without an ability of its own isn't one. The policies of The Forge's topics, photos and images have their models' names. The meetup's topics list the ability to create a topic. A meetup's photos list the abilities that offer a file of the Media page. Laravel has no workflow runs, and Backup's, Operations' and Redirects' policies ask for the user alone."
                 },
                 "props": {
                     "record": {
@@ -284,6 +292,8 @@
                             "Dashboard · SubscriberPolicy::view_any": "Denied",
                             "Health · HealthPolicy::view": "Denied",
                             "Health · RunHealthChecks::authorize": "Denied",
+                            "Print labels · FindByCode::authorize": "Allowed",
+                            "Print labels · LabelsPage::authorize": "Allowed",
                             "Profile · AdminPolicy::view_panel": "Allowed",
                             "Publication profile · PublicationPolicy::update": "Denied",
                             "Queues · OperationsPolicy::view_any": "Denied",

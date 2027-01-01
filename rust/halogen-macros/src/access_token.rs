@@ -55,6 +55,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         }
     };
 
+    let forget_user = crate::forget::forget_user(&user, &[crate::forget::delete(ident)]);
+
     Ok(quote! {
         impl ::halogen::store::AccessTokenStore<#user> for #ident {
             async fn create(user: &#user, row: #ai::AccessTokenRow) -> ::laravel::Result<#ai::PersonalAccessToken> {
@@ -122,6 +124,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     _ => ::core::result::Result::Ok(()),
                 }
             }
+
+            #forget_user
 
             async fn prune(before: ::laravel::time::Timestamp) -> ::laravel::Result<u64> {
                 #ident::query()

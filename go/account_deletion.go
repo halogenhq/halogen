@@ -47,13 +47,14 @@ func (p *Panel[U]) AccountDeletion() *Panel[U] {
 //
 // The section's DELETE {profile} asks for a recent confirmation, then, in
 // one database transaction, dispatches accounts.AccountDeleted, runs the
-// OnAccountDeletion hook and deletes the user with model.Delete. It then
+// OnAccountDeletion hook, erases the user from the panels' own tables as
+// ForgetUser does, and deletes them with model.Delete. It then
 // logs the user out of this device and leads to the login page. The user's
 // other sessions and remember cookies find no user from then on. The panel
 // fails to boot without a Profile.
 func (p *Panel[U]) AccountDeletionFor[A ~func() auth.Ability[U]](ability A) *Panel[U] {
 	if ability == nil {
-		p.engine.checks.problem(errors.New("AccountDeletionFor needs an ability"))
+		p.engine.checks.problem(errors.New("AccountDeletionFor needs an ability: give it the function that makes one, or call AccountDeletion"))
 	}
 
 	return p.deletesAccounts(users.NamedOf(ability))
@@ -75,11 +76,8 @@ func (p *Panel[U]) deletesAccounts(ability *users.Named) *Panel[U] {
 // OnAccountDeletion runs hook before the panel deletes a user who deletes
 // their own account, inside the same transaction, to hand the user's
 // records over or anonymize them. An error rolls the deletion back and
-// keeps the account. The rows whose foreign keys cascade go with the user's
-// row, as Halogen's own tables of access tokens, AI clients, conversations,
-// saved views and notifications do, and those that null their key stay
-// without an author, as a discussion's messages and the activity log's
-// entries do.
+// keeps the account. The panel erases the user from its own tables after it,
+// as ForgetUser does.
 func (p *Panel[U]) OnAccountDeletion(hook func(ctx context.Context, user *U) error) *Panel[U] {
 	p.engine.checks.sets("OnAccountDeletion")
 	if p.engine.accountDeletion == nil {
@@ -99,7 +97,7 @@ func (p *panel) accountDeletionProblems() []error {
 	case p.accountDeletion.delete == nil:
 		return []error{fmt.Errorf("halogen: the %s panel has OnAccountDeletion without AccountDeletion: add AccountDeletion or AccountDeletionFor", p.id)}
 	case p.profile == nil:
-		return []error{fmt.Errorf("halogen: the %s panel needs a Profile where users delete their account", p.id)}
+		return []error{fmt.Errorf("halogen: the %s panel needs a Profile where users delete their account: add Profile", p.id)}
 	}
 
 	return nil
@@ -156,6 +154,10 @@ func (p *panel) deleteAccount(r *web.Request) *web.Response {
 			if err := p.accountDeletion.hook(ctx, user); err != nil {
 				return err
 			}
+		}
+
+		if _, err := p.ForgetUser(ctx, user.AuthIdentifier()); err != nil {
+			return err
 		}
 
 		return inUse(ctx, p.accountDeletion.delete(ctx, user))

@@ -6,6 +6,7 @@ use Halogen\Discussions\DeliverMessage;
 use Halogen\Discussions\DiscussionEmail;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\Messages;
+use Halogen\Discussions\Mutes;
 use Halogen\Discussions\SendDiscussionEmail;
 use Halogen\Events\DiscussionChanged;
 use Halogen\Tests\BureauTestCase;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
+use function Pest\Laravel\actingAs;
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
@@ -209,6 +211,43 @@ it('tells a thread of a reply, and an edit of whom it adds', function () {
 
     patchJson(threadOf($dispatch)."/{$reply}", ['body' => 'Both of you', 'mentions' => [$grace->id, $ada->id]])->assertOk();
     expect(tellings($grace))->toHaveCount(1)->and(tellings($ada))->toHaveCount(3);
+});
+
+it('leaves out of a reply who muted the thread, and never out of a mention', function () {
+    [$publication, $ada] = bureau();
+    $dispatch = dispatched($publication);
+    $asked = says(threadOf($dispatch))->assertJsonPath('message.isMuted', false);
+    $first = idOf($asked);
+    postJson(threadOf($dispatch)."/{$first}/mute")->assertNoContent();
+    postJson(threadOf($dispatch)."/{$first}/mute")->assertNoContent();
+    expect(DB::table(Mutes::TABLE)->count())->toBe(1);
+    getJson(threadOf($dispatch))->assertJsonPath('messages.0.isMuted', true);
+
+    [, $grace] = bureau(name: 'Grace Hopper');
+    getJson(threadOf($dispatch))->assertJsonPath('messages.0.isMuted', false);
+    $reply = idOf(says(threadOf($dispatch), to: $first)->assertJsonMissingPath('message.isMuted'));
+    postJson(threadOf($dispatch)."/{$reply}/mute")->assertNotFound();
+    expect(tellings($ada))->toBe([]);
+
+    says(threadOf($dispatch), mentions: [$ada->id], to: $first)->assertCreated();
+    expect(tellings($ada))->toBe(['Grace Hopper mentioned you in Night train']);
+
+    bureau(name: 'Joan Clarke');
+    actingAs($ada);
+    deleteJson(threadOf($dispatch)."/{$first}/mute")->assertNoContent();
+    expect(DB::table(Mutes::TABLE)->count())->toBe(0);
+});
+
+it('emails nobody who turned the emails off', function () {
+    [$publication] = bureau();
+    $dispatch = dispatched($publication);
+    $grace = colleague($publication);
+    DB::table(Mutes::TABLE)->insert(['id' => '01ARZ3NDEKTSV4RRFFQ69G5FAV', 'panel' => '/bureau', 'user_id' => $grace->id, 'thread_id' => null, 'created_at' => now()]);
+    Mail::fake();
+    says(threadOf($dispatch), mentions: [$grace->id])->assertCreated();
+
+    Mail::assertNothingSent();
+    expect(tellings($grace))->toBe(['Ada Lovelace mentioned you in Night train']);
 });
 
 it('delivers to whoever may still read it, in their session and not the author\'s', function () {

@@ -215,6 +215,14 @@ pub struct PagesShowProps {
         with = "serde_with::rust::double_option"
     )]
     pub devices: Option<Option<super::DevicesState>>,
+    /// The profile's switch of the discussions' emails, in a panel that sends them and keeps what a user
+    /// muted.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub discussion_mail: Option<Option<crate::DiscussionMailState>>,
     /// The profile's section that deletes the user's account, when the panel has it.
     #[serde(
         default,

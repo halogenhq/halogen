@@ -432,6 +432,35 @@ func (d *Discussions[U]) Forget(ctx context.Context, panel, contextType string, 
 	return db.Table(d.table).WhereEq("panel", panel).WhereEq("context_type", contextType).WhereIn("context_key", keys).Delete(ctx)
 }
 
+// ForgetUser empties the messages that user wrote and the answers that they
+// asked for, takes them out of the mentions of the others, and returns how
+// many messages it changed.
+func (d *Discussions[U]) ForgetUser(ctx context.Context, user string) (int64, error) {
+	changed, err := db.Table(d.table).WhereEq("user_id", user).Update(ctx, db.Values{
+		"user_id": nil, "body": "", "mentions": db.NewJSON([]jsontext.Value{}), "deleted_at": dialect.Now(ctx),
+	})
+	if err != nil {
+		return 0, err
+	}
+	after := ""
+	for {
+		mentioning, err := db.Table(d.table).WhereJSONContains("mentions", discussion.UserKey(user)).Where("id", ">", after).
+			OrderBy("id").Limit(200).Get[row](ctx)
+		if err != nil || len(mentioning) == 0 {
+			return changed, err
+		}
+		for _, message := range mentioning {
+			others := slices.DeleteFunc(message.Mentions.V, func(key jsontext.Value) bool { return discussion.MentionText(key) == user })
+			rows, err := db.Table(d.table).WhereEq("id", message.ID).Update(ctx, db.Values{"mentions": db.NewJSON(others)})
+			if err != nil {
+				return changed, err
+			}
+			changed += rows
+		}
+		after = mentioning[len(mentioning)-1].ID
+	}
+}
+
 // HasTable reports whether the database on ctx has the messages' table.
 func (d *Discussions[U]) HasTable(ctx context.Context) (bool, error) {
 	return db.From(ctx).Schema().HasTable(ctx, d.table)

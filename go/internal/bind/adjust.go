@@ -647,6 +647,22 @@ func (a Access) LockAll(inputs []Input) Access {
 	return a
 }
 
+// LeaveOut locks the fields of inputs for a write of the form's others, whose
+// conditions read what the record holds of them.
+func (a Access) LeaveOut(inputs []Input) Access {
+	leftOut := map[string]bool{}
+	maps.Copy(leftOut, a.leftOut)
+	for _, input := range inputs {
+		if column := input.Field.Column; !a.IsLocked(column) {
+			leftOut[column] = true
+		}
+	}
+	a = a.LockAll(inputs)
+	a.leftOut = leftOut
+
+	return a
+}
+
 // AttributeIn returns what the validation messages of the request on ctx
 // name the field by: its AttributeFunc's, or else its
 // Attribute.

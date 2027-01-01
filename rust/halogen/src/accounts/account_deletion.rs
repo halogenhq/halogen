@@ -26,9 +26,7 @@ use crate::schema::props::AccountDeletionState;
 /// }
 /// ```
 ///
-/// The rows whose foreign keys cascade go with the user's row, as Halogen's own tables of access
-/// tokens, AI clients, conversations, saved views and notifications do, and those that null their key
-/// stay without an author, as a discussion's messages and the activity log's entries do.
+/// By then the panel has erased the user from its own tables, as [`forget_user`](super::forget_user) does.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` can't delete their own account",
     note = "implement `halogen::accounts::HasAccountDeletion` for `{Self}`, whose `delete_account` deletes the user"

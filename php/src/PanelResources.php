@@ -176,7 +176,7 @@ final class PanelResources
         }
         $model = $resource->parentLink()?->getRelated()::class;
         $parent = array_find($resources, fn (Resource $other): bool => $other->model() === $model)
-            ?? throw new LogicException("{$class} is nested under a {$model}, and the panel has no resource of them.");
+            ?? throw new LogicException("{$class} is nested under a {$model}, and the panel has no resource of them. Add the resource of the parent.");
         if ($parent->resolveParentRelationship() !== null) {
             throw new LogicException("{$class} is nested under ".$parent::class.', which is nested itself. Nest it under a resource that has pages of its own.');
         }

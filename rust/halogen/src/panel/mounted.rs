@@ -4,6 +4,7 @@ use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use super::AnyPanel;
 use crate::PanelUser;
+use crate::accounts::ForgetsUsers;
 use crate::ai::oauth::sites::{Place, Site, Sites, TenantSites};
 use crate::boot::{short, short_name};
 use crate::console::{PanelDoctor, PanelFiles, PanelSsr};
@@ -46,6 +47,7 @@ struct Mounted {
     doctor: PanelDoctor,
     discussions: Option<PanelDiscussions>,
     openapi: Option<OpenApiDocument>,
+    forgetting: Arc<dyn ForgetsUsers>,
     ssr: Arc<dyn Fn() -> Option<PanelSsr> + Send + Sync>,
     #[cfg(feature = "dev-mcp")]
     development: Arc<dyn DevelopmentPanel>,
@@ -122,6 +124,7 @@ impl Panels {
                 Arc::new(move || Ok(serde_json::to_string_pretty(&crate::api::openapi::document(&panel)?)?))
                     as OpenApiDocument
             }),
+            forgetting: Arc::clone(&panel) as Arc<dyn ForgetsUsers>,
             ssr: {
                 let panel = Arc::clone(&panel);
                 Arc::new(move || panel.server_rendering())
@@ -176,6 +179,33 @@ impl Panels {
             .iter()
             .filter_map(|panel| Some((panel.key.id, Arc::clone(panel.openapi.as_ref()?))))
             .collect()
+    }
+
+    // The panels of the users of the panel `id`, or every panel's where they all have users of one type.
+    pub(crate) fn forgetting(&self, id: Option<&str>) -> Result<Vec<Arc<dyn ForgetsUsers>>, String> {
+        let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        let named: Vec<&Mounted> = panels
+            .iter()
+            .filter(|panel| id.is_none_or(|id| panel.key.id == id))
+            .collect();
+        let Some(first) = named.first() else {
+            return Err(match id {
+                Some(id) => format!("No panel has the ID `{id}`."),
+                None => "The application has no panel.".to_owned(),
+            });
+        };
+        if named.iter().any(|panel| panel.user != first.user) {
+            let ids: Vec<&str> = named.iter().map(|panel| panel.key.id).collect();
+            return Err(format!(
+                "The panels {} don't share their users: name one that the user logs in to with `--panel`.",
+                ids.join(", ")
+            ));
+        }
+        Ok(panels
+            .iter()
+            .filter(|panel| panel.user == first.user)
+            .map(|panel| Arc::clone(&panel.forgetting))
+            .collect())
     }
 
     pub(crate) fn ssr(&self) -> Vec<PanelSsr> {

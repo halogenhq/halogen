@@ -13,6 +13,7 @@
     const TableWidget = lazyPart(chunks.tableWidget, 'TableWidget');
     const MultiFactorAuthentication = lazyPart(chunks.multiFactorAuthentication, 'MultiFactorAuthentication');
     const Devices = lazyPart(chunks.devices, 'Devices');
+    const DiscussionMail = lazyPart(chunks.discussionMail, 'DiscussionMail');
     const AccountDeletion = lazyPart(chunks.accountDeletion, 'AccountDeletion');
 
     export const layout = ({
@@ -95,6 +96,7 @@
         withoutPasswordLogin,
         multiFactorAuthentication,
         devices,
+        discussionMail,
         accountDeletion,
         aiAccess,
         table,
@@ -151,6 +153,7 @@
             !withoutPasswordLogin && t('auth.profile.password.title'),
             multiFactorAuthentication && t('auth.multi_factor.title'),
             devices && t('auth.devices.title'),
+            discussionMail && t('auth.discussion_mail.title'),
             hasAiAccess && aiAccess && t('ai.title'),
             accountDeletion && t('auth.account_deletion.title'),
         ]),
@@ -273,6 +276,7 @@
             <Suspense><MultiFactorAuthentication state={multiFactorAuthentication} aside={isProfile} /></Suspense>
         {/if}
         {#if devices}<Suspense><Devices state={devices} /></Suspense>{/if}
+        {#if discussionMail}<Suspense><DiscussionMail state={discussionMail} /></Suspense>{/if}
         {#if hasAiAccess}<Suspense><AiAccess /></Suspense>{/if}
         {#if accountDeletion}<Suspense><AccountDeletion state={accountDeletion} /></Suspense>{/if}
         <!-- What follows the table shows with it, so that nothing moves as the table takes its placeholder. -->

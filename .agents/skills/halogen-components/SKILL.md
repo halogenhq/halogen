@@ -91,7 +91,7 @@ Check `SearchMode` and `count_limit` before adding another way to search or coun
 
 ### Boot checks
 
-Use `BootChecks` in `boot.rs` for errors the type system cannot catch. Add checks to the owning concern so a single boot report includes all problems. Start with `FormSpec::check`, `TableSpec::list_problems`, `source_problems`, `editable_problems` or the checks in `panel/ai.rs`. Name the resource, the component and a working declaration.
+Use `BootChecks` in `boot.rs` for errors the type system cannot catch. Add checks to the owning concern so a single boot report includes all problems. Start with `FormSpec::check`, `TableSpec::list_problems`, `source_problems`, `editable_problems` or the checks in `panel/ai.rs`. Name the resource, the component and a working declaration. Put the line that a developer changes in front with `site().of(..)` of the field, column or entry, and wrap a problem with `site::within`, which keeps the line first.
 
 Reject empty labels and settings with no effect, including an AI action absent from the resource. Reserve a constructor panic with `#[track_caller]` for an argument that is invalid by itself. Leave checks requiring a live database, such as a missing index, to `halogen:doctor`.
 

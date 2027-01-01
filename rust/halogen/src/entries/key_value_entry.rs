@@ -30,6 +30,7 @@ impl<M> std::fmt::Debug for KeyValueEntry<M> {
 
 impl<M> KeyValueEntry<M> {
     /// An entry that shows `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

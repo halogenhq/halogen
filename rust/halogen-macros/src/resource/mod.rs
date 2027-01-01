@@ -418,6 +418,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         export,
         import: import.map(::core::convert::From::from),
         problems,
+        site: ::halogen::macro_support::Site::here(),
         revisions: ::core::default::Default::default(),
         record: ::core::clone::Clone::clone(model_facts().record()),
         model: ::core::option::Option::Some(model_facts()),

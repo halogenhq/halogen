@@ -129,6 +129,13 @@ var stores = []store{
 		setter: ".Discussions(Discussions)",
 	},
 	{
+		flag: "discussions",
+		file: "discussion_mutes", name: "DiscussionMutes", constructor: "discussions.NewMutes",
+		doc:   "keeps the threads that users muted and the users who get no\n// email of the discussions in the halogen_discussion_mutes table.",
+		table: "halogen_discussion_mutes", function: "createDiscussionMutesTable", migration: "discussion_mutes_migration.go.stub",
+		setter: ".DiscussionMutes(DiscussionMutes)",
+	},
+	{
 		flag: "collaboration", usage: "Keep the collaborative fields' drafts in the database",
 		file: "collaboration_drafts", name: "CollaborationDrafts", constructor: "collaboration.New",
 		doc:   "keeps the shared drafts of the panel's collaborative fields in\n// the halogen_collaboration_drafts table, one for each field of a record.",

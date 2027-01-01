@@ -17,6 +17,7 @@ const {
     canReply = false,
     canAskAgain = false,
     hasActions = false,
+    isMuted = undefined,
 } = defineProps<{
     message: DiscussionMessage;
     canReply?: boolean;
@@ -24,8 +25,10 @@ const {
     canAskAgain?: boolean;
     // Shows the message's actions, whose events its place answers.
     hasActions?: boolean;
+    // Whether the reader muted the thread that the message starts, where its replies notify them.
+    isMuted?: boolean;
 }>();
-const emit = defineEmits<{ reply: []; edit: []; delete: []; askAgain: [] }>();
+const emit = defineEmits<{ reply: []; edit: []; delete: []; mute: []; askAgain: [] }>();
 defineSlots<{
     // The message's editor, in place of its text while the reader edits it.
     editor?: () => unknown;
@@ -61,12 +64,14 @@ const parts = computed(() => /^(.*?)(\s*\([^()]*\))?$/s.exec(name.value)!);
         <!-- Rendered from Markdown and sanitized on the server, and sanitized again here. -->
         <div v-else class="rich-content text-sm wrap-anywhere" v-html="html" />
         <MessageActions
-            v-if="!$slots.editor && !message.deleted && hasActions"
+            v-if="!$slots.editor && hasActions && (!message.deleted || isMuted !== undefined)"
             :message="message"
-            :can-reply="canReply"
+            :can-reply="canReply && !message.deleted"
+            :is-muted="isMuted"
             @reply="emit('reply')"
             @edit="emit('edit')"
             @delete="emit('delete')"
+            @mute="emit('mute')"
         />
     </MessageLayout>
 </template>

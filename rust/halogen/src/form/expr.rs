@@ -474,6 +474,11 @@ impl FieldStates {
         Err(unsettled)
     }
 
+    /// Keeps `fields` out of the write too.
+    pub(crate) fn exclude(&mut self, fields: &[&'static str]) {
+        self.excluded.extend(fields);
+    }
+
     pub(crate) fn is_excluded(&self, name: &str) -> bool {
         self.excluded.contains(name)
     }

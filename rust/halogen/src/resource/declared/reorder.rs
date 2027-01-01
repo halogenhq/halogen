@@ -235,7 +235,6 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                 if !parent.is_null() && !tree_takes(engine, tree, Some(&place.key), &parent).await? {
                     return Ok(Reordering::Changed);
                 }
-                // A cell's write leaves out a field that the user may not write, and says nothing.
                 if self.field_access(user).await?.is_locked(tree.parent) {
                     return Err(laravel::abort(403));
                 }

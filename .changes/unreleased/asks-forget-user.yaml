@@ -1,0 +1,3 @@
+kind: Added
+body: "`forget_user` in Rust, `ForgetUser` in Go, `PersonalData::forget()` in PHP and the `halogen:forget-user` command erase a user from the tables that the panels keep."
+time: 2027-01-01T22:10:00+07:00
