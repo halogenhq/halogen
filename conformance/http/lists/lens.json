@@ -34,7 +34,7 @@
                                 { "name": "avatar", "$etc": true },
                                 { "name": "name", "$etc": true },
                                 { "name": "role", "$etc": true },
-                                { "name": "posts_this_quarter_count", "label": "Bài viết quý này", "$etc": true },
+                                { "name": "recent_posts_count", "label": "Bài viết trong 90 ngày", "$etc": true },
                                 { "name": "roles", "$etc": true }
                             ],
                             "$etc": true

@@ -23,7 +23,7 @@ test("a lens is another list of the resource's records", async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Top writers');
     await expect(lists(page).getByRole('tab', { name: 'Top writers' })).toHaveAttribute('aria-current', 'page');
     const headers = columnHeaders(page.getByRole('table'));
-    await expect(headers.filter({ hasText: 'Posts this quarter' })).toBeVisible();
+    await expect(headers.filter({ hasText: 'Posts in 90 days' })).toBeVisible();
     await expect(headers.filter({ hasText: 'Email' })).toHaveCount(0);
 
     const searched = page.waitForRequest(
