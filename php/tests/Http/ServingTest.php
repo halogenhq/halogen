@@ -19,6 +19,7 @@ use Halogen\Tests\Fixtures\Lexicon\Term;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Gate;
@@ -115,6 +116,20 @@ it('speaks English in a language without messages, which the doctor names', func
         "The panel's locale [de] has no messages: add them to `lang/de.json` with `halogen:lang de`, or with `translations('de', ...)`.",
         "The panel's locale [pt-BR] has no messages: add them to `lang/pt_BR.json` with `halogen:lang pt_BR`, or with `translations('pt-BR', ...)`.",
     ]);
+});
+
+it('counts no choice that the code states as a problem', function () {
+    $counted = fn (): int => app(Checkup::class)->reports()['problems'];
+    glossary(fn (Panel $panel) => $panel, 'plain');
+    $problems = $counted();
+    glossary(fn (Panel $panel) => $panel->withoutHistoryEncryption()->allowPublicFilesDisk(), 'chosen');
+
+    expect($counted())->toBe($problems);
+    Artisan::call('halogen:doctor');
+    expect(Artisan::output())->toContain('withoutHistoryEncryption', 'allowPublicFilesDisk');
+
+    glossary(fn (Panel $panel) => $panel->withoutHistoryEncryption()->locale('pt_BR'), 'unspoken');
+    expect($counted())->toBe($problems + 1)->and(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(1);
 });
 
 it('writes numbers as the panel or the request says', function () {

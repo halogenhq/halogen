@@ -54,10 +54,9 @@ final readonly class Checkup
     {
         $reports = array_map($this->report(...), $this->panels->all());
 
-        return ['panels' => $reports, 'problems' => array_sum(array_map(
-            fn (array $report): int => count($report['findings']) + array_sum(array_map(fn (array $resource): int => count($resource['findings']), $report['resources'])),
-            $reports,
-        ))];
+        $findings = array_merge(...array_map(fn (array $report): array => [...$report['findings'], ...array_merge(...array_column($report['resources'], 'findings'))], $reports));
+
+        return ['panels' => $reports, 'problems' => count(array_filter($findings, fn (Finding $finding): bool => ! $finding->isChoice))];
     }
 
     /** @return PanelReport */
@@ -68,7 +67,7 @@ final readonly class Checkup
 
         return [
             'id' => $panel->id,
-            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...$this->settings($panel), ...array_map(fn (string $problem): Finding => new Finding($problem), $this->catalogs->unspoken($panel)), ...self::assistant($panel, $resources), ...$this->workbooks($resources)],
+            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...self::choices($panel), ...$this->settings($panel), ...array_map(fn (string $problem): Finding => new Finding($problem), $this->catalogs->unspoken($panel)), ...self::assistant($panel, $resources), ...$this->workbooks($resources)],
             'plugins' => array_map(fn (Plugin $plugin): array => self::plugin($panel, $plugin), array_values($panel->plugins->all)),
             'themes' => array_values(array_map(fn ($theme): array => ['id' => $theme->id, 'contract' => $theme->contract], $panel->look->presets)),
             'iconSets' => array_values(array_map(fn ($set): array => ['id' => $set->id], $panel->look->iconSets)),
@@ -115,6 +114,15 @@ final readonly class Checkup
     }
 
     /** @return list<Finding> */
+    private static function choices(PanelDefinition $panel): array
+    {
+        return array_map(fn (string $text): Finding => new Finding($text, isChoice: true), array_keys(array_filter([
+            "`withoutHistoryEncryption()` lets a browser's history restore the pages a user saw after they log out." => ! $panel->security->encryptsHistory,
+            '`allowPublicFilesDisk()` lets anyone with a link download the uploads, exports and failed import rows.' => $panel->security->allowsPublicFilesDisk,
+        ])));
+    }
+
+    /** @return list<Finding> */
     private function settings(PanelDefinition $panel): array
     {
         $published = $panel->renderer === null ? '' : "vendor/halogen-{$panel->renderer->id}";
@@ -133,8 +141,6 @@ final readonly class Checkup
         $mails = $panel->collaboration->discussionMail !== [] || $panel->accounts->resetsPasswords() || $panel->accounts->verifiesEmail;
 
         return array_map(fn (string $text): Finding => new Finding($text), array_keys(array_filter([
-            "`withoutHistoryEncryption()` lets a browser's history restore the pages a user saw after they log out." => ! $panel->security->encryptsHistory,
-            '`allowPublicFilesDisk()` lets anyone with a link download the uploads, exports and failed import rows.' => $panel->security->allowsPublicFilesDisk,
             "The files of the panel in [public/{$published}] belong to another release: run `php artisan vendor:publish --tag=halogen-assets --force`." => $isStale,
             'The application has no cache of ['.implode('], [', $uncached).'], which each request builds again: run `php artisan optimize` in each release.' => $isProduction && $uncached !== [],
             "`bootstrap/ssr` lacks this build's pages, which `ssr()` renders on the server, so the browser draws them: run `php artisan halogen:ssr`, then start its server again." => $panel->rendersOnServer && config()->boolean('inertia.ssr.enabled') && ! $this->rendering->isWritten($panel),

@@ -113,7 +113,7 @@ func TestWhatManyRowsMakeSlowIsAdvice(t *testing.T) {
 func TestAResourceWithoutProjectionIsFound(t *testing.T) {
 	inspection := posts()
 	inspection.WholeRecords = true
-	if got := inspection.Findings(); !slices.Equal(got, []doctor.Finding{doctor.Advice("WithoutProjection sends the pages whole records, every column a user may not see included.")}) {
+	if got := inspection.Findings(); !slices.Equal(got, []doctor.Finding{doctor.Choice("WithoutProjection sends the pages whole records, every column a user may not see included.")}) {
 		t.Errorf("the findings are %+v", got)
 	}
 }

@@ -57,7 +57,7 @@ You may pass these options:
 
 | Option | Does |
 |---|---|
-| `--strict` | Fail when there is a finding. Advice on [large tables](#large-tables) and [translations](#texts-without-a-translation) doesn't count. |
+| `--strict` | Fail when there is a finding. [Your own choices](#your-own-choices) and the advice on [large tables](#large-tables) and [translations](#texts-without-a-translation) don't count. |
 | `--json` | Print the report as JSON. |
 
 :::rust
@@ -128,12 +128,8 @@ Some settings are fine while you develop but not in production. The command repo
 - The mailer is `log`, so nobody gets the panel's emails, such as a link to reset a password. The command only reports this if your panel sends emails.
 - The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
 - The queue uses `sync`, or the session is kept in a cookie. [Choose others](deployment.md#setting-the-environment).
-- The private disk may be public. Read about [private files](queues-and-files.md#files).
-- The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
 - A language of the panel has no messages, so the panel is in English. [Add the translations](../panels/languages.md#translations).
-- A resource sends [whole records](security.md#sending-whole-records).
 - The files for [server rendering](performance.md#server-rendering) belong to an older release. Run `halogen:ssr` and restart Node.
-- The panel uses `any_user`, which lets every user of your application enter.
 :::
 
 :::go
@@ -143,10 +139,7 @@ Some settings are fine while you develop but not in production. The command repo
 - The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
 - The queue uses `sync`, or the session is kept in a cookie. [Choose others](deployment.md#setting-the-environment).
 - The application is built with another minor of Laravel than Halogen runs on. [Upgrade the two together](../prologue/upgrade/index.md).
-- The private disk may be public. Read about [private files](queues-and-files.md#files).
-- The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
 - A language of the panel has no messages, so the panel is in English. [Add the translations](../panels/languages.md#translations).
-- A resource sends [whole records](security.md#sending-whole-records).
 - The files for [server rendering](performance.md#server-rendering) belong to an older release. Run `halogen:ssr` and restart Node.
 :::
 
@@ -159,12 +152,32 @@ Some settings are fine while you develop but not in production. The command repo
 - The application has no cache of its configuration, events, routes or panels, so each request builds them again. Run `php artisan optimize` [in each release](deployment.md#building-the-application).
 - The scripts in `public/vendor` belong to another release. Run `php artisan vendor:publish --tag=halogen-assets --force`.
 - The files for [server rendering](performance.md#server-rendering) belong to an older release. Run `php artisan halogen:ssr` and restart Node.
-- The panel keeps its private files on a public disk, or `allowPublicFilesDisk` lets it. Read about [private files](queues-and-files.md#files).
-- The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
 - A language of the panel has no messages, so the panel is in English. [Add the translations](../panels/languages.md#translations).
-- An import can't read [Excel workbooks](../resources/importing.md#reading-excel-workbooks), because OpenSpout is missing or too old. It still reads CSV files.
+- An import can't read [Excel workbooks](../resources/importing.md#reading-excel-workbooks), because the installed OpenSpout is too old. It still reads CSV files.
 
 If your application has a `phpstan.neon`, the command also says on your own machine, where `APP_ENV` is `local`, what PHPStan lacks to find a wrong column in your resources: [Larastan](../getting-started/installation.md), level 5 or higher, Halogen's extension or `parseModelCastsMethod`. This is advice only: `--strict` still succeeds.
+:::
+
+### Your own choices
+
+Some methods turn off a protection because your code says so. The command reports each one that you call, so that your team doesn't forget it. Since you chose it, `--strict` still succeeds:
+
+:::rust
+- `without_history_encryption`: the browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
+- `allow_public_files_disk`: the disk of your private files may be public. Read about [private files](queues-and-files.md#files).
+- `without_projection`: a resource sends [whole records](security.md#sending-whole-records).
+- `any_user`: every user of your application may enter the panel. The command only reports this outside `local` and `testing`.
+:::
+
+:::go
+- `WithoutHistoryEncryption`: the browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
+- `AllowPublicFilesDisk`: the disk of your private files may be public. Read about [private files](queues-and-files.md#files).
+- `WithoutProjection`: a resource sends [whole records](security.md#sending-whole-records).
+:::
+
+:::php
+- `withoutHistoryEncryption`: the browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
+- `allowPublicFilesDisk`: the disk of your private files may be public. Read about [private files](queues-and-files.md#files).
 :::
 
 ### Tables of a feature
@@ -201,7 +214,7 @@ The report has `problems` and `panels` at the top.:php[ On your own machine, `an
 
 | Path | Holds |
 |---|---|
-| `problems` | The number of :rust[findings and advisories]:go[findings and advisories]:php[findings]. |
+| `problems` | The number of :rust[findings and advisories]:go[findings and advisories]:php[findings], without [your own choices](#your-own-choices). |
 | `panels[].id`, `panels[].findings` | The name of a panel, and what is wrong with it. |
 | `panels[].resources[]` | The `slug` and the `findings` of each resource. Its `policy` pairs each `ability` with the `method` that answers it. |
 | `panels[].resources[].growth[]` | The advice for a resource whose table is large. It is missing when there is none. |

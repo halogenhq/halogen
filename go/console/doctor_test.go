@@ -60,6 +60,31 @@ func TestTheDoctorNamesALanguageWithoutMessages(t *testing.T) {
 		AssertErrorOutputContains("The panel's locale pt-BR has no messages: add them to lang/pt_BR.json with halogen:lang pt_BR")
 }
 
+func TestAChoiceThatTheCodeStatesStopsNoRelease(t *testing.T) {
+	chosen := func() *halogen.Panel[operator] {
+		return halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).
+			Renderer(halogentest.NewFixtureRenderer()).WithoutHistoryEncryption().AllowPublicFilesDisk()
+	}
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), chosen()}}, laraveltest.FakeDisk("local"))
+	client.Command("halogen:doctor --strict").AssertSuccessful().
+		AssertErrorOutputContains("WithoutHistoryEncryption lets a browser's history restore the pages").
+		AssertErrorOutputContains("AllowPublicFilesDisk lets anyone with a link download").
+		AssertErrorOutputContains("No problems found.")
+
+	client = laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), chosen().Locale("pt_BR")}}, laraveltest.FakeDisk("local"))
+	client.Command("halogen:doctor --strict").AssertExitCode(1).AssertErrorOutputContains("1 problem found.")
+}
+
+func TestAResourcesChoiceCountsAsNoProblem(t *testing.T) {
+	report := doctor.Report{
+		Findings:  []doctor.Finding{doctor.Choice("stated"), doctor.Advice("unsafe")},
+		Resources: []doctor.Resource{{Findings: []doctor.Finding{doctor.Choice("stated"), doctor.Blocker("missing")}}},
+	}
+	if count := report.Count(); count != 2 {
+		t.Errorf("the report counts %d problems, not 2", count)
+	}
+}
+
 func TestTheDoctorReadsTheDirectorysAdvisoriesOnlyWhenAsked(t *testing.T) {
 	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Plugins(uptime{})
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))
