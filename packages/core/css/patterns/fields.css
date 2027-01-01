@@ -1,10 +1,10 @@
 /*
  * Parts of the fields that the registry doesn't draw: a colour picker's transparency slider over a checkerboard, which
- * shows what the colour lets through; the rich editor's placeholder in its empty first paragraph, as
- * Tiptap's placeholder extension marks it, the marker of a collapsible section's toggle, and what the editor draws beyond
- * its content; a field's label beside its control; the controls that fill their column, whatever width their kind takes
- * elsewhere, as those of cards beside each other and of a table repeater's cells do; and a toggle that is a row of its
- * card.
+ * shows what the colour lets through; the rich editor's placeholder in its empty first paragraph, as Tiptap's
+ * placeholder extension marks it, and in an empty caption; the marker of a collapsible section's toggle, and what the
+ * editor draws beyond its content; a field's label beside its control; the controls that fill their column, whatever
+ * width their kind takes elsewhere, as those of cards beside each other and of a table repeater's cells do; and a toggle
+ * that is a row of its card.
  */
 
 @utility alpha-track {
@@ -16,7 +16,8 @@
 }
 
 @utility editor-placeholder {
-    & p.is-editor-empty:first-child::before {
+    & p.is-editor-empty:first-child::before,
+    & figcaption[data-placeholder]::before {
         @apply pointer-events-none float-start h-0 text-muted-foreground content-[attr(data-placeholder)];
     }
 }

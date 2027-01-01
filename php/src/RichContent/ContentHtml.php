@@ -21,7 +21,7 @@ final class ContentHtml
 {
     private const array PLAIN = [
         'br', 'strong', 'em', 'u', 's', 'sub', 'sup', 'code', 'mark', 'small', 'pre', 'blockquote', 'ul', 'li', 'hr',
-        'details', 'summary', 'colgroup', 'thead', 'tbody', 'tr',
+        'details', 'summary', 'figure', 'figcaption', 'colgroup', 'thead', 'tbody', 'tr',
     ];
 
     private const array STYLED = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'col'];
@@ -72,7 +72,7 @@ final class ContentHtml
     /**
      * Gives each attached image another file and URL.
      *
-     * @param  Closure(string, string|null): (array{string, string|null}|null)  $file  Takes the file and the URL that the image has. Null takes the image away.
+     * @param  Closure(string, string|null): (array{string, string|null}|null)  $file  Takes the file and the URL that the image has. Null takes the image away, with the figure around it.
      */
     public static function attach(string $html, Closure $file): string
     {
@@ -81,9 +81,13 @@ final class ContentHtml
         }
         $document = self::parse($html);
         foreach (self::elements($document, 'img[data-id]') as $image) {
+            // It went with the figure of another.
+            if (! $image->isConnected) {
+                continue;
+            }
             $given = $file((string) $image->getAttribute('data-id'), $image->getAttribute('src'));
             if ($given === null) {
-                $image->remove();
+                ($image->closest('figure') ?? $image)->remove();
 
                 continue;
             }

@@ -10151,6 +10151,13 @@ export type RepeatableEntry = EntryBase & {
  * does, and the editor submits its token as the image's `data-id` (the `id` attribute of a JSON
  * image node) until the save stores the file under a path.
  *
+ * An image with a caption is a `<figure><img><figcaption>` (a `figure` node that holds an `image`
+ * and a `figcaption` node of inline content). Neither element has an attribute, and an image without
+ * a caption is stored alone. The caption is text of the content: the length limits count it, a search
+ * of the column finds it, and it has a line of its own in the content's plain text. The image's `alt`
+ * is none of that. The server cleans each element by itself, as
+ * `conformance/vectors/rich-text-captions.json` has it, and a figure goes with its image.
+ *
  * A custom block is a `<div data-type="customBlock" data-id="{id}" data-config="{json}">` (a
  * `customBlock` node with `id` and `config`), whose form and preview the server gives under the
  * field's URL; a mention is TipTap's `<span data-type="mention" data-id data-label>`; and a merge
@@ -10207,8 +10214,8 @@ export type RichEditor = FieldBase & {
      */
     maxHeight?: string;
     /**
-     * The most characters that the content's text may have. The markup, the images and the line
-     * ends don't count, as `conformance/vectors/rich-text-lengths.json` has it.
+     * The most characters that the content's text may have. A caption counts. The markup,
+     * the images and the line ends don't, as `conformance/vectors/rich-text-lengths.json` has it.
      */
     maxLength?: number;
     /**

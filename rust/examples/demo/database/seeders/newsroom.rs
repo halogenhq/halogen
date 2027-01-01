@@ -685,6 +685,13 @@ async fn post(
     } else {
         ""
     };
+    // "A field guide to open-source funding" shows what a sponsor pays for, with the photographer's credit.
+    let photo = if index == 23 {
+        "<figure><img src=\"/storage/venues/saigon-1.jpg\" alt=\"Lit office towers at dusk\">\
+         <figcaption>Ho Chi Minh City, where sponsors pay for the hall of our meetups. Photo: Bao Le</figcaption></figure>"
+    } else {
+        ""
+    };
 
     // A performance post measures before it claims, and a field guide answers its readers' questions.
     let benchmarks = if tags.contains(&"Performance") {
@@ -728,7 +735,7 @@ async fn post(
         subcategory_id: subsection.and_then(id_of),
         seo_title: published.then(|| title.clone()),
         content: format!(
-            "<p>{teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {subject}.</p>{benchmarks}{faq}{ask}{embed}",
+            "<p>{teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {subject}.</p>{photo}{benchmarks}{faq}{ask}{embed}",
         ),
         excerpt: teaser,
         cover,

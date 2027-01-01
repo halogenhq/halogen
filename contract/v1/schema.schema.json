@@ -8734,7 +8734,7 @@
             "additionalProperties": false
         },
         "RichEditor": {
-            "description": "A rich text editor. Its value is HTML, or with `json`, TipTap's JSON document, or `null` when the\ncolumn takes it and the editor is empty. An image the user attaches uploads as a file upload's\ndoes, and the editor submits its token as the image's `data-id` (the `id` attribute of a JSON\nimage node) until the save stores the file under a path.\n\nA custom block is a `<div data-type=\"customBlock\" data-id=\"{id}\" data-config=\"{json}\">` (a\n`customBlock` node with `id` and `config`), whose form and preview the server gives under the\nfield's URL; a mention is TipTap's `<span data-type=\"mention\" data-id data-label>`; and a merge\ntag is a `<span data-type=\"mergeTag\" data-id=\"{name}\">` (a `mergeTag` node with `id`).",
+            "description": "A rich text editor. Its value is HTML, or with `json`, TipTap's JSON document, or `null` when the\ncolumn takes it and the editor is empty. An image the user attaches uploads as a file upload's\ndoes, and the editor submits its token as the image's `data-id` (the `id` attribute of a JSON\nimage node) until the save stores the file under a path.\n\nAn image with a caption is a `<figure><img><figcaption>` (a `figure` node that holds an `image`\nand a `figcaption` node of inline content). Neither element has an attribute, and an image without\na caption is stored alone. The caption is text of the content: the length limits count it, a search\nof the column finds it, and it has a line of its own in the content's plain text. The image's `alt`\nis none of that. The server cleans each element by itself, as\n`conformance/vectors/rich-text-captions.json` has it, and a figure goes with its image.\n\nA custom block is a `<div data-type=\"customBlock\" data-id=\"{id}\" data-config=\"{json}\">` (a\n`customBlock` node with `id` and `config`), whose form and preview the server gives under the\nfield's URL; a mention is TipTap's `<span data-type=\"mention\" data-id data-label>`; and a merge\ntag is a `<span data-type=\"mergeTag\" data-id=\"{name}\">` (a `mergeTag` node with `id`).",
             "type": "object",
             "allOf": [
                 {
@@ -8799,7 +8799,7 @@
                             "type": "string"
                         },
                         "maxLength": {
-                            "description": "The most characters that the content's text may have. The markup, the images and the line\nends don't count, as `conformance/vectors/rich-text-lengths.json` has it.",
+                            "description": "The most characters that the content's text may have. A caption counts. The markup,\nthe images and the line ends don't, as `conformance/vectors/rich-text-lengths.json` has it.",
                             "minimum": 0,
                             "type": "integer",
                             "maximum": 9007199254740991

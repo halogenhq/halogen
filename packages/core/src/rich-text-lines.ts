@@ -5,7 +5,7 @@ const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const;
 export type TextLine = { tag: 'p' | (typeof HEADINGS)[number]; text: string };
 
 const CELL = /<(t[dh])\b.*?<\/\1>/gis;
-const BLOCK_END = /<\/(?:p|h[1-6]|li|pre|summary|tr)>/i;
+const BLOCK_END = /<\/(?:p|h[1-6]|li|pre|summary|figcaption|tr)>/i;
 
 // The words of a rich editor's value, its HTML or its document, a line for each block of text, and one for a table's
 // row. Text alone, for what holds the room of the editor until it loads: no markup of the value is drawn.

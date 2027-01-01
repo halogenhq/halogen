@@ -30,6 +30,7 @@ function open(content: string): Editor {
         extensions: editorExtensions(
             {
                 placeholder: '',
+                captionPlaceholder: 'Write a caption',
                 linkProtocols: [],
                 colors,
                 resizableImages: false,

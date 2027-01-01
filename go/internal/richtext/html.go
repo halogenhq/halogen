@@ -17,7 +17,7 @@ import (
 var tags = []string{
 	"p", "br", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "em", "u", "s", "sub", "sup", "code", "mark",
 	"small", "span", "pre", "blockquote", "ul", "ol", "li", "a", "img", "hr", "div", "details", "summary",
-	"table", "colgroup", "col", "thead", "tbody", "tr", "th", "td",
+	"figure", "figcaption", "table", "colgroup", "col", "thead", "tbody", "tr", "th", "td",
 }
 
 // A link opens without access to the page.

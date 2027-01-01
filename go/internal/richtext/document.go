@@ -17,7 +17,7 @@ const maxGridColumns = 12
 // The nodes that the editor writes without attributes.
 var blocks = []string{
 	"doc", "blockquote", "bulletList", "listItem", "codeBlock", "horizontalRule", "lead", "details",
-	"detailsSummary", "detailsContent", "tableRow", "gridColumn",
+	"detailsSummary", "detailsContent", "tableRow", "gridColumn", "figure", "figcaption",
 }
 
 // The marks that the editor writes without attributes.
@@ -159,14 +159,12 @@ func sanitizeNode(node map[string]any, depth int, rules *Rules) map[string]any {
 		}
 		attrs["id"] = id
 	default:
-		if slices.Contains(blocks, kind) {
-			break
-		}
 		allowed, ok := rules.extensionAttributes(kind, func(e Extension) map[string][]string { return e.Nodes })
-		if !ok {
+		if ok {
+			attrs = scalarAttributes(given, allowed)
+		} else if !slices.Contains(blocks, kind) {
 			return nil
 		}
-		attrs = scalarAttributes(given, allowed)
 	}
 	if len(attrs) > 0 {
 		clean["attrs"] = attrs

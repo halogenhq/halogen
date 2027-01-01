@@ -1,0 +1,64 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor opens an article whose picture has a caption with the photographer's credit, then saves a draft with a picture and a caption of its own: the save keeps the figure, the words of the caption and their emphasis, drops the script, the handlers and the class, and leaves the link that runs script without its address. The picture without a caption stays the picture alone.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/24/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 24,
+                        "title": "A field guide to open-source funding",
+                        "content": "<p>Everything a working team needs to know about open-source funding, in one place.</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about open-source funding.</p><figure><img src=\"/storage/venues/saigon-1.jpg\" alt=\"Lit office towers at dusk\"><figcaption>Ho Chi Minh City, where sponsors pay for the hall of our meetups. Photo: Bao Le</figcaption></figure><h2>FAQ</h2><details><summary>Do we need open-source funding today?</summary><div data-type=\"detailsContent\"><p>Not before it solves a problem you have; the guide shows how to tell.</p></div></details><details><summary>Where do we start?</summary><div data-type=\"detailsContent\"><p>With one service and a measure of what it does today.</p></div></details>",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/2",
+                "headers": {
+                    "if-match": "*"
+                },
+                "inertia": true,
+                "from": "/admin/forge/posts/2/edit",
+                "json": {
+                    "title": "Laravel for Rust in practice",
+                    "content": "<p onclick=\"steal()\">The room</p><figure onclick=\"steal()\"><img src=\"https://forge.test/room.png\" alt=\"Rows of chairs\" onerror=\"steal()\"><figcaption class=\"wide\">Before the doors opened.<script>steal()</script> <a href=\"javascript:steal()\">Photo</a>: <strong>Bao Le</strong></figcaption></figure><img src=\"https://forge.test/rule.png\" alt=\"\">"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/posts/2/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2/edit",
+                "inertia": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 2,
+                        "content": "<p>The room</p><figure><img src=\"https://forge.test/room.png\" alt=\"Rows of chairs\"><figcaption>Before the doors opened. <a rel=\"noopener noreferrer\">Photo</a>: <strong>Bao Le</strong></figcaption></figure><img src=\"https://forge.test/rule.png\" alt=\"\">",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

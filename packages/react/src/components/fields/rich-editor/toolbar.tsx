@@ -1,5 +1,6 @@
 import type { RichEditorTool, RichEditorToolbarItem, ToolbarButtonGroup } from '@halogenhq/core';
 import {
+    captionImage,
     fittingTools,
     floatingAnchor,
     floatingNode,
@@ -279,7 +280,12 @@ export function FloatingToolbars({
                     {toolbars[node].map((tool) => (
                         <ToolbarTool key={tool} tool={tool} />
                     ))}
-                    {node === 'image' && <AltTextTool />}
+                    {node === 'image' && (
+                        <>
+                            <AltTextTool />
+                            <CaptionTool />
+                        </>
+                    )}
                 </Toolbar>
             </SharedTips>
         </BubbleMenu>
@@ -297,6 +303,16 @@ function AltTextTool() {
             onClick={(event) => ask(ALT_TEXT_PROMPT, event.currentTarget)}
         >
             {t('forms.fields.editor.alt_text')}
+        </ToolbarButton>
+    );
+}
+
+function CaptionTool() {
+    const t = useTranslator();
+    const { editor } = useTools();
+    return (
+        <ToolbarButton className={toolClassName} onMouseDown={keepSelection} onClick={() => captionImage(editor)}>
+            {t('forms.fields.editor.caption')}
         </ToolbarButton>
     );
 }

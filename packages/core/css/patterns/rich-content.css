@@ -14,12 +14,12 @@
         line-height: var(--text-sm--line-height);
     }
 
-    & :is(p, ul, ol, blockquote, pre, hr, img, details, table) {
+    & :is(p, ul, ol, blockquote, pre, hr, img, figure, details, table) {
         @apply my-2;
     }
 
     :where([dir='rtl']) &,
-    :where([dir='rtl']) & :is(p, h1, h2, h3, h4, h5, h6) {
+    :where([dir='rtl']) & :is(p, h1, h2, h3, h4, h5, h6, figcaption) {
         unicode-bidi: plaintext;
         text-align: -webkit-match-parent;
         text-align: match-parent;
@@ -76,6 +76,15 @@
 
     & img {
         @apply max-w-full rounded-md;
+    }
+
+    & figure img {
+        @apply my-0;
+    }
+
+    & figcaption {
+        @apply mt-1.5 text-muted-foreground;
+        font-size: 0.85em;
     }
 
     & hr {

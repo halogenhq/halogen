@@ -3,6 +3,7 @@
 // `@halogenhq/core/rich-editor`: what a rich editor's document holds, how its tools act on it and how its value reads,
 // which a renderer binds to TipTap's adapter for its framework. Only the editor imports it, so it is an entry of its own,
 // with TipTap, which the panel's shell leaves out.
+export { captionImage } from './rich-editor-captions';
 export {
     documentKey,
     holdPlace,
