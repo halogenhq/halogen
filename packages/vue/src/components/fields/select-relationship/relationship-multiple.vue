@@ -29,7 +29,7 @@ const {
     () => [],
 );
 const all = computed(() => [...known.value, ...options.value]);
-const label = (key: string) => labelOf(all.value, key);
+const label = (key: string) => optionOf(all.value, key).label;
 const isDisabled = (key: string) => choice.disabledOptions.includes(key);
 const creates = computed(
     () => related.optionForm.create && (choice.maxItems === null || value.length < choice.maxItems),

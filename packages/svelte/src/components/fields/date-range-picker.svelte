@@ -6,6 +6,7 @@
 
 <script lang="ts">
     import { errorId, type DateRangePicker } from '@halogenhq/core';
+    import { calendarProps } from '@halogenhq/core/date-time';
     import CalendarIcon from '@lucide/svelte/icons/calendar';
     import {
         createDatePickerController,

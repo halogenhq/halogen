@@ -8,6 +8,7 @@ import {
     type OrGroups,
     type Rule,
     replaceItem,
+    itemKey,
 } from '@halogenhq/core/query-builder';
 import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import { changeAndFocus, type Context } from './items';
@@ -53,7 +54,7 @@ function replace(index: number, item: Rule | OrGroups | null) {
 
 <template>
     <div ref="list" class="flex flex-col gap-2">
-        <template v-for="(item, index) in group" :key="keyOf(item)">
+        <template v-for="(item, index) in group" :key="itemKey(item)">
             <OrEditor
                 v-if="isOr(item)"
                 :groups="item"

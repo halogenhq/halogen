@@ -1,4 +1,5 @@
 import { errorId, type DateRangePicker, type DateTimePicker, type FieldProps } from '@halogenhq/core';
+import { calendarProps } from '@halogenhq/core/date-time';
 import type { Parts } from '@halogenhq/core/date-time';
 import {
     createDatePickerController,
