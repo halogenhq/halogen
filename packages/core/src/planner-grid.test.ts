@@ -55,8 +55,13 @@ const draw: DrawPlanner = (element, options) => {
             ...drawn.events.map((event) => {
                 const article = document.createElement('article');
                 const content = drawn.eventContent({
-                    event: { ...event, display: event.display ?? 'auto', extendedProps: { ...event.extendedProps } },
-                    timeText: '9 AM',
+                    event: {
+                        ...event,
+                        display: event.display ?? 'auto',
+                        start: new Date(event.start),
+                        end: new Date(event.end),
+                        extendedProps: { ...event.extendedProps },
+                    },
                 });
                 article.append(...content.domNodes);
                 return article;
@@ -113,7 +118,10 @@ const press = (key: string, options: KeyboardEventInit = {}) =>
     (document.activeElement ?? document.body).dispatchEvent(
         new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }),
     );
-const moved = { event: { id: '1', title: '', display: 'auto', extendedProps: {} }, revert: vi.fn() };
+const moved = {
+    event: { id: '1', title: '', display: 'auto', start: new Date(), end: new Date(), extendedProps: {} },
+    revert: vi.fn(),
+};
 const step = (seconds: number) => ({ days: 0, seconds });
 
 beforeEach(() => {
@@ -195,12 +203,36 @@ describe('a record', () => {
         const grid = createPlannerGrid(target, draw, optionsOf());
         expect(card().tagName).toBe('A');
         expect(card().getAttribute('href')).toBe('/admin/visits/1/edit');
-        expect(card().getAttribute('aria-label')).toBe('Checkup, 9 AM, Room A, Wednesday, January 6, 2027');
-        expect(card().textContent).toBe('Checkup 9 AM');
+        expect(card().getAttribute('aria-label')).toMatch(
+            /^Checkup, 9:00\sAM – 10:00\sAM, Room A, Wednesday, January 6, 2027$/,
+        );
+        expect(card().textContent).toMatch(/^Checkup 9:00\sAM – 10:00\sAM$/);
         expect(card().getAttribute('aria-describedby')).toBe('instructions');
         const go = vi.spyOn(router, 'visit').mockImplementation(() => undefined as never);
         card().click();
         expect(go).toHaveBeenCalledWith('/admin/visits/1/edit');
+        grid.destroy();
+    });
+
+    it('shows its start alone in a month and without an end, and says the end that it has', () => {
+        const rows = rowsOf(visit, { ...visit, id: 2, ends_at: null });
+        const grid = createPlannerGrid(target, draw, optionsOf({ view: 'month', rows }));
+        const open = target.querySelector('[data-event="2"]')!;
+        expect(card().textContent).toMatch(/^Checkup 9:00\sAM$/);
+        expect(card().getAttribute('aria-label')).toMatch(/^Checkup, 9:00\sAM – 10:00\sAM, /);
+        expect(open.textContent).toMatch(/^Checkup 9:00\sAM$/);
+        expect(open.getAttribute('aria-label')).toMatch(/^Checkup, 9:00\sAM, /);
+        grid.destroy();
+    });
+
+    it('keeps the direction of its own title, its time and the name of its row', () => {
+        const grid = createPlannerGrid(target, draw, optionsOf());
+        expect([...card().querySelectorAll('bdi')].map((text) => text.textContent)).toEqual([
+            'Checkup',
+            expect.stringMatching(/^9:00/),
+        ]);
+        const [name] = drawn.resourceLabelContent({ resource: { id: '3' } }).domNodes as HTMLElement[];
+        expect([name.tagName, name.title]).toEqual(['BDI', 'Room A']);
         grid.destroy();
     });
 
@@ -211,8 +243,9 @@ describe('a record', () => {
         expect(card().className).not.toContain('color-info');
         expect(target.querySelector('[data-event="2"]')!.className).toContain('color-info');
         const copyOf = (extendedProps: Record<string, unknown>) =>
-            drawn.eventContent({ event: { id: '1', title: '', display: 'preview', extendedProps }, timeText: '' })
-                .domNodes[0] as HTMLElement;
+            drawn.eventContent({
+                event: { id: '1', title: '', display: 'preview', start: new Date(), end: new Date(), extendedProps },
+            }).domNodes[0] as HTMLElement;
         expect(copyOf({ ...drawn.events[0].extendedProps }).className).toContain('color-warning');
         expect(copyOf({}).className).toContain('color-info');
         grid.destroy();

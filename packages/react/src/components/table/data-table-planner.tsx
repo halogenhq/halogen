@@ -161,8 +161,8 @@ function Grid(options: PlannerGridOptions<RowState>) {
             {!isDrawn && (
                 <ul className="divide-y pt-9">
                     {options.lanes.map(({ key, label }) => (
-                        <li key={key} className="flex h-14 items-center truncate px-4 text-sm font-medium">
-                            {label}
+                        <li key={key} className="flex h-14 items-center px-4 text-sm font-medium">
+                            <bdi className="min-w-0 truncate">{label}</bdi>
                         </li>
                     ))}
                 </ul>

@@ -24,12 +24,8 @@ onBeforeUnmount(() => grid?.destroy());
 <template>
     <div ref="target" />
     <ul v-if="!isDrawn" class="divide-y pt-9">
-        <li
-            v-for="{ key, label } in options.lanes"
-            :key="key"
-            class="flex h-14 items-center truncate px-4 text-sm font-medium"
-        >
-            {{ label }}
+        <li v-for="{ key, label } in options.lanes" :key="key" class="flex h-14 items-center px-4 text-sm font-medium">
+            <bdi class="min-w-0 truncate">{{ label }}</bdi>
         </li>
     </ul>
 </template>

@@ -130,9 +130,13 @@ export function takesDay(calendar: Calendar, span: CalendarSpan, day: string, zo
     return dayOf(span.start) <= day && day <= dayOf(span.end ?? span.start);
 }
 
+export function instantOf(calendar: Calendar, value: string): Date {
+    return new Date(calendar.withoutTimezone ? `${value.slice(0, 19)}Z` : value);
+}
+
 // As a screen reader hears where a record stands.
 export function spanWords(calendar: Calendar, { start, end }: CalendarSpan, zone: string, locale: string): string {
-    const at = (value: string) => new Date(calendar.withoutTimezone ? `${value.slice(0, 19)}Z` : value);
+    const at = (value: string) => instantOf(calendar, value);
     const format = new Intl.DateTimeFormat(locale, {
         dateStyle: 'full',
         ...(!calendar.withoutTime && { timeStyle: 'short' }),

@@ -55,9 +55,15 @@
             min-inline-size: 0;
         }
 
+        /* A name keeps its own direction, and stays at the start of its box. */
+        bdi {
+            text-align: -webkit-match-parent;
+            text-align: match-parent;
+        }
+
         @container calendar (width < 40rem) {
-            inline-size: 7rem;
-            padding-inline: 0.75rem;
+            inline-size: 8rem;
+            padding: 0.5rem 0.75rem;
         }
     }
 

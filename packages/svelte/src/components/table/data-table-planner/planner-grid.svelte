@@ -28,7 +28,7 @@
 {#if !isDrawn}
     <ul class="divide-y pt-9">
         {#each options.lanes as { key, label } (key)}
-            <li class="flex h-14 items-center truncate px-4 text-sm font-medium">{label}</li>
+            <li class="flex h-14 items-center px-4 text-sm font-medium"><bdi class="min-w-0 truncate">{label}</bdi></li>
         {/each}
     </ul>
 {/if}

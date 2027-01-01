@@ -3,7 +3,15 @@ import { announce } from '@ui-sdk/core';
 import { addDays } from '@ui-sdk/core/date';
 import { refocusEvent } from './calendar-grid';
 import type { CalendarRow } from './calendar-rows';
-import { calendarZone, daysSlot, slotUrl, SNAP_MINUTES, spanWords, type CalendarSpan } from './calendar-span';
+import {
+    calendarZone,
+    daysSlot,
+    instantOf,
+    slotUrl,
+    SNAP_MINUTES,
+    spanWords,
+    type CalendarSpan,
+} from './calendar-span';
 import { cn } from './cn';
 import { colorClass } from './color-map';
 import type { Color, PlannerView } from './contract.gen';
@@ -21,7 +29,14 @@ import { drawnHours, plannerDays, shadedTimes } from './planner-span';
 import type { RecordWrite } from './writes';
 
 type Content = { domNodes: Node[] };
-type GridEvent = { id: string | number; title: unknown; display: string; extendedProps: Record<string, unknown> };
+type GridEvent = {
+    id: string | number;
+    title: unknown;
+    display: string;
+    start: Date;
+    end: Date;
+    extendedProps: Record<string, unknown>;
+};
 type Moved = { days: number; seconds: number };
 type GridRow = { id: string };
 
@@ -29,6 +44,9 @@ type GridRow = { id: string };
 type CardProps = {
     row: string;
     days: string;
+    from: string;
+    // None for a record without an end.
+    until: string | null;
     color: Color | undefined;
     url: string | undefined;
     isPressed: boolean;
@@ -73,14 +91,13 @@ type PlannerBehaviour = {
     scrollTime: string;
     nowIndicator: boolean;
     editable: boolean;
-    displayEventEnd: boolean;
     eventGap: number;
     longPressDelay: number;
     selectMinDistance: number;
     eventOrder: (a: GridOrder, b: GridOrder) => number;
     dayHeaderFormat: (day: Date) => Content;
     resourceLabelContent: (info: { resource: GridRow }) => Content;
-    eventContent: (info: { event: GridEvent; timeText: string }) => Content;
+    eventContent: (info: { event: GridEvent }) => Content;
     eventDidMount: (info: { el: HTMLElement; event: GridEvent }) => void;
     eventDragStart: () => void;
     eventDragStop: () => void;
@@ -177,6 +194,8 @@ export function createPlannerGrid<Row extends CalendarRow>(
         const { planner, rows, lanes, view, date, weekStart, locale, timeZone, createUrl, t } = options;
         const { shows, days, zone } = model;
         const records = shows.drawn(rows, held, lanes);
+        const clock = clockOf(locale, zone);
+        const timeOf = (value: string) => (planner.withoutTime ? '' : clock(instantOf(planner, value)));
         const shades = lanes.flatMap((lane) =>
             shadedTimes(planner, view, lane.unavailable, days, zone).map(({ start, end, allDay }, index) => ({
                 id: `unavailable ${lane.key} ${index}`,
@@ -209,6 +228,8 @@ export function createPlannerGrid<Row extends CalendarRow>(
                         extendedProps: {
                             row: laneLabel(place),
                             days: whenOf(place, true),
+                            from: timeOf(place.start),
+                            until: place.end && timeOf(place.end),
                             color,
                             url,
                             isPressed: isOpened || canMove,
@@ -254,7 +275,6 @@ export function createPlannerGrid<Row extends CalendarRow>(
         scrollTime: '08:00',
         nowIndicator: true,
         editable: true,
-        displayEventEnd: true,
         eventGap: 4,
         longPressDelay: 400,
         // A click takes a time as a drag does.
@@ -285,14 +305,14 @@ export function createPlannerGrid<Row extends CalendarRow>(
         },
         resourceLabelContent: ({ resource }) => {
             const label = options.lanes.find(({ key }) => key === resource.id)?.label ?? '';
-            const name = element('span', 'block truncate', label);
+            const name = element('bdi', 'line-clamp-2 leading-snug wrap-anywhere', label);
             name.title = label;
             return { domNodes: [name] };
         },
-        eventContent: ({ event, timeText }) => {
+        eventContent: ({ event }) => {
             const isShade = event.display === 'background';
             return {
-                domNodes: [isShade ? element('span', 'sr-only', String(event.title)) : cardOf(event, timeText)],
+                domNodes: [isShade ? element('span', 'sr-only', String(event.title)) : cardOf(event)],
             };
         },
         eventDidMount: ({ el, event }) => {
@@ -335,19 +355,34 @@ export function createPlannerGrid<Row extends CalendarRow>(
     };
 
     // The pointer's own copy of a record, and the time that it selects, which has no record, take no focus.
-    function cardOf({ id, title, display, extendedProps }: GridEvent, timeText: string): HTMLElement {
+    function cardOf({ id, title, display, start, end, extendedProps }: GridEvent): HTMLElement {
+        const given = extendedProps as Partial<CardProps>;
         const props = display === 'preview' ? undefined : (extendedProps as CardProps);
         const card = document.createElement(props?.url ? 'a' : props?.isPressed ? 'button' : 'div');
         card.className = cn(
             'flex w-full min-w-0 flex-col overflow-clip rounded-md border border-s-3 px-1.5 py-1 text-start text-xs text-foreground outline-offset-1 focus-visible:outline-2 focus-visible:outline-ring',
-            colorClass((extendedProps as Partial<CardProps>).color ?? options.planner.color ?? 'primary', 'event'),
+            colorClass(given.color ?? options.planner.color ?? 'primary', 'event'),
             (!props || props.isHeld) && 'shadow-lg',
         );
-        const line = 'sticky start-[calc(var(--ec-sidebar-width)+0.5rem)] max-w-full self-start truncate';
-        card.append(element('span', `${line} font-medium`, String(title)));
-        const time = options.planner.withoutTime ? '' : timeText;
-        // The space keeps the two apart as words, as the name has them.
-        if (time) card.append(' ', element('span', `${line} tabular-nums`, time));
+        const line = (value: HTMLElement) => {
+            const made = element('span', 'sticky start-[calc(var(--ec-sidebar-width)+0.5rem)] max-w-full self-start');
+            made.append(value);
+            return made;
+        };
+        card.append(line(element('bdi', 'block truncate font-medium', String(title))));
+        let time = '';
+        if (!options.planner.withoutTime) {
+            const clock = clockOf(options.locale);
+            const from = props?.from ?? clock(start);
+            const until = props ? props.until : given.until === null ? null : clock(end);
+            time = until ? `${from} – ${until}` : from;
+            // The end wraps out of sight where it doesn't fit beside the start.
+            const shown = element('bdi', 'flex h-[1lh] flex-wrap overflow-clip tabular-nums');
+            shown.append(element('span', 'max-w-full truncate', from));
+            if (until && options.view !== 'month') shown.append(element('span', 'whitespace-pre', ` – ${until}`));
+            // The space keeps the two apart as words, as the name has them.
+            card.append(' ', line(shown));
+        }
         if (!props) return card;
         card.dataset.event = String(id);
         // What the card shows opens its name, in the same order, for who says it to click the card.
@@ -509,11 +544,16 @@ export function createPlannerGrid<Row extends CalendarRow>(
     };
 }
 
-function element(tag: string, className: string, text: string): HTMLElement {
+function element(tag: string, className: string, text = ''): HTMLElement {
     const made = document.createElement(tag);
     made.className = className;
     made.textContent = text;
     return made;
+}
+
+// The time of day, on the browser's own clock unless a zone is named.
+function clockOf(locale: string, timeZone?: string): (at: Date) => string {
+    return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone }).format;
 }
 
 function shadeWords(start: string, end: string, allDay: boolean, locale: string): string {

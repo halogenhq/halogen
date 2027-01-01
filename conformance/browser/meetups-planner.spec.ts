@@ -19,12 +19,16 @@ const week = (date: string) => `/admin/forge/meetups?layout=planner&planner=week
 const meetup = (page: Page) => page.getByRole('main').locator('[data-event]').filter({ hasText: TITLE });
 
 // The name of the meetup's card at a venue, which says what the card shows first.
-const at = ({ name }: { name: string }) => new RegExp(`^${TITLE}, .*[AP]M, ${name}, `);
+const at = ({ name }: { name: string }) => new RegExp(`^${TITLE}, 6:00\\sPM – 9:00\\sPM, ${name}, `);
 
 const written = (page: Page) =>
     page.waitForResponse(
         (response) => response.request().method() === 'PATCH' && response.url().endsWith('/columns/starts_at'),
     );
+
+// What of a card is in sight: its start, and the end beside it where the card is wide enough.
+const startOf = (page: Page) => meetup(page).getByText('6:00 PM', { exact: true });
+const endOf = (page: Page) => meetup(page).getByText('– 9:00 PM');
 
 const attach = async (info: TestInfo, name: string, page: Page) =>
     info.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
@@ -65,6 +69,7 @@ test.describe('an organiser', () => {
 
         await page.goto(week(date));
         await expect(meetup(page)).toHaveAccessibleName(at(VENUE));
+        await expect(endOf(page)).toBeInViewport();
         let saved = written(page);
         await drag(page, another(date), OTHER.name);
         const { value, row } = (await saved).request().postDataJSON();
@@ -118,10 +123,23 @@ test.describe('an organiser', () => {
                 await meetup(page).scrollIntoViewIfNeeded();
                 await expect(page.getByRole('main').getByText(VENUE.name, { exact: true })).toBeInViewport();
                 expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+                await expect(meetup(page)).toHaveText(`${TITLE} 6:00 PM`);
+                await expect(meetup(page)).toHaveAccessibleName(at(VENUE));
+                const name = page.getByRole('main').getByText(OTHER.name, { exact: true });
+                expect(await name.evaluate((box) => box.scrollHeight - box.clientHeight), 'a name cut').toBeLessThan(2);
                 await audit(page, `the planner at ${width} px in ${colorScheme} mode`);
                 await attach(info, `${colorScheme}-${width}`, page);
             }
         });
+
+    test("shows a meetup's start alone in a week without the room for its end", async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(week(nextMeetup()));
+        await meetup(page).scrollIntoViewIfNeeded();
+        await expect(startOf(page)).toBeInViewport();
+        await expect(endOf(page)).not.toBeInViewport();
+        await expect(meetup(page)).toHaveAccessibleName(at(VENUE));
+    });
 
     test('has the venues at the right and the end of a meetup at its left in a right-to-left language', async ({
         page,
@@ -130,6 +148,8 @@ test.describe('an organiser', () => {
         const card = await middle(meetup(page));
         const venue = page.getByRole('main').getByText(VENUE.name, { exact: true });
         expect((await middle(venue)).x).toBeGreaterThan(card.x);
+        expect((await middle(startOf(page))).x, 'the start reads first').toBeLessThan((await middle(endOf(page))).x);
+        await expect(meetup(page).getByText(TITLE, { exact: true })).toHaveCSS('direction', 'ltr');
         const end = page.locator('.ec-event').filter({ hasText: TITLE }).locator('.ec-resizer');
         expect((await middle(end)).x, 'the handle that moves the end').toBeLessThan(card.x);
         await attach(info, 'right-to-left', page);
