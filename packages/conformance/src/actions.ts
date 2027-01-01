@@ -512,7 +512,10 @@ export function runActions({ mount }: ActionsOptions): void {
                     const dialog = within(await get('dialog', 'Hand the post over'));
                     return dialog.getAllByRole('button').filter((button) => !button.closest('[data-overflow]'));
                 };
-                const names = (shown: HTMLElement[]) => shown.map(said).filter((name) => name !== 'Close');
+                const names = (shown: HTMLElement[]) =>
+                    shown
+                        .map((button) => button.getAttribute('aria-label') ?? said(button))
+                        .filter((name) => name !== 'Close');
                 // Room for two buttons and More.
                 vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(160);
                 vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (

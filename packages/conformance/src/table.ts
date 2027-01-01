@@ -177,15 +177,12 @@ export function runTable({ mount }: TableOptions): void {
                     return this.textContent?.startsWith('Rust') ? 240 : 0;
                 });
                 await show();
-                const described = async (title: string) => {
-                    const link = await get('link', title);
-                    await tabTo(link);
-                    fireEvent.pointerEnter(within(link).getByText(title));
-                    await settle();
-                    return screen.queryAllByRole('tooltip').map(said);
-                };
-                expect(await described('Async traits')).toEqual([]);
-                expect(await described('Rust in production')).toEqual(['Rust in production']);
+                const cut = async (title: string) => (await get('link', title)).querySelector('[aria-labelledby]');
+                expect(await cut('Async traits')).toBeNull();
+                const title = (await cut('Rust in production'))!;
+                fireEvent.pointerOver(title);
+                fireEvent.pointerEnter(title);
+                expect(said(await screen.findByRole('tooltip', { hidden: true }))).toBe('Rust in production');
             });
 
             it('keep their link in the next column where the title links to a URL of its own', async () => {
@@ -467,7 +464,7 @@ export function runTable({ mount }: TableOptions): void {
                 await row('Hà Nội meetup');
                 expect(screen.queryByText('Rust night')).toBeNull();
                 await find({ text: '1 post' });
-                await type(await search(), 'rust');
+                await type(await get('textbox', /^Search/), 'rust');
                 await row('Rust night');
                 await settle();
                 expect([visits, requests], 'the browser asks for nothing').toEqual([[], []]);

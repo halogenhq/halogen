@@ -78,6 +78,8 @@ test("a meetup's kind buttons join in one row while it fits, and part and wrap w
         ).newPage();
         if (density === 'compact') await compactDensity(page);
         await page.goto('/admin/forge/meetups/create');
+        // The buttons come with the field's chunk.
+        await expect(page.getByRole('group', { name: label }).first().getByRole('button').first()).toBeVisible();
         let joinedWidth = Infinity;
         for (const width of [1440, 1280, 1024, 390, 320]) {
             const at = `at ${width} px, ${density}, as the ${role}`;
