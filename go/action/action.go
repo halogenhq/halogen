@@ -14,6 +14,7 @@
 //     [NewRestoreBulkAction], [NewForceDeleteBulkAction] and [NewExportBulkAction].
 //   - On a resource: [NewResourceAction], beside [NewCreateAction], [NewExportAction] and [NewImportAction].
 //   - On a page: [NewPageAction].
+//   - On the panel, as in its user menu: [NewPanelAction].
 //   - On a relation: [NewAttachAction], [NewDetachAction], [NewAssociateAction], [NewDissociateAction],
 //     [NewDetachBulkAction] and [NewDissociateBulkAction].
 //   - In a form: [NewFormAction] and [NewSaveSectionAction].

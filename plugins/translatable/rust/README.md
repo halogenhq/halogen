@@ -12,7 +12,7 @@ You need Halogen at the same version.
 cargo add halogen-translatable
 ```
 
-Make the model translatable as [Spatie's guide](https://spatie.be/docs/laravel-translatable-rust/v1/installation-setup) shows: a `Json<Value>` column for each translated attribute, and an `impl HasTranslations` that names them in `TRANSLATABLE`.
+Make the model translatable as [Spatie's guide](https://spatie.be/docs/laravel-translatable-rust/v1/installation-setup) shows: a `Json<Value>` column for each translated attribute, and an `impl HasTranslations` that names them in `TRANSLATABLE`. The trait comes with the plugin, as `halogen_translatable::spatie_translatable::HasTranslations`.
 
 Then name the languages of your content and the models to translate, in `src/admin/mod.rs`:
 
