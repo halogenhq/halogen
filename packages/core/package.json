@@ -178,6 +178,11 @@
             "types": "./dist/calendar.d.ts",
             "import": "./dist/calendar.js"
         },
+        "./planner": {
+            "@halogenhq/source": "./src/planner.ts",
+            "types": "./dist/planner.d.ts",
+            "import": "./dist/planner.js"
+        },
         "./sortable": {
             "@halogenhq/source": "./src/sortable.ts",
             "types": "./dist/sortable.d.ts",
@@ -369,6 +374,7 @@
         "./preset.css": "./css/preset.css",
         "./controls.css": "./css/controls.css",
         "./fonts.css": "./css/fonts.css",
+        "./planner.css": "./css/planner.css",
         "./plugin.css": "./css/plugin.css"
     },
     "publishConfig": {

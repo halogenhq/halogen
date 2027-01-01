@@ -11,16 +11,19 @@ const DataTableBoard = lazyPart(() => import('@/components/table/data-table-boar
 const SavedViewsMenu = lazyPart(() => import('@/components/table/saved-views-menu/saved-views-menu.vue'));
 // The calendar with its library and stylesheet.
 const DataTableCalendar = lazyPart(() => import('@/components/table/data-table-calendar/data-table-calendar.vue'));
+// The planner, with a library and a stylesheet of its own.
+const DataTablePlanner = lazyPart(() => import('@/components/table/data-table-planner/data-table-planner.vue'));
 // Only a list with translatable columns shows it.
 const ContentLocaleSwitcher = lazyPart(() => import('@/components/form/content-locale-switcher.vue'));
 </script>
 
 <script setup lang="ts">
-import { listUrl, recordTitle, resolveUrl, type ActionGroup } from '@halogenhq/core';
+import { listUrl, recordTitle, type ActionGroup } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
 import {
     carriedList,
+    chosenQuery,
     focusList,
     isBareList,
     isBlankList,
@@ -108,6 +111,10 @@ const board = computed(() =>
         : undefined,
 );
 const calendar = computed(() => (props.query.layout === 'calendar' ? (schema.value.calendar ?? undefined) : undefined));
+const planner = computed(() =>
+    props.query.layout === 'planner' && props.plannerRows ? (schema.value.planner ?? undefined) : undefined,
+);
+const inDays = computed(() => !!calendar.value || !!planner.value);
 const cards = computed(() => !!board.value || showsCards(resource.value, narrow.value));
 // A client-side table sorts and searches in the browser, and a list that scrolls infinitely joins its pages.
 const infinite = computed(() => !!schema.value.infiniteScroll && !props.embedded);
@@ -124,11 +131,7 @@ const expansion = useRowExpansion({
     canExpand: (record) => props.canExpand?.(record) !== false,
 });
 
-// The server names the view that a calendar shows, which the address holds only when the user chose it.
-const choseView = computed(
-    () => props.query.calendar === undefined || resolveUrl(props.url).searchParams.has('calendar'),
-);
-const chosen = computed(() => (choseView.value ? props.query : { ...props.query, calendar: undefined }));
+const chosen = computed(() => chosenQuery(props.query, props.url, isEmbedded.value));
 const carried = computed(() => (props.embedded ? undefined : carriedList(resource.value, props.query)));
 const rules = computed(() =>
     rowRules({
@@ -179,13 +182,13 @@ const runner = useActionRunner(() => ({
 
 // A reorderable table's rows move by their handles while the user reorders them, in the table's own order, which a
 // search, a filter or a sort ends.
-const reorderable = computed(() => !!schema.value.reorderable && !props.embedded && !cards.value && !calendar.value);
+const reorderable = computed(() => !!schema.value.reorderable && !props.embedded && !cards.value && !inDays.value);
 const reorderingOn = ref(false);
 const inTableOrder = computed(() => listsTableOrder(props.query, schema.value));
 const { ordered, nesting } = useRecordTree({
     records: () => props.records,
     parents: () =>
-        !props.embedded && !board.value && !calendar.value && inTableOrder.value ? (props.recordParents ?? null) : null,
+        !props.embedded && !board.value && !inDays.value && inTableOrder.value ? (props.recordParents ?? null) : null,
     key: (record) => rules.value.key(record),
     keyName: () => resource.value.recordRouteKeyName,
 });
@@ -444,17 +447,22 @@ const body = computed(() => ({
 }));
 // The scroll comes with the table's own code: a lazy one would mount the rows again as it loaded, taking the focus.
 const scroll = computed(() => (infinite.value ? DataTableScroll : Bare));
-// A board without records shows the empty state, and a calendar its days.
+// A board without records shows the empty state, a calendar its days and a planner its rows.
 const boardShown = computed(() =>
-    !infinite.value && !calendar.value && board.value && props.boardColumns && rows.value.length > 0
+    !infinite.value && !inDays.value && board.value && props.boardColumns && rows.value.length > 0
         ? { board: board.value, columns: props.boardColumns }
         : undefined,
 );
 const calendarShown = computed(() => (infinite.value ? undefined : calendar.value));
+const plannerShown = computed(() =>
+    !infinite.value && planner.value && props.plannerRows
+        ? { planner: planner.value, plannerRows: props.plannerRows }
+        : undefined,
+);
 const states = computed(() => shownRows.value.map(stateOf));
-const strip = computed(() => toolbar.value && (cards.value || !!calendar.value));
+const strip = computed(() => toolbar.value && (cards.value || inDays.value));
 const selectsPage = computed(
-    () => cards.value && !board.value && !calendar.value && rows.value.length > 0 && choosesMany.value,
+    () => cards.value && !board.value && !inDays.value && rows.value.length > 0 && choosesMany.value,
 );
 </script>
 
@@ -602,6 +610,25 @@ const selectsPage = computed(
                         />
                         <template #fallback><Skeleton aria-hidden="true" class="h-[70svh]" /></template>
                     </PartSuspense>
+                    <PartSuspense v-else-if="plannerShown">
+                        <DataTablePlanner
+                            v-bind="plannerShown"
+                            :resource="resource"
+                            :base="base"
+                            :panel-path="panel.path"
+                            :records="records"
+                            :can="can"
+                            :record-urls="recordUrls"
+                            :list="carried"
+                            :query="query"
+                            :rows="states"
+                            :loading="loading"
+                            :create-url="createUrl"
+                            @visit="session.visit"
+                            @preview="onPreview"
+                        />
+                        <template #fallback><Skeleton aria-hidden="true" class="h-[70svh]" /></template>
+                    </PartSuspense>
                     <PartSuspense v-else-if="boardShown">
                         <DataTableBoard
                             v-bind="boardShown"
@@ -638,7 +665,7 @@ const selectsPage = computed(
         </ListCardBand>
 
         <DataTablePagination
-            v-if="!embedded?.withoutPagination && !infinite && !board && !calendar"
+            v-if="!embedded?.withoutPagination && !infinite && !board && !inDays"
             :records="paged"
             :resource="resource"
             :search-capped="searchCapped"

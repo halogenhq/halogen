@@ -1,5 +1,5 @@
 //! The preview scenes of docs/widgets, and of the widgets that docs/plugins and
-//! docs/tables/calendar.md add.
+//! docs/tables/calendar.md and planner.md add.
 
 mod common;
 
@@ -26,6 +26,8 @@ use laravel::time::{Timestamp, ToSpan, civil};
 use serde_json::{Value, json};
 use tables::calendar::put_a_calendar_on_a_dashboard::Sales;
 use tables::calendar::show_sales_on_a_calendar::ProductResource;
+use tables::planner::put_a_planner_on_a_dashboard::SalesByCategory;
+use tables::planner::show_sales_by_category;
 use widgets::{charts, dashboards, index, stats};
 
 fn main() -> ExitCode {
@@ -34,6 +36,7 @@ fn main() -> ExitCode {
             region.starts_with("widgets/")
                 || region == "extending/build-a-plugin/reference-9"
                 || region == "tables/calendar/widget"
+                || region == "tables/planner/widget"
         },
         scenes(),
     )
@@ -195,6 +198,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("widgets/dashboards/table-widgets-2", table::<Summary>()),
         ("widgets/dashboards/table-widgets-7", table::<Latest>()),
         ("tables/calendar/widget", calendar()),
+        ("tables/planner/widget", planner()),
         (
             "widgets/dashboards/1",
             dashboard::<app::admin::dashboard::ShopDashboard>(),
@@ -400,19 +404,48 @@ fn calendar() -> Scene {
         .database_notifications::<DatabaseNotification>()
         .dashboard::<Shown<Sales>>()
         .resource::<ProductResource>();
-    answered(panel, async |app, admin| {
-        let data = content::<Sales>(app, admin, "").await;
-        [
+    layout::<Sales>(
+        panel,
+        &[
             "resource/table/columns",
             "resource/table/calendar",
             "query/calendar",
-        ]
-        .into_iter()
-        .map(|part| {
-            let value = data.pointer(&format!("/{part}")).cloned();
-            (format!("data/preview/{part}"), value.unwrap_or(Value::Null))
-        })
-        .collect()
+        ],
+    )
+}
+
+/// A planner widget, as the calendar's. Its rows are categories, which need their resource.
+fn planner() -> Scene {
+    let panel = Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .database_notifications::<DatabaseNotification>()
+        .dashboard::<Shown<SalesByCategory>>()
+        .resource::<CategoryResource>()
+        .resource::<show_sales_by_category::ProductResource>();
+    layout::<SalesByCategory>(
+        panel,
+        &[
+            "resource/table/columns",
+            "resource/table/planner",
+            "query/planner",
+        ],
+    )
+}
+
+/// The `parts` of a widget that shows a resource's list in a layout of its own.
+fn layout<W: Widget<User = User, Filters = ()>>(
+    panel: Panel<User>,
+    parts: &'static [&'static str],
+) -> Scene {
+    answered(panel, async move |app, admin| {
+        let data = content::<W>(app, admin, "").await;
+        parts
+            .iter()
+            .map(|part| {
+                let value = data.pointer(&format!("/{part}")).cloned();
+                (format!("data/preview/{part}"), value.unwrap_or(Value::Null))
+            })
+            .collect()
     })
 }
 

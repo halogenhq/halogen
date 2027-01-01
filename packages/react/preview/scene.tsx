@@ -329,6 +329,7 @@ function ListPage({ scene }: { scene: ListScene }) {
             query={query}
             groups={props?.groups}
             boardColumns={props?.boardColumns}
+            plannerRows={props?.plannerRows}
             recordParents={props?.recordParents}
             filterIndicators={props?.filterIndicators}
             summaries={props?.allSummaries && { page: props.pageSummaries, all: props.allSummaries }}

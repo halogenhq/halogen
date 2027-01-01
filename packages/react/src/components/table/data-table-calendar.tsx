@@ -20,7 +20,6 @@ import {
     selectedSlot,
     slotUrl,
     spanWords,
-    steppedDate,
     watchMonthRoom,
     WIDE_MONTH,
     type CalendarSpan,
@@ -37,7 +36,6 @@ import '@fullcalendar/react/skeleton.css';
 import { router } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
 import { firstDayOfWeek } from '@ui-sdk/core/date';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import {
     use,
     useEffect,
@@ -51,11 +49,9 @@ import {
     type ReactNode,
     type RefObject,
 } from 'react';
-import { Segment, Segmented } from '@/components/patterns/segmented';
 import { RowsContext } from '@/components/table/data-table-cells';
 import { ListCardContext } from '@/components/table/list-frame';
-import { Button } from '@/components/patterns/button';
-import { ButtonGroup } from '@/components/ui/button-group';
+import { PeriodBar } from '@/components/table/period-bar';
 import { useKept } from '@/hooks/use-kept';
 import { useRecordWrite } from '@/hooks/use-record-write';
 import { cn } from '@/lib/cn';
@@ -201,44 +197,14 @@ export function DataTableCalendar({
                 isOnCard ? '[:not(.hidden)+&]:pt-3' : 'gap-3',
             )}
         >
-            <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', isOnCard && 'px-4 pb-3')}>
-                <p aria-live="polite" className="me-auto text-base font-medium first-letter:uppercase">
-                    {title}
-                </p>
-                <ButtonGroup>
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        aria-label={t('table.calendar.previous')}
-                        onClick={() => onVisit({ date: steppedDate(view, date, -1) })}
-                    >
-                        <ChevronLeftIcon aria-hidden="true" className="rtl:rotate-180" />
-                    </Button>
-                    <Button variant="outline" onClick={() => onVisit({ date: undefined })}>
-                        {t('table.calendar.today')}
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        aria-label={t('table.calendar.next')}
-                        onClick={() => onVisit({ date: steppedDate(view, date, 1) })}
-                    >
-                        <ChevronRightIcon aria-hidden="true" className="rtl:rotate-180" />
-                    </Button>
-                </ButtonGroup>
-                <Segmented
-                    aria-label={t('table.calendar.view')}
-                    className="@max-xl/calendar:w-full"
-                    value={view}
-                    onValueChange={(next) => onVisit({ calendar: next })}
-                >
-                    {CALENDAR_VIEWS.map((name) => (
-                        <Segment key={name} value={name} className="@max-xl/calendar:flex-1">
-                            {t(`table.calendar.${name}`)}
-                        </Segment>
-                    ))}
-                </Segmented>
-            </div>
+            <PeriodBar
+                title={title}
+                views={CALENDAR_VIEWS}
+                view={view}
+                date={date}
+                onVisit={onVisit}
+                onView={(next) => onVisit({ calendar: next })}
+            />
             <span id={instructions} hidden>
                 {t(calendar.end ? 'table.calendar.instructions' : 'table.calendar.instructions_move')}
             </span>

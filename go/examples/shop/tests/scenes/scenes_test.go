@@ -155,6 +155,7 @@ import (
 	productcards "shop/docs/tables/layout/cards"
 	emptyaction "shop/docs/tables/layout/empty-state/action"
 	emptystate "shop/docs/tables/layout/empty-state/admin"
+	planner "shop/docs/tables/planner/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
 	reordering "shop/docs/tables/reordering/admin"
 	savedviews "shop/docs/tables/saved-views/admin"
@@ -647,6 +648,10 @@ var scenes = map[string]func() resource{
 	"tables/calendar/color":                                     func() resource { return products().Form(saleForm).Table(calendar.GreenSalesTable) },
 	"tables/calendar/color-with":                                func() resource { return products().Form(saleForm).Table(calendar.SalesByKindTable) },
 	"tables/calendar/default-view":                              func() resource { return orders().Form(placedForm).Table(calendar.OrdersByWeekTable) },
+	"tables/planner/1":                                          func() resource { return planner.Products() },
+	"tables/planner/default-view":                               func() resource { return products().Form(planForm).Table(planner.SalesByMonthTable) },
+	"tables/planner/hours":                                      func() resource { return products().Form(planForm).Table(planner.OpeningHoursTable) },
+	"tables/planner/unavailable":                                func() resource { return products().Form(planForm).Table(planner.SalesAndRestTable) },
 	"tables/icon-column/progress-column-3":                      productTable(progresscolumn.SaleTable),
 	"tables/icon-column/progress-column-4":                      productTable(progresscolumn.KeptStockTable),
 	"tables/icon-column/progress-column-6":                      productTable(progresscolumn.CostWarningTable),
@@ -1193,7 +1198,7 @@ func registered() []string {
 		slices.Collect(maps.Keys(accountActionScenes)),
 		slices.Collect(maps.Keys(relatedScenes)),
 		slices.Collect(maps.Keys(guideScenes)),
-		[]string{calendarWidget},
+		[]string{calendarWidget, plannerWidget},
 	)
 }
 
@@ -1437,6 +1442,15 @@ func statusForm(o *models.Order) *form.Form {
 // A calendar writes the start and the end of a sale through the form's fields.
 func saleForm(p *models.Product) *form.Form {
 	return form.New(form.NewDateTimePicker(&p.SaleStartsAt), form.NewDateTimePicker(&p.SaleEndsAt))
+}
+
+// A planner writes a sale and its category through the form's fields.
+func planForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewSelect(&p.CategoryID).Relationship(&p.Category, &p.Category.Name),
+		form.NewDateTimePicker(&p.SaleStartsAt),
+		form.NewDateTimePicker(&p.SaleEndsAt),
+	)
 }
 
 // A board writes the category through the form's field.

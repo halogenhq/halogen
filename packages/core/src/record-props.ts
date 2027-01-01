@@ -4,6 +4,7 @@ export const RECORD_PROPS = [
     'records',
     'groups',
     'boardColumns',
+    'plannerRows',
     'can',
     'recordParents',
     'recordUrls',

@@ -192,6 +192,7 @@ function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
             query,
             groups: props?.groups,
             boardColumns: props?.boardColumns,
+            plannerRows: props?.plannerRows,
             recordParents: props?.recordParents,
             pageSummaries: props?.pageSummaries ?? null,
             allSummaries: props?.allSummaries ?? null,

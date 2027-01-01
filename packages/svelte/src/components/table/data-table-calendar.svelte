@@ -12,23 +12,18 @@
         selectedSlot,
         slotUrl,
         spanWords,
-        steppedDate,
         type CalendarSpan,
         type HeldRecord,
     } from '@halogenhq/core/calendar';
     import { nativeText } from '@halogenhq/core/date-time';
     import type { ListParams, RowState } from '@halogenhq/core/table';
     import { router } from '@inertiajs/svelte';
-    import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
-    import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
     import { announce } from '@ui-sdk/core';
     import { firstDayOfWeek } from '@ui-sdk/core/date';
     import type { CalendarOptions, DayCellInfo, DayHeaderInfo, EventInput, ListDayHeaderInnerInfo } from 'fullcalendar';
-    import { Button } from '@/components/patterns/button';
-    import { Segment, Segmented } from '@/components/patterns/segmented';
     import { useRows } from '@/components/table/data-table-cells';
     import { useIsOnCard } from '@/components/table/list-frame';
-    import { ButtonGroup } from '@/components/ui/button-group';
+    import PeriodBar from '@/components/table/period-bar.svelte';
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import { useLocale } from '@/lib/panel-context.svelte';
@@ -234,37 +229,7 @@
 
 <!-- The list's band of a phone's selection stands right above. -->
 <div class={cn('@container/calendar flex flex-col', isOnCard ? '[:not(.hidden)+&]:pt-3' : 'gap-3')} bind:this={frame}>
-    <div class={cn('flex flex-wrap items-center gap-x-3 gap-y-2', isOnCard && 'px-4 pb-3')}>
-        <p class="me-auto text-base font-medium first-letter:uppercase" aria-live="polite">{title}</p>
-        <ButtonGroup>
-            <Button
-                variant="outline"
-                size="icon"
-                aria-label={t('table.calendar.previous')}
-                onclick={() => onVisit({ date: steppedDate(view, date, -1) })}
-            >
-                <ChevronLeftIcon class="rtl:rotate-180" aria-hidden="true" />
-            </Button>
-            <Button variant="outline" onclick={() => onVisit({ date: undefined })}>{t('table.calendar.today')}</Button>
-            <Button
-                variant="outline"
-                size="icon"
-                aria-label={t('table.calendar.next')}
-                onclick={() => onVisit({ date: steppedDate(view, date, 1) })}
-            >
-                <ChevronRightIcon class="rtl:rotate-180" aria-hidden="true" />
-            </Button>
-        </ButtonGroup>
-        <Segmented
-            class="@max-xl/calendar:w-full"
-            aria-label={t('table.calendar.view')}
-            bind:value={() => view, (next) => onVisit({ calendar: next })}
-        >
-            {#each CALENDAR_VIEWS as name (name)}
-                <Segment class="@max-xl/calendar:flex-1" value={name}>{t(`table.calendar.${name}`)}</Segment>
-            {/each}
-        </Segmented>
-    </div>
+    <PeriodBar {title} views={CALENDAR_VIEWS} {view} {date} {onVisit} onView={(next) => onVisit({ calendar: next })} />
     <span id={instructions} hidden>
         {t(calendar.end ? 'table.calendar.instructions' : 'table.calendar.instructions_move')}
     </span>

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { defaultLayout, type SortLevel, type TableDensity } from '@halogenhq/core';
-    import { defaultLevels, levelParam, sortChoices } from '@halogenhq/core/table';
+    import { defaultLevels, levelParam, showsDays, sortChoices } from '@halogenhq/core/table';
     import type { Snippet } from 'svelte';
     import { Segment, Segmented } from '@/components/patterns/segmented';
     import { ColumnManager } from '@/components/table/column-manager';
@@ -30,7 +30,7 @@
 
     const t = useTranslator();
     const density = $props.id();
-    const isSortable = $derived(listLayout !== 'calendar' && columns.some((column) => column.sortable));
+    const isSortable = $derived(!showsDays(listLayout) && columns.some((column) => column.sortable));
     // A sort of several levels that the headers made shows as a choice of its own.
     const sorts = $derived(sortChoices(columns, sort, defaultLevels(table), t, table.columns));
     const levels = $derived(

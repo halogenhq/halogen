@@ -61,6 +61,7 @@ export default function Index({
     recordVersions,
     groups,
     boardColumns,
+    plannerRows,
     recordParents,
     pageSummaries,
     allSummaries,
@@ -119,6 +120,7 @@ export default function Index({
             query={query}
             groups={groups}
             boardColumns={boardColumns}
+            plannerRows={plannerRows}
             recordParents={recordParents}
             pageSummaries={pageSummaries}
             allSummaries={allSummaries}

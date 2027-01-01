@@ -39,7 +39,7 @@ export function spanOf(calendar: Calendar, record: ResourceRecord): CalendarSpan
 
 // The moment `step` later on the clock of the time zone, so that a move across a daylight saving change keeps the time
 // of day.
-function shifted(calendar: Calendar, value: string, step: CalendarStep, zone: string): string {
+export function shifted(calendar: Calendar, value: string, step: CalendarStep, zone: string): string {
     const { date, time } = partsOf(value, calendar, zone);
     if (date === null) return value;
     const at = new Date(`${date}T${time ?? MIDNIGHT}Z`);

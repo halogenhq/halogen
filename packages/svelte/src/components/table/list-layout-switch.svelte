@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { ListLayout, Table } from '@halogenhq/core';
     import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
+    import ChartNoAxesGanttIcon from '@lucide/svelte/icons/chart-no-axes-gantt';
     import KanbanIcon from '@lucide/svelte/icons/kanban';
     import Rows3Icon from '@lucide/svelte/icons/rows-3';
     import { Segment, Segmented } from '@/components/patterns/segmented';
@@ -16,7 +17,7 @@
         layout,
         onLayout,
     }: {
-        table: Pick<Table, 'board' | 'calendar'>;
+        table: Pick<Table, 'board' | 'calendar' | 'planner'>;
         // None for the rows.
         layout?: ListLayout;
         // A toolbar's switch shows the icons alone, whose tooltips name them.
@@ -35,6 +36,12 @@
                 label: t('table.list_layout.calendar'),
                 icon: CalendarDaysIcon,
                 isOffered: !!table.calendar,
+            },
+            {
+                value: 'planner',
+                label: t('table.list_layout.planner'),
+                icon: ChartNoAxesGanttIcon,
+                isOffered: !!table.planner,
             },
         ].filter((choice) => choice.isOffered),
     );

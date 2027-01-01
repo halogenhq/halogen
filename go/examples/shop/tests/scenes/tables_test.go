@@ -11,6 +11,7 @@ import (
 	iconcolumn "shop/docs/tables/icon-column/admin"
 	progresscolumn "shop/docs/tables/icon-column/progress-column/admin"
 	tablelayout "shop/docs/tables/layout/admin"
+	planner "shop/docs/tables/planner/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
 	tabs "shop/docs/tables/saved-views/tabs/admin"
 	latetab "shop/docs/tables/saved-views/tabs/late"
@@ -33,6 +34,8 @@ func TestTableSamplesWithoutPreviewsBoot(t *testing.T) {
 		"tables/relationship-columns/related":     productTable(relationshipcolumns.ReorderPointsTable),
 		"tables/board/can-move":                   func() resource { return orders().Form(statusForm).Table(board.GuardedOrdersTable) },
 		"tables/calendar/without-moves":           orderTable(calendar.PlacedOrdersTable),
+		"tables/planner/options-limit":            func() resource { return products().Form(planForm).Table(planner.EveryCategoryTable) },
+		"tables/planner/without-moves":            productTable(planner.FixedSalesTable),
 		"tables/saved-views/tabs-3": orderTable(func(o *models.Order) *table.Table {
 			return table.New(table.NewTextColumn(&o.Number)).Tabs(latetab.LateTab(o))
 		}),

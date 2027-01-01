@@ -650,6 +650,9 @@
                         "calendar": {
                             "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/calendar"
                         },
+                        "planner": {
+                            "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/planner"
+                        },
                         "date": {
                             "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/date"
                         }
@@ -671,6 +674,11 @@
                     "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/boardColumns",
                     "tsType": "BoardColumnRecords[]",
                     "description": "The columns of the records' board, in order."
+                },
+                "plannerRows": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/plannerRows",
+                    "tsType": "PlannerRow[]",
+                    "description": "The rows of the records' planner, in order."
                 },
                 "recordParents": {
                     "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/recordParents",

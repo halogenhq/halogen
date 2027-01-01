@@ -51,6 +51,7 @@ export function TableWidget({ data, name, prop, heading, description }: Props) {
                 recordActions={data.recordActions}
                 recordUrls={data.recordUrls}
                 query={data.query}
+                plannerRows={data.plannerRows}
                 summaries={data.summaries}
                 embedded={{
                     namespace: name,
