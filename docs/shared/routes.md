@@ -25,6 +25,7 @@ These endpoints belong to the whole panel:
 | `GET idle` | Answers `secondsLeft`, the time before an [idle login](renderer-contract.md#when-the-user-is-idle) ends. `404` if the panel has no limit. |
 | `POST idle` | Counts as the user's activity. Answers `204`, or `404` if no panel of the application has a limit. |
 | `GET activity` | Shows the activity log. |
+| `POST activity/exports` | Exports the activity log, if its table has an `exporter`. Answers with a signed link to the file. |
 | `PUT locale` | Changes the language of the user. |
 | `POST uploads` | [Takes a file](#uploads). |
 | `POST broadcasting/auth` | Lets the page listen to a [channel](broadcasts.md). |

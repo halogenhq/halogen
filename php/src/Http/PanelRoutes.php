@@ -19,6 +19,7 @@ use Halogen\FormPage;
 use Halogen\Http\Controllers\AccessTokenController;
 use Halogen\Http\Controllers\ActionController;
 use Halogen\Http\Controllers\ActivityController;
+use Halogen\Http\Controllers\ActivityExportController;
 use Halogen\Http\Controllers\ActivityRestoreController;
 use Halogen\Http\Controllers\AiClientController;
 use Halogen\Http\Controllers\AnswerController;
@@ -480,6 +481,10 @@ final readonly class PanelRoutes
         }
         if ($panel->activityLog?->ability !== null) {
             $router->get('activity', ActivityController::class)->name('activity.index');
+        }
+        if ($panel->activityLog?->exportAbility !== null) {
+            $router->post('activity/exports', [ActivityExportController::class, 'store'])->name('activity.exports.store');
+            $router->get('activity/exports/stream', [ActivityExportController::class, 'stream'])->name('activity.exports.stream');
         }
         if ($panel->assistant !== null) {
             $this->assistant($router);

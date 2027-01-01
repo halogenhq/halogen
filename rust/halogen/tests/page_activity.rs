@@ -9,8 +9,8 @@ use halogen::activity_log::{ActivityQuery, ActivityRecord, ActivityTimelinePage,
 use halogen::events::PageSaved;
 use halogen::form::{Form, TextInput};
 use halogen::store::ActivityLogStore;
-use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
+use halogen::testing::{assert_panel_boots, assert_write_event};
 use halogen::{Action, ActionDefinition, ActionResult, Input, Panel, any_user};
 use laravel::auth::{Access, policy};
 use laravel::event;
@@ -222,6 +222,7 @@ fn panel() -> Panel<User> {
         .profile::<AccountPage>()
         .activity_log::<Log>()
         .activity_log_page(DeskPolicy::view)
+        .activity_log_export(DeskPolicy::view_budget)
 }
 
 fn create() -> Application {
@@ -343,4 +344,54 @@ async fn a_page_without_activity_log_dispatches_its_event_and_records_nothing(ap
             && saved.change("name").is_some_and(|change| change.new == "The Anvil")
             && saved.change("api_key").is_some_and(|change| change.new == "[redacted]")
     });
+}
+
+#[laravel::test(app = create)]
+async fn the_log_exports_what_its_page_shows_to_those_whom_the_panel_lets(app: Application) {
+    save(&app, "settings").await;
+    let page = app.get("/admin/activity").acting_as(&EDITOR).await.assert_halogen();
+    let columns = page.prop("resource.table.exporter.columns").and_then(Value::as_array);
+    assert_eq!(columns.map(Vec::len), Some(9));
+
+    let asked = json!({ "query": "filter[resource][]=settings&page=2", "columns": ["after", "resource", "field", "before"], "format": "csv" });
+    let start = || {
+        app.post("/admin/activity/exports")
+            .header("X-Inertia", "true")
+            .json(&asked)
+    };
+    let started = start().acting_as(&EDITOR).await;
+    started.assert_status(409);
+    let link = started.header("x-inertia-location").expect("the link").to_owned();
+    let file = app.get(&link).acting_as(&EDITOR).await;
+    let file = file
+        .assert_ok()
+        .assert_header("content-type", "text/csv; charset=utf-8")
+        .text();
+    let lines: Vec<&str> = file.split("\r\n").take(4).collect();
+    assert_eq!(
+        lines,
+        [
+            "\u{feff}Resource,Field,Before,After",
+            "Settings,Name,The Forge,The Anvil",
+            "Settings,Budget,100,250",
+            "Settings,Api key,,changed",
+        ]
+    );
+    let logged = ENTRIES.lock().unwrap().iter().any(|(_, entry)| {
+        entry.event == "export_downloaded" && entry.resource.as_deref() == Some("activity") && entry.user == EDITOR.id
+    });
+    assert!(logged);
+
+    app.get(format!("{link}0")).acting_as(&EDITOR).await.assert_forbidden();
+    app.get(&link).acting_as(&WRITER).await.assert_forbidden();
+    start().acting_as(&WRITER).await.assert_forbidden();
+    let page = app.get("/admin/activity").acting_as(&WRITER).await.assert_halogen();
+    assert_eq!(page.prop("resource.table.exporter"), None);
+}
+
+#[test]
+#[should_panic(expected = "`activity_log_export` exports the Activity page")]
+fn an_export_without_the_page_fails_the_boot() {
+    let panel = Panel::new(any_user::<User>).renderer::<Fixture>().activity_log::<Log>();
+    assert_panel_boots(&panel.activity_log_export(DeskPolicy::view));
 }

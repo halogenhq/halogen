@@ -36,6 +36,12 @@ var ViewActivity = ability.New("AdminPolicy", "view_activity", func(_ context.Co
 	return auth.Allow(user.Role == models.RoleAdmin || user.Role == models.RoleViewer)
 })
 
+// ExportActivity lets the editor-in-chief alone take the log out of the
+// newsroom as a file.
+var ExportActivity = ability.New("AdminPolicy", "export_activity", func(_ context.Context, user *models.User) error {
+	return auth.Allow(user.Role == models.RoleAdmin)
+})
+
 // ViewStyleGuide lets the staff who write and edit open the style guide
 // from the user menu.
 var ViewStyleGuide = ability.New("AdminPolicy", "view_style_guide", func(ctx context.Context, user *models.User) error {

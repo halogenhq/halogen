@@ -46,6 +46,12 @@ final class AdminPolicy
         return $user->role === Role::Admin || $user->role === Role::Viewer;
     }
 
+    /** The log as a file leaves the newsroom, which the editor-in-chief alone decides. */
+    public function exportActivity(User $user): bool
+    {
+        return $user->role === Role::Admin;
+    }
+
     /** The house style, which writers and their editors follow. */
     public function viewStyleGuide(User $user): bool
     {
