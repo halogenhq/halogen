@@ -1403,6 +1403,17 @@ pub enum AiToolOutcome {
     Failed,
 }
 
+impl AiToolOutcome {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Answered => "answered",
+            Self::Proposed => "proposed",
+            Self::Refused => "refused",
+            Self::Failed => "failed",
+        }
+    }
+}
+
 /// An AI client or the panel's assistant called one of the panel's tools, by what it did and on how many records. It
 /// never holds what the call sent or what it read. A call over the rate limit reaches no tool, so it dispatches none.
 /// Logged at `info`.
@@ -1445,7 +1456,7 @@ impl SecurityEvent for AiToolCalled {
             tool = %self.tool,
             resource = self.resource.as_deref(),
             records = self.records,
-            outcome = ?self.outcome,
+            outcome = self.outcome.as_str(),
             "Panel AI tool called"
         );
     }
