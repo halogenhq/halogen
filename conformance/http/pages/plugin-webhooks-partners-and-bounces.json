@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The Webhooks plugin's pages in the Operations cluster, over the seed: The Forge's two syndication partners by name, without their secrets and without The Anvil's partner; their deliveries newest first, the last post's, which Dev Digest took, then the one that Code Weekly failed five times before it went off; and the two bounces that the newsletter's provider reported, newest first, the one that the queue failed above the other. A search looks at the address that bounced alone, never at the rest of the payload. An author, who writes for the magazine but doesn't deal with its partners, is refused each page.",
+    "description": "The Webhooks plugin's pages in the Operations cluster, over the seed: The Forge's two syndication partners by name, without their secrets and without The Anvil's partner; their deliveries newest first, the last post's, which Dev Digest took, then the one that Code Weekly failed five times before it went off; the page that a delivery opens from its partner's, in the cluster too; and the two bounces that the newsletter's provider reported, newest first, the one that the queue failed above the other. A search looks at the address that bounced alone, never at the rest of the payload. An author, who writes for the magazine but doesn't deal with its partners, is refused each page.",
     "persona": "editor",
     "steps": [
         {
@@ -37,6 +37,30 @@
                     },
                     "$etc": true
                 }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/operations/webhooks/1", "query": { "relation": "deliveries" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": {
+                    "relationManager:deliveries": {
+                        "recordUrls": {
+                            "019b2f6a-5e10-7c3a-9a41-6f2d0c8e2a01": "http://localhost/admin/forge/operations/webhook-deliveries/019b2f6a-5e10-7c3a-9a41-6f2d0c8e2a01"
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/operations/webhook-deliveries/019b2f6a-5e10-7c3a-9a41-6f2d0c8e2a01" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "event": "post.published", "status": "delivered", "$etc": true }, "$etc": true }
             }
         },
         {
