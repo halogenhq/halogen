@@ -1249,6 +1249,7 @@ async fn a_field_named_version_saves_beside_the_version_of_its_record(app: Appli
             .versions([("halogen", opened)])
             .update_raw::<ReleaseResource>("halogen", json!({ "version": version }))
             .acting_as(&WRITER)
+            .from("/admin/releases/halogen/edit")
             .follow_redirects()
     };
     save("0.2.0").await.assert_halogen().missing_flash("conflict");

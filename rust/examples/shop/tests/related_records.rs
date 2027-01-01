@@ -477,8 +477,8 @@ async fn a_save_over_a_customer_whom_the_order_no_longer_has_writes_neither(
     app: Application,
 ) -> laravel::Result<()> {
     let staff = User::factory().staff().create().await?;
-    // The page's version holds the customer, and the values name them where a save carries
-    // no version.
+    // The page's version holds the customer, and the values name them where a save is over
+    // any version.
     for versioned in [true, false] {
         let mut order = Order::factory().create().await?;
         let customer = Customer::find_or_fail(order.customer_id).await?;
