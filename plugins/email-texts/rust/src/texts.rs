@@ -78,7 +78,12 @@ impl<U: EmailTextsUser, E: EmailText> TableSource<U> for Texts<E> {
             }
         }
         let total = u64::try_from(rows.len())?;
-        Ok(SourcePage::new(rows).total(total))
+        let page = rows
+            .into_iter()
+            .skip(usize::try_from(query.offset())?)
+            .take(usize::try_from(query.per_page)?)
+            .collect();
+        Ok(SourcePage::new(page).total(total))
     }
 }
 
