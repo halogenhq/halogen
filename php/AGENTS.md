@@ -62,7 +62,7 @@ A pull request runs them on PostgreSQL and PHP 8.4, with the versions of `compos
 ## Code style
 
 - Follow Pint's Laravel preset, with `declare(strict_types=1)` in every file but a migration.
-- Keep PHPStan at its highest level with no baseline.
+- Keep PHPStan at its highest level in the package, and at level 8 in The Forge, Shop and the plugins, with no baseline.
 - Write a doc block only for a type that PHP can't express.
 - **Write `@extends \Halogen\Resource<Post>`** in full. Pint turns `Resource<Post>` into `resource<Post>`.
 
