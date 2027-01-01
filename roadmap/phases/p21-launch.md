@@ -19,7 +19,7 @@
 | Task | Scope | Owns | Status |
 |---|---|---|---|
 | T21.1 | **The gate's ledger.** See the notes below. | `roadmap/README.md` (the phase table, the milestones, the Backlog), the status lines of the phase specs | todo |
-| T21.2 | **The release candidate on CI.** See the notes below. | `roadmap/phases/p21-launch.md` (the runs), the fixes in the phases that own them | todo: one green full round on the candidate. The night compares each language and the contract with the last release, and refuses a break from `1.0.0-rc.1` on |
+| T21.2 | **The release candidate on CI.** See the notes below. | `roadmap/phases/p21-launch.md` (the runs), the fixes in the phases that own them | todo: one green full round on the candidate. The round compares each language and the contract with the last release, and refuses a break from `1.0.0-rc.1` on |
 | T21.3 | **Security, performance and accessibility audits.** See the notes below. | `roadmap/release-audit-<date>.md` (created), the fixes in the phases that own them | todo: security and accessibility gate, and performance is measured and reported (D87) |
 | T21.4 | **The docs, complete.** See the notes below. | `docs/**`, `README.md`, the crates' and packages' READMEs, `rust/examples/shop/**` | done: P80 wrote the docs, and the API docs and the READMEs were read against the code and 0.10.1's packages on 2027-01-01. T21.2's candidate runs their checks again |
 | T21.5 | **0.3.0 through the release workflow.** See the notes below. | `CHANGELOG.md`, the 0.3 upgrade guide, `roadmap/README.md` (Releases) | done: `v0.3.0` |

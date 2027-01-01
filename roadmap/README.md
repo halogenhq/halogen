@@ -46,7 +46,7 @@ It also has:
 - The assistant in a record's discussion, and Halogen's screens in an AI client.
 - The Feature flags and Maps plugins.
 
-The night compares Rust, Go, PHP and the contract with the last release, and reports each break ([P81](phases/p81-first-hour-and-trust.md)).
+A release's round compares Rust, Go, PHP and the contract with the last release, and reports each break ([P81](phases/p81-first-hour-and-trust.md)).
 
 ### 4. Halogen 0.10.0
 
@@ -65,7 +65,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 - [P21](phases/p21-launch.md)'s audits, on Laravel 1.0.
 - `1.0.0-rc.1`, held for four weeks with no breaking change.
 - One application by somebody else in each language.
-- The night's comparison with the last release, which refuses a breaking change from `1.0.0-rc.1` on.
+- The round's comparison with the last release, which refuses a breaking change from `1.0.0-rc.1` on.
 - Support terms that one maintainer can keep.
 - P18 T18.6: the wire contract frozen.
 
