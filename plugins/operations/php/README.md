@@ -88,6 +88,7 @@ Operations::make()
 - If two panels have the plugin, they share the rows, and the shorter time applies.
 - Jobs on the `sync`, `deferred` and `background` connections aren't kept.
 - A job whose model is gone reads "Succeeded", since Laravel doesn't tell it from one that ran.
+- A job that a worker stops at its timeout has no duration.
 
 ## Tasks
 
