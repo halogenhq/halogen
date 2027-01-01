@@ -245,7 +245,7 @@ final class StaffResource extends Resource
         ];
     }
 
-    /** The editors thank the quarter's busiest writers at the newsroom's meeting. */
+    /** The editors thank the busiest writers of the last 90 days at the newsroom's meeting. */
     public function lenses(Columns $user): array
     {
         return [
@@ -256,10 +256,10 @@ final class StaffResource extends Resource
                     ImageColumn::make($user->avatar)->decorative()->disk('public')->circular()->imageSize(32)->defaultUrl('/avatars/default.svg'),
                     TextColumn::make($user->name)->searchable(),
                     TextColumn::enum($user->role)->badge(),
-                    TextColumn::count($user->postsThisQuarter)->label(__('Posts this quarter'))->numeric(0),
-                    TextColumn::sum($user->postsThisQuarter->fee)->label(__('Fees this quarter'))->money('VND')->visibleFor('viewFees'),
-                ])->defaultSortBy([Sort::count($user->postsThisQuarter)])->emptyStateHeading(__('No posts this quarter yet')))
-                ->queryUsing(fn (Builder $query) => $query->has('postsThisQuarter')),
+                    TextColumn::count($user->recentPosts)->label(__('Posts in 90 days'))->numeric(0),
+                    TextColumn::sum($user->recentPosts->fee)->label(__('Fees in 90 days'))->money('VND')->visibleFor('viewFees'),
+                ])->defaultSortBy([Sort::count($user->recentPosts)])->emptyStateHeading(__('No posts in the last 90 days')))
+                ->queryUsing(fn (Builder $query) => $query->has('recentPosts')),
         ];
     }
 

@@ -144,13 +144,13 @@ final class User extends Authenticatable implements HasDefaultTenant, HasImperso
     }
 
     /**
-     * Those of their posts that readers got this quarter.
+     * Those of their posts that readers got in the last 90 days.
      *
      * @return HasMany<Post, $this>
      */
-    public function postsThisQuarter(): HasMany
+    public function recentPosts(): HasMany
     {
-        return $this->posts()->where('published', true)->whereBetween('published_at', [now()->startOfQuarter(), now()]);
+        return $this->posts()->where('published', true)->whereBetween('published_at', [now()->subDays(90), now()]);
     }
 
     /**
