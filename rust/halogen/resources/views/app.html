@@ -40,6 +40,7 @@
             [data-halogen-shell="app"] .child { padding-inline-start: 2rem; }
             [data-halogen-shell="app"][data-collapsed] .sidebar { width: calc(var(--shell-width-collapsed, 3rem) + 1rem); }
             [data-halogen-shell="app"][data-collapsed] :is(.brand, .tenant, .label, .item) { visibility: hidden; }
+            @media (width < 80rem) { [data-halogen-shell="app"][data-collapses] .sidebar { width: calc(var(--shell-width-collapsed, 3rem) + 1rem); } [data-halogen-shell="app"][data-collapses] :is(.brand, .tenant, .label, .item) { visibility: hidden; } }
             [data-halogen-shell="app"] .main { container-type: inline-size; flex: 1; min-width: 0; background: var(--background); }
             [data-halogen-shell="app"] .sidebar + .main { margin-block: var(--shell-inset, 0px); margin-inline-end: var(--shell-inset, 0px); border-radius: var(--shell-radius, 0px); box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); }
             [data-halogen-shell="app"] .header { height: var(--header-height); border-bottom: 1px solid var(--border); }
@@ -83,7 +84,7 @@
         {% if shell == "app" %}
         {% set panel = page.props.panel %}
         {% set sidebar = panel.sidebar or {} %}
-        <div data-halogen-shell="app" data-breakpoint="{{ sidebar.breakpoint or "lg" }}" {% if sidebar.isCollapsed %}data-collapsed{% endif %} aria-hidden="true" style="{% if sidebar.width %}--shell-width: {{ sidebar.width }};{% endif %}{% if sidebar.collapsedWidth %}--shell-width-collapsed: {{ sidebar.collapsedWidth }};{% endif %}">
+        <div data-halogen-shell="app" data-breakpoint="{{ sidebar.breakpoint or "lg" }}" {% if sidebar.isCollapsed %}data-collapsed{% elif sidebar.isCollapsed is undefined and sidebar.collapsible is undefined %}data-collapses{% endif %} aria-hidden="true" style="{% if sidebar.width %}--shell-width: {{ sidebar.width }};{% endif %}{% if sidebar.collapsedWidth %}--shell-width-collapsed: {{ sidebar.collapsedWidth }};{% endif %}">
             {% if not panel.topNavigation and not panel.withoutNavigation %}
             <div class="sidebar">
                 <div class="head">
@@ -104,7 +105,7 @@
             {% endif %}
             <div class="main">
                 {% if not panel.withoutTopbar %}<div class="header"></div>{% endif %}
-                <div class="content"{% if form_width %} style="max-width: calc(var(--container-{{ form_width }}) + 3rem)"{% elif page_width %} style="max-width: var(--container-{{ page_width }}, none)"{% endif %}>
+                <div class="content"{% if form_width %} style="max-width: calc(var(--container-{{ form_width }}) + 3rem)"{% elif page_width %} style="max-width: var(--container-{{ page_width }}, none)"{% elif page.component in ["Halogen/Dashboard", "Halogen/Resources/Index"] %} style="max-width: 96rem"{% endif %}>
                     {% if page_title and hangs_on_form %}<div class="title of-form"><bdi>{{ page_title }}</bdi></div><div class="bar title beside-form"></div>{% elif page_title %}<div class="title"><bdi>{{ page_title }}</bdi></div>{% else %}<div class="bar title"></div>{% endif %}
                     <div class="bar" style="height: 2rem; max-width: 24rem"></div>
                     <div class="bar" style="height: 20rem"></div>

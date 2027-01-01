@@ -43,17 +43,35 @@ function trackVisit(of: Counts, { method, async }: PendingVisit, change: 1 | -1)
     if (writes || !async) track(of, { writes: writes ? change : 0, visits: change });
 }
 
+const STORAGE = 'halogen:tab';
+let tab: string | undefined;
+
+// The server answers a write on the page that it leads to, and the name tells it which tab asked. It goes with every
+// visit, as Inertia matches a click with its prefetch by their headers.
+function tabName(): string {
+    if (tab) return tab;
+    tab = crypto.getRandomValues(new Uint32Array(2)).join('-');
+    try {
+        tab = sessionStorage.getItem(STORAGE) ?? tab;
+        sessionStorage.setItem(STORAGE, tab);
+    } catch {
+        // A document that reloads then takes another name.
+    }
+    return tab;
+}
+
 // Inertia's `visitOptions` default, which the renderer gives its app. A write and a visit that the user starts on the
 // page, such as a filter's, save the session: they extend it and take its toasts. A reload that the page sends by itself
 // is async, and an idle page's session ends on time. The server saves it for a whole page without the header, which
-// would keep a click from the page that Inertia prefetched for it. The browser sends the header again with the page that
-// a write redirects to.
+// would keep a click from the page that Inertia prefetched for it. The browser sends the headers again with the page
+// that a write redirects to.
 /** @internal */
 export function visitOptions(_href: string, options: VisitOptions): VisitOptions {
     const { method = 'get', async, only, except, reset, headers } = options;
     const isPartial = [only, except, reset].some((props) => props?.length);
-    if (method === 'get' && (async || !isPartial)) return {};
-    return { headers: { ...headers, 'X-Halogen-Save-Session': 'true' } };
+    const named = { ...headers, 'X-Halogen-Tab': tabName() };
+    if (method === 'get' && (async || !isPartial)) return { headers: named };
+    return { headers: { ...named, 'X-Halogen-Save-Session': 'true' } };
 }
 
 let stopTracking: (() => void) | undefined;

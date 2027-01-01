@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/schema"
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
 
@@ -30,7 +31,7 @@ import (
 // it alone.
 
 const (
-	unaccepted = "Accept the signature before you save, or clear the name and the box."
+	unaccepted = "Accept the signature first, or clear the name and the box."
 	misnamed   = "Type the signer's name, in at most 255 characters."
 	taken      = "The record is already signed."
 	unclear    = "You may not clear this signature."
@@ -181,6 +182,41 @@ func TestWhoHasTheAbilityClearsASignatureAndSignsAgain(t *testing.T) {
 
 	closed := signedDelivery(t, client, "Closed")
 	update(editor, closed, "Closed", nil).AssertUnprocessable().AssertInvalidMessage("receipt", unclear)
+}
+
+// A roles plugin answers before the policy does: Dan's role holds the ability
+// to clear, which the policy refuses, and nobody else's does.
+func TestARoleDecidesWhoClearsASignatureBeforeThePolicy(t *testing.T) {
+	const clears = "DeliveryPolicy::clear_signature"
+	panel := panel().AuthorizeFunc(func(_ context.Context, u *user, ability halogen.PolicyAbility) (*bool, error) {
+		if ability.Name != clears || !ability.TakesRecord {
+			return nil, nil
+		}
+		return new(u.ID == dan.ID), nil
+	})
+	client := newApp(t, panel)
+	if !slices.ContainsFunc(panel.Abilities(client.Context()), func(listed halogen.PanelAbility) bool {
+		return listed.Subject == halogen.AbilitySubjectResource && listed.Slug == "deliveries" && listed.Name == clears && listed.TakesRecord
+	}) {
+		t.Errorf("the panel lists %+v", panel.Abilities(client.Context()))
+	}
+
+	d := signedDelivery(t, client, "Hanoi round")
+	office, driver := browser(client, &ada), browser(client, &dan)
+	clearable := func(b *webtest.Client) any {
+		return b.Get(pathOf(d) + "/edit").AssertOK().Prop[map[string]any]("record.receipt")["clearable"]
+	}
+	if clearable(office) != false || clearable(driver) != true {
+		t.Errorf("Ada may clear: %v, and Dan: %v", clearable(office), clearable(driver))
+	}
+	update(office, d, d.Title, nil).AssertUnprocessable().AssertInvalidMessage("receipt", unclear)
+	if signerOf(t, client, d) == "" {
+		t.Fatal("whose role lacks the ability cleared the signature")
+	}
+	update(driver, d, d.Title, nil).AssertFound()
+	if signer := signerOf(t, client, d); signer != "" {
+		t.Errorf("the cleared delivery is signed by %q", signer)
+	}
 }
 
 func TestASaveThatFailsLeavesNoPictureAndLosesNone(t *testing.T) {

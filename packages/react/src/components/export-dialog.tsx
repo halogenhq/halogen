@@ -186,6 +186,7 @@ export function ExportDialog({
                         <Suspense>
                             <TransferOptions
                                 components={exporter.options}
+                                optionLabels={exporter.optionLabels}
                                 url={url}
                                 resourceUrl={resourceUrl}
                                 storeRef={setOptions}

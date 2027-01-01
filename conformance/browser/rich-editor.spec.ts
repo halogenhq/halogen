@@ -78,11 +78,17 @@ test("a post's rich content", async ({ page, run }) => {
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
     await expect(editor.getByRole('img', { name: 'The parts of the panel' }), 'and then shows its name').toBeVisible();
 
-    // Its caption goes below it, and Enter leaves the caption for the next line.
+    // Its caption goes below it. The arrow keys go back to the image and down again, and Enter goes to the next line.
     await editor.locator('img[data-id]').click();
     await page.getByRole('button', { name: 'Caption', exact: true }).click();
     await expect(editor, 'the caret goes into the caption').toBeFocused();
-    await page.keyboard.type('Drawn at the desk');
+    await page.keyboard.type('at the desk');
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowLeft');
+    await expect(editor.locator('figure'), 'the image is selected').toHaveClass(/ProseMirror-selectednode/);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.type('Drawn ');
+    await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.keyboard.type('And so it goes.');
     const figure = editor.getByRole('figure', { name: 'Drawn at the desk' });

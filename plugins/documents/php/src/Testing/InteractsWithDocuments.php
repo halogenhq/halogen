@@ -15,7 +15,8 @@ use PHPUnit\Framework\Assert;
 trait InteractsWithDocuments
 {
     /**
-     * Asserts that the plugin keeps the record's document and that its file is on its disk, and returns the newest version.
+     * Asserts that the plugin keeps the record's document and that its file is on its disk, and returns the newest version, of
+     * whichever tenant: a test is in none.
      *
      * @template TModel of Model
      *
@@ -25,7 +26,7 @@ trait InteractsWithDocuments
      */
     public static function assertDocumentKept(string $document, Model $record, string $key = ''): KeptDocument
     {
-        $kept = app(KeptDocuments::class)->newest($document, $record, $key);
+        $kept = app(KeptDocuments::class)->ofRecord(KeptDocument::query(), app($document), $record, $key)->latest('id')->first();
         Assert::assertNotNull($kept, "The record has no kept [{$document}].");
         Assert::assertNotSame('', $kept->contents(), "The kept [{$document}] is an empty file.");
 

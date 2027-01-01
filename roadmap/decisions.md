@@ -317,7 +317,7 @@ Why: the URL stays the one source of a state that people send each other.
 ### D41: One search and sort semantics on every engine
 
 - **Search ignores case and accents by default,** so "pho" finds "Phở". Each engine gets there with its own tool, and a column opts out for exact text.
-- **Full-text search works on every engine,** on FTS5 in SQLite.
+- **Full-text search finds a word by its start,** and a quoted phrase by whole words. It works on every engine, on FTS5 in SQLite. In PHP, a list on SQLite searches as it does by default, since Laravel has no full-text search for that engine.
 - **Missing values sort last in both directions,** and a column overrides it.
 
 What a framework's public builder lacks for this, Halogen builds where it can (D38).
@@ -435,6 +435,15 @@ One closure for a resource's form and table in Go wasn't taken, since named func
 
 Why: each follows its language's own conventions, and what breaks a host lands together.
 
+### D106: A rich editor's text is the words that a reader sees
+
+- **The length limits count that text,** by Unicode code point: no markup, image or line end. `conformance/vectors/rich-text-lengths.json` has the rule.
+- **The editor takes a text past its limit,** and its count turns red. The save refuses it.
+- **An image's caption is text.** It counts, and it may have formatting and links. The alternative text doesn't count.
+- **A caption is saved in standard HTML,** a `<figure>` with a `<figcaption>`. An image without one stays a plain `<img>`.
+
+Why: a person can't see how long the HTML is, so a limit on it would make no sense to them. An editor that stops at the limit cuts off a pasted text without saying so. The alternative text stands in for the image, and a caption stands beside it for everyone.
+
 ## Security
 
 ### D12: Secure defaults, stricter than Filament
@@ -457,9 +466,18 @@ Why: a default that a host has to find and turn on protects nobody.
 
 ### D30: Strict script CSP and a theme set on the server
 
-The policy is `script-src 'nonce-…' 'strict-dynamic'` with no `'unsafe-eval'`, and a browser test fails on any violation. A strict `style-src` is claimed only once it is measured. The theme comes from an `appearance` cookie that the server renders into `<html>`.
+The policy is `script-src 'nonce-…' 'strict-dynamic'` with no `'unsafe-eval'`, and a browser test fails on any violation. A plugin's feature that needs WebAssembly adds `'wasm-unsafe-eval'` itself, only where the host turns that feature on, as with the camera of Barcodes. The panel serves the file. A strict `style-src` is claimed only once it is measured. The theme comes from an `appearance` cookie that the server renders into `<html>`.
 
-Why: a script that sets the theme before the first paint would need a place in the policy, and the server can set it without one.
+Why: a script that sets the theme before the first paint would need a place in the policy, and the server can set it without one. `'wasm-unsafe-eval'` lets WebAssembly compile, and `eval` stays refused. Most panels need neither.
+
+### D107: Halogen forgets a user with one call
+
+- **One call,** or `halogen:forget-user`, erases a user from every table that the panels keep, in one transaction. Deleting an account from the profile runs it. A delete through a resource doesn't, so the host calls it there.
+- **What others rely on stays.** The user's messages in a discussion are emptied and not deleted, so the replies keep their thread. The activity log keeps the entries of what they did, without their ID.
+- **A store that the host wrote** takes part through `forget_user` in Rust and `UserForgetter` in Go. One that doesn't is reported, and the command fails.
+- **The host's and a plugin's own tables** are the host's to clear.
+
+Why: each feature with a table of its own would be one more place for a host to know and to miss. A store that is passed over in silence would leave data behind a call that reported success.
 
 ## AI and MCP
 
@@ -560,9 +578,9 @@ Why: 1.0 promises both servers, so what they run on has to be stable. In Rust an
 ### D61: A plugin platform and free official plugins in v1
 
 - **The platform is part of 1.0:** plugins configured in code, a generator for a plugin's repository, a test harness, Tailwind for plugins, themes as packages, frozen CSS hooks and a directory (D65). Authors build on a contract that is frozen with 1.0.
-- **No generator for the repository of a theme or an icon set.** Those that exist go before 1.0. Such a package has two files, which the docs show.
+- **No generator for the repository of a theme or an icon set.** Such a package has two files, which the docs show.
 - **The official plugins are free,** in every language. Their components run on every renderer.
-- **The bar for one:** it does a whole, regular task of a back office, shown by products that ship it, by trackers or by installs, and not covered by the core, a docs recipe or the public site. It has a sound way in each of Rust, Go and PHP, on documented APIs: Spatie's package or port where that does the plugin's job, else Halogen's own code over Laravel's public API (D38), and never a workaround. Its first version finishes the task, with policies, tenants, the activity log, personal data, keyboard access, tests and translations.
+- **The bar for one:** it does a whole, regular task of a back office, shown by products that ship it, by trackers or by installs, and not covered by the core, a docs recipe or the public site. It has a sound way in each of Rust, Go and PHP, on documented APIs: Spatie's package or port where that does the plugin's job, else Halogen's own code over Laravel's public API (D38), and never a workaround. Where Spatie's package is for PHP alone, the plugin may leave it out and run on Halogen's own code in all three, as Email texts does, so that they behave alike. Its first version finishes the task, with policies, tenants, the activity log, personal data, keyboard access, tests and translations.
 
 Why: core covers most of what Filament's popular plugins add. What is left is a short list, which Filament's users get for free.
 
@@ -799,10 +817,11 @@ Why: a reader comes from one Laravel and reads one language. A second URL for th
 
 - **Each page is written once,** with blocks and spans where the languages differ, and rendered whole for each. A page that differs from end to end has a file for that language.
 - **Each kind of detail has one home:** the security reasons, the wire, and the signatures, which docs.rs and pkg.go.dev have.
+- **An error's message says how to fix it.** The docs have one page on reading the report of a panel that can't start, and no list of Halogen's messages. That page also explains what the compiler or PHPStan says in words of its own.
 - **One upgrade guide per minor,** for every language.
 - **No redirects.** An old URL ends at the site's 404 page. The upgrade guides keep their URLs, which the doctor and the boot errors link.
 
-Why: most of a page's prose is the same in each language, and copies drift. Tabs for each sample would show a reader languages that they don't use.
+Why: most of a page's prose is the same in each language, and copies drift. Tabs for each sample would show a reader languages that they don't use. A list of messages is one more copy, away from where the error shows.
 
 ### D90: The docs explain each method in Laravel's voice, with a demo beside it
 

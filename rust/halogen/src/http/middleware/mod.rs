@@ -20,6 +20,7 @@ mod require_tenant_subscription;
 mod session_ended;
 mod set_locale;
 mod share_navigation;
+mod tab_answers;
 mod version_missing;
 
 pub(crate) use account_gates::{AccountGates, AllowRequiredSetUp, RequireRecentConfirmation, SET_UP_PATH};

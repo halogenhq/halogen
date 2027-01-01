@@ -3,7 +3,7 @@
 // categories named for the run, and saves a seeded syndicated post unchanged. A category's colour picker draws its area
 // and its hue as gradients. A post's category select says when its search finds nothing, is loading and has failed, and
 // typing in it replaces the chosen name. A meetup's speakers take the keyboard's focus as they come and go.
-import { expect, records, staff, test } from './support';
+import { expect, records, staff, test, toast } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -15,10 +15,7 @@ test("a category's slug follows its name, and a disabled field submits nothing",
     await page.goto('/admin/forge/categories?create=1');
     await name.pressSequentially(`Rust News ${run}`);
     await expect(slug, 'the slug follows the name').toHaveValue(`rust-news-${run}`);
-    await expect(
-        page.getByText('Created from the name'),
-        "the slug's hint shows beside its label",
-    ).toHaveCount(1);
+    await expect(page.getByText('Created from the name'), "the slug's hint shows beside its label").toHaveCount(1);
     await slug.fill(`rust-${run}`);
     await name.pressSequentially(' Weekly');
     await expect(slug, 'an edited slug no longer follows the name').toHaveValue(`rust-${run}`);
@@ -128,6 +125,8 @@ test('the focus follows a speaker added or deleted by keyboard, whom Undo puts b
     await remove.first().press('Enter');
     await expect(remove).toHaveCount(count);
     await expect(speakers.getByRole('button', { name: /^Reorder / }).first(), 'the next speaker').toBeFocused();
-    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await toast(page, /Deleted /)
+        .getByRole('button', { name: 'Undo', exact: true })
+        .click();
     await expect(remove).toHaveCount(count + 1);
 });

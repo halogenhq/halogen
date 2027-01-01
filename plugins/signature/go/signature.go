@@ -55,10 +55,10 @@ type Value struct {
 // input, an entry, a column and a filter share. Nobody changes a saved one,
 // and nobody clears it but those whom ClearableFor names.
 type Signature[M any] struct {
-	name      string
-	label     *i18n.Label
-	statement *i18n.Label
-	mayClear  func(ctx context.Context, record *M) (bool, error)
+	name         string
+	label        *i18n.Label
+	statement    *i18n.Label
+	clearableFor *form.RelatedAbility[M]
 }
 
 // New returns the signature named name of the records of M, which tells it
@@ -84,9 +84,11 @@ func (s *Signature[M]) Statement[T i18n.Words](statement T) *Signature[M] {
 }
 
 // ClearableFor lets the users whom ability allows over the record clear a
-// saved signature in the field, and sign again. Nobody may by default.
+// saved signature in the field, and sign again. Nobody may by default. The
+// panel lists one that ability.NewRecord declares, and its AuthorizeFunc hooks
+// answer it, such as from a user's roles.
 func (s *Signature[M]) ClearableFor[U any, A ~func(*M) auth.Ability[U]](ability A) *Signature[M] {
-	s.mayClear = func(ctx context.Context, record *M) (bool, error) { return auth.Can[U](ctx, ability(record)) }
+	s.clearableFor = form.NewRelatedAbility(ability)
 
 	return s
 }
@@ -224,9 +226,10 @@ func firstOf(ctx context.Context, query *model.Builder[Signed]) (*Signed, error)
 	return &found, nil
 }
 
-// The engine runs a check and a version through these interfaces alone, so a
-// method whose signature drifts would stop running unnoticed.
+// The engine finds these methods through the interfaces alone, so one whose
+// signature drifts would stop running unnoticed.
 var (
+	_ form.RelatedAuthorizer[struct{}]      = (*Signature[struct{}])(nil)
 	_ form.RelatedChecker[struct{}, *Value] = (*Signature[struct{}])(nil)
 	_ form.RelatedVersioner[*Value]         = (*Signature[struct{}])(nil)
 )
@@ -308,6 +311,15 @@ func (s *Signature[M]) Check(ctx context.Context, record *M, value *Value, check
 	return refused(check.Field, problem)
 }
 
+// Abilities returns the ability of ClearableFor, which the panel lists.
+func (s *Signature[M]) Abilities() []*form.RelatedAbility[M] {
+	if s.clearableFor == nil {
+		return nil
+	}
+
+	return []*form.RelatedAbility[M]{s.clearableFor}
+}
+
 // Version returns what of value versions the edit page: neither a link,
 // which each read signs again, nor who reads it.
 func (s *Signature[M]) Version(value *Value) any {
@@ -382,11 +394,11 @@ func (s *Signature[M]) store(ctx context.Context, record *M, value *Value, uploa
 }
 
 func (s *Signature[M]) clears(ctx context.Context, record *M) (bool, error) {
-	if s.mayClear == nil {
+	if s.clearableFor == nil {
 		return false, nil
 	}
 
-	return s.mayClear(ctx, record)
+	return s.clearableFor.Allows(ctx, record)
 }
 
 // refusal returns why the save can't leave record with value, or "".
@@ -429,7 +441,7 @@ func problemOf(ctx context.Context, value *Value) string {
 	signer := strings.TrimSpace(value.Signer)
 	switch {
 	case value.Method != Drawn && value.Method != Typed, value.Upload == "":
-		return lang.Get(ctx, "Accept the signature before you save, or clear the name and the box.")
+		return lang.Get(ctx, "Accept the signature first, or clear the name and the box.")
 	case signer == "", utf8.RuneCountInString(signer) > longestSigner:
 		return lang.Get(ctx, "Type the signer's name, in at most 255 characters.")
 	}

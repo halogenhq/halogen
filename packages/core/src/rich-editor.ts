@@ -40,7 +40,7 @@ export {
     nodeLabel,
     toolStates,
     toolsOf,
-    visibleGroups,
+    fittingTools,
     type EditorPrompt,
     type RichTextToolStates,
 } from './rich-editor-tools';

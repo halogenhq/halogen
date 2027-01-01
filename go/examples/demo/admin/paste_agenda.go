@@ -2,11 +2,11 @@ package admin
 
 import (
 	"context"
-	"net/http"
 	"strings"
 	"time"
 
 	"go.laravel.com/lang"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/action"
@@ -57,15 +57,20 @@ func (PasteAgenda) Handle(ctx context.Context, state *form.State, m *models.Meet
 		}
 		at, err := time.Parse("15:04", words[0])
 		if err != nil || len(words) == 1 {
-			return nil, web.Errorf(http.StatusUnprocessableEntity, "%s", lang.Get(ctx, "Start each line with a time, as in 18:30 Doors open"))
+			return nil, refusedLines(lang.Get(ctx, "Start each line with a time, as in 18:30 Doors open"))
 		}
 		slot, ok := state.AddItem(&m.AgendaItems)
 		if !ok {
-			return nil, web.Errorf(http.StatusUnprocessableEntity, "%s", lang.Get(ctx, "The agenda has no room for all these slots"))
+			return nil, refusedLines(lang.Get(ctx, "The agenda has no room for all these slots"))
 		}
 		state.Set(&slot.Title, strings.Join(words[1:], " "))
 		state.Set(&slot.StartsAt, at.Format(time.TimeOnly))
 	}
 
 	return action.None(), nil
+}
+
+// refusedLines shows message under the modal's field.
+func refusedLines(message string) error {
+	return &web.InputError{Fields: validation.Errors{{Field: "lines", Messages: []string{message}}}}
 }

@@ -70,6 +70,19 @@ test('the collapsed sidebar and a folded group survive a reload', async ({ page 
     await expect(group(page, 'Audience')).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('the sidebar starts as icons on a narrow desktop window, until the user opens it', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await signIn(page, 'admin');
+    await openDashboard(page);
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect.poll(() => width(page), 'the sidebar shows only its icons').toBeLessThan(72);
+
+    await toggle(page).click();
+    await page.reload();
+    await expect(toggle(page), "the user's choice stays").toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(() => width(page)).toBeGreaterThan(200);
+});
+
 test('the focus lands clear of the header that a scrolled sidebar fades under', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 500 });
     await signIn(page, 'admin');

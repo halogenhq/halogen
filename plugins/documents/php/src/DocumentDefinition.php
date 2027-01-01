@@ -19,6 +19,12 @@ use Spatie\LaravelPdf\PdfBuilder;
  */
 final class DocumentDefinition
 {
+    private ?string $ownLabel = null;
+
+    public string $label {
+        get => $this->ownLabel ?? __($this->name);
+    }
+
     public private(set) ?string $pluralLabel = null;
 
     public private(set) ?string $emailLabel = null;
@@ -59,12 +65,12 @@ final class DocumentDefinition
     public private(set) bool $isQueued = false;
 
     /** @internal */
-    public function __construct(public private(set) string $label) {}
+    public function __construct(private readonly string $name) {}
 
     /** Names the document on its button and on the Documents page, such as "Invoice". */
     public function label(string $label): static
     {
-        $this->label = $label;
+        $this->ownLabel = $label;
 
         return $this;
     }

@@ -124,16 +124,33 @@ func NamedRecord(name string, declared *ability.Declaration) *Named {
 	return &Named{Name: name, TakesRecord: true, Declared: declared}
 }
 
+// RecordOf returns check, a policy's function over a record, as the panel
+// asks it of the user on ctx, after its grants and under the name that an
+// ability.Record declares, and as the panel lists it. A guest has none, and a
+// nil check allows nobody, and is a Problem.
+func RecordOf[M, U any, C ~func(record *M) auth.Ability[U]](check C) (func(ctx context.Context, record *M) error, *Named) {
+	if check == nil {
+		return func(context.Context, *M) error { return auth.Allow(false) }, &Named{TakesRecord: true, missing: true}
+	}
+	named := NamedRecord("", DeclarationOf(check))
+	if named.Declared != nil {
+		named.Name = named.Declared.Name
+	}
+
+	return func(ctx context.Context, record *M) error {
+		user := auth.User[U](ctx)
+		if user == nil {
+			return auth.Allow(false)
+		}
+
+		return Granted(ctx, Held(user), named.Name, true, func() error { return check(record)(ctx, user) })
+	}, named
+}
+
 // NamedCheck returns the ability that check asks of the user on ctx, after
 // the panel's grants, under name.
 func NamedCheck(name string, check Check) *Named {
 	return &Named{Name: name, check: check}
-}
-
-// Missing returns the ability of a setter that was given a nil function over
-// a record.
-func Missing() *Named {
-	return &Named{TakesRecord: true, missing: true}
 }
 
 // Problem refuses an ability that what, such as a field's VisibleFor, was

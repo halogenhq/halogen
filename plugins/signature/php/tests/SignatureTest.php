@@ -84,7 +84,7 @@ final class SignatureTest extends TestCase
 
     public function test_a_signature_that_nobody_accepted_is_refused(): void
     {
-        $accept = 'Accept the signature before you save, or clear the name and the box.';
+        $accept = 'Accept the signature first, or clear the name and the box.';
         $refuse = fn (array $receipt, string $why) => $this->deliveries()->store(['title' => 'Hanoi round', 'receipt' => $receipt])->assertInvalid(['receipt' => $why]);
 
         $refuse(['signer' => 'Mai'], $accept);
@@ -135,6 +135,22 @@ final class SignatureTest extends TestCase
         $this->assertContains('CarriedPolicy::clear_signature', array_map(fn (PanelAbility $one): string => $one->ability->name, $ofDeliveries));
     }
 
+    public function test_a_role_decides_who_clears_a_signature_before_the_policy(): void
+    {
+        $delivery = $this->signed();
+        $clear = fn () => $this->deliveries()->update($delivery, ['title' => $delivery->title, 'receipt' => null]);
+
+        $this->actingAs(Member::named('Cleo'));
+        $this->assertFalse($this->deliveries()->edit($delivery)->prop('record.receipt.clearable'));
+        $clear()->assertInvalid(['receipt' => 'You may not clear this signature.']);
+        $this->assertTrue(Receipt::signature()->isSigned($delivery));
+
+        $this->actingAs(Member::named('Eve'));
+        $this->assertTrue($this->deliveries()->edit($delivery)->prop('record.receipt.clearable'));
+        $clear()->assertValid();
+        $this->assertFalse(Receipt::signature()->isSigned($delivery));
+    }
+
     public function test_who_has_the_ability_clears_a_signature_and_signs_again(): void
     {
         $delivery = $this->signed();
@@ -175,7 +191,7 @@ final class SignatureTest extends TestCase
         $this->actingAs(Member::named('Dan'));
         $target = "resource=deliveries&record={$delivery->id}&action=hand-over";
         $this->deliveries()->callAction(HandOver::class, $delivery, ['receipt' => ['signer' => 'Mai']])
-            ->assertInvalid(['receipt' => 'Accept the signature before you save, or clear the name and the box.']);
+            ->assertInvalid(['receipt' => 'Accept the signature first, or clear the name and the box.']);
         $this->assertSame('Hanoi round', $delivery->refresh()->title);
 
         $late = $this->signature('Mai', $target);

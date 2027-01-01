@@ -29,6 +29,8 @@ export type LayoutProps<Node = unknown> = {
     docksActions?: boolean;
     headerFilters?: Node;
     maxContentWidth?: Width | null;
+    // Whether the page goes on to 96rem, as a dashboard and a list do, unless the host sets a width.
+    isWide?: boolean;
     // The width of the form that the page is, which its header shares.
     formWidth?: Width;
 };

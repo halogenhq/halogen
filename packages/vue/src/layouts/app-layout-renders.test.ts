@@ -75,6 +75,8 @@ const reload = (props: object) => land({ ...page, props: { ...page.props, ...pro
 const visit = (next: Page<SharedPageProps>) => land(JSON.parse(JSON.stringify(next)));
 
 beforeEach(() => {
+    // Wide enough for the sidebar to start open.
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440);
     vi.spyOn(router, 'prefetch').mockImplementation(() => {});
     vi.spyOn(router, 'reload').mockImplementation(() => {});
 });

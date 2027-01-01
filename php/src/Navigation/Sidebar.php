@@ -69,13 +69,13 @@ final class Sidebar
     }
 
     /** @internal */
-    public function toSchema(bool $isCollapsed): Schema
+    public function toSchema(?bool $isCollapsed): Schema
     {
         return new Schema(
             breakpoint: $this->breakpoint ?? Absent::Property,
             collapsedWidth: $this->collapsedWidth ?? Absent::Property,
             collapsible: $this->collapsible ?? Absent::Property,
-            isCollapsed: $isCollapsed && $this->collapsible !== SidebarCollapsible::None ? true : Absent::Property,
+            isCollapsed: $this->collapsible === SidebarCollapsible::None ? Absent::Property : $isCollapsed ?? Absent::Property,
             width: $this->width ?? Absent::Property,
         );
     }

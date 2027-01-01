@@ -19,8 +19,8 @@ const ROLES = {
     surface: 'border-(--tone)/30 bg-(--tone)/10 text-(--tone-text)',
     // The same over the page, such as a toast, where the element's own opaque surface hides what is behind it.
     floating: 'border-(--tone)/30 bg-linear-to-r from-(--tone)/10 to-(--tone)/10 text-(--tone-text)',
-    // A record on a calendar, under text in the page's colour, as the tint is a strong one.
-    event: 'border-s-(--tone) bg-(--tone)/30 dark:bg-(--tone)/20',
+    // A record on a calendar, with the edge in its mark's colour. Its text is the page's, as the tint is a strong one.
+    event: 'border-s-(--tone-text) bg-(--tone)/30 dark:bg-(--tone)/20',
     // A small mark that stands alone, such as a day's dot, which holds 3:1 in the colour's text.
     mark: 'bg-(--tone-text)',
     // A filled control, as the registry's default button.
@@ -44,7 +44,7 @@ type BuiltinColor = Exclude<Color, `custom:${string}`>;
 // Gray is the registry's own neutral, and an unchecked gray track the input's boundary. A record in the primary keeps to
 // a light tint, since the palette's own is ink, whose strong one is a heavy gray.
 const OVERRIDES: Partial<Record<BuiltinColor, Partial<typeof ROLES>>> = {
-    primary: { event: 'border-s-(--tone) bg-(--tone)/10 dark:bg-(--tone)/20' },
+    primary: { event: 'border-s-(--tone-text) bg-(--tone)/10 dark:bg-(--tone)/20' },
     gray: {
         subtle: 'bg-secondary text-secondary-foreground',
         tint: 'bg-muted',

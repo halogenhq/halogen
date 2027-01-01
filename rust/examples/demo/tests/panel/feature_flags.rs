@@ -4,6 +4,7 @@
 
 use app::admin::actions::SharePreview;
 use app::admin::feature_flags::feature_flags;
+use app::admin::navigation::OperationsCluster;
 use app::admin::resources::PostResource;
 use app::models::User;
 use halogen::testing::assert_plugin_conforms;
@@ -56,6 +57,7 @@ async fn a_writer_shares_previews_once_the_editor_in_chief_opens_them(app: Appli
         let answer = app
             .halogen()
             .tenant(&forge)
+            .in_cluster::<OperationsCluster>()
             .call_action::<FlagResource<User>, TurnOnFor<User>>("shared_previews", PickedInput { holder })
             .acting_as_past_challenge(member)
             .await;

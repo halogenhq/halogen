@@ -14,19 +14,22 @@ import MenuTool from './menu-tool.vue';
 import ToolbarDropdown from './toolbar-dropdown.vue';
 import ToolbarMenu from './toolbar-menu.vue';
 import ToolbarTool from './toolbar-tool.vue';
-import { useVisibleGroups } from './use-visible-groups';
+import { useFittingTools } from './use-fitting-tools';
 
-// A group that doesn't fit the toolbar's width moves into the overflow menu at its end, with every group after it. A
-// `sticky` toolbar stays below the page's sticky layers (`--sticky-offset`) while the editor is in view.
+// A group that doesn't fit the toolbar's width moves into the overflow menu at its end, with every group after it, and
+// where the first one doesn't, it keeps the tools that do. A `sticky` toolbar stays below the page's sticky layers (`--sticky-offset`) while the editor is in view.
 const { groups, sticky } = defineProps<{ groups: RichEditorToolbarItem[][]; label: string; sticky: boolean }>();
 const t = useTranslator();
 const toolbar = useTemplateRef<ComponentPublicInstance>('toolbar');
 const bar = computed(() => elementOf(toolbar.value));
-const visible = useVisibleGroups(
+const { visible, tools } = useFittingTools(
     () => bar.value,
     () => groups.length,
 );
-const hidden = computed(() => groups.slice(visible.value));
+const hidden = computed(() =>
+    tools.value > 0 ? [groups[0].slice(tools.value), ...groups.slice(1)] : groups.slice(visible.value),
+);
+const isPart = (index: number) => index === 0 && tools.value > 0;
 
 // A sticky toolbar gives the editor its height, which the content's blocks keep clear of as the browser moves the caret
 // by itself, as an arrow key does (`editor-content`).
@@ -68,11 +71,12 @@ watch(
                     v-for="(group, index) in groups"
                     :key="groupKey(group)"
                     :data-group="index"
-                    :hidden="index >= visible"
+                    :data-part="isPart(index) || undefined"
+                    :hidden="index >= visible && !isPart(index)"
                     class="flex shrink-0 items-center gap-0.5 pe-0.5"
                 >
                     <ToolbarSeparator v-if="index > 0" class="me-0.5 w-px self-stretch bg-border" />
-                    <template v-for="item in group" :key="itemKey(item)">
+                    <template v-for="item in isPart(index) ? group.slice(0, tools) : group" :key="itemKey(item)">
                         <ToolbarDropdown v-if="isToolGroup(item)" :group="item" />
                         <ToolbarTool v-else :tool="item" />
                     </template>

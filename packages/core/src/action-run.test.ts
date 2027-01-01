@@ -11,6 +11,7 @@ import {
     runBody,
     type ActionRunOptions,
     filledValues,
+    startingLabels,
 } from './action-run';
 import type { Action, ActionItem } from './contract.gen';
 import type { Translator } from './i18n';
@@ -204,4 +205,18 @@ it("fills a modal's form with the values of `fill`, and the other fields with th
         { component: 'TextInput', name: 'note', label: 'Note', required: false, default: 'None' },
     ] as Parameters<typeof filledValues>[0];
     expect(filledValues(components, { title: null, other: 1 })).toEqual({ title: null, note: 'None' });
+});
+
+it('labels the choices of `fill` by the modal, and those of the defaults by the action', () => {
+    const open = action('open', {
+        optionLabels: { month: '12/2026', venue: 'Hanoi', 'slots.room': [{ value: '1', label: 'Hall' }] },
+    });
+    expect(startingLabels(open)).toEqual(open.optionLabels);
+    const modal = { fill: { venue: 7, slots: [] }, optionLabels: {} };
+    expect(startingLabels(open, modal)).toEqual({ month: '12/2026' });
+    expect(startingLabels(open, { ...modal, optionLabels: { venue: 'Hue' } })).toEqual({
+        month: '12/2026',
+        venue: 'Hue',
+    });
+    expect(startingLabels(action('publish'))).toEqual({});
 });

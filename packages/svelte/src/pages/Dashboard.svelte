@@ -15,6 +15,7 @@
             AppLayout,
             {
                 title: dashboard?.title ?? translator(props)('pages.dashboard.title'),
+                isWide: true,
                 breadcrumbs: breadcrumbItems(props.breadcrumbs),
                 actions: dashboard?.headerActions?.length || inModal || canCustomize(props) ? actions : undefined,
                 headerFilters: dashboard?.filters && !inModal ? headerFilters : undefined,

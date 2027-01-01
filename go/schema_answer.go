@@ -411,13 +411,13 @@ func answerOptions(ctx context.Context, options *bind.DialogOptions) (*actionAns
 	return &answer, err
 }
 
-func shownOptions(options *bind.DialogOptions, answer *actionAnswer) ([]schema.Component, error) {
+func shownOptions(options *bind.DialogOptions, answer *actionAnswer) ([]schema.Component, schema.OptionLabels, error) {
 	if options == nil || answer == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	shown, err := answer.action(options.Action)
 
-	return shown.Schema, err
+	return shown.Schema, shown.OptionLabels, err
 }
 
 func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
@@ -465,13 +465,15 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	if answer.Exports {
 		sheet := d.export.Sheet(declared.Table.Columns, answer.ExportLabels, answer.Withheld.Columns)
 		declared.Table.Exporter = new(d.export.Schema(sheet.InLocales(d.translatedColumns, available(answer.Locales))))
-		if declared.Table.Exporter.Options, err = shownOptions(d.export.Options, answer.ExportOptions); err != nil {
+		exporter := declared.Table.Exporter
+		if exporter.Options, exporter.OptionLabels, err = shownOptions(d.export.Options, answer.ExportOptions); err != nil {
 			return schema.Resource{}, err
 		}
 	}
 	if answer.Imports {
 		declared.Table.Importer = new(d.imports.InLocales(available(answer.Locales)).Schema(answer.ImportLabels))
-		if declared.Table.Importer.Options, err = shownOptions(d.imports.Options, answer.ImportOptions); err != nil {
+		importer := declared.Table.Importer
+		if importer.Options, importer.OptionLabels, err = shownOptions(d.imports.Options, answer.ImportOptions); err != nil {
 			return schema.Resource{}, err
 		}
 	}

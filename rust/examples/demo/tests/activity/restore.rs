@@ -5,7 +5,6 @@ use app::admin::resources::PostResource;
 use app::models::{Post, Role};
 use halogen::testing::prelude::*;
 use halogen::testing::{ActivityEvent, AssertableHalogenPage};
-use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -116,7 +115,7 @@ const DESK: &str = "http://desk.example.com";
 fn two_panels_at_one_path() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().domain("desk.example.com").path("/"));
             providers.add(app::write::panel().domain("write.example.com").path("/"));
         })

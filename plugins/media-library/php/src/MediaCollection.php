@@ -624,6 +624,7 @@ final class MediaCollection extends RelatedValue implements SearchesOptions
                 'cropHeight' => __('Height'),
                 'cropApply' => __('Apply'),
                 'cropRemove' => __('Remove the crop'),
+                'close' => __('Close'),
                 'cropCancel' => __('Cancel'),
                 'cropLoading' => __('Loading the image'),
                 'cropFailed' => __('The image couldn\'t be read.'),

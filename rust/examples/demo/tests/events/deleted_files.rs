@@ -14,7 +14,6 @@ use halogen::testing::prelude::*;
 use halogen::{ActionDefinition, BulkAction, ModelResource, RecordAbility};
 use laravel::auth::Access;
 use laravel::db::Json;
-use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::queue;
 use laravel::storage::{self, FakeDisk};
@@ -80,7 +79,7 @@ impl BulkAction for Demolish {
 fn with_halls() -> Application {
     app::testing::configure()
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().resource::<HallResource>());
             providers.add(app::write::panel());
         })

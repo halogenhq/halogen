@@ -37,7 +37,7 @@ final readonly class NewSignature implements Input
         $upload = $value['upload'] ?? null;
 
         return match (true) {
-            $method === null, ! is_string($upload), $upload === '' => trans()->string('Accept the signature before you save, or clear the name and the box.'),
+            $method === null, ! is_string($upload), $upload === '' => trans()->string('Accept the signature first, or clear the name and the box.'),
             $signer === '', mb_strlen($signer) > self::MAX_SIGNER => trans()->string('Type the signer\'s name, in at most 255 characters.'),
             default => null,
         };

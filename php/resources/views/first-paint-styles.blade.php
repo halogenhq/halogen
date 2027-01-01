@@ -17,6 +17,7 @@
     [data-halogen-shell="app"] .child { padding-inline-start: 2rem; }
     [data-halogen-shell="app"][data-collapsed] .sidebar { width: calc(var(--shell-width-collapsed, 3rem) + 1rem); }
     [data-halogen-shell="app"][data-collapsed] :is(.brand, .tenant, .label, .item) { visibility: hidden; }
+    @@media (width < 80rem) { [data-halogen-shell="app"][data-collapses] .sidebar { width: calc(var(--shell-width-collapsed, 3rem) + 1rem); } [data-halogen-shell="app"][data-collapses] :is(.brand, .tenant, .label, .item) { visibility: hidden; } }
     [data-halogen-shell="app"] .main { container-type: inline-size; flex: 1; min-width: 0; background: var(--background); }
     [data-halogen-shell="app"] .sidebar + .main { margin-block: var(--shell-inset, 0px); margin-inline-end: var(--shell-inset, 0px); border-radius: var(--shell-radius, 0px); box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); }
     [data-halogen-shell="app"] .header { height: var(--header-height); border-bottom: 1px solid var(--border); }

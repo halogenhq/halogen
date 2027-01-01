@@ -48,6 +48,49 @@ final class FormTree
     }
 
     /**
+     * Each field of an item that the user adds to one of the lists, with what it starts with.
+     *
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return Generator<int, FieldAt>
+     */
+    public static function added(array $fields, array $values, Operation $operation, string $place = ''): Generator
+    {
+        foreach ($fields as $list) {
+            if (! $list instanceof ListField || ! $list->showsOn($operation)) {
+                continue;
+            }
+            $value = $values[$list->name()] ?? null;
+            foreach ($list->itemForms() as $form) {
+                $inner = $form->schemaPath($place.$list->name());
+                // The one record of a layout that is there already starts nothing but the items of its own lists.
+                $held = $form->isOne && is_array($value) ? $form->values($value) : null;
+                $start = $held ?? self::starts($form->fields, $operation);
+                foreach ($held === null ? $form->fields : [] as $field) {
+                    if ($field->showsOn($operation)) {
+                        $at = $inner.$field->name();
+                        yield new FieldAt($field, $start[$field->name()] ?? null, $at, $at, $start);
+                    }
+                }
+                foreach (self::added($form->fields, $start, $operation, $inner) as $one) {
+                    yield $one;
+                }
+            }
+        }
+    }
+
+    /**
+     * What the fields that the operation's page shows start with.
+     *
+     * @param  list<Field>  $fields
+     * @return array<string, mixed>
+     */
+    public static function starts(array $fields, Operation $operation): array
+    {
+        return array_merge([], ...array_map(fn (Field $field): array => $field->showsOn($operation) ? $field->defaults() : [], $fields));
+    }
+
+    /**
      * Changes the value of each field that is no list.
      *
      * @param  list<Field>  $fields

@@ -127,9 +127,10 @@ pub struct Sidebar {
     pub width: Option<String>,
     /// Its width collapsed to its icons, a CSS length, or the renderer's.
     pub collapsed_width: Option<String>,
-    /// Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub is_collapsed: bool,
+    /// Whether the user keeps it collapsed or open, as the `sidebar_state` cookie holds it across
+    /// their visits. Without it the user has chosen neither: a sidebar that collapses to its icons
+    /// starts as them below `xl`, and any other starts open.
+    pub is_collapsed: Option<bool>,
     /// The breakpoint below which it opens over the page, or the renderer's, `lg`.
     pub breakpoint: Option<ScreenSize>,
 }

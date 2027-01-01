@@ -6,7 +6,6 @@ use halogen::schema::MessageStatus;
 use halogen::testing::prelude::*;
 use halogen::testing::{Reply, assert_security_event};
 use laravel::event;
-use laravel::foundation::Providers;
 use laravel::http::{Method, client};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -475,7 +474,7 @@ fn without_a_provider() -> Application {
     app::testing::configure()
         .with_env("AI_PROVIDER", "")
         .with_providers(|providers| {
-            *providers = Providers::default();
+            *providers = app::providers();
             providers.add(app::admin::panel().assistant(Assistant::new()));
             providers.add(app::write::panel());
         })

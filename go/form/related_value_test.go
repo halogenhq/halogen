@@ -9,9 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/ability"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/internal/bind"
@@ -98,6 +100,36 @@ func erased(t *testing.T, value form.RelatedValue[clipping, []string]) bind.Rela
 	}
 
 	return bound.Inputs[0].RelatedValue
+}
+
+type labeller struct{}
+
+// guarded asks an ability over the clipping.
+type guarded struct {
+	labels
+	ability *form.RelatedAbility[clipping]
+}
+
+func (g guarded) Abilities() []*form.RelatedAbility[clipping] {
+	return []*form.RelatedAbility[clipping]{g.ability}
+}
+
+func TestARelatedValuesAbilitiesAreThePanelsToListAndNeverNil(t *testing.T) {
+	relabel := ability.NewRecord("ClippingPolicy", "relabel", func(context.Context, *labeller, *clipping) error { return nil })
+	listed := erased(t, guarded{ability: form.NewRelatedAbility(relabel)}).Abilities()
+	if len(listed) != 1 || listed[0].Name != "ClippingPolicy::relabel" || !listed[0].TakesRecord {
+		t.Errorf("the value lists %+v", listed)
+	}
+	if listed := erased(t, labels{}).Abilities(); listed != nil {
+		t.Errorf("a value that asks none lists %+v", listed)
+	}
+
+	var none func(*clipping) auth.Ability[labeller]
+	probe, c := bind.NewProbe[clipping]()
+	_, err := form.New(form.NewRelatedCustomField[clipping](&c.Labels, "LabelsInput", guarded{ability: form.NewRelatedAbility(none)})).BindForm(probe)
+	if err == nil || !strings.Contains(err.Error(), "the labels field: its related value has a nil ability") {
+		t.Errorf("a nil ability binds: %v", err)
+	}
 }
 
 func TestARelatedValueImportsAndCopiesItselfThroughItsOwnMethodsAlone(t *testing.T) {
