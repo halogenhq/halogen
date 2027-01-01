@@ -12,6 +12,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
 use Inertia\ServiceProvider as InertiaServiceProvider;
@@ -28,7 +29,8 @@ abstract class TestCase extends Testbench
     protected function setUp(): void
     {
         parent::setUp();
-        Storage::fake('local');
+        // `Storage::fake()` signs no URL that the application serves.
+        File::cleanDirectory(config()->string('filesystems.disks.local.root'));
     }
 
     /**
@@ -61,6 +63,7 @@ abstract class TestCase extends Testbench
         $config = $app->make('config');
         $config->set('auth.providers.users.model', Member::class);
         $config->set('cache.default', 'array');
+        $config->set('filesystems.disks.local', ['driver' => 'local', 'root' => storage_path('framework/testing/signatures'), 'serve' => true]);
     }
 
     /**
