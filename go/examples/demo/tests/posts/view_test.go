@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/databasenotifications"
 	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/react"
@@ -226,6 +227,7 @@ func eager() *halogen.Panel[models.User] {
 	return halogen.NewPanel("eager", policies.ViewPanel).Impersonation().
 		Renderer(react.New()).
 		Tenant[models.Publication]().
+		DatabaseNotifications(databasenotifications.New("notifications")).
 		Resources(posts, admin.Staff(posts), admin.Categories(), admin.Tags())
 }
 

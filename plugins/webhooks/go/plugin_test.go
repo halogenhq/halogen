@@ -369,7 +369,7 @@ func (queueDown) Push(context.Context, string, []byte, time.Duration) error {
 }
 
 func TestADeliveryThatIsntQueuedKeepsItsOutcome(t *testing.T) {
-	client := newApp(t, panel(plugin()), laraveltest.Env(map[string]string{"WEBHOOK_SERVER_CONNECTION": "down"}),
+	client := newApp(t, panel(plugin()), laraveltest.Queue("down"),
 		laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 			options.QueueConnections = map[string]queue.Connection{"down": {Driver: queueDown{}}}
 		}))
