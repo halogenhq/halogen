@@ -102,8 +102,9 @@ func (DeliveryAttempt) TableName() string { return "halogen_webhook_attempts" }
 
 func store(ctx context.Context, endpoint *Endpoint, event, body string) (Delivery, error) {
 	delivery := Delivery{EndpointID: endpoint.ID, Event: event, Payload: Body(body), Status: DeliveryPending, CreatedAt: date.Now(ctx)}
+	err := model.Create(ctx, &delivery)
 
-	return delivery, model.Create(ctx, &delivery)
+	return delivery, err
 }
 
 func (p *Plugin[U]) deliveriesResource() *halogen.Resource[Delivery, U] {
