@@ -21,15 +21,15 @@ require (
 	github.com/halogenhq/halogen-translatable/go v0.3.0
 	github.com/halogenhq/halogen-webhooks/go v0.0.0
 	github.com/pquerna/otp v1.5.0
-	github.com/reearth/ygo v1.63.0
+	github.com/reearth/ygo v1.65.0
 	github.com/spatie/laravel-backup-go v0.1.6
-	github.com/spatie/laravel-health-go v0.1.3
-	github.com/spatie/laravel-medialibrary-go v0.1.4
+	github.com/spatie/laravel-health-go v0.1.4
+	github.com/spatie/laravel-medialibrary-go v0.1.5
 	github.com/spatie/laravel-pdf-go v0.1.5
-	github.com/spatie/laravel-permission-go v0.1.5
-	github.com/spatie/laravel-schedule-monitor-go v0.1.3
-	github.com/spatie/laravel-tags-go v0.1.3
-	github.com/spatie/laravel-translatable-go v0.1.3
+	github.com/spatie/laravel-permission-go v0.1.6
+	github.com/spatie/laravel-schedule-monitor-go v0.1.4
+	github.com/spatie/laravel-tags-go v0.1.4
+	github.com/spatie/laravel-translatable-go v0.1.4
 	github.com/spatie/laravel-webhook-client-go v0.1.4
 	github.com/xuri/excelize/v2 v2.11.1
 	go.laravel.com v0.7.0
@@ -81,7 +81,7 @@ require (
 	github.com/microcosm-cc/bluemonday v1.0.27 // indirect
 	github.com/modelcontextprotocol/go-sdk v1.9.1 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
-	github.com/nyaruka/phonenumbers/v2 v2.1.2 // indirect
+	github.com/nyaruka/phonenumbers/v2 v2.1.3 // indirect
 	github.com/oklog/ulid/v2 v2.1.2 // indirect
 	github.com/pdfcpu/pdfcpu v0.16.4 // indirect
 	github.com/philhofer/fwd v1.2.0 // indirect
