@@ -14,6 +14,7 @@ import type {
     ConversationMessageWrite,
     Flash,
     MessageStatus,
+    Proposal,
     ToolCallRecord,
     ToolUndo,
     UndoneCall,
