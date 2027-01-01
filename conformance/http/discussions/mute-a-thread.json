@@ -72,7 +72,13 @@
             "response": {
                 "status": 200,
                 "json": {
-                    "messages": { "$contains": [{ "body": "Can I cut the intro?", "isMuted": false, "$etc": true }] },
+                    "messages": [
+                        { "$etc": true },
+                        { "$etc": true },
+                        { "$etc": true },
+                        { "parentId": "$absent", "isMuted": false, "$etc": true },
+                        { "parentId": "$any", "isMuted": "$absent", "$etc": true }
+                    ],
                     "$etc": true
                 }
             }
