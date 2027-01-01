@@ -17,3 +17,23 @@ type UndoneCall struct {
 	ToolCallID string    `json:"toolCallId"`
 	Undone     UndoneRun `json:"undone"`
 }
+
+// RevealedValues is the values that an action's run shows once, such as a key that it just made.
+// Nothing keeps them: no notification, log or answer to a program has them, and neither does the next
+// page. A panel flashes them as `revealedValues`.
+type RevealedValues struct {
+	// Title is the dialog's title.
+	Title string `json:"title"`
+	// Description is the sentence under the title, in place of the one that asks the user to copy the
+	// values now.
+	Description *string `json:"description,omitzero"`
+	// Values is the values, in order.
+	Values []RevealedValue `json:"values"`
+}
+
+// RevealedValue is a value that an action's run reveals, beside a button that copies it.
+type RevealedValue struct {
+	// Label is what the value is, such as "API key".
+	Label string `json:"label"`
+	Value string `json:"value"`
+}

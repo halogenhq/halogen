@@ -1473,7 +1473,7 @@ export interface ValidationErrors {
     [k: string]: string;
 }
 /**
- * What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a select's option, recovery codes and an undone call of the assistant.
+ * What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a select's option, recovery codes, revealed values and an undone call of the assistant.
  */
 export interface HalogenContractV1Flash {
     [k: string]: unknown;
@@ -1532,6 +1532,10 @@ export interface Flash {
      */
     recoveryCodes?: string[];
     /**
+     * The values that an action's run reveals, which the page shows this once in a dialog.
+     */
+    revealedValues?: RevealedValues;
+    /**
      * The toasts to show, in the order the request sent them, such as a save's "Created" and the
      * toast of the resource's `after_create` hook beside it.
      */
@@ -1540,6 +1544,42 @@ export interface Flash {
      * The assistant's call whose run the request undid, which the open conversation marks.
      */
     undone?: UndoneCall;
+}
+/**
+ * The values that an action's run shows once, such as a key that it just made. Nothing keeps them:
+ * no notification, log or answer to a program has them, and neither does the next page.
+ *
+ * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
+ * via the `definition` "RevealedValues".
+ */
+export interface RevealedValues {
+    /**
+     * The sentence under the title, in place of the one that asks the user to copy the values now.
+     */
+    description?: string;
+    /**
+     * The dialog's title.
+     */
+    title: string;
+    /**
+     * The values, in order.
+     *
+     * @minItems 1
+     */
+    values: [RevealedValue, ...RevealedValue[]];
+}
+/**
+ * A value that an action's run reveals, beside a button that copies it.
+ *
+ * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
+ * via the `definition` "RevealedValue".
+ */
+export interface RevealedValue {
+    /**
+     * What the value is, such as "API key".
+     */
+    label: string;
+    value: string;
 }
 /**
  * A call of the assistant whose run the user undid.

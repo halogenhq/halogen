@@ -809,6 +809,33 @@ export function runShell({ mount }: ShellOptions): void {
             await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         });
 
+        it("shows the values that an action's run reveals, which stay until the user is done with them", async () => {
+            const writeText = vi.fn(async () => {});
+            Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+            const values = [
+                { label: 'URL', value: 'https://example.com/hooks/1' },
+                { label: 'Signing secret', value: 'whsec_1' },
+            ];
+            const reveal = (more: object = {}) =>
+                show({}, { props: { flash: { revealedValues: { title: 'Webhook added', values, ...more } } } });
+            await reveal();
+            const dialog = await get('dialog', 'Webhook added');
+            within(dialog).getByText("Copy this now: it won't be shown again");
+            expect(within(dialog).getByLabelText<HTMLInputElement>('URL').value).toBe(values[0].value);
+            const secret = within(dialog).getByLabelText<HTMLInputElement>('Signing secret');
+            expect([secret.value, secret.readOnly]).toEqual(['whsec_1', true]);
+            await scene.audit();
+            await click(within(dialog).getByRole('button', { name: 'Copy Signing secret' }));
+            await find({ text: 'Copied to the clipboard' });
+            expect(writeText).toHaveBeenCalledWith('whsec_1');
+            await press(dialog, 'Escape');
+            expect(screen.queryByRole('dialog', { name: 'Webhook added' })).not.toBeNull();
+            await click(within(dialog).getByRole('button', { name: 'Done' }));
+            await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+            await reveal({ description: 'Your server needs both' });
+            within(await get('dialog', 'Webhook added')).getByText('Your server needs both');
+        });
+
         it('marks its parts for a theme, with the state of each', async () => {
             const state = (part: Element | null | undefined) => part?.getAttribute('data-halogen-state');
             await show({ density: 'compact' }, { page: 'view', url: '/admin/categories/1' });

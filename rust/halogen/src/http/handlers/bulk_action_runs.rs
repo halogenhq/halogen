@@ -299,8 +299,8 @@ pub(super) fn bulk_response<U: PanelUser>(
     referer: Option<&str>,
 ) -> laravel::Result<Response> {
     let result = outcome.result.take().unwrap_or_else(ActionResult::none);
-    // A file shows no toast, unless it lacks some of the records.
-    let result = if result.has_file() && outcome.unprocessed() == 0 {
+    // A file and revealed values show no toast, unless they lack some of the records.
+    let result = if (result.has_file() || result.has_revealed()) && outcome.unprocessed() == 0 {
         result
     } else {
         result.or_notify(|| outcome.summary(panel, action, label))

@@ -12,6 +12,7 @@ use super::badges::ReadBadge;
 use super::builtin::assert_not_builtin;
 use super::definition::{self, ActionSpec, Authorization, Denied, UserBadgeFn, Words};
 use super::files::makes_file;
+use super::result::Answers;
 use super::run::{
     ModalAccess, RunInput, blank_passwords, check_modal, input_json_schema, modal_access, modal_with, requires_file,
     throttle, validated, validated_with_files,
@@ -98,8 +99,7 @@ pub struct RecordLessAction<U> {
     ability: Option<BoxAbility<U>>,
     destructive: bool,
     without_database_transactions: bool,
-    downloads: bool,
-    openable: bool,
+    answers: Answers,
     run: super::queued::RunOptions,
 }
 
@@ -180,8 +180,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             ability: parts.ability,
             destructive: false,
             without_database_transactions: false,
-            downloads: false,
-            openable: false,
+            answers: Answers::default(),
             run: super::queued::RunOptions::default(),
         }
     }
@@ -223,8 +222,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             ability: None,
             destructive: definition.destructive,
             without_database_transactions: definition.without_database_transactions,
-            downloads: definition.downloads,
-            openable: definition.openable,
+            answers: definition.answers(),
             run: definition.run,
         }
     }
@@ -234,7 +232,11 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     pub(crate) fn is_download(&self) -> bool {
-        self.downloads
+        self.answers.downloads
+    }
+
+    pub(crate) fn reveals(&self) -> bool {
+        self.answers.reveals
     }
 
     pub(crate) fn is_queued(&self) -> bool {
@@ -242,7 +244,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     fn waits_for_link(&self) -> bool {
-        self.downloads && !self.schema.queued && !makes_file(self.openable)
+        self.answers.downloads && !self.schema.queued && !makes_file(self.answers.openable)
     }
 
     pub(super) fn with_runner(mut self, runner: Box<dyn Runner<U>>) -> Self {
@@ -456,7 +458,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             }
         };
         let ran = taking.during(&mut files, run).await;
-        let ran = ran.and_then(|result| result.declared(self.downloads, self.openable));
+        let ran = ran.and_then(|result| result.declared(self.answers));
         files.settle(&ran).await;
         ran
     }

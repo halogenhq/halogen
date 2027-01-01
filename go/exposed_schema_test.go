@@ -75,6 +75,7 @@ func TestAProgramNeitherReadsNorRunsWhatAsksForAFile(t *testing.T) {
 		"a required file": {action(func(in *handover) []form.Component {
 			return []form.Component{form.NewFileUpload(&in.Photos).Required()}
 		}), false},
+		"values to reveal":         {&bind.Action{Reveals: true}, false},
 		"an optional custom field": {action(func(in *handover) []form.Component { return []form.Component{signature(in)} }), true},
 	} {
 		if err := refuseProgramRun(t.Context(), test.action); (err == nil) != test.runs {

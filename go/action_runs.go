@@ -856,6 +856,9 @@ func (p *panel) respondSending(r *web.Request, result *bind.Result, send func(ct
 	if result.Leads != bind.LeadsVisit && !safeurl.IsSafe(result.Redirect) {
 		return web.Fail(fmt.Errorf("an action can't lead to %q: only to a relative URL, or one whose scheme is http, https, mailto or tel", result.Redirect))
 	}
+	if err := flashRevealed(r, result); err != nil {
+		return web.Fail(err)
+	}
 	if toast := p.toastOf(r, result); toast != nil {
 		if err := toast.Send(r); err != nil {
 			return web.Fail(err)
@@ -1088,6 +1091,10 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 		}
 	}
 	if ran.result != nil {
+		// Revealed values show no toast either, unless they lack some of the records.
+		if ran.result.Revealed != nil && ran.result.Notification == nil && slices.ContainsFunc(ran.outcomes, isLeft) {
+			return pg.panel.respondSending(r, ran.result, func(context.Context) error { return pg.bulkToast(r, action, ran.outcomes) })
+		}
 		return pg.panel.respond(r, ran.result)
 	}
 	if err := pg.bulkToast(r, action, ran.outcomes); err != nil {
@@ -1598,8 +1605,8 @@ func (p *panel) runFormAction(r *web.Request, action bind.FormAction, reach reac
 		return schema.FormActionResult{}, err
 	}
 	answer := schema.FormActionResult{FormStatePatch: reach.patch(patch)}
-	if result != nil && (result.Download != nil || result.Leads != bind.LeadsVisit) {
-		return answer, errors.New("this action can only visit a page: a full page load, a new tab or a download needs a page's action")
+	if result != nil && (result.Download != nil || result.Revealed != nil || result.Leads != bind.LeadsVisit) {
+		return answer, errors.New("this action can only visit a page: a full page load, a new tab, a download or values to reveal need a page's action")
 	}
 	if result != nil && result.DataErr != nil {
 		return answer, fmt.Errorf("the action's data doesn't encode: %w", result.DataErr)

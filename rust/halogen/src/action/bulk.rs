@@ -14,6 +14,7 @@ use super::definition::{self, ActionSpec, Words};
 use super::files::makes_file;
 use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
+use super::result::Answers;
 use super::run::{
     ActionsAccess, ModalAccess, RunInput, assert_no_uploads, blank_passwords, check_modal, failed, input_json_schema,
     modal_access, modal_with, throttle, validated,
@@ -1201,8 +1202,7 @@ pub struct BulkRecordAction<U> {
     run: super::queued::RunOptions,
     without_database_transactions: bool,
     destructive: bool,
-    downloads: bool,
-    openable: bool,
+    answers: Answers,
     form: Option<FormSpec>,
     runner: Box<dyn BulkRunner<U>>,
 }
@@ -1218,7 +1218,7 @@ impl<U> std::fmt::Debug for BulkRecordAction<U> {
             .field("queued", &self.queued)
             .field("without_database_transactions", &self.without_database_transactions)
             .field("destructive", &self.destructive)
-            .field("downloads", &self.downloads)
+            .field("answers", &self.answers)
             .finish_non_exhaustive()
     }
 }
@@ -1228,9 +1228,9 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
         assert_not_builtin(TypeId::of::<A>(), A::NAME);
         let definition = A::definition(ActionDefinition::new()).spec;
         assert!(
-            !definition.downloads,
-            "the bulk action `{}` runs on each record by itself, so it downloads no file: implement \
-             `BulkCollectionAction`, which makes one file of the selection",
+            !definition.downloads && !definition.reveals,
+            "the bulk action `{}` runs on each record by itself, so it downloads no file and reveals no value: \
+             implement `BulkCollectionAction`, which answers once for the selection",
             A::NAME,
         );
         Self::defined(
@@ -1286,8 +1286,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
             run: definition.run.clone(),
             without_database_transactions: definition.without_database_transactions,
             destructive: definition.destructive,
-            downloads: definition.downloads,
-            openable: definition.openable,
+            answers: definition.answers(),
             form: definition.form,
             runner,
         }
@@ -1364,7 +1363,11 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
 
     /// Whether the action answers with a file (see [`ActionDefinition::downloads`]).
     pub(crate) fn is_download(&self) -> bool {
-        self.downloads
+        self.answers.downloads
+    }
+
+    pub(crate) fn reveals(&self) -> bool {
+        self.answers.reveals
     }
 
     /// Whether the action runs on the queue (see [`ActionDefinition::queued`]).
@@ -1374,7 +1377,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
 
     // Whether a run only tells which records its file would take, and leaves it to its link.
     pub(crate) fn waits_for_link(&self) -> bool {
-        self.downloads && !self.queued && !makes_file(self.openable)
+        self.answers.downloads && !self.queued && !makes_file(self.answers.openable)
     }
 
     /// Whether the action is a [`BulkCollectionAction`], whose `handle` takes every allowed record at
@@ -1559,7 +1562,7 @@ impl<U: Send + Sync + 'static> BulkRun<'_, U> {
     }
 
     pub(crate) fn is_download(&self) -> bool {
-        self.action.downloads
+        self.action.answers.downloads
     }
 
     pub(crate) fn waits_for_link(&self) -> bool {
@@ -1589,7 +1592,7 @@ impl<U: Send + Sync + 'static> BulkRun<'_, U> {
             BulkHandler::Each(_) => failed(self.misrun("the records together")),
             BulkHandler::Together(handler) => Box::pin(async move {
                 let result = handler.run(self.user, records).await?;
-                result.declared(self.action.downloads, self.action.openable)
+                result.declared(self.action.answers)
             }),
         }
     }

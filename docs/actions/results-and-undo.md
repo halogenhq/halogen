@@ -1,6 +1,6 @@
 ---
 title: Results & Undo
-description: Tell your team what an action did, send them somewhere, give them a file or let them take it back.
+description: Tell your team what an action did, send them somewhere, give them a file or a key, or let them take it back.
 ---
 
 ## Introduction
@@ -138,6 +138,28 @@ An action on [no record](index.md#running-an-action-without-a-record) downloads 
 ::include[../../php/examples/shop/docs/app/Actions/DownloadStockList.php#actions/results/download-list]{meta='title="app/Admin/Actions/DownloadStockList.php"'}
 
 To download the rows of a list as your team filtered them, use an [export](../resources/exporting.md).
+
+## Showing a value once [#revealing-values]
+
+Some actions make a value that nobody should be able to read later, such as an API key or a private link. Call :rust[`reveals`]:go[`Reveals`]:php[`reveals`] in the definition and return :rust[`reveal`]:go[`action.Reveal`]:php[`reveal`] with a title and each value under its label:
+
+::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results-and-undo/reveal]{meta='title="src/admin/actions/rotate_api_key.rs"'}
+
+::include[../../go/examples/shop/docs/actions/results/admin/rotate_api_key.go#actions/results-and-undo/reveal]{meta='title="admin/rotate_api_key.go"'}
+
+::include[../../php/examples/shop/docs/app/Results/RotateApiKey.php#actions/results-and-undo/reveal]{meta='title="app/Admin/Actions/RotateApiKey.php"'}
+
+The values open in a dialog, each with a button that copies it. The dialog stays until the user presses **Done**, and no toast appears. Without a :rust[`description`]:go[`Description`]:php[`description`], it says "Copy this now: it won't be shown again".
+
+Halogen sends the values with the next page and keeps them nowhere else. The [activity log](../resources/activity-log.md) only says that the action ran. In your own database, store a hash of a key and not the key itself.
+
+:::warning
+Never put such a value in a toast, in [data](#returning-data) or in a [reported change](#reporting-changes-outside-the-record). Halogen may store those or send them to a script.
+:::
+
+Only the panel's pages run such an action, because nothing else can show the dialog. The [HTTP API](../ai-and-api/http-api.md), the [MCP server](../ai-and-api/mcp-server.md) and the assistant refuse it before your handler runs.
+
+It works on a record, in the header of a list or a page, and on a selection that is [handled in one call](bulk-actions.md#handling-the-selection-in-one-call). It can't make a file or run [on the queue](queued-actions.md), and the panel's test refuses one that does.
 
 ## Running an action from a toast
 
@@ -306,6 +328,7 @@ These methods build an action's result, its instant change and its undo.
 | Another tab | `open_in_new_tab` | `OpenInNewTab` | `openInNewTab` | Open that page in a tab of its own. |
 | File | `downloads`, `download` | `Downloads`, `action.Download` | `downloads`, `download` | Send a file. |
 | File in the page | `openable` | `Openable` | `openable` | Open the file over the page. |
+| Values to copy | `reveals`, `reveal`, `RevealedValues::new`, `description`, `value` | `Reveals`, `action.Reveal`, `action.NewRevealedValues`, `Description`, `Value` | `reveals`, `reveal`, `RevealedValues::make`, `description`, `value` | Show values once, with a button that copies each. |
 | Button in a toast | `NotificationAction::run`, `close` | `RunURL`, `Close` | `runUrl`, `close` | Run an action from a toast. |
 | Data | `data` | `Data` | `data` | Add values for scripts and assistants. |
 | Outside changes | `changed`, `ActionChange::new`, `secret` | `action.Changed`, `action.NewChange`, `Secret` | `changed`, `ActionChange::make`, `secret` | Report a change Halogen can't see. |

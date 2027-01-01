@@ -120,7 +120,8 @@ pub mod widgets;
 mod workplace;
 
 pub use action::{
-    Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Fail, Input, RowPatch, Skip,
+    Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Fail, Input, RevealedValues, RowPatch,
+    Skip,
 };
 pub use cluster::Cluster;
 pub use custom_elements::CustomElements;

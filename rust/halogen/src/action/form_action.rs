@@ -234,8 +234,9 @@ impl FormActionEntry {
         );
         definition.assert_no_transaction_to_leave(A::NAME);
         assert!(
-            !definition.downloads,
-            "the form action `{}` downloads no file: it runs on the form's state, so make it an action of the page",
+            !definition.downloads && !definition.reveals,
+            "the form action `{}` downloads no file and reveals no value: it runs on the form's state, so make it an \
+             action of the page",
             A::NAME,
         );
         assert!(

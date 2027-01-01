@@ -169,6 +169,23 @@ func TestEachRefusalSaysWhyAndWritesNothing(t *testing.T) {
 	}
 }
 
+func TestAnActionThatRevealsAValueRunsOnThePagesAlone(t *testing.T) {
+	client := tests.New(t)
+	draft := drafted(t, client.Context(), "Quotes to check")
+	ctx, posts := postsOf(t, client, tests.Staff(t, client.Context(), models.RoleEditor))
+	target := halogen.RunTarget{Key: strconv.FormatInt(draft.ID, 10)}
+	_, checked := posts.CheckRun(ctx, "share-preview", target, nil)
+	_, ran := posts.Run(ctx, "share-preview", target, nil)
+	for _, err := range []error{checked, ran} {
+		if web.StatusOf(err) != http.StatusNotAcceptable {
+			t.Errorf("a program's run answers %v", err)
+		}
+	}
+	if logged, err := db.Table("activity_log").WhereEq("event", "share-preview").Count(ctx); err != nil || logged != 0 {
+		t.Errorf("the refused runs left %d entries, %v", logged, err)
+	}
+}
+
 func TestAnActionIsCheckedWithoutRunningAndThenRuns(t *testing.T) {
 	client := tests.New(t)
 	ready, dropped := drafted(t, client.Context(), "Error handling, revisited"), drafted(t, client.Context(), "Abandoned")

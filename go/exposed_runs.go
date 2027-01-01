@@ -279,13 +279,16 @@ func (e exposed) action(name string, target runTarget) (*bind.Action, error) {
 }
 
 // A program can't give the password that an action asks for, nor download the file that one answers with, nor upload the
-// one that another requires.
+// one that another requires. It would put the values that one reveals in an answer that it may keep, or lose them.
 func refuseProgramRun(ctx context.Context, action *bind.Action) error {
 	if confirms := action.Schema.RequiresPasswordConfirmation; confirms != nil && *confirms {
 		return web.Errorf(http.StatusLocked, "%s", "This action asks for the user's password, which only the panel's pages take: run it there.")
 	}
 	if action.Downloads && !isQueued(action) {
 		return web.Errorf(http.StatusNotAcceptable, "%s", "This action answers with a file, which only the panel's pages download: run it there.")
+	}
+	if action.Reveals {
+		return web.Errorf(http.StatusNotAcceptable, "%s", "This action answers with values that only the panel's pages show: run it there.")
 	}
 	requires := slices.DeleteFunc(slices.Clone(action.Inputs), func(input bind.Input) bool { return !requiresFile(input) })
 	if len(requires) == 0 {

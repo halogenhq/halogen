@@ -117,7 +117,7 @@ final readonly class FormStateController
 
     private static function redirect(BoundAction $action, ?ActionResult $result): ?string
     {
-        if ($result?->download !== null || $result?->isExternal || $result?->opensInNewTab) {
+        if ($result?->download !== null || $result?->revealed !== null || $result?->isExternal || $result?->opensInNewTab) {
             throw new LogicException("[{$action->name}] runs in a form, whose page can only visit another: answer with redirect().");
         }
         $url = $result?->redirect;

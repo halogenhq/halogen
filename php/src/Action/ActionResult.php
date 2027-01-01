@@ -27,6 +27,7 @@ final class ActionResult
         public readonly ?Notification $notification = null,
         public readonly ?Response $download = null,
         public readonly bool $isPartial = false,
+        public readonly ?RevealedValues $revealed = null,
     ) {}
 
     public static function success(string $title): self
@@ -54,6 +55,16 @@ final class ActionResult
     public static function download(Response $response): self
     {
         return new self(download: $response);
+    }
+
+    /**
+     * Values that the page shows once, such as a key that the run just made, in a dialog with a button that copies each,
+     * from an action whose definition has `reveals()`. The page's answer alone has them: they go in no toast, notification,
+     * activity log or event, and a program can't run the action.
+     */
+    public static function reveal(RevealedValues $values): self
+    {
+        return new self(revealed: $values);
     }
 
     /**

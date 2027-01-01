@@ -178,6 +178,9 @@ func (a *BulkAction[M, U, I]) bindAction(target bind.ActionTarget) (bind.ActionI
 	if _, each := a.action.(Bulk[M, U, I]); each && definition.downloads {
 		return bind.ActionItem{}, fmt.Errorf("the bulk action %s runs on each record by itself, so it downloads no file: place it with NewBulkCollectionAction, which makes one file of the selection", bound.Schema.Name)
 	}
+	if _, each := a.action.(Bulk[M, U, I]); each && definition.reveals {
+		return bind.ActionItem{}, fmt.Errorf("the bulk action %s runs on each record by itself, so it reveals no value: place it with NewBulkCollectionAction, which answers once for the selection", bound.Schema.Name)
+	}
 	if definition.optimisticFunc != nil {
 		return bind.ActionItem{}, fmt.Errorf("the bulk action %s runs on the selected records, which have no one row to read a patch from: give it the same patch for every record with Optimistic", bound.Schema.Name)
 	}

@@ -37,7 +37,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::admin::actions::{
-    ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishNow, PublishSelected, SubmitForReview,
+    ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishNow, PublishSelected, SharePreview, SubmitForReview,
     SyncPartnerFeed, add_comment, open_original, preview_post,
 };
 use crate::admin::blocks::MeetupCard;
@@ -955,9 +955,10 @@ impl halogen::ResourceHooks for PostResource {
         Self::post_header(actions).add::<DeleteAction>()
     }
 
-    /// A moderator reading the post files a comment on it from here.
+    /// The writer of a post sends its preview to an interviewee from here, and a moderator reading it files a comment on
+    /// it.
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        Self::post_header(actions).add_url(add_comment())
+        Self::post_header(actions).add::<SharePreview>().add_url(add_comment())
     }
 
     /// The export sits with the selection's actions, as it exports what the list above it selects.

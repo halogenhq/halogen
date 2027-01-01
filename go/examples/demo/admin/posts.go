@@ -360,6 +360,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 			action.NewRecordAction(ChangeAuthor{posts: posts}),
 			openOriginal(),
 			previewPost(),
+			action.NewRecordAction(SharePreview{}),
 			addComment(comments),
 		).
 		RecordSubNavigation(postPages()).
@@ -890,8 +891,7 @@ func openOriginal() *action.URLAction[models.Post] {
 		OpenURLInNewTab()
 }
 
-// The link works for a day, and the writer may send it to whoever they
-// interviewed to check their quotes.
+// The link works for a day.
 func previewPost() *action.URLAction[models.Post] {
 	return action.NewURLAction[models.Post]("Preview").
 		Label("Preview").

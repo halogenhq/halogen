@@ -279,6 +279,9 @@ type Action struct {
 	Downloads bool
 	// Openable is an action whose file opens over the page.
 	Openable bool
+	// Reveals is an action whose run answers with values that the page shows
+	// once.
+	Reveals bool
 	// Denied is what the action shows of a denial.
 	Denied Denied
 	// DeniedMessage is what a tooltip or a toast of a denial shows for a
@@ -382,8 +385,22 @@ type Result struct {
 	DataErr error
 	// Download is the file that a download action's run answers with.
 	Download *File
+	// Revealed is the values that the page shows once.
+	Revealed *Revealed
 	// Partial is the steps of a run that did part of its work.
 	Partial *Partial
+}
+
+// Revealed is the values that a run shows once, in the locale of its request.
+type Revealed struct {
+	Title, Description string
+	Values             []RevealedValue
+}
+
+// RevealedValue is a value of Revealed.
+type RevealedValue struct {
+	Label i18n.Label
+	Value string
 }
 
 // Leads is how a run goes to its Redirect.

@@ -499,6 +499,7 @@
     "Copy": "コピー",
     "Copy :label": ":labelをコピー",
     "Copy the token now: it won't be shown again": "今すぐトークンをコピーしてください。二度と表示されません",
+    "Copy this now: it won't be shown again": "今すぐコピーしてください。二度と表示されません",
     "Couldn't check this passkey. Try again.": "このパスキーを検証できませんでした。もう一度お試しください。",
     "Couldn't connect to Redis.": "Redisに接続できませんでした。",
     "Couldn't connect to the database.": "データベースに接続できませんでした。",

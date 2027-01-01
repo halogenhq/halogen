@@ -72,6 +72,8 @@ final class Definition extends Modal
     /** @internal */
     public private(set) bool $isOpenable = false;
 
+    public private(set) bool $isRevealing = false;
+
     public private(set) bool $isUndoable = false;
 
     public private(set) bool $isAtomic = false;
@@ -132,7 +134,7 @@ final class Definition extends Modal
      */
     public function isOfForm(): bool
     {
-        return $this->input === null && ! $this->isVersioned && ! $this->isDownload && ! $this->isUndoable && ! $this->isQueued && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
+        return $this->input === null && ! $this->isVersioned && ! $this->isDownload && ! $this->isRevealing && ! $this->isUndoable && ! $this->isQueued && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
             && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf, $this->content], fn (?Closure $asked): bool => $asked === null);
     }
 
@@ -317,6 +319,19 @@ final class Definition extends Modal
         $this->isOpenable = true;
 
         return $this->downloads();
+    }
+
+    /**
+     * Lets an action on one record, on a selection as a whole or on none answer with `ActionResult::reveal()`. Only the
+     * panel's pages run it: the HTTP API, the MCP server and the assistant answer that it runs there, before it does
+     * anything. The panel refuses to serve when the action is also `queued()`, whose page is gone by the time it ends, or
+     * `downloads()`.
+     */
+    public function reveals(): static
+    {
+        $this->isRevealing = true;
+
+        return $this;
     }
 
     /** Writes every record of a bulk action's run or none, once one of them fails. */
