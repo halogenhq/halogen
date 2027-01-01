@@ -839,6 +839,10 @@ async fn update_or_preview(
             &related_files,
         );
         let mut form = trace.validate(validated).await?;
+        // A list shows no form, so a cell or a move tells when an expression hides or disables a field that it writes.
+        if matches!(again.kind, WriteKind::Cell(_)) && !again.values.keys().all(|field| form.takes(field)) {
+            return Err(laravel::abort(403));
+        }
         if edit.is_overtaken(&form, &item_keys, &stored) {
             let theirs = edit.edit_values(&record, false).await?;
             return conflict(engine, writer, &record, theirs).await;

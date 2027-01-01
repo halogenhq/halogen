@@ -1056,6 +1056,11 @@ impl FormInput {
         self.values.contains_key(field)
     }
 
+    /// Whether the form let the value of `field` through, a column's or an extra input's.
+    pub(crate) fn takes(&self, field: &str) -> bool {
+        self.writes(field) || self.inputs.contains_key(field)
+    }
+
     pub(crate) fn remove(&mut self, field: &str) -> Option<Value> {
         self.values.remove(field)
     }
