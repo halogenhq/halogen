@@ -1179,6 +1179,7 @@
     "table.selection.count": "Đã chọn :count",
     "table.selection.none": "Chọn bản ghi trước",
     "table.selection.rows_only": "Chỉ các dòng đã chọn",
+    "table.selection.over_limit": "Tối đa :count bản ghi mỗi lần",
     "table.selection.delete": "Xóa",
     "table.selection.restore": "Khôi phục",
     "table.selection.force_delete": "Xóa vĩnh viễn",

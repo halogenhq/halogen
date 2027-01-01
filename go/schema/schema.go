@@ -74,7 +74,8 @@ type Action struct {
 	// `Approve`. It stays on the server.
 	PastLabel *string `json:"-"`
 	// Queued is whether the action runs on the queue rather than during the request: its run answers
-	// at once, and the shared `queuedRuns` prop reports its progress until a notification sums it up.
+	// at once, and the shared `queuedRuns` prop reports its progress until a notification sums it up. A
+	// queued bulk action runs on up to 100,000 records, whatever the table's `maxSelectableRecords` is.
 	Queued *bool `json:"queued,omitzero"`
 	// RequiresConfirmation is whether the action asks the user to confirm before it runs.
 	RequiresConfirmation bool `json:"requiresConfirmation"`
@@ -1750,8 +1751,8 @@ type Table struct {
 	// Locales is the content locales of a table with translatable columns, which a switcher above
 	// it offers. The query's `locale` names the one that the columns show.
 	Locales *FormLocales `json:"locales,omitzero"`
-	// MaxSelectableRecords is the most records that a bulk action runs on. The list offers to select
-	// every matching record only when they are no more.
+	// MaxSelectableRecords is the most records that a bulk action runs on during the request. The list
+	// offers to select every matching record only when one of its bulk actions runs on that many.
 	MaxSelectableRecords int64 `json:"maxSelectableRecords"`
 	// PaginationPageOptions is the page sizes that the per-page selector offers, the only ones a
 	// request may ask for.

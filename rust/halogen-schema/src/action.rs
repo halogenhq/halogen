@@ -124,7 +124,9 @@ pub struct Action {
     /// records when the action runs on a row, as "Copy category to selected" reads them.
     pub selected_records_field: Option<String>,
     /// Whether the action runs on the queue rather than during the request: its run answers at once,
-    /// and the shared `queuedRuns` prop reports its progress until a notification sums it up.
+    /// and the shared `queuedRuns` prop reports its progress until a notification sums it up. A
+    /// queued bulk action runs on up to 100,000 records, whatever the table's
+    /// `maxSelectableRecords` is.
     #[serde(default, skip_serializing_if = "is_false")]
     pub queued: bool,
     /// The keyboard shortcuts that run the action, in one string, each apart by a space, as UI SDK

@@ -111,7 +111,7 @@
                     "type": "boolean"
                 },
                 "queued": {
-                    "description": "Whether the action runs on the queue rather than during the request: its run answers at once,\nand the shared `queuedRuns` prop reports its progress until a notification sums it up.",
+                    "description": "Whether the action runs on the queue rather than during the request: its run answers at once,\nand the shared `queuedRuns` prop reports its progress until a notification sums it up. A queued bulk action runs on up to\n100,000 records, whatever the table's `maxSelectableRecords` is.",
                     "type": "boolean"
                 },
                 "recordModal": {
@@ -10326,7 +10326,7 @@
                     "description": "The content locales of a table with translatable columns, which a switcher above it offers.\nThe query's `locale` names the one that the columns show."
                 },
                 "maxSelectableRecords": {
-                    "description": "The most records that a bulk action runs on. The list offers to select every matching\nrecord only when they are no more.",
+                    "description": "The most records that a bulk action runs on during the request. The list offers to select every\nmatching record only when one of its bulk actions runs on that many.",
                     "minimum": 0,
                     "type": "integer",
                     "maximum": 9007199254740991

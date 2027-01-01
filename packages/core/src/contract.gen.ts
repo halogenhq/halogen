@@ -12075,7 +12075,8 @@ export interface Action {
     outlined?: boolean;
     /**
      * Whether the action runs on the queue rather than during the request: its run answers at once,
-     * and the shared `queuedRuns` prop reports its progress until a notification sums it up.
+     * and the shared `queuedRuns` prop reports its progress until a notification sums it up. A queued bulk action runs on up to
+     * 100,000 records, whatever the table's `maxSelectableRecords` is.
      */
     queued?: boolean;
     /**
@@ -15358,8 +15359,8 @@ export interface Table {
      */
     locales?: FormLocales;
     /**
-     * The most records that a bulk action runs on. The list offers to select every matching
-     * record only when they are no more.
+     * The most records that a bulk action runs on during the request. The list offers to select every
+     * matching record only when one of its bulk actions runs on that many.
      */
     maxSelectableRecords: number;
     /**

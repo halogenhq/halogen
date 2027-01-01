@@ -39,7 +39,7 @@ The panel tells you at startup if you combine them.
 
 A queued action takes up to 100,000 selected records, whatever the [table's own limit](bulk-actions.md#limiting-the-selection) is. It runs on the records that were selected when it started.
 
-The table's limit still decides when the selection bar offers to select every matching record. If your list is longer than that, raise the limit so your team sees the offer.
+The selection bar then offers to select every matching record up to that number. Past the table's limit, the bulk actions that aren't queued are off, and their tooltips say how many records they take.
 
 How the work is split depends on the kind of bulk action:
 
