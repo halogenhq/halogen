@@ -97,7 +97,7 @@ The names in this table start with `Halogen/`:
 | `Resources/Edit` | The form with its `record`, and the tabs of `relationManagers` below it. |
 | `Resources/View` | The entries of a `record`, and its timeline if `hasActivity` is `true`. |
 | `Resources/Related` | One `relation` of a record, on a page of its own. |
-| `Activity/Index` | The activity log, which is a list like the others. |
+| `Activity/Index` | The activity log, which is a list like the others. Show an export button if its table has an `exporter`. |
 | `Screens/Index` | The `screens` that the assistant built and a user saved. |
 | `Screens/Show` | One screen in `view`. It has `saved` if the panel keeps it, or else the `source` to save it from. |
 | `Error` | The `status` and the `message` of `error`. |

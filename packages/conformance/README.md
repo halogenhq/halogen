@@ -46,7 +46,7 @@ runTable({ mount });
 | `runColumns`     | What each column shows, and how a cell is edited                                     |
 | `runEntries`     | What each entry shows on a View page                                                 |
 | `runManagers`    | The tabs of a record's relation managers, and the form of a related record           |
-| `runActivity`    | What each change of a record shows, and how its earlier values are restored          |
+| `runActivity`    | What a record's change shows, how its values are restored, and the log's export      |
 | `runActions`     | How an action runs from a button, a dialog, a link and a selection                   |
 | `runNetwork`     | A dialog whose code the network dropped opens again from its button                  |
 | `runWidgets`     | Figures and charts, and the widgets over a list                                      |

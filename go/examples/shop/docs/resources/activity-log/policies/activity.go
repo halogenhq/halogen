@@ -21,6 +21,9 @@ func ViewActivity() auth.Ability[models.User] {
 	}
 }
 
+// ExportActivity lets an admin export the Activity page.
+func ExportActivity() auth.Ability[models.User] { return ViewActivity() }
+
 //#region resources/activity-log/3
 
 // ViewOrderActivity lets an admin read who changed an order. The staff ship

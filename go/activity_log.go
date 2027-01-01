@@ -225,6 +225,7 @@ func heldActivity[U any](entry StoredActivity[U]) storedActivity {
 type panelActivity struct {
 	log       activities
 	page      *users.Named
+	export    *users.Named
 	retention time.Duration
 	// The names that an entry of an earlier release may have of another list, which the boot finds.
 	lastParts map[string]bool
@@ -251,6 +252,18 @@ func (p *Panel[U]) ActivityLogPage[A ~func() auth.Ability[U]](ability A) *Panel[
 		p.engine.checks.problem(fmt.Errorf("ActivityLogPage needs ActivityLog and an access ability"))
 	}
 	p.engine.activity.page = users.NamedOf(ability)
+	return p
+}
+
+// ActivityLogExport lets the users of the Activity page whom the ability that
+// ability returns allows export the entries that it shows them, as
+// ActivityLogExport(policies.ExportActivity). Nobody does without it.
+func (p *Panel[U]) ActivityLogExport[A ~func() auth.Ability[U]](ability A) *Panel[U] {
+	p.engine.checks.sets("ActivityLogExport")
+	if p.engine.activity.page == nil || ability == nil {
+		p.engine.checks.problem(fmt.Errorf("ActivityLogExport needs ActivityLogPage and an export ability"))
+	}
+	p.engine.activity.export = users.NamedOf(ability)
 	return p
 }
 

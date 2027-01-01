@@ -142,8 +142,10 @@ describe("a page's layout", () => {
         const { own: login } = await visit('Halogen/Auth/Login', { form: { components: [] } });
         expect(login).toEqual([AuthLayout, expect.objectContaining({ title: 'Log in to your account' })]);
 
-        const { own: activity } = await visit('Halogen/Activity/Index', { resource: { navigationLabel: 'Activity' } });
-        expect(activity).toEqual([AppLayout, { title: 'Activity' }]);
+        const { own: activity } = await visit('Halogen/Activity/Index', {
+            resource: { navigationLabel: 'Activity', table: {} },
+        });
+        expect(activity).toEqual([AppLayout, { title: 'Activity', docksActions: true }]);
     });
 
     it('waits for the messages that the page names, which word its first render', async () => {

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A tag created for The Forge appears in its Activity page alone, even for an admin who runs both titles. The Anvil's page has the save of its own tag.",
+    "description": "A tag created for The Forge appears in its Activity page alone, even for an admin who runs both titles. The Anvil's page has the save of its own tag, and so has its export, whose entry The Forge's page lacks.",
     "persona": "admin",
     "steps": [
         {
@@ -38,6 +38,36 @@
                 "status": 200,
                 "component": "Halogen/Activity/Index",
                 "props": { "records": { "data": [{ "event": "updated", "record": "RISC-V", "$etc": true }], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/anvil/activity/exports",
+                "inertia": true,
+                "from": "/admin/anvil/activity",
+                "json": { "query": "filter%5Bresource%5D%5B%5D=tags", "columns": ["event", "record"], "format": "csv" }
+            },
+            "response": { "status": 409, "headers": { "x-inertia-location": { "$capture": "file" } } }
+        },
+        {
+            "request": { "method": "GET", "path": "{file}" },
+            "response": { "status": 200, "body": "\ufeffEvent,Record\r\nUpdated,RISC-V\r\n" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/activity", "query": { "filter[event][]": "export_downloaded" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": { "records": { "data": [{ "resource": "activity", "$etc": true }], "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/activity", "query": { "filter[event][]": "export_downloaded" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": { "records": { "data": [], "$etc": true }, "$etc": true }
             }
         }
     ]
