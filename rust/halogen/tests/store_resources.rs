@@ -399,6 +399,10 @@ impl halogen::StoreHooks for ReleaseResource {
             .add_with::<DeleteAction>(DeleteAction::delete_with(Self::withdraw))
             .add::<SignRelease>()
     }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read()
+    }
 }
 
 /// The signature that a release's notes go out with.

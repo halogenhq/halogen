@@ -29,6 +29,7 @@ import (
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/table"
 
+	"shop/admin"
 	"shop/database/factories"
 	"shop/models"
 	"shop/policies"
@@ -123,7 +124,7 @@ func latestPage() *halogen.Page[latest, models.User] {
 func newClient(t *testing.T, env map[string]string) *laraveltest.Client {
 	t.Helper()
 	panel := halogen.NewPanel("releases", policies.ViewPanel).Renderer(react.New()).
-		Resources(releases()).Pages(latestPage()).API(api.New())
+		Resources(releases()).Pages(latestPage()).AccessTokens(admin.AccessTokens).API(api.New())
 	client := tests.New(t, laraveltest.Env(env), laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Migrations = append(options.Migrations, db.Migration{Name: "2027_01_01_000001_create_releases_table", Run: createReleasesTable})
 		options.Packages = append(options.Packages, panel)

@@ -151,7 +151,7 @@ func TestTheModeratorWorksUnderThePostsViewPolicy(t *testing.T) {
 	manager := post + "/relations/comments/1/actions/"
 	moderator.Get(post + "/edit").AssertForbidden()
 	halogentest.ReadRelationManager(t, moderator.Get(page).AssertOK(), "comments").AssertCanSeeTableRecords(1).AssertRecordActionVisible(1, "approve")
-	moderator.From(page).WithoutRedirects().PostJSON(manager+"approve", map[string]any{}).AssertFound()
+	moderator.From(page).WithoutRedirects().WithHeader("If-Match", "*").PostJSON(manager+"approve", map[string]any{}).AssertFound()
 	undo := halogentest.UndoURL(t, moderator.Get(page).AssertOK())
 	moderator.From(page).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
 	c := client.Find[models.Comment](1)
