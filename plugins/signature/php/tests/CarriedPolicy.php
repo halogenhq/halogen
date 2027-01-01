@@ -41,6 +41,6 @@ final class CarriedPolicy
 
     public function clearSignature(Member $user, Model $carried): bool
     {
-        return $user->name === 'Ada' && $carried->getAttribute('title') !== 'Closed';
+        return in_array($user->name, ['Ada', 'Cleo'], true) && $carried->getAttribute('title') !== 'Closed';
     }
 }

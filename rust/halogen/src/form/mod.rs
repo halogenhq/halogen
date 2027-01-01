@@ -98,7 +98,9 @@ pub use layouts::tabs::{Tab, Tabs};
 pub(crate) use layouts::wizard::StepSpec;
 pub use layouts::wizard::{Step, Wizard};
 pub(crate) use layouts::{LayoutChild, Shown, hide_within};
-pub use related::{Change, Check, Offer, Read, RelatedOption, RelatedOptions, RelatedValue, Save, Upload};
+pub use related::{
+    Change, Check, Offer, Read, RelatedAbility, RelatedOption, RelatedOptions, RelatedValue, Save, Upload,
+};
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
 pub(crate) use rules::{Wording, key_of, with_attribute, word};

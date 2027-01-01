@@ -122,3 +122,26 @@ func TestASignatureBelongsToOneEvening(t *testing.T) {
 	}
 	client.Disk("local").AssertMissing(signed.Path)
 }
+
+// A persona's role only narrows what the policy allows, so the editors clear
+// a signature until the editor-in-chief takes that from them.
+func TestARoleWithoutTheAbilityClearsNoSignature(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	meetup := held(t, client, 4)
+	handBack(tests.As(t, client, models.RoleModerator), meetup).AssertFound()
+	editor := tests.As(t, client, models.RoleEditor)
+	clearable := func() any {
+		return editor.Get("/admin/forge/meetups/" + itoa(meetup.ID) + "/edit").AssertOK().Prop[map[string]any]("record.room_return")["clearable"]
+	}
+
+	if got := clearable(); got != true {
+		t.Errorf("an editor may clear the signature: %v", got)
+	}
+	if err := admin.PersonasOf(ctx).Narrow(ctx, models.RoleEditor, "MeetupPolicy::clear_room_return"); err != nil {
+		t.Fatal(err)
+	}
+	if got := clearable(); got != false {
+		t.Errorf("an editor whose role lacks the ability may clear the signature: %v", got)
+	}
+}

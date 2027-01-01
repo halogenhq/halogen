@@ -1,5 +1,5 @@
 use laravel::auth::Access;
-use laravel::db;
+use laravel::db::{self, AssertSqlSafe};
 use laravel::lang;
 use laravel::model::{Faker, IntoCreate, Model, create, factory, model, update};
 use laravel::time::Timestamp;
@@ -111,7 +111,8 @@ impl MissingPage {
         let answered = match paths::section_of(from) {
             Some(section) => {
                 let under = format!("{section}/");
-                let length = i32::try_from(under.chars().count())?;
+                // PostgreSQL's `substr` takes no `bigint`, which a bound number is.
+                let length = db::expr(db::raw!(AssertSqlSafe(under.chars().count().to_string())));
                 let path = Self::path;
                 // `starts_with` ignores case on SQLite, as `like` does there.
                 path.eq(section) | db::raw!("substr({path}, 1, {length}) = {under}")
