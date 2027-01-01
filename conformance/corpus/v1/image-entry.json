@@ -67,7 +67,8 @@
                 "photos": [
                     {
                         "name": "The main hall",
-                        "url": "/storage/hall.jpg"
+                        "url": "/storage/hall.jpg",
+                        "caption": "Photo by Ada Lovelace"
                     },
                     {
                         "name": "floor-plan.pdf"
@@ -78,6 +79,9 @@
                 {
                     "role": "img",
                     "name": "The main hall"
+                },
+                {
+                    "text": "Photo by Ada Lovelace"
                 },
                 {
                     "text": "floor-plan.pdf"

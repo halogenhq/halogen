@@ -367,6 +367,9 @@ func TestAPolicysRefusalOfTheAssistantsCallIsASecurityEvent(t *testing.T) {
 			e.Path == "/admin/assistant/conversations/"+conversation &&
 			e.Origin.Kind == schema.ActivityOriginKindAssistant && e.Origin.Conversation == conversation
 	})
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.AIToolCalled) bool {
+		return e.Origin.Conversation == conversation && e.Tool == "run-action" && e.Resource == "comments" && e.Outcome == halogen.AIToolOutcomeRefused
+	})
 }
 
 // A link to the list may carry what isn't the table's, such as an invitation's token.

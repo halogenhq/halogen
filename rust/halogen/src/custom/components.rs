@@ -469,7 +469,8 @@ impl<M, V> HostField<M, V> {
     /// `FileRules::new().image().max_size(10_240)`. The component gets an `upload` that sends a file and answers its
     /// token, which the value holds in the file's place, and the field's
     /// [`RelatedValue`](crate::form::RelatedValue) takes the file with [`Check::upload`](crate::form::Check::upload)
-    /// and [`Save::upload`](crate::form::Save::upload) as the record saves.
+    /// and [`Save::upload`](crate::form::Save::upload) as the record saves. In an
+    /// action's modal, the action's `handle` takes it with [`Upload::take`](crate::form::Upload::take).
     #[must_use]
     pub fn uploads(mut self, rules: FileRules) -> Self {
         self.spec.field.set_related_uploads(rules);

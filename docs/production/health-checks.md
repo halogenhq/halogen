@@ -386,6 +386,7 @@ The panel sends an [event](../reference/events.md) for each of these:
 | `AuthorizationDenied` | A user tries something they may not do. |
 | `ExportDownloaded` | A user downloads an export. |
 | `ImportStarted`, `ImportEnded` | An import starts, or ends with its count of written and refused rows. |
+| `AiToolCalled` | An AI app or the assistant calls a [tool](../ai-and-api/mcp-server.md#following-what-apps-do). |
 :::
 
 :::go
@@ -402,6 +403,7 @@ The panel sends an [event](../reference/events.md) for each of these:
 | `AuthorizationDenied` | A user tries something they may not do. |
 | `ExportDownloaded` | A user downloads an export. |
 | `ImportStarted`, `ImportEnded` | An import starts, or ends with its count of written and refused rows. |
+| `AIToolCalled` | An AI app or the assistant calls a [tool](../ai-and-api/mcp-server.md#following-what-apps-do). |
 :::
 
 :::php
@@ -418,6 +420,7 @@ The panel sends an [event](../reference/events.md) for each of these:
 | `AuthorizationDenied` | A user tries something they may not do. |
 | `ExportDownloaded` | A user downloads an export. |
 | `ImportStarted`, `ImportEnded` | An import starts, or ends with its count of written and refused rows. |
+| `AiToolCalled` | An AI app or the assistant calls a [tool](../ai-and-api/mcp-server.md#following-what-apps-do). |
 
 The events of the first four rows are Laravel's own, in `Illuminate\Auth\Events`. The others are in `Halogen\Events`.
 :::

@@ -1,7 +1,7 @@
 // The comment form's Markdown editor on its `body`, where jsdom has no undo stack: the toolbar's change undone on the
 // textarea's own, a preview that renders the Markdown sanitized, and the Markdown saved as the reader wrote it. It
 // creates an approved comment on a seeded post, from a reader named for the run.
-import { expect, staff, test } from './support';
+import { expect, giveImage, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -52,4 +52,16 @@ test("a comment's Markdown body", async ({ page, run }) => {
     await expect(body, 'the Markdown saves as written').toHaveValue(
         'Thanks for **this**\n> Nice<img src="data:," onerror="window.pwned=1">',
     );
+});
+
+test('an image pasted or dropped into the Markdown, which saves nothing', async ({ page }) => {
+    const body = page.getByLabel('Body', { exact: true });
+    await page.goto('/admin/forge/comments/create');
+    await body.click();
+    await page.keyboard.type('See');
+    await giveImage(body, 'shot.png');
+    await expect(body, 'the pasted image goes after the caret').toHaveValue(/^See\n!\[shot\.png\]\([^)]+\)\n$/);
+    const text = (await body.boundingBox())!;
+    await giveImage(body, 'map.png', { place: { x: text.x + text.width / 2, y: text.y + text.height - 4 } });
+    await expect(body, 'and the dropped one below it').toHaveValue(/shot\.png.*\n!\[map\.png\]\([^)]+\)\n$/);
 });

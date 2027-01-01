@@ -290,6 +290,10 @@
             "additionalProperties": false,
             "description": "An image that an `ImageColumn` or an `ImageEntry` shows by its own name, such as one of a record's media.",
             "properties": {
+                "caption": {
+                    "description": "The text under the image in an `ImageEntry`, such as who took it. A column and a stack draw none.",
+                    "type": "string"
+                },
                 "name": {
                     "description": "The image's text alternative.",
                     "type": "string"

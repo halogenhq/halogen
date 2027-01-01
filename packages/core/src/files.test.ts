@@ -41,10 +41,10 @@ describe('a stored file', () => {
 
     it('reads as an image by its URL, its own name or both', () => {
         const hall = { name: 'Main hall', url: '/hall.png' };
-        expect(imagesOf(['/a.png', '', null, hall, { name: 'plan.pdf' }])).toEqual([
+        expect(imagesOf(['/a.png', '', null, hall, { name: 'plan.pdf', caption: 'By Ada' }])).toEqual([
             { url: '/a.png' },
             hall,
-            { name: 'plan.pdf', url: undefined },
+            { name: 'plan.pdf', url: undefined, caption: 'By Ada' },
         ]);
         const opened = { ...hall, type: 'image/png', viewer: 'image', expiresAt: 1 };
         expect(imagesOf(opened)).toEqual([{ url: '/hall.png', file: opened }]);

@@ -38,6 +38,8 @@ const spins = computed(() => isNumber.value && !money.value);
 const isPassword = computed(() => component.type === 'password');
 const symbol = computed(() => (component.currency ? currencyAffix(locale.value, component.currency) : undefined));
 const copies = computed(() => !!component.copyable && !isPassword.value);
+const offersTags = computed(() => !!component.mergeTags?.length);
+const tags = computed(() => (offersTags.value && !disabled && !component.readOnly ? component.mergeTags : undefined));
 const listId = computed(() => (component.datalist?.length ? `${id}-suggestions` : undefined));
 const width = computed(() => fieldWidth(component));
 const labelInside = useLabelInside(() => component);
@@ -58,6 +60,7 @@ const hasBox = computed(
         labelInside.value ||
         !!(symbol.value || component.prefix || component.suffix || component.prefixIcon || component.suffixIcon) ||
         copies.value ||
+        offersTags.value ||
         hasActions.value,
 );
 
@@ -144,6 +147,7 @@ function onBlur() {
                 :label-inside="labelInside"
                 :symbol="symbol"
                 :copied="copies ? text : undefined"
+                :tags="tags"
             />
         </InputGroup>
         <Input

@@ -1,7 +1,7 @@
 //! The dashboards (T11.1–T11.3, T11.5–T11.8): the editor-in-chief's morning, and the community
 //! team's Audience. Their widgets are authorized before they compute anything and load after the
 //! page, or once a chart scrolls into view, but for the overview, which comes with it, whose new
-//! subscribers cover the range that the editor picks; the chart of new subscribers is cached, the pending comments poll and approve as the queue does, the posts by
+//! subscribers cover the period that the editor picks; the chart of new subscribers is cached, the pending comments poll and approve as the queue does, the posts by
 //! section are one grouped query, and the filters, the section among them, are validated before any
 //! widget reads them.
 
@@ -38,8 +38,13 @@ async fn version(app: &Application, user: &User) -> String {
 /// Reloads the dashboard at `/admin?{query}` for the props named in `props` alone, as a widget's
 /// deferred load, a poll or a forged request does.
 async fn reload(app: &Application, user: &User, query: &str, props: &str) -> TestResponse {
+    reload_at(app, user, &format!("/admin/forge?{query}"), props).await
+}
+
+/// Reloads the dashboard at `url` for the props named in `props` alone.
+async fn reload_at(app: &Application, user: &User, url: &str, props: &str) -> TestResponse {
     let version = version(app, user).await;
-    app.get(format!("/admin/forge?{query}"))
+    app.get(url.to_owned())
         .header("x-inertia", "true")
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Dashboard")
@@ -73,15 +78,17 @@ fn total(page: &AssertableHalogenPage, widget: &str) -> f64 {
 }
 
 #[laravel::test]
-async fn the_new_subscribers_cover_the_range_that_the_editor_picks(app: Application) -> laravel::Result<()> {
+async fn one_period_drives_the_new_subscribers_and_their_line(app: Application) -> laravel::Result<()> {
     app.travel_to("2026-12-21T10:30:00Z".parse::<Timestamp>()?);
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
+    // The editor's clock is Hanoi's, where the last 7 days start on December 15 and it's 17:30 now.
     for joined in [
         "2026-12-18T09:00:00Z",
+        "2026-12-14T17:00:00Z",
+        "2026-12-14T09:00:00Z",
+        "2026-12-14T16:00:00Z",
         "2026-12-02T09:00:00Z",
-        "2026-11-25T09:00:00Z",
-        "2026-11-10T09:00:00Z",
         "2026-10-01T09:00:00Z",
     ] {
         create!(Subscriber::factory() { created_at: joined.parse::<Timestamp>()? })
@@ -96,35 +103,24 @@ async fn the_new_subscribers_cover_the_range_that_the_editor_picks(app: Applicat
             .assert_ok()
             .assert_halogen();
         let stat = page.widget_data::<AudienceOverview>().await.stats.remove(0);
+        assert!(stat.range.is_none(), "the dashboard's period is the only one");
         let comparison = stat.comparison.expect("the new subscribers compare");
-        let range = stat.range.expect("the new subscribers cover a range").to_string();
-        assert_eq!(
-            stat.ranges.iter().map(ToString::to_string).collect::<Vec<_>>(),
-            ["7d", "30d", "90d", "mtd", "qtd"]
-        );
-        (range, stat.value, comparison.change, comparison.days)
+        let line = stat.chart.iter().sum::<f64>();
+        (stat.value, comparison.change, comparison.days, stat.chart.len(), line)
     };
 
-    // The last 30 days until the editor picks a range, against the 30 before them.
-    assert_eq!(new_subscribers("").await, ("30d".into(), json!(3), Some(2.0), 30));
+    // The days before end at the same time of their last day, so the reader of 23:00 is in neither.
     assert_eq!(
-        new_subscribers("audience-overview[range]=7d").await,
-        ("7d".into(), json!(1), None, 7)
+        new_subscribers("filters[period]=week").await,
+        (json!(2), Some(1.0), 7, 7, 2.0)
     );
+    assert_eq!(new_subscribers("").await, (json!(5), None, 30, 30, 5.0));
     assert_eq!(
-        new_subscribers("audience-overview[range]=90d").await,
-        ("90d".into(), json!(5), None, 90)
+        new_subscribers("filters[period]=quarter").await,
+        (json!(6), None, 90, 90, 6.0)
     );
-    // The month so far, against the same days of November.
-    assert_eq!(
-        new_subscribers("audience-overview[range]=mtd").await,
-        ("mtd".into(), json!(2), Some(1.0), 21)
-    );
-    // A range that the stat doesn't offer covers its default.
-    assert_eq!(
-        new_subscribers("audience-overview[range]=ytd").await,
-        ("30d".into(), json!(3), Some(2.0), 30)
-    );
+    // A period that the filter doesn't offer covers the default.
+    assert_eq!(new_subscribers("filters[period]=decade").await.2, 30);
     Ok(())
 }
 
@@ -141,9 +137,8 @@ async fn a_vietnamese_admin_reads_the_dashboard_in_vietnamese(app: Application) 
         .assert_halogen();
     page.equals("dashboard.widgets.1.heading", "Nhuận bút tháng này")
         .equals("dashboard.widgets.2.heading", "Người đăng ký mới")
-        .equals("dashboard.filters.components.0.label", "Ngày")
-        .equals("dashboard.filters.components.0.children.0.label", "Từ")
-        .equals("dashboard.filters.components.0.children.1.label", "Đến");
+        .equals("dashboard.filters.components.0.label", "Kỳ")
+        .equals("dashboard.filters.components.0.options.0.label", "7 ngày qua");
     let overview = page.widget_data::<AudienceOverview>().await;
     assert_eq!(overview.stats[0].label, "Người đăng ký mới");
     Ok(())
@@ -293,7 +288,11 @@ async fn the_filters_are_validated_before_any_widget_reads_them(app: Application
     .await?;
     let at = |day: civil::Date| -> laravel::Result<Timestamp> { Ok(day.at(12, 0, 0, 0).in_tz("UTC")?.timestamp()) };
     let (from, to) = (civil::date(2026, 10, 1), civil::date(2026, 10, 7));
-    for published_at in [at(civil::date(2026, 10, 3))?, at(civil::date(2026, 11, 3))?] {
+    for published_at in [
+        at(civil::date(2026, 10, 3))?,
+        at(civil::date(2026, 11, 3))?,
+        Timestamp::now(),
+    ] {
         create!(Post::factory().published() { category_id: news.id, published_at: published_at })
             .recycle(&forge)
             .await?;
@@ -301,31 +300,45 @@ async fn the_filters_are_validated_before_any_widget_reads_them(app: Application
             .recycle(&forge)
             .await?;
     }
-    let props = "widget:new-subscribers,widget:posts-by-category,filters,filterErrors";
+    let props = "widget:new-subscribers,filters,filterErrors";
+    let audience = |query: String| format!("/admin/forge/audience?{query}");
 
-    let page = reload(&app, &admin, &format!("filters[from]={from}&filters[to]={to}"), props)
+    let days = audience(format!("filters[from]={from}&filters[to]={to}"));
+    let page = reload_at(&app, &admin, &days, props)
         .await
         .assert_halogen_partial_reload();
     page.equals("filters", json!({ "from": "2026-10-01", "to": "2026-10-07" }))
         .equals("filterErrors", json!({}))
         .has_count("widget:new-subscribers.labels", 7)
-        .equals("widget:new-subscribers.labels.0", "2026-10-01")
-        .equals("widget:posts-by-category.labels", json!(["News"]))
-        .equals("widget:posts-by-category.datasets.0.data", json!([1.0]));
+        .equals("widget:new-subscribers.labels.0", "2026-10-01");
     assert_eq!(total(&page, "new-subscribers"), 1.0);
 
     // Invalid filters are rejected: the form shows them with their errors, and the widgets read the
-    // defaults, every published post.
-    let page = reload(&app, &admin, "filters[from]=2026-10-07&filters[to]=2026-10-01", props)
+    // defaults, the last 30 days and every published post.
+    let days = audience("filters[from]=2026-10-07&filters[to]=2026-10-01".into());
+    reload_at(&app, &admin, &days, props)
         .await
         .assert_ok()
-        .assert_halogen_partial_reload();
-    page.has("filterErrors.to")
-        .equals("widget:posts-by-category.datasets.0.data", json!([2.0]));
-    reload(&app, &admin, "filters[from]=someday", "filterErrors")
+        .assert_halogen_partial_reload()
+        .has("filterErrors.to")
+        .has_count("widget:new-subscribers.labels", 30);
+    reload_at(&app, &admin, &audience("filters[from]=someday".into()), "filterErrors")
         .await
         .assert_halogen_partial_reload()
         .has("filterErrors.from");
+
+    let props = "widget:posts-by-category,filters,filterErrors";
+    reload(&app, &admin, "filters[period]=week", props)
+        .await
+        .assert_halogen_partial_reload()
+        .equals("filters", json!({ "period": "week" }))
+        .equals("widget:posts-by-category.labels", json!(["News"]))
+        .equals("widget:posts-by-category.datasets.0.data", json!([1.0]));
+    reload(&app, &admin, "filters[period]=decade", props)
+        .await
+        .assert_halogen_partial_reload()
+        .has("filterErrors.period")
+        .equals("widget:posts-by-category.datasets.0.data", json!([3.0]));
     Ok(())
 }
 

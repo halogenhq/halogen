@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { TICK_GAP, cartesianLayout, totalOf, type Point } from '@halogenhq/core/chart-layout';
-import { cartesianShape, isListed } from '@halogenhq/core/chart-shape';
+import { TICK_GAP, barAt, cartesianLayout, totalOf, type Point } from '@halogenhq/core/chart-layout';
+import { cartesianShape, isListed, markUrl } from '@halogenhq/core/chart-shape';
 import { computed, shallowRef } from 'vue';
 import AreaMarks from './area-marks.vue';
 import AxisLabel from './axis-label.vue';
@@ -72,9 +72,11 @@ function hoverOf(row: number, point?: Point): Hover {
         ? { row, x: point?.x ?? plot.left + plot.width / 2, y: at }
         : { row, x: at, y: point?.y ?? plot.top + plot.height / 2 };
 }
-function locate(point: Point) {
+function locate(point: Point): Hover | undefined {
     const row = layout.value.rowAt(point);
-    return row === undefined ? undefined : hoverOf(row, point);
+    if (row === undefined) return undefined;
+    const bar = isBars.value ? barAt(layout.value, shape.value, withTotals, point) : undefined;
+    return { ...hoverOf(row, point), url: bar && markUrl(data, bar.index, row) };
 }
 
 const active = computed(() => {

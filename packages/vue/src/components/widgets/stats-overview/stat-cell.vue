@@ -4,12 +4,12 @@ import { comparisonChange } from '@halogenhq/core/chart';
 import { replaceValues } from '@halogenhq/core/formatted-value';
 import { hasLine } from '@halogenhq/core/grid';
 import { progressBar } from '@halogenhq/core/progress';
-import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import RangePicker from './range-picker.vue';
 import StatComparison from './stat-comparison.vue';
 import { TREND_COLORS } from './trend-colors';
 import { useWritten } from './use-written';
+import WidgetLink from './widget-link.vue';
 import Icon from '@/components/icon.vue';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import Sparkline from '@/components/patterns/sparkline.vue';
@@ -62,13 +62,13 @@ const lineColor = computed(
             <div class="flex min-h-7 items-center gap-2">
                 <div role="term" class="flex min-w-0 flex-1 items-center gap-2 font-medium text-muted-foreground">
                     <Icon v-if="stat.icon" :name="stat.icon" aria-hidden="true" class="size-4 shrink-0" />
-                    <Link
+                    <WidgetLink
                         v-if="stat.url"
                         :href="stat.url"
                         class="min-w-0 flex-1 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                     >
                         {{ stat.label }}
-                    </Link>
+                    </WidgetLink>
                     <template v-else>{{ stat.label }}</template>
                 </div>
                 <div

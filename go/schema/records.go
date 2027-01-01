@@ -91,6 +91,9 @@ const (
 // NamedImage is an image that an image column or an image entry shows by its own name, such as one of a
 // record's media.
 type NamedImage struct {
+	// Caption is the text under the image in an [ImageEntry], such as who took it. A column and a stack
+	// draw none.
+	Caption *string `json:"caption,omitzero"`
 	// Name is the image's text alternative.
 	Name string `json:"name"`
 	// URL is the URL that shows the image. Absent for a file that has no picture, which shows as an

@@ -17,6 +17,7 @@ use Halogen\Panel;
 use Halogen\PanelChecks;
 use Halogen\PanelResources;
 use Halogen\RelatedValues\FileRules;
+use Halogen\RelatedValues\Upload;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Gazette\Extra;
 use Halogen\Tests\Fixtures\Gazette\GazetteArticleResource;
@@ -186,7 +187,7 @@ it("finds a class's options for those who write the field", function () {
     [$publication, $editor] = gazette();
     $url = GAZETTE.'/fields/stickers/options';
     getJson("{$url}?search=o")->assertOk()->assertExactJson([['label' => 'Moon', 'value' => 'moon']]);
-    getJson("{$url}?search=star")->assertOk()->assertExactJson([['label' => 'Star', 'value' => 'star', 'description' => 'Of gold.', 'image' => '/star.svg']]);
+    getJson("{$url}?search=star")->assertOk()->assertExactJson([['label' => 'Star', 'value' => 'star', 'description' => 'Of gold.', 'image' => '/star.svg', 'props' => ['points' => 5]]]);
     getJson("{$url}?values[]=7&values[]=none")->assertOk()->assertExactJson([['label' => 'Seven', 'value' => '7']]);
     getJson(GAZETTE.'/fields/quota/options')->assertNotFound();
     getJson(GAZETTE.'/fields/photos/options')->assertNotFound();
@@ -276,6 +277,30 @@ describe('a file that a component uploads', function () {
         Photos::$fails = false;
         change($article, ['photos' => [$token]])->assertSessionHasNoErrors();
         expect(extras($article, 'photo'))->toBe(['harbour.png']);
+    });
+
+    it('goes to the action whose modal uploaded it', function () {
+        [, , $article] = gazette();
+        $url = GAZETTE."/{$article->id}";
+        $token = post("/gazette/forge/uploads?resource=articles&record={$article->id}&action=file-print&field=print", ['file' => sent(png(), 'harbour.png')], ['Accept' => 'application/json'])->assertOk()->json('token');
+        $file = fn (mixed $print, bool $sealed = false): TestResponse => postJson("{$url}/actions/file-print", ['print' => $print, 'sealed' => $sealed]);
+
+        $file(photo())->assertUnprocessable()->assertJsonValidationErrors(['print' => 'The selected print is invalid.']);
+        $file($token, sealed: true)->assertUnprocessable()->assertJsonValidationErrors('sealed');
+        expect(Storage::disk('local')->allFiles())->toHaveCount(2);
+
+        $file($token)->assertRedirect();
+        expect(Storage::disk('public')->allFiles('prints'))->toBe(['prints/harbour.png'])->and(Storage::disk('local')->allFiles())->toHaveCount(1)
+            ->and(fn () => Upload::take($token))->toThrow(LogicException::class, 'no such action runs here');
+    });
+
+    it('comes through the pages alone, so no program runs the action', function () {
+        [, $editor, $article] = gazette();
+        $token = WireTestCase::token($editor, 'gazette');
+        foreach ([[], ['print' => 'a-token', 'sealed' => false]] as $input) {
+            WireTestCase::wire($token, 'POST', '/gazette/forge/api/articles/actions/file-print', ['selection' => ['keys' => [$article->id]], 'input' => $input])
+                ->assertStatus(406);
+        }
     });
 });
 

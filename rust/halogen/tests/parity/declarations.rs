@@ -294,7 +294,10 @@ struct Photo(String);
 
 impl From<Photo> for NamedImage {
     fn from(Photo(name): Photo) -> Self {
-        Self { name, url: None }
+        Self {
+            name,
+            ..Self::default()
+        }
     }
 }
 
@@ -1052,7 +1055,9 @@ fn text_details() -> Vec<Built> {
                     TextInput::new(Post::category)
                         .datalist(["Rust", "Laravel"])
                         .autocapitalize(Autocapitalize::Words),
-                    TextInput::new(Post::title).copyable(),
+                    TextInput::new(Post::title)
+                        .copyable()
+                        .merge_tags([(SubscriberTag::FirstName, "First name")]),
                 ))
                 .to_schema(),
         ),

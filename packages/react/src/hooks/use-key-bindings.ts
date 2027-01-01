@@ -1,5 +1,5 @@
 import { availableKeys, readSingleKeys, subscribeToSingleKeys, type Action, type KeyBinding } from '@halogenhq/core';
-import { actionKeyBinding, focusedRow, type ActionRun } from '@halogenhq/core/action-items';
+import { actionKeyBinding, focusedRow, headerKeyBindings, type ActionRun } from '@halogenhq/core/action-items';
 import { shortcuts } from '@ui-sdk/react/shortcuts';
 import { useEffect, useId, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { useTranslator } from '@/lib/i18n';
@@ -36,12 +36,14 @@ export function useKeyBindings(bindings: KeyBinding[]) {
             run: () => latest.current[index]?.run(),
             isEnabled: () => latest.current[index]?.isEnabled?.() ?? true,
         }));
-        const unregister = held.map((binding) =>
+        const unregister = held.flatMap((binding) =>
             // The keys are read on each press, so that the single-key preference applies at once.
-            shortcuts.register(() => availableKeys(binding.keys), binding.run, {
-                description: binding.label,
-                when: binding.isEnabled,
-            }),
+            binding.keys
+                ? shortcuts.register(() => availableKeys(binding.keys), binding.run, {
+                      description: binding.label,
+                      when: binding.isEnabled,
+                  })
+                : [],
         );
         registered.set(id, held);
         publish();
@@ -65,6 +67,20 @@ export function useRegisteredKeyBindings(): KeyBinding[] {
 export function useActionKeyBindings(actions: Action[], shown: ActionRun) {
     const bindingOf = useActionBinding(() => shown);
     useKeyBindings(actions.filter((action) => shown.states[action.name] && action.keyBindings).map(bindingOf));
+}
+
+// A page's header's: the command palette lists each, and the shortcut sheet those with a shortcut.
+export function useHeaderKeyBindings(actions: Action[], shown: ActionRun) {
+    const panel = usePanel();
+    const t = useTranslator();
+    useKeyBindings(
+        headerKeyBindings(
+            actions,
+            () => shown,
+            () => panel.path,
+            t,
+        ),
+    );
 }
 
 // `list` is the `data-halogen-table` that holds the rows, each with its record's key in `data-record-row`. One binding

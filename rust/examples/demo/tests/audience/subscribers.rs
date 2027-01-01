@@ -1,7 +1,8 @@
 //! The subscribers: a long list that paints before its readers arrive, counts its first 10,000
 //! readers, opens on the confirmed readers and unsubscribes every bounced reader but a few at once,
 //! on the queue, a chunk at a time, which the editor can cancel; the double opt-in that a new reader
-//! gets, the View page that support reads, and the list's charts.
+//! gets, the View page that support reads, and the list's charts and its figure, which covers the range
+//! that a moderator picks.
 
 use std::io;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -9,6 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, RemindPendingReaders, UnsubscribeSelected};
 use app::admin::resources::{PostResource, SubscriberInput, SubscriberResource};
+use app::admin::widgets::SignUps;
 use app::models::{DatabaseNotification, Role, Subscriber, SubscriberStatus, User};
 use halogen::action::DeleteAction;
 use halogen::events::{
@@ -1013,6 +1015,7 @@ async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Res
         .equals("headerWidgets.0.name", "audience-growth")
         .equals("headerWidgets.0.component", "ChartWidget")
         .equals("headerWidgets.1.name", "subscribers-by-status")
+        .equals("headerWidgets.2.name", "sign-ups")
         .missing("widget:subscribers-by-status");
 
     let page = reload(&app, &moderator, "widget:audience-growth,widget:subscribers-by-status")
@@ -1029,6 +1032,53 @@ async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Res
             "widget:subscribers-by-status.datasets.0.data",
             json!([0.0, 2.0, 0.0, 1.0]),
         );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_new_subscribers_cover_the_range_that_a_moderator_picks(app: Application) -> laravel::Result<()> {
+    app.travel_to("2026-12-21T10:30:00Z".parse::<Timestamp>()?);
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    for joined in [
+        "2026-12-18T09:00:00Z",
+        "2026-12-02T09:00:00Z",
+        "2026-11-25T09:00:00Z",
+        "2026-11-10T09:00:00Z",
+        "2026-10-01T09:00:00Z",
+    ] {
+        create!(Subscriber::factory() { created_at: joined.parse::<Timestamp>()? })
+            .recycle(&forge)
+            .await?;
+    }
+    let new_subscribers = async |range: &str| {
+        let page = app
+            .halogen()
+            .tenant(&forge)
+            .index::<SubscriberResource>()
+            .query([("sign-ups[range]", range)])
+            .acting_as_past_challenge(&moderator)
+            .await
+            .assert_ok()
+            .assert_halogen();
+        let stat = page.widget_data::<SignUps>().await.stats.remove(0);
+        let comparison = stat.comparison.expect("the new subscribers compare");
+        let range = stat.range.expect("the new subscribers cover a range").to_string();
+        assert_eq!(
+            stat.ranges.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            ["7d", "30d", "90d", "mtd", "qtd"]
+        );
+        (range, stat.value, comparison.change, comparison.days)
+    };
+
+    // The last 30 days until the moderator picks a range, against the 30 before them.
+    assert_eq!(new_subscribers("").await, ("30d".into(), json!(3), Some(2.0), 30));
+    assert_eq!(new_subscribers("7d").await, ("7d".into(), json!(1), None, 7));
+    assert_eq!(new_subscribers("90d").await, ("90d".into(), json!(5), None, 90));
+    // The month so far, against the same days of November.
+    assert_eq!(new_subscribers("mtd").await, ("mtd".into(), json!(2), Some(1.0), 21));
+    // A range that the stat doesn't offer covers its default.
+    assert_eq!(new_subscribers("ytd").await, ("30d".into(), json!(3), Some(2.0), 30));
     Ok(())
 }
 

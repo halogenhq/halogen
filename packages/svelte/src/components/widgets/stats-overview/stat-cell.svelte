@@ -4,7 +4,6 @@
     import { replaceValues } from '@halogenhq/core/formatted-value';
     import { hasLine } from '@halogenhq/core/grid';
     import { progressBar } from '@halogenhq/core/progress';
-    import { Link } from '@inertiajs/svelte';
     import Icon from '@/components/icon.svelte';
     import { ProgressBar } from '@/components/patterns/progress-bar';
     import Sparkline from '@/components/patterns/sparkline.svelte';
@@ -16,6 +15,7 @@
     import StatComparison from './stat-comparison.svelte';
     import { TREND_COLORS } from './trend-colors';
     import { useWritten } from './use-written';
+    import WidgetLink from './widget-link.svelte';
 
     // Every figure has the same rows, whatever it shows, so that a row of them lines up: the label with the range picker at
     // its end, the value with its sparkline, the bar toward its target, then the comparison and the description. One that
@@ -63,12 +63,12 @@
                     <Icon class="size-4 shrink-0" name={stat.icon} aria-hidden="true" />
                 {/if}
                 {#if stat.url}
-                    <Link
+                    <WidgetLink
                         class="min-w-0 flex-1 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                         href={stat.url}
                     >
                         {stat.label}
-                    </Link>
+                    </WidgetLink>
                 {:else}
                     {stat.label}
                 {/if}

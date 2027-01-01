@@ -175,9 +175,9 @@ pub(crate) struct RelatedWrite<'a> {
     pub(crate) files: &'a RelatedFiles,
 }
 
-/// The files of a save's related values: where the upload route kept the uploads of the resource's form, the uploads
-/// that the values took, which go once the save commits, and the work that undoes what they wrote outside the database,
-/// once it rolls back. The save's [`StoredFiles`] end them.
+/// The files of a save's related values: where the upload route kept the uploads of the resource's form, or of an
+/// action's modal, the uploads that the values took, which go once the save commits, and the work that undoes what they
+/// wrote outside the database, once it rolls back. The save's [`StoredFiles`] end them.
 pub(crate) struct RelatedFiles {
     target: UploadTarget,
     left: Mutex<Left>,
@@ -193,8 +193,13 @@ struct Left {
 impl RelatedFiles {
     /// The files of a save of the resource whose slug is `slug`.
     pub(crate) fn of(slug: &str) -> Self {
+        Self::new(UploadTarget::Resource(slug.to_owned()))
+    }
+
+    /// The files of a write whose form uploads for `target`.
+    pub(crate) fn new(target: UploadTarget) -> Self {
         Self {
-            target: UploadTarget::Resource(slug.to_owned()),
+            target,
             left: Mutex::default(),
         }
     }
@@ -237,11 +242,8 @@ impl RelatedFiles {
     }
 
     /// Hands what the values left to `files`, which end it as the save ended.
-    pub(crate) fn settle_with(self, files: &mut StoredFiles) {
-        let left = self
-            .left
-            .into_inner()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+    pub(crate) fn settle_with(&self, files: &mut StoredFiles) {
+        let left = std::mem::take(&mut *self.left.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
         files.add_related(left.uploads, left.rollbacks, left.transaction);
     }
 }

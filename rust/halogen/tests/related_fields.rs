@@ -78,7 +78,8 @@ impl RelatedValue<Workshop> for Topics {
         Ok(vec![
             RelatedOption::new("1", "Rust")
                 .description(format!("Of {}", user.name))
-                .image("/rust.svg"),
+                .image("/rust.svg")
+                .props(json!({ "lessons": 12 }))?,
         ])
     }
 
@@ -181,6 +182,7 @@ async fn a_related_fields_options_answer_whom_the_field_shows_to_alone(app: Appl
             "label": "Rust",
             "description": format!("Of {}", EDITOR.name),
             "image": "/rust.svg",
+            "props": { "lessons": 12 },
         }]));
     options("values[]=2&values[]=9", &EDITOR)
         .await

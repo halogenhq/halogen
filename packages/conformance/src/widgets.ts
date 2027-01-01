@@ -44,6 +44,11 @@ export function runWidgets({ mount }: WidgetsOptions): void {
             document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method: 'patch' } } }));
             await settle();
         };
+        // jsdom loads no other document, which the browser does for a plain link.
+        const leave = async (link: HTMLElement) => {
+            link.addEventListener('click', (event) => event.preventDefault());
+            await click(link);
+        };
         afterEach(() => localStorage.clear());
 
         const show = async (widget: object, data: object) => {
@@ -141,6 +146,17 @@ export function runWidgets({ mount }: WidgetsOptions): void {
                 await find({ text: '+12% vs the same period last year' });
                 expect(screen.getAllByText(/ vs the /)).toHaveLength(3);
                 expect(screen.queryByRole('link', { name: 'Pending' })).toBeNull();
+            });
+
+            it('visits a page of the panel in place, and leaves for any other address', async () => {
+                await stats(
+                    { label: 'Published', value: 112, url: '/admin/posts?tab=published' },
+                    { label: 'Readers', value: 29, url: '/analytics' },
+                );
+                await click(await get('link', 'Published'));
+                expect(visits.map(({ path }) => path)).toEqual(['/admin/posts']);
+                await leave(await get('link', 'Readers'));
+                expect(visits).toHaveLength(1);
             });
 
             it("draws its line in its comparison's colour, unless it names one", async () => {
@@ -306,6 +322,10 @@ export function runWidgets({ mount }: WidgetsOptions): void {
                 await find({ text: 'No posts yet' });
                 expect((await get('link', 'Write a post')).getAttribute('href')).toMatch(/\/admin\/posts\/create$/);
                 expect(screen.queryByRole('application')).toBeNull();
+                const guide = { label: 'Read the guide', url: 'https://example.com/guide' };
+                await draw({ labels: [], datasets: [], emptyState: { heading: 'No posts yet', action: guide } });
+                await leave(await get('link', 'Read the guide'));
+                expect(visits).toEqual([]);
             });
 
             it('reloads itself alone with the filter that the user picks', async () => {

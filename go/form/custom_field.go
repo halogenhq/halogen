@@ -153,8 +153,9 @@ func (c *CustomField) Default(value any) *CustomField {
 // each checked by rules, such as form.NewFileRules().Image().MaxSize(10240).
 // The component gets an upload that sends a file and answers its token,
 // which the value holds in the file's place, and the field's [RelatedValue]
-// takes the file with [Save.Upload] as the record saves. Only a field of
-// [NewRelatedCustomField] takes files: the form fails to bind any other.
+// takes the file with [Save.Upload] as the record saves. In an action's
+// modal, the action's Handle takes it with [TakeUpload]. The other forms fail
+// to bind a field of a column that takes files.
 func (c *CustomField) Uploads(rules *FileRules) *CustomField {
 	c.uploads = rules
 
@@ -172,8 +173,8 @@ func (c *CustomField) bind(probe *bind.Probe) (schema.Component, []bind.Input, e
 			problems = append(problems, fmt.Errorf("the %s field: %s", resolved.field.Column, problem))
 		}
 	}
-	if c.uploads != nil && c.related == nil {
-		problems = append(problems, fmt.Errorf("the %s field takes uploads, which only a related value keeps, as the column would hold their tokens: declare it with form.NewRelatedCustomField", resolved.field.Column))
+	if c.uploads != nil && c.related == nil && !probe.AllowsUploads() {
+		problems = append(problems, fmt.Errorf("the %s field takes uploads, which only a related value or an action keeps, as the column would hold their tokens: declare it with form.NewRelatedCustomField, or show it in an action's modal", resolved.field.Column))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err

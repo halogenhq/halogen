@@ -592,7 +592,7 @@ test("a phone's controls reach 44 px in a list, its pager, a record's header and
         main.getByRole('button', { name: 'Export', exact: true }),
     ];
     expect(await short(toolbar), 'the toolbar').toEqual([]);
-    const section = cards(page, 'Posts').getByRole('button', { name: 'Category', exact: true });
+    const section = cards(page, 'Posts').getByRole('button', { name: /^Category / });
     expect(await short([section.first()]), "a card's section").toEqual([]);
     const pager = main.getByRole('navigation', { name: 'Pagination' });
     await pager.scrollIntoViewIfNeeded();

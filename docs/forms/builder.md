@@ -188,7 +188,7 @@ You may let your team fold the blocks using :rust[`collapsible`]:go[`Collapsible
 
 ::include[../../php/examples/shop/docs/forms/builder.php#forms/repeater/builder-collapsed]{meta='title="app/Admin/CategoryResource.php"'}
 
-A block opens by itself if one of its fields has an error.
+If there are two blocks or more, buttons above them fold and open all of them at once. A block opens by itself if one of its fields has an error.
 
 ## Available methods
 

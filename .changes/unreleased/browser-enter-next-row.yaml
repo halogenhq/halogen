@@ -1,0 +1,3 @@
+kind: Added
+body: Enter in an editable text or number column saves the cell and goes to the same column of the next row, and Shift+Enter to the row above.
+time: 2027-01-01T21:18:00+07:00

@@ -196,7 +196,7 @@ func TestARelatedFieldThatUploadsSendsItsRulesAndTakesTheFilesThatTheSaveFinds(t
 
 	probe, c = bind.NewProbe[clipping]()
 	_, err = form.New(form.NewCustomField(&c.Title, "ScanInput").Uploads(form.NewFileRules())).BindForm(probe)
-	if want := "the title field takes uploads, which only a related value keeps"; err == nil || !strings.Contains(err.Error(), want) {
+	if want := "the title field takes uploads, which only a related value or an action keeps"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a column's custom field that uploads binds with %v", err)
 	}
 }

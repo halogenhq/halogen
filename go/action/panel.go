@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/upload"
 )
 
 // Panel is an action of the panel, for the user U, with the input I that its
@@ -55,7 +56,7 @@ func (a *PanelAction[U, I]) bindPanelAction(target bind.ActionTarget) (*bind.Act
 		return nil, fmt.Errorf("the %s action is the panel's own, which runs during the request: only a resource's or a page's action runs on the queue", bound.Schema.Name)
 	}
 	for _, input := range inputs {
-		if input.Upload != nil || input.Items != nil && hasUploads(input.Items) {
+		if upload.TakesFiles(input) {
 			return nil, fmt.Errorf("the %s action can't show the upload %s: the panel's actions take no uploads", bound.Schema.Name, input.Field.Column)
 		}
 	}
@@ -64,16 +65,4 @@ func (a *PanelAction[U, I]) bindPanelAction(target bind.ActionTarget) (*bind.Act
 	a.modal.apply(bound)
 
 	return bound, nil
-}
-
-func hasUploads(items *bind.Items) bool {
-	for _, kind := range items.Kinds {
-		for _, input := range kind.Inputs {
-			if input.Upload != nil || input.Items != nil && hasUploads(input.Items) {
-				return true
-			}
-		}
-	}
-
-	return false
 }
