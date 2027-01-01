@@ -93,6 +93,12 @@ final class AdminPolicy
         return $user->role->canEdit();
     }
 
+    /** The community team, who keep the subscribers, word the emails they get. */
+    public function wordsEmails(User $user): bool
+    {
+        return $user->role->canModerate();
+    }
+
     public function clearDrafts(User $user): Response
     {
         return $user->role->isWriter() ? Response::allow() : Response::deny(__('Only writers keep drafts here'));

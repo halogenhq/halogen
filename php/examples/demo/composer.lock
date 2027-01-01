@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "98cdc3c14a5c34018f6173f354c0c0e1",
+    "content-hash": "d0c64dfe1d8b8fbe9b0a942f1d8250ce",
     "packages": [
         {
             "name": "brick/math",
@@ -1554,6 +1554,50 @@
             "support": {
                 "issues": "https://github.com/halogenhq/halogen/issues",
                 "source": "https://github.com/halogenhq/halogen-backup"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "halogen/email-texts",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/email-texts"
+            },
+            "require": {
+                "halogen/halogen": "^0.11",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\EmailTexts\\EmailTextsServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\EmailTexts\\": "php/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Lets your team word the emails that an application sends, in each language, from a Halogen panel.",
+            "keywords": [
+                "email",
+                "halogen",
+                "halogen-plugin",
+                "laravel",
+                "mail",
+                "templates"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-email-texts"
             },
             "transport-options": {
                 "relative": true
@@ -14808,6 +14852,7 @@
     "minimum-stability": "stable",
     "stability-flags": {
         "halogen/backup": 20,
+        "halogen/email-texts": 20,
         "halogen/halogen": 20,
         "halogen/health": 20,
         "halogen/maps": 20,

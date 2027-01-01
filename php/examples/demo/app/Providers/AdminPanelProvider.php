@@ -37,6 +37,7 @@ use Halogen\Assistant\Assistant;
 use Halogen\Backup\Backup;
 use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
+use Halogen\EmailTexts\EmailTexts;
 use Halogen\Form\FormDefaults;
 use Halogen\Health\Health;
 use Halogen\Maps\Maps;
@@ -210,6 +211,8 @@ final class AdminPanelProvider extends PanelProvider
                 Permissions::make()->superAdmin(PersonaRoles::EDITOR_IN_CHIEF)->navigationGroup(Desk::Administration->name),
                 // Both titles share the meetups, so they share the photos and the topics too.
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->acrossTenants(),
+                // The community team words the email that confirms a reader's address, for each title.
+                EmailTexts::make()->locale('en', 'English')->locale('vi', 'Tiếng Việt')->tenantTexts()->navigationGroup(Desk::Audience->name),
                 Maps::make(),
                 TagsPlugin::make()->sharedTypes('topic'),
             ])

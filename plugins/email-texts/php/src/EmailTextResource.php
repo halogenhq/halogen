@@ -20,6 +20,8 @@ use Halogen\HasNavigationBadge;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Color;
+use Halogen\Schema\CustomIcon;
+use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\PageHeading;
 use Halogen\Schema\RichEditorTool as Tool;
@@ -71,6 +73,11 @@ abstract class EmailTextResource extends Resource implements HasNavigationBadge
     public function navigationLabel(): string
     {
         return $this->declared()->label;
+    }
+
+    public function navigationIcon(): Icon|CustomIcon
+    {
+        return parent::navigationIcon() ?? Icon::Mail;
     }
 
     public function navigationGroup(): ?string
