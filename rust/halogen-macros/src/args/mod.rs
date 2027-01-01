@@ -18,9 +18,12 @@ pub(crate) enum Declared {
 impl Declared {
     pub(crate) fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let items = meta_list(tokens)?;
-        let names_store = items
-            .iter()
-            .any(|item| matches!(item, NestedMeta::Meta(meta) if meta.path().is_ident("store")));
+        // `Folder<F>` is a type and no expression, which darling keeps apart.
+        let names_store = items.iter().any(|item| match item {
+            NestedMeta::Meta(meta) => meta.path().is_ident("store"),
+            NestedMeta::NameValueInvalidExpr(meta) => meta.path.is_ident("store"),
+            NestedMeta::Lit(_) => false,
+        });
         if names_store {
             StoreArgs::from_items(&items).map(|args| Self::Store(Box::new(args)))
         } else {
