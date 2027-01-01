@@ -221,3 +221,16 @@ it("gives a customer's country to the addresses without one", function () {
         ->assertOk()
         ->assertExactJson(['state' => ['addresses.1.country' => 'Germany']]);
 });
+
+it("starts an order at the products of the customer's last one, unless it has one", function () {
+    /** @var array<string, Form> $samples */
+    $samples = require dirname(__DIR__).'/docs/forms/repeater.php';
+    serves(OrderResource::class, new SampleResource($samples['forms/expressions/add-items']));
+    $last = Order::query()->latest('placed_at')->firstOrFail();
+    $change = fn (array $lines) => actingAs(member(Role::Staff))->postJson('/admin/orders/form-state', ['action' => 'create', 'field' => 'customer_id', 'state' => ['customer_id' => $last->customer_id, 'items' => $lines]])->assertOk();
+    $blank = ['product_id' => null, 'quantity' => 1, 'unit_price' => null];
+
+    $filled = $change([$blank])->assertJsonPath('items.items', $last->items->map(fn () => null)->all());
+    expect($filled->json('state'))->toMatchArray(['items.0.product_id' => $last->items->firstOrFail()->product_id]);
+    $change([$blank, ['product_id' => 1] + $blank])->assertExactJson(['items' => ['items' => [1]]]);
+});

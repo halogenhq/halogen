@@ -346,7 +346,35 @@ Your closure runs once for each item. It receives the item, which has the method
 
 Only the fields that you set change. Everything else that your team typed stays as it is, even in the same item. If the user can't see or change a field of the items, setting it has no effect.
 
-Setting a field of an item runs neither the function of that field nor the one of the repeater. You can't add or remove an item this way. To replace the whole list of a JSON column, use :rust[`set`]:go[`Set`]:php[`set`] with the column.
+Setting a field of an item runs neither the function of that field nor the one of the repeater. To replace the whole list of a JSON column, use :rust[`set`]:go[`Set`]:php[`set`] with the column.
+
+### Adding and removing the items of a repeater
+
+Sometimes a choice decides which items belong in the list. In this example, choosing a customer starts the order at the products of their last one. The blank lines go first, and an order that has a product already stays as it is:
+
+::include[../../rust/examples/shop/docs/forms/src/expressions/live_fields.rs#forms/expressions/add-items]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/forms/expressions/live-fields/admin/last_order.go#forms/expressions/add-items]{meta='title="admin/last_order.go"'}
+
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/expressions/add-items]{meta='title="app/Admin/OrderResource.php"'}
+
+:::rust
+The `add` method puts an item at the end of the list and returns it. It returns `None` if the list already has its `max_items`. To remove items, pass `retain` a function that returns `true` for the ones to keep.
+:::
+
+:::go
+The `AddItem` method puts an item at the end of the list and returns a pointer to it. Its second result is `false` if the list already has its `MaxItems`. To remove an item, pass its pointer to `RemoveItem`.
+:::
+
+:::php
+The `addItem` method puts an item at the end of the list and passes it to your closure. It returns `false` if the list already has its `maxItems`. To remove items, pass `removeItems` a closure that returns `true` for the ones to drop. For a list in a JSON column, use `addItemIn` and `removeItemsIn`, which also take the class of the items.
+:::
+
+An item that you add starts at the defaults of its fields, like one that the user adds. That is why each line here has a quantity of 1. The items that stay keep what your team typed in them and any file that is still uploading. The cursor stays where it was, and a screen reader says how many items came and went.
+
+If someone edits the list before the answer arrives, Halogen leaves their list as it is. Nothing is saved until they submit the form. The save then checks the :rust[`min_items`]:go[`MinItems`]:php[`minItems`] of the repeater and whether the user may create and delete the related records.
+
+You can add and remove items even if the repeater uses :rust[`without_adding` or `without_deleting`]:go[`WithoutAdding` or `WithoutDeleting`]:php[`withoutAdding` or `withoutDeleting`], which only remove the buttons. A repeater that the user can't change keeps its items.
 
 ### Filling a field in an action
 
@@ -465,5 +493,6 @@ These methods belong to a live field and the form its function receives:
 | Timing | `live`, `live_on_blur`, `live_debounced` | `Live`, `LiveOnBlur`, `LiveDebounced` | `liveOnBlur`, `liveDebounced` | Send at each change, on leaving or after a pause. |
 | Values | `get`, `set` | `Get`, `Set` | `get`, `set` | Read or change a field. |
 | Items | `items`, `items_mut` | `Items` | `items`, `eachItem`, `eachItemIn` | Read or change the items of a repeater. |
+| Number of items | `add`, `retain` | `AddItem`, `RemoveItem` | `addItem`, `addItemIn`, `removeItems`, `removeItemsIn` | Add or remove items. |
 | Appearance | `set_options`, `set_hidden`, `set_disabled`, `set_required` | `SetOptions`, `SetHidden`, `SetDisabled`, `SetRequired` | `setOptions`, `setHidden`, `setDisabled`, `setRequired` | Change a field on the page. |
 | Page | `operation` | `Operation` | `operation` | Tell the create page from the edit page. |
