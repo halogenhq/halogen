@@ -464,7 +464,8 @@ pub struct Planner {
     pub row: String,
     /// The model's column that names a record, in place of the resource's record title.
     pub title: Option<String>,
-    /// The color of the records in the rows, `primary` unless set.
+    /// The color of the records in the rows, `primary` unless set. A record with a `$layoutColor` has
+    /// that one.
     pub color: Option<Color>,
     /// The view that opens when the query names none: unless set, the day, or the week for columns of
     /// dates, which have no day.

@@ -8,6 +8,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/schema"
 )
 
 // Span is the columns that place a record in time on a calendar or a planner, from the column Start to the column End, ""
@@ -19,6 +20,9 @@ type Span struct {
 	Editable map[string]Editable
 	// Days is whether the columns hold dates, the end's the last day.
 	Days bool
+	// Color, when set, gives each record its color, or "" for the layout's own,
+	// which the record's row carries under schema.LayoutColor.
+	Color func(record any) schema.Color
 }
 
 // The day that text names, or else today in the panel's time zone.
@@ -94,6 +98,23 @@ func (t *Table) Spans() []Span {
 	}
 
 	return spans
+}
+
+// LayoutColor returns the color that the layout which query asks for gives
+// record, a pointer to a struct of the model's type, or "" for the layout's own.
+func (t *Table) LayoutColor(query schema.TableQuery, record any) schema.Color {
+	var color func(record any) schema.Color
+	switch {
+	case query.Layout == schema.ListLayoutCalendar && t.Calendar != nil:
+		color = t.Calendar.Color
+	case query.Layout == schema.ListLayoutPlanner && t.Planner != nil:
+		color = t.Planner.Color
+	}
+	if color == nil {
+		return ""
+	}
+
+	return color(record)
 }
 
 // SpanOf returns the one with an end whose move or resize writes column.

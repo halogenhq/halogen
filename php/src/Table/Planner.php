@@ -108,6 +108,21 @@ final class Planner
         return $this;
     }
 
+    /**
+     * The color of each record, or null for the planner's own. The list's rows keep their look. Nobody reads a color alone,
+     * so the title says what it does.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(TModel): (Color|CustomColor|null)  $color
+     */
+    public function colorUsing(Closure $color): self
+    {
+        $this->span->color = $color;
+
+        return $this;
+    }
+
     /** What it opens on, in place of the day, or of the week for columns of days. */
     public function defaultView(PlannerView $view): self
     {

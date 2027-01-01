@@ -14,7 +14,7 @@ use super::span::{Span, day_of, month_of, today, week_around};
 use super::{Constraint, Table, TableSpec, option_text};
 use crate::form::FormValue;
 use crate::model_column::{DateTime, HasKey, KeyOf, ModelColumn, Searchable};
-use crate::resource::{BoxFuture, TableQuery};
+use crate::resource::{BoxFuture, RecordFn, TableQuery};
 use crate::schema;
 use crate::schema::Color;
 use crate::schema::props::{ListLayout, PlannerRow, PlannerView, UnavailableTime};
@@ -44,6 +44,7 @@ use crate::schema::props::{ListLayout, PlannerRow, PlannerView, UnavailableTime}
 /// [`can_move_with`](super::Board::can_move_with) too.
 pub struct Planner<M, V, R = ()> {
     settings: Settings,
+    color: Option<RecordFn<Option<Color>>>,
     rows: R,
     model: PhantomData<fn() -> (M, V)>,
 }
@@ -79,6 +80,7 @@ struct Settings {
 
 pub(crate) struct PlannerSpec {
     settings: Settings,
+    color: Option<RecordFn<Option<Color>>>,
     rows: LaneColumn,
     unavailable: Option<Box<Unavailable>>,
 }
@@ -99,6 +101,7 @@ impl<M, V: DateTime> Planner<M, V> {
                 view: None,
                 hours: None,
             },
+            color: None,
             rows: (),
             model: PhantomData,
         }
@@ -121,6 +124,7 @@ impl<M, V: DateTime> Planner<M, V> {
     {
         Planner {
             settings: self.settings,
+            color: self.color,
             rows: PlannerRows {
                 column: LaneColumn::new(SelectColumn::<M, K::Value>::relationship(key, title)),
                 unavailable: None,
@@ -158,6 +162,17 @@ impl<M, V: DateTime, R> Planner<M, V, R> {
     /// Draws the records in `color`, in place of the panel's primary color.
     pub fn color(mut self, color: Color) -> Self {
         self.settings.span.color = Some(color);
+        self
+    }
+
+    /// Draws each record in the color that `color` gives it, or in the planner's own for `None`, as in
+    /// `color_with(|visit: &Visit| visit.kind.color())`. The list runs it on the server, for each record,
+    /// and its rows keep their look. Nobody reads a color alone, so the title says what it does.
+    pub fn color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.color = Some(RecordFn::new(color));
         self
     }
 
@@ -280,6 +295,7 @@ impl<M: 'static> Table<M> {
     pub fn planner<V, R>(mut self, planner: Planner<M, V, PlannerRows<R>>) -> Self {
         self.spec.planner = Some(Arc::new(PlannerSpec {
             settings: planner.settings,
+            color: planner.color,
             rows: planner.rows.column,
             unavailable: planner.rows.unavailable,
         }));
@@ -331,7 +347,12 @@ impl PlannerSpec {
     }
 }
 
-impl ShownPlanner<'_> {
+impl<'t> ShownPlanner<'t> {
+    /// The color of each record that the planner gives one of its own.
+    pub(super) fn record_color(&self) -> Option<&'t RecordFn<Option<Color>>> {
+        self.spec.color.as_ref()
+    }
+
     pub(crate) fn rows(&self) -> &LaneColumn {
         &self.spec.rows
     }
@@ -485,6 +506,7 @@ mod tests {
 
     use super::*;
     use crate::model_column::fixtures::{Post, User};
+    use crate::resource::ErasedRecord;
     use crate::table::{Calendar, TextColumn};
 
     fn table<V>(planner: Planner<Post, V, PlannerRows<User>>) -> TableSpec {
@@ -574,6 +596,21 @@ mod tests {
             ]))
         );
         assert!(table.planner_of(&TableQuery::default()).is_none());
+    }
+
+    #[test]
+    fn a_planner_colors_a_record_and_the_rows_keep_their_look() {
+        let table = table(
+            Planner::new(Post::CREATED_AT)
+                .color_with(|_: &Post| Some(Color::Danger))
+                .relationship(Post::ID, User::NAME),
+        );
+        let record = ErasedRecord::new("posts", &Post);
+        let on_planner = TableQuery::parse("layout=planner&date=2027-01-04");
+        assert_eq!(table.layout_color(&on_planner, &record), Some(Color::Danger));
+        for query in ["", "layout=calendar&date=2027-01-04"] {
+            assert_eq!(table.layout_color(&TableQuery::parse(query), &record), None);
+        }
     }
 
     #[tokio::test]

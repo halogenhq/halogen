@@ -192,6 +192,20 @@ describe('a record', () => {
         grid.destroy();
     });
 
+    it('has its own color or that of the planner, and keeps it under the pointer', () => {
+        const rows = rowsOf({ ...visit, $layoutColor: 'warning' }, { ...visit, id: 2 });
+        const grid = createPlannerGrid(target, draw, optionsOf({ planner: { ...planner, color: 'info' }, rows }));
+        expect(card().className).toContain('color-warning');
+        expect(card().className).not.toContain('color-info');
+        expect(target.querySelector('[data-event="2"]')!.className).toContain('color-info');
+        const copyOf = (extendedProps: Record<string, unknown>) =>
+            drawn.eventContent({ event: { id: '1', title: '', display: 'preview', extendedProps }, timeText: '' })
+                .domNodes[0] as HTMLElement;
+        expect(copyOf({ ...drawn.events[0].extendedProps }).className).toContain('color-warning');
+        expect(copyOf({}).className).toContain('color-info');
+        grid.destroy();
+    });
+
     it('opens nothing with the click that ends a drag', () => {
         vi.useFakeTimers();
         const grid = createPlannerGrid(target, draw, optionsOf());

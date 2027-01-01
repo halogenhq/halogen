@@ -2,6 +2,7 @@ import type { PageProps } from '@inertiajs/core';
 import { calendarRows, heldAction, type CalendarRow, type CalendarRowsOptions } from './calendar-rows';
 import { movedSpan, resizedSpan, spanOf, withSpan, type CalendarSpan } from './calendar-span';
 import type {
+    Color,
     Filter,
     FilterValue,
     Planner,
@@ -28,6 +29,8 @@ export type HeldPlannerRecord = { key: string; from: PlannerPlace; to: PlannerPl
 export type PlannerRecord = DrawnTimes & {
     key: string;
     title: string;
+    // Its own, in place of the planner's.
+    color: Color | undefined;
     place: PlannerPlace;
     // Its page, unless a click on it opens the preview or nothing.
     url: string | undefined;
@@ -108,6 +111,7 @@ export function plannerRows<Row extends CalendarRow>({ planner, ...options }: Pl
                         ...drawnTimes(planner, place, zone),
                         key: row.key,
                         title: event.title,
+                        color: event.extendedProps.color,
                         place,
                         url: event.url,
                         isOpened: event.interactive,

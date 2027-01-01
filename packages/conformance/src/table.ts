@@ -1114,6 +1114,16 @@ export function runTable({ mount }: TableOptions): void {
                 await scene.audit();
             });
 
+            it('draws a record in the color that the planner gives it', async () => {
+                const checkup: ResourceRecord = { ...visit, $layoutColor: 'warning' };
+                await planner('week', { rows: [checkup, { ...visit, id: 2, title: 'Surgery' }] });
+                for (const [title, color] of [
+                    ['Checkup', 'warning'],
+                    ['Surgery', 'primary'],
+                ] as const)
+                    expect((await get('link', new RegExp(`^${title}, `))).className).toContain(`color-${color}`);
+            });
+
             it('goes to the period beside it, to another view and to today', async () => {
                 await planner('week');
                 await get('group', 'December 28, 2026 – January 3, 2027');

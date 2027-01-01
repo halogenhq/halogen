@@ -160,12 +160,18 @@ final class RecordList
         }
         $links = app(RelatedCells::class)->of($this->resource, $this->table->columns, $this->models());
 
-        return array_map(function (Model $record, int $at) use ($byRecord, $links, $loaded): ResourceRecord {
+        $span = match ($this->asked->layout) {
+            ListLayout::Calendar => $this->table->calendar?->span,
+            ListLayout::Planner => $this->table->planner?->span,
+            default => null,
+        };
+
+        return array_map(function (Model $record, int $at) use ($byRecord, $links, $loaded, $span): ResourceRecord {
             $withheld = array_filter($byRecord, fn (Column $column): bool => ! $this->access->shows($this->resource, $column, $record));
 
             $color = $this->table->declared->recordColor === null ? null : ($this->table->declared->recordColor)($record);
 
-            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? [], $color instanceof Color || $color instanceof CustomColor ? $color : null, $this->table->carried(), $loaded[$at] ?? [], $this->asked->layout === ListLayout::Calendar ? $this->table->calendar?->colorOf($record) : null);
+            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? [], $color instanceof Color || $color instanceof CustomColor ? $color : null, $this->table->carried(), $loaded[$at] ?? [], $span?->colorOf($record));
         }, $this->models(), array_keys($this->models()));
     }
 

@@ -6,7 +6,7 @@ use laravel::time::civil::Date;
 use super::span::{Span, day_of, month_of, today, week_around};
 use super::{Constraint, Table, TableSpec};
 use crate::model_column::{DateTime, ModelColumn};
-use crate::resource::{ErasedRecord, RecordFn, TableQuery};
+use crate::resource::{RecordFn, TableQuery};
 use crate::schema;
 use crate::schema::Color;
 use crate::schema::props::{CalendarView, ListLayout};
@@ -186,12 +186,6 @@ impl TableSpec {
             .filter(|_| query.layout == Some(ListLayout::Calendar))
     }
 
-    /// The color that the layout which `query` asks for gives `record`, in place of the layout's own.
-    pub(crate) fn layout_color(&self, query: &TableQuery, record: &ErasedRecord<'_>) -> Option<Color> {
-        self.calendar_of(query)?;
-        self.calendar_color.as_ref()?.call(record)
-    }
-
     pub(super) fn calendar_schema(&self) -> Option<schema::Calendar> {
         self.shown_calendar().map(CalendarSpec::to_schema)
     }
@@ -214,6 +208,7 @@ mod tests {
 
     use super::*;
     use crate::model_column::fixtures::Post;
+    use crate::resource::ErasedRecord;
     use crate::table::{LazyStates, TextColumn};
 
     fn table<V>(calendar: Calendar<Post, V>) -> TableSpec {

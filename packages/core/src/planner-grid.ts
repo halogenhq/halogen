@@ -6,7 +6,7 @@ import type { CalendarRow } from './calendar-rows';
 import { calendarZone, daysSlot, slotUrl, SNAP_MINUTES, spanWords, type CalendarSpan } from './calendar-span';
 import { cn } from './cn';
 import { colorClass } from './color-map';
-import type { PlannerView } from './contract.gen';
+import type { Color, PlannerView } from './contract.gen';
 import { nativeText, wireOf } from './date-time';
 import type { Translator } from './i18n';
 import { sameJson } from './json';
@@ -26,7 +26,14 @@ type Moved = { days: number; seconds: number };
 type GridRow = { id: string };
 
 // A record's card: a link, a button where a click opens the preview or the keyboard moves the record, or neither.
-type CardProps = { words: string; url: string | undefined; isPressed: boolean; canMove: boolean; isHeld: boolean };
+type CardProps = {
+    words: string;
+    color: Color | undefined;
+    url: string | undefined;
+    isPressed: boolean;
+    canMove: boolean;
+    isHeld: boolean;
+};
 
 // What the planner asks of Event Calendar's resource timeline, by its names.
 export type PlannerLook = {
@@ -186,23 +193,26 @@ export function createPlannerGrid<Row extends CalendarRow>(
             timeZone,
             resources: lanes.map(({ key, label }) => ({ id: key, title: label })),
             events: [
-                ...records.map(({ key, title, place, start, end, allDay, url, isOpened, canMove, canResize }) => ({
-                    id: key,
-                    title,
-                    resourceIds: [place.lane],
-                    start,
-                    end,
-                    allDay,
-                    startEditable: canMove,
-                    durationEditable: canResize,
-                    extendedProps: {
-                        words: t('table.planner.move', wordsOf(rowOf(key)!, place)),
-                        url,
-                        isPressed: isOpened || canMove,
-                        canMove,
-                        isHeld: held?.key === key,
-                    },
-                })),
+                ...records.map(
+                    ({ key, title, color, place, start, end, allDay, url, isOpened, canMove, canResize }) => ({
+                        id: key,
+                        title,
+                        resourceIds: [place.lane],
+                        start,
+                        end,
+                        allDay,
+                        startEditable: canMove,
+                        durationEditable: canResize,
+                        extendedProps: {
+                            words: t('table.planner.move', wordsOf(rowOf(key)!, place)),
+                            color,
+                            url,
+                            isPressed: isOpened || canMove,
+                            canMove,
+                            isHeld: held?.key === key,
+                        },
+                    }),
+                ),
                 ...shades,
             ],
             selectable: createUrl !== null,
@@ -320,13 +330,13 @@ export function createPlannerGrid<Row extends CalendarRow>(
         },
     };
 
-    // The pointer's own copy of a record, and the time that it selects, take no focus.
+    // The pointer's own copy of a record, and the time that it selects, which has no record, take no focus.
     function cardOf({ id, title, display, extendedProps }: GridEvent, timeText: string): HTMLElement {
         const props = display === 'preview' ? undefined : (extendedProps as CardProps);
         const card = document.createElement(props?.url ? 'a' : props?.isPressed ? 'button' : 'div');
         card.className = cn(
             'flex w-full min-w-0 flex-col overflow-clip rounded-md border border-s-3 px-1.5 py-1 text-start text-xs text-foreground outline-offset-1 focus-visible:outline-2 focus-visible:outline-ring',
-            colorClass(options.planner.color ?? 'primary', 'event'),
+            colorClass((extendedProps as Partial<CardProps>).color ?? options.planner.color ?? 'primary', 'event'),
             (!props || props.isHeld) && 'shadow-lg',
         );
         const line = 'sticky start-[calc(var(--ec-sidebar-width)+0.5rem)] max-w-full self-start truncate';

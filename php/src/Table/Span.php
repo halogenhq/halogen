@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Table;
 
+use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
@@ -11,6 +12,8 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\Moments;
 use Halogen\I18n\Timezone;
+use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -26,6 +29,8 @@ final class Span
 
     /** @var Column<Model, mixed>|null */
     public ?Column $title = null;
+
+    public ?Closure $color = null;
 
     public bool $moves = true;
 
@@ -74,6 +79,13 @@ final class Span
         $start = $record->getAttribute($this->start->name());
 
         return $start instanceof DateTimeInterface && $end instanceof DateTimeInterface && $end < $start;
+    }
+
+    public function colorOf(Model $record): Color|CustomColor|null
+    {
+        $color = $this->color === null ? null : ($this->color)($record);
+
+        return $color instanceof Color || $color instanceof CustomColor ? $color : null;
     }
 
     public static function day(string $date): DateTimeImmutable

@@ -61,6 +61,30 @@ func TestAPlannerNamesItsColumnsItsHoursAndWhatTheyHold(t *testing.T) {
 	}
 }
 
+func TestAPlannerColorsARecordInItsRowAlone(t *testing.T) {
+	bound, err := bindPlanner(t, func(b *booking) *table.Planner {
+		return table.NewPlanner(&b.StartsAt).Relationship(&b.Room, &b.Room.Name).ColorFunc(func(b *booking) schema.Color {
+			if b.Title == "Repairs" {
+				return schema.ColorWarning
+			}
+			return ""
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	onPlanner := schema.TableQuery{Layout: schema.ListLayoutPlanner}
+	if color := bound.LayoutColor(onPlanner, &booking{Title: "Repairs"}); color != schema.ColorWarning {
+		t.Errorf("the planner gives repairs %q", color)
+	}
+	if color := bound.LayoutColor(onPlanner, &booking{Title: "Talk"}); color != "" {
+		t.Errorf("the planner gives a talk %q", color)
+	}
+	if color := bound.LayoutColor(schema.TableQuery{Layout: schema.ListLayoutCalendar}, &booking{Title: "Repairs"}); color != "" {
+		t.Errorf("the calendar gives repairs %q", color)
+	}
+}
+
 func TestAPlannerRefusesWhatItCantShow(t *testing.T) {
 	rows := func(b *booking) *table.Planner {
 		return table.NewPlanner(&b.StartsAt).Relationship(&b.Room, &b.Room.Name)
@@ -74,6 +98,9 @@ func TestAPlannerRefusesWhatItCantShow(t *testing.T) {
 		},
 		"starts a record at starts_at and ends it at closes, one a date and the other an instant": func(b *booking) *table.Planner {
 			return rows(b).End(&b.Closes)
+		},
+		"its Planner's ColorFunc reads a *room, but the table lists booking: write it over *booking": func(b *booking) *table.Planner {
+			return rows(b).ColorFunc(func(*room) schema.Color { return "" })
 		},
 		"which have no hours for a day to show": func(b *booking) *table.Planner {
 			return table.NewPlanner(&b.Opens).Relationship(&b.Room, &b.Room.Name).DefaultView(schema.PlannerViewDay)

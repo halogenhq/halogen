@@ -29,7 +29,7 @@ A record may also have a few keys that start with a dollar sign. The server work
 | `$html` | The formatted text that an entry of a form shows beside the field that edits it, by entry. |
 | `$maxValues` | The number that fills a progress bar, if it differs for each record. |
 | `$color` | The color that tints the record's row or card. |
-| `$layoutColor` | The color that the calendar draws the record in, in place of its own `color`. |
+| `$layoutColor` | The color that the calendar or the planner draws the record in, in place of its own `color`. |
 
 ### Keys
 

@@ -68,7 +68,7 @@ Retire `edition`. A Rust reader takes it for the `edition` of `Cargo.toml`, and 
 | board | A layout with a column of cards for each value of an enum or each related record | kanban, pipeline |
 | tree | A table whose rows stand under their parents, records of the same list | hierarchy, nested set, outline |
 | calendar | A layout that places records on the days and hours they take | schedule, timeline |
-| layout color | The color that a calendar gives one record, in place of its own. A row's tint, which a board's card takes too, is the record color | event color, category color |
+| layout color | The color that a calendar or a planner gives one record, in place of its own. A row's tint, which a board's card takes too, is the record color | event color, category color |
 | planner | A layout with a row for each related record, such as a room, over the hours of a day or the days of a week or a month | scheduler, timeline, resource view |
 | unavailable time | A stretch that a planner's row isn't free, which it shades and which refuses nothing | blocked time, busy slot |
 | lens | Another list at `{resource}/lenses/{lens}` with its own table and query | view, report, segment |

@@ -65,7 +65,7 @@ By default, the planner shows the first 50 related records by name. To show more
 
 ## Choosing the dates
 
-The start and the end work as on a [calendar](calendar.md#choosing-the-dates). So do :rust[`title`]:go[`Title`]:php[`title`], which names the records, and :rust[`color`]:go[`Color`]:php[`color`], which colors them.
+The start and the end work as on a [calendar](calendar.md#choosing-the-dates). So do :rust[`title`]:go[`Title`]:php[`title`], which names the records, and :rust[`color`]:go[`Color`]:php[`color`], which colors them. To give each record a color of its own, use :rust[`color_with`]:go[`ColorFunc`]:php[`colorUsing`], as [the calendar does](calendar.md#coloring-the-records).
 
 If a record has a time but no end, it takes one hour. If its column holds dates without a time, it takes one day.
 
@@ -206,6 +206,7 @@ You may narrow the records using :rust[`scope`]:go[`Scope`]:php[`queryUsing`] an
 | Number of rows | `options_limit` | `OptionsLimit` | `optionsLimit` | Show more or fewer than 50 rows. |
 | Name | `title` | `Title` | `title` | Name the records by another column. |
 | Color | `color` | `Color` | `color` | Draw the records in another color. |
+| Color by record | `color_with` | `ColorFunc` | `colorUsing` | Give each record a color of its own. |
 | First view | `default_view` | `DefaultView` | `defaultView` | Open on the day, the week or the month. |
 | Hours | `hours` | `Hours` | `hours` | Show some hours of the day. |
 | Shade | `unavailable_with` | `UnavailableFunc` | `unavailableUsing` | Shade the time that a row isn't free. |

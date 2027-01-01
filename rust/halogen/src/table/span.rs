@@ -6,7 +6,9 @@ use super::planner::PlannerSpec;
 use super::{Constraint, TableSpec};
 use crate::i18n;
 use crate::model_column::{DateTime, ModelColumn};
+use crate::resource::{ErasedRecord, TableQuery};
 use crate::schema::Color;
+use crate::schema::props::ListLayout;
 
 /// The columns that place a record in time on a calendar or a planner, and how it shows there.
 #[derive(Debug, Clone, Copy)]
@@ -147,6 +149,16 @@ impl TableSpec {
         let calendar = self.calendar.map(|calendar| calendar.span);
         let planner = self.planner.as_deref().map(PlannerSpec::span);
         calendar.into_iter().chain(planner).find_map(|span| span.of(column))
+    }
+
+    /// The color that the layout which `query` asks for gives `record`, in place of the layout's own.
+    pub(crate) fn layout_color(&self, query: &TableQuery, record: &ErasedRecord<'_>) -> Option<Color> {
+        let color = match query.layout? {
+            ListLayout::Calendar => self.shown_calendar().and(self.calendar_color.as_ref()),
+            ListLayout::Planner => self.shown_planner().and_then(|planner| planner.record_color()),
+            ListLayout::Board => None,
+        };
+        color?.call(record)
     }
 }
 

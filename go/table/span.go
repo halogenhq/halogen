@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -18,7 +19,14 @@ type span struct {
 	layout            string
 	start, end, title any
 	color             schema.Color
+	colorOf           func(record any) schema.Color
+	colorModel        reflect.Type
 	withoutMoves      bool
+}
+
+func (s *span) colorBy[M any](color func(record *M) schema.Color) {
+	s.colorModel = reflect.TypeFor[M]()
+	s.colorOf = func(record any) schema.Color { return color(rows.As[M](record)) }
 }
 
 func (s *span) bind(probe *bind.Probe) (bound bind.Span, title string, err error) {
@@ -26,7 +34,10 @@ func (s *span) bind(probe *bind.Probe) (bound bind.Span, title string, err error
 	if err != nil {
 		return bound, "", err
 	}
-	bound = bind.Span{Start: start.Column, Days: days, Editable: map[string]bind.Editable{}}
+	if s.colorOf != nil && s.colorModel != probe.Type() {
+		return bound, "", fmt.Errorf("its %s's ColorFunc reads a *%s, but the table lists %s: write it over *%s", s.layout, s.colorModel.Name(), probe.Model(), probe.Model())
+	}
+	bound = bind.Span{Start: start.Column, Days: days, Color: s.colorOf, Editable: map[string]bind.Editable{}}
 	if !s.withoutMoves {
 		bound.Editable[start.Column] = bind.Editable{Label: start.Label()}
 	}

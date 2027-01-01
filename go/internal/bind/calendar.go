@@ -14,9 +14,6 @@ import (
 type Calendar struct {
 	Span
 	View schema.CalendarView
-	// Color, when set, gives each record its color, or "" for the calendar's
-	// own, which the record's row carries under schema.LayoutColor.
-	Color func(record any) schema.Color
 }
 
 // Shown sets what query's calendar shows where the query string doesn't say:
@@ -28,16 +25,6 @@ func (c *Calendar) Shown(ctx context.Context, query *schema.TableQuery) {
 	if query.Date == "" {
 		query.Date = dayOf(ctx, "").String()
 	}
-}
-
-// LayoutColor returns the color that the layout which query asks for gives
-// record, a pointer to a struct of the model's type, or "" for the layout's own.
-func (t *Table) LayoutColor(query schema.TableQuery, record any) schema.Color {
-	if query.Layout != schema.ListLayoutCalendar || t.Calendar == nil || t.Calendar.Color == nil {
-		return ""
-	}
-
-	return t.Calendar.Color(record)
 }
 
 // CalendarDays returns the days that view may show around day, whichever day

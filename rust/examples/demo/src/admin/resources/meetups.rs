@@ -80,6 +80,15 @@ pub async fn week_badge() -> laravel::Result<Option<Badge>> {
     Ok((meetups > 0).then(|| Badge::new(meetups).tooltip("Meetups this week")))
 }
 
+// The talks keep the color of the calendar and the planner.
+fn kind_color(meetup: &Meetup) -> Option<Color> {
+    match meetup.kind {
+        MeetupKind::Talk => None,
+        MeetupKind::Workshop => Some(Color::Warning),
+        MeetupKind::Social => Some(Color::Success),
+    }
+}
+
 /// The meetups whose venue is in the square that reaches `km` to each side of the place.
 fn near(query: Builder<Meetup>, _user: &User, near: &Near) -> Builder<Meetup> {
     // A degree of latitude is 111.32 km, and one of longitude narrows toward the poles.
@@ -627,11 +636,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .end(Meetup::ends_at)
                     .title(Meetup::title)
                     .color(Color::custom("chlorine"))
-                    .color_with(|meetup: &Meetup| match meetup.kind {
-                        MeetupKind::Talk => None,
-                        MeetupKind::Workshop => Some(Color::Warning),
-                        MeetupKind::Social => Some(Color::Success),
-                    }),
+                    .color_with(kind_color),
             )
             // Before they book a venue, they look at which nights of the month it is taken.
             .planner(
@@ -640,6 +645,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .relationship(Meetup::venue_id, Venue::name)
                     .title(Meetup::title)
                     .color(Color::custom("chlorine"))
+                    .color_with(kind_color)
                     .default_view(PlannerView::Month),
             )
             // Those still to come, the soonest first, then the cancelled ones, then those past.

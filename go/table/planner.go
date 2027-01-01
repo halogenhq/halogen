@@ -106,6 +106,19 @@ func (p *Planner) Color(color schema.Color) *Planner {
 	return p
 }
 
+// ColorFunc draws each record in the color that color returns for it, or in the
+// planner's own for "":
+//
+//	table.NewPlanner(&v.StartsAt).ColorFunc(func(v *models.Visit) schema.Color { return v.Kind.Color() })
+//
+// The list runs it on the server, for each record, and its rows keep their
+// look. Nobody reads a color alone, so the title says what it does.
+func (p *Planner) ColorFunc[M any](color func(record *M) schema.Color) *Planner {
+	p.colorBy(color)
+
+	return p
+}
+
 // DefaultView opens the planner on view, in place of the day, or of the week
 // for a column of dates, which has no day.
 func (p *Planner) DefaultView(view schema.PlannerView) *Planner {

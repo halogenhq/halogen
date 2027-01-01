@@ -7745,7 +7745,7 @@ export interface ResourceRecord {
         [k: string]: string;
     };
     /**
-     * The color that the list's layout gives the record in place of its own `color`, on the row of a list that `?layout=calendar` lays out.
+     * The color that the list's layout gives the record in place of its own `color`, on the row of a list that `?layout=calendar` or `?layout=planner` lays out.
      */
     $layoutColor?: Color;
     /**
@@ -15207,7 +15207,7 @@ export interface PageHeading {
  */
 export interface Planner {
     /**
-     * The color of the records in the rows, `primary` unless set.
+     * The color of the records in the rows, `primary` unless set. A record with a `$layoutColor` has that one.
      */
     color?: Color;
     /**

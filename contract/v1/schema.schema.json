@@ -7708,7 +7708,7 @@
             "properties": {
                 "color": {
                     "$ref": "#/$defs/Color",
-                    "description": "The color of the records in the rows, `primary` unless set."
+                    "description": "The color of the records in the rows, `primary` unless set. A record with a `$layoutColor` has that one."
                 },
                 "defaultView": {
                     "$ref": "./query.schema.json#/$defs/PlannerView",

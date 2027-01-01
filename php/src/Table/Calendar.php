@@ -23,8 +23,6 @@ final class Calendar
 {
     private Color|CustomColor|Absent $color = Absent::Property;
 
-    private ?Closure $colorOf = null;
-
     private CalendarView $view = CalendarView::Month;
 
     private function __construct(
@@ -72,7 +70,7 @@ final class Calendar
      */
     public function colorUsing(Closure $color): self
     {
-        $this->colorOf = $color;
+        $this->span->color = $color;
 
         return $this;
     }
@@ -90,14 +88,6 @@ final class Calendar
         $this->span->moves = false;
 
         return $this;
-    }
-
-    /** @internal */
-    public function colorOf(Model $record): Color|CustomColor|null
-    {
-        $color = $this->colorOf === null ? null : ($this->colorOf)($record);
-
-        return $color instanceof Color || $color instanceof CustomColor ? $color : null;
     }
 
     /** @internal */

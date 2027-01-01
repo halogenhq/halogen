@@ -3,12 +3,9 @@ package table
 import (
 	"cmp"
 	"errors"
-	"fmt"
-	"reflect"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -28,9 +25,7 @@ import (
 // with the start and the end filled in.
 type Calendar struct {
 	span
-	colorOf    func(record any) schema.Color
-	colorModel reflect.Type
-	view       schema.CalendarView
+	view schema.CalendarView
 }
 
 // NewCalendar returns a calendar of the records from the moment that start
@@ -71,8 +66,7 @@ func (c *Calendar) Color(color schema.Color) *Calendar {
 // The list runs it on the server, for each record, and its rows keep their
 // look. Nobody reads a color alone, so the title says what it does.
 func (c *Calendar) ColorFunc[M any](color func(record *M) schema.Color) *Calendar {
-	c.colorModel = reflect.TypeFor[M]()
-	c.colorOf = func(record any) schema.Color { return color(rows.As[M](record)) }
+	c.colorBy(color)
 
 	return c
 }
@@ -116,10 +110,7 @@ func (c *Calendar) bind(probe *bind.Probe, table *bind.Table) error {
 	if err != nil {
 		return err
 	}
-	if c.colorOf != nil && c.colorModel != probe.Type() {
-		return fmt.Errorf("its Calendar's ColorFunc reads a *%s, but the table lists %s: write it over *%s", c.colorModel.Name(), probe.Model(), probe.Model())
-	}
-	table.Calendar = &bind.Calendar{Span: bound, View: cmp.Or(c.view, schema.CalendarViewMonth), Color: c.colorOf}
+	table.Calendar = &bind.Calendar{Span: bound, View: cmp.Or(c.view, schema.CalendarViewMonth)}
 	table.Schema.Calendar = &schema.Calendar{
 		Start: bound.Start, End: bound.End, Title: title, Color: c.color, DefaultView: c.view,
 		WithoutMoves: onlyTrue(c.withoutMoves), WithoutTime: onlyTrue(bound.Days),

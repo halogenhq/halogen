@@ -216,6 +216,18 @@ describe('the planner', function () {
         ['planner=year&date=2031-04-01', ['Long']],
     ]);
 
+    it('colors its records, and leaves the other layouts as they are', function () {
+        repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->defaultSort($repair->id)
+            ->calendar(Calendar::make($repair->due_at))
+            ->planner(Planner::make($repair->due_at)->relationship($repair->mechanic->name)->nullable()
+                ->colorUsing(fn (Repair $repair): ?Color => $repair->title === 'Late' ? Color::Danger : null)));
+        $colors = fn (string $query): array => array_column((array) data_get(bench($query), 'records.data'), '$layoutColor', 'title');
+
+        expect($colors('layout=planner&date=2031-03-05'))->toBe(['Late' => 'danger'])
+            ->and($colors('layout=calendar&date=2031-03-05'))->toBe([])
+            ->and($colors(''))->toBe([]);
+    });
+
     it('has no row of a related record for a user who lists none', function () {
         switchTo(user('writer', 'writer@example.com'));
         $planner = bench('layout=planner&date=2031-03-05');

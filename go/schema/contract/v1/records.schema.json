@@ -575,7 +575,7 @@
                 },
                 "$layoutColor": {
                     "$ref": "./schema.schema.json#/$defs/Color",
-                    "description": "The color that the list's layout gives the record in place of its own `color`, on the row of a list that `?layout=calendar` lays out."
+                    "description": "The color that the list's layout gives the record in place of its own `color`, on the row of a list that `?layout=calendar` or `?layout=planner` lays out."
                 },
                 "$locales": {
                     "additionalProperties": {

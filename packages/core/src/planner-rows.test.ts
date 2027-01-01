@@ -83,6 +83,12 @@ describe("a planner's records", () => {
         });
     });
 
+    it('have the color that the planner gives them, or none of their own', () => {
+        const colored = { ...row, key: '2', record: { ...row.record, $layoutColor: 'danger' } };
+        const drawn = setup(undefined, { color: 'info' }).drawn([colored, row], null, lanes);
+        expect(drawn.map(({ color }) => color)).toEqual(['danger', undefined]);
+    });
+
     it('write their time and their row in one request, and show both at once', () => {
         const write = setup().dropped(row, { minutes: 90 }, '4')!;
         expect(write).toMatchObject({ method: 'patch', url: '/admin/visits/1/columns/starts_at' });
