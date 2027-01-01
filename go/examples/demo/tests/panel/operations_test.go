@@ -85,7 +85,7 @@ func TestTheSearchIndexIsRebuiltOnTheQueueForTheTitlesPosts(t *testing.T) {
 	// The seed's own rebuild is the older one.
 	editor.Get(page).AssertOK().
 		AssertProp("records.data.0.outcome", "succeeded").
-		AssertProp("records.data.0.started_by", staff.Name)
+		AssertProp("records.data.0.started_by", staff.Name+" (Biên tập viên)")
 	editor.Get(page+"/rebuild-search-index").AssertOK().
 		AssertProp("record.runs.1.values.outcome", "succeeded").
 		AssertPropMissing("record.runs.2")

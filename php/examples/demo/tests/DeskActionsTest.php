@@ -151,7 +151,7 @@ it("rebuilds a title's search index on the search worker, and nobody else's", fu
     $reindexed = ActivityLogEntry::query()->where('event', 'reindexed')->pluck('record_key');
     expect($reindexed->sort()->values()->all())->toBe(Post::query()->whereBelongsTo(magazine())->pluck('id')->map(strval(...))->sort()->values()->all());
     $task = get('/admin/forge/operations/operations-tasks')->assertOk()->inertiaProps('records.data.0');
-    expect($task)->toMatchArray(['outcome' => 'succeeded', 'started_by' => $editor->name])
+    expect($task)->toMatchArray(['outcome' => 'succeeded', 'started_by' => "{$editor->name} (Editor)"])
         ->and(FinishedJob::query()->where('name', 'rebuild-search-index')->count())->toBe(2);
 
     Bus::fake();
