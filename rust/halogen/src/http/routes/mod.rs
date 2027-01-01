@@ -376,6 +376,11 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .activity_log
         .as_ref()
         .is_some_and(|log| log.page.is_some());
+    let has_activity_export = panel
+        .features
+        .activity_log
+        .as_ref()
+        .is_some_and(|log| log.export.is_some());
     let host_routes = panel.http.routes.clone();
     let authenticated_routes = panel.http.authenticated_routes.clone();
     let channels = panel.http.broadcasting.then(|| crate::broadcast::channels(panel));
@@ -619,6 +624,12 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                         if has_activity_page {
                             route.get("/activity", activity::index::<U, I>);
                             route.get("/activity/filters/user_id/options", activity::actor_options::<U, I>);
+                        }
+                        if has_activity_export {
+                            route.post("/activity/exports", activity::store_export::<U, I>);
+                            route
+                                .get("/activity/exports/stream", activity::exports::show::<U, I>)
+                                .middleware(ValidateSignature);
                         }
                         if has_saved_views {
                             route

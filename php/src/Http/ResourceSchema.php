@@ -67,8 +67,9 @@ final readonly class ResourceSchema
      * @param  (Closure(Field, OfferedRecords): OptionModals)|null  $grant  What the user may open beside each choice of related records.
      * @param  list<Breadcrumb>  $breadcrumbs  The clusters that hold the resource.
      * @param  ViewedRecord|null  $viewed  What the resource's infolist shows of a record, with the drawings of its values' icons.
+     * @param  Exporter|Absent|null  $exporter  In place of the resource's own.
      */
-    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null, ?ViewedRecord $viewed = null, array $breadcrumbs = []): Schema
+    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null, ?ViewedRecord $viewed = null, array $breadcrumbs = [], Exporter|Absent|null $exporter = null): Schema
     {
         $rows = $this->actionSchema->of($resource, $this->actions->ofRows($resource));
         $toolbar = $this->actionSchema->of($resource, $this->actions->ofToolbar($resource));
@@ -84,7 +85,7 @@ final readonly class ResourceSchema
         $infolist = $viewed->infolist ?? $resource->resolveInfolist()?->toSchema($this->access->form($resource, [], null)) ?? Absent::Property;
         $table = $table->withColumns($this->running($table->columns, $this->actions->ofRows($resource)));
 
-        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty, isPage: ! $resource instanceof ManagedResource, exporter: $this->transfers->exporter($resource), importer: $this->transfers->importer($resource), expansion: $this->expansion($resource, $table)), $infolist, $viewed?->states, $breadcrumbs);
+        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty, isPage: ! $resource instanceof ManagedResource, exporter: $exporter ?? $this->transfers->exporter($resource), importer: $this->transfers->importer($resource), expansion: $this->expansion($resource, $table)), $infolist, $viewed?->states, $breadcrumbs);
     }
 
     /**

@@ -1,6 +1,7 @@
 import type { ActivityEntry, ActivityIndexProps, ResourceRecord, SharedProps } from '@halogenhq/core';
-import { withEntryTitles } from '@halogenhq/core/activity';
+import { EXPORT_ACTIONS, EXPORT_STATES, withEntryTitles } from '@halogenhq/core/activity';
 import { useMemo } from 'react';
+import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { ActivityChanges } from '@/components/activity/activity-changes';
 import { DataTable } from '@/components/table/data-table';
 import AppLayout from '@/layouts/app-layout';
@@ -40,5 +41,9 @@ Index.layout = ({ resource }: Props & SharedProps): PageLayout => [
     {
         title: resource.navigationLabel,
         maxContentWidth: resource.maxContentWidth,
+        docksActions: true,
+        actions: resource.table.exporter && (
+            <ResourceHeaderActions resource={resource} actions={EXPORT_ACTIONS} states={EXPORT_STATES} deepLinks />
+        ),
     },
 ];

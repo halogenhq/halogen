@@ -1,5 +1,6 @@
 <script module lang="ts">
     import type { ActivityIndexProps, SharedProps } from '@halogenhq/core';
+    import ExportLog from '@/components/activity-timeline/export-log.svelte';
     import AppLayout from '@/layouts/app-layout.svelte';
     import type { PageLayout } from '@/types';
 
@@ -8,6 +9,8 @@
         {
             title: resource.navigationLabel,
             maxContentWidth: resource.maxContentWidth,
+            docksActions: true,
+            actions: resource.table.exporter ? actions : undefined,
         },
     ];
 </script>
@@ -24,6 +27,10 @@
     const entries = $derived(withEntryTitles(records));
     const changesOf = (record: ResourceRecord) => (record.entry as ActivityEntry).changes;
 </script>
+
+{#snippet actions()}
+    <ExportLog />
+{/snippet}
 
 <DataTable {resource} records={entries} {can} {recordUrls} {query} canExpand={(record) => changesOf(record).length > 0}>
     {#snippet expansion(record: ResourceRecord)}
