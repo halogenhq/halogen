@@ -2824,6 +2824,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "halogen-email-texts"
+version = "0.11.0-dev.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "halogen-feature-flags"
 version = "0.11.0-dev.0"
 dependencies = [
