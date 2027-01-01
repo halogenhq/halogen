@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Halogen\Action\ActionKind;
+use Halogen\Action\BoundAction;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Support\RecordKey;
 use Halogen\Tenancy\CurrentTenant;
@@ -32,6 +34,19 @@ final readonly class ActionDownloads
     private const int MINUTES = 5;
 
     public function __construct(private Repository $cache, private StringEncrypter $encrypter, private PanelDefinition $panel, private CurrentTenant $tenant) {}
+
+    /**
+     * Whether the run waits for such a visit. The panel keeps the file of any other run: of one on the queue, which has no
+     * request to answer, of a relation manager's, whose routes have no place for the link, and one that opens over the page.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public static function isLink(Resource $resource, BoundAction $action): bool
+    {
+        $own = $action->own();
+
+        return $own !== null && $own->isDownload && ! $own->isOpenable && ! $own->isQueued && ! $resource instanceof ManagedResource;
+    }
 
     /**
      * @param  \Halogen\Resource<Model>  $resource

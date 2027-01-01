@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 use super::badges::ReadBadge;
 use super::builtin::assert_not_builtin;
 use super::definition::{self, ActionSpec, Authorization, Denied, UserBadgeFn, Words};
-use super::result::is_downloading;
+use super::files::makes_file;
 use super::run::{
     ModalAccess, RunInput, blank_passwords, check_modal, input_json_schema, modal_access, modal_with, requires_file,
     throttle, validated, validated_with_files,
@@ -99,6 +99,7 @@ pub struct RecordLessAction<U> {
     destructive: bool,
     without_database_transactions: bool,
     downloads: bool,
+    openable: bool,
     run: super::queued::RunOptions,
 }
 
@@ -180,6 +181,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             destructive: false,
             without_database_transactions: false,
             downloads: false,
+            openable: false,
             run: super::queued::RunOptions::default(),
         }
     }
@@ -222,6 +224,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             destructive: definition.destructive,
             without_database_transactions: definition.without_database_transactions,
             downloads: definition.downloads,
+            openable: definition.openable,
             run: definition.run,
         }
     }
@@ -232,6 +235,14 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
 
     pub(crate) fn is_download(&self) -> bool {
         self.downloads
+    }
+
+    pub(crate) fn is_queued(&self) -> bool {
+        self.schema.queued
+    }
+
+    fn waits_for_link(&self) -> bool {
+        self.downloads && !self.schema.queued && !makes_file(self.openable)
     }
 
     pub(super) fn with_runner(mut self, runner: Box<dyn Runner<U>>) -> Self {
@@ -412,7 +423,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     /// it into the action's input and runs the action. Call [`authorize`](Self::authorize) first. A
     /// queued action's run outside its job stops once the input is valid, with the
     /// [pending run](ActionResult::is_pending_queue) that the job runs with, and a download's outside
-    /// its link with the [pending download](ActionResult::is_pending_download).
+    /// its link with the [pending download](ActionResult::is_pending_download) unless the panel keeps its file.
     pub(crate) async fn run(
         &self,
         user: &U,
@@ -428,7 +439,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
                 options: self.run.clone(),
             }));
         }
-        if self.downloads && !is_downloading() {
+        if self.waits_for_link() {
             validated(self.form.as_ref(), user, input.clone()).await?;
             return Ok(ActionResult::pending_download(blank_passwords(
                 self.form.as_ref(),
@@ -445,6 +456,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             }
         };
         let ran = taking.during(&mut files, run).await;
+        let ran = ran.and_then(|result| result.declared(self.downloads, self.openable));
         files.settle(&ran).await;
         ran
     }
@@ -490,7 +502,7 @@ impl<U: PanelUser> RecordLessAction<U> {
         }
         crate::accounts::confirmation::require::<U>(&self.schema, None, check).await?;
         // The run of a download's link counts, which makes the file.
-        if self.downloads && !is_downloading() {
+        if self.waits_for_link() {
             return Ok(());
         }
         throttle(

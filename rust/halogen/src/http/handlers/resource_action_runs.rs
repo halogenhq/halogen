@@ -6,6 +6,7 @@ use super::bulk_action_runs::queued_response;
 use super::page_action_runs::respond;
 use crate::PanelId;
 use crate::action::QueuedRun;
+use crate::action::files::{RanAt, keep_files};
 use crate::action::run::RunInput;
 use crate::http::precognition::Precognition;
 use crate::resource::RunsOn;
@@ -23,6 +24,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     refuse_read_only(&**resource, &user, &action, RunsOn::NoRecord).await?;
     let input = RunInput::sent(input, Precognition::current());
     let checks = input.is_check();
+    keep_files(false);
     let mut ran = resource.actions().run_record_less_action(&user, &action, input).await;
     if !checks
         && let Ok(result) = &mut ran
@@ -49,6 +51,13 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         let link = laravel::url::temporary_signed_route(downloads::show::<U, I>, lifetime, params)?;
         return Ok(laravel::inertia::location(link)?.into_response());
     }
+    let ran = match ran {
+        Ok(result) => {
+            let ran_at = (RanAt::resource(&slug), &*action);
+            result.with_file(&panel, &user, ran_at).await
+        }
+        Err(error) => Err(error),
+    };
     respond(&*panel, ran)
 }
 
