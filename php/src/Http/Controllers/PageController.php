@@ -152,7 +152,7 @@ final readonly class PageController
             subheading: $page->subheading() ?? Absent::Property,
             submit: $isSubmitted ?: Absent::Property,
             submitDenial: $answer !== null && $answer->denied() ? ActionStates::reason($answer) ?? Words::text('This action is unauthorized.') : Absent::Property,
-            submitLabel: $isSubmitted && $page instanceof FormPage ? $page->submitLabel() ?? Absent::Property : Absent::Property,
+            submitLabel: $isSubmitted ? $page->submitLabel() ?? Absent::Property : Absent::Property,
         );
         unset($header['headerActions']);
         $drawn = $states->iconNodes;
