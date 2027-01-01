@@ -504,6 +504,7 @@ A queued export checks access, membership and policy again before it writes the 
 | Values that a partner writes its own way | Licences end day first, and a section that the magazine lacks files under News. | [Import records](../../docs/resources/importing.md) |
 | An option by its label, in any case | A sheet names the editions as the panel shows them, and a name that no edition has fails its row. Case `imports/option-labels`. | [Import records](../../docs/resources/importing.md) |
 | A file whose rows fail alone, and go back in once they are corrected | A partner's feed has a few bad articles among hundreds. A row that several posts match fails too. Cases `imports/failed-rows` and `several-matches`. | [Import records](../../docs/resources/importing.md) |
+| Several related records in one cell | A partner's feed has the tags of an article in one cell, and the import links them. Case `imports/related-records`. | [Import records](../../docs/resources/importing.md) |
 | A header that the file has twice | A partner's feed with two Title columns is refused before it starts. Case `imports/repeated-header`. | [Import records](../../docs/resources/importing.md) |
 | Any separator and encoding, or a workbook's first sheet, with headers guessed and blanks ignored | The meetups' organisers keep their sheets in Excel and send what it saves. | [Import records](../../docs/resources/importing.md) |
 | Caps on a file's bytes, rows, columns and cells | A partner's broken export can't take a worker's memory. | [Import records](../../docs/resources/importing.md) |
