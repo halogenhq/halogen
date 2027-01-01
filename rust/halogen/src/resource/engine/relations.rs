@@ -1,5 +1,6 @@
 use std::any::TypeId;
 use std::fmt;
+use std::sync::Arc;
 
 use laravel::db::{self, Builder, Condition, Decode, Expr, raw};
 use laravel::model::{
@@ -11,10 +12,12 @@ use serde_json::Value;
 use super::columns::{ColumnFact, Decoded, DescribedAs};
 use super::model::ModelFacts;
 use super::query::ModelQuery;
+use super::records::Records;
+use super::required::{FindsRecord, load_found};
 use crate::entries::PeekSpec;
 use crate::form::input::to_wire;
 use crate::model_type::ModelType;
-use crate::resource::{ErasedRecord, RecordFn, decode_key};
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn, decode_key};
 use crate::table::{RelationValue, TableSpec};
 
 #[derive(Clone, Copy)]
@@ -160,6 +163,7 @@ pub struct RelationColumn {
     // The table doesn't show it, so it neither sorts by it nor searches in it.
     pub(super) only_exported: bool,
     load: Box<dyn Fn(ModelQuery, Option<Condition>) -> ModelQuery + Send + Sync>,
+    load_found: Option<LoadFound>,
     // A sum, average, maximum or minimum of the related records, by which the list sorts.
     total: Option<Box<dyn Fn() -> Expr + Send + Sync>>,
     is_text: bool,
@@ -170,10 +174,16 @@ pub struct RelationColumn {
     is_shown: Option<RecordFn<bool>>,
 }
 
+// Loads the related records that meet a condition into the records whose query found one, for a relation that must find
+// its record and which the query so leaves unloaded.
+type LoadFound = Box<dyn for<'a> Fn(&'a mut Records, Condition) -> BoxFuture<'a, ()> + Send + Sync>;
+
 impl RelationColumn {
     /// The `column` of the related records, under `key`. `related` gives a record's related record
     /// once the relation has loaded, or its list of them, as JSON, `alone` reads the column of a
-    /// `#[belongs_to]` relation without its record, and `relates_one` tells a relation to one record.
+    /// `#[belongs_to]` relation without its record, `relates_one` tells a relation to one record, and `finds` is that of
+    /// one that must be there.
+    #[expect(clippy::too_many_arguments, reason = "the macro alone calls it")]
     pub fn column<M: Model, R: Relation<M> + IntoEager<M>>(
         key: &'static str,
         relation_name: &'static str,
@@ -181,6 +191,7 @@ impl RelationColumn {
         column: ColumnFact,
         alone: Option<TitleAlone<M>>,
         relates_one: bool,
+        finds: Option<FindsRecord<M>>,
         related: fn(&M) -> serde_json::Result<Value>,
     ) -> Self {
         let related_key = <R::Related as Model>::META.key.name();
@@ -193,6 +204,8 @@ impl RelationColumn {
             .filter(|_| belongs_to)
             .map(|alone| (alone.load, alone.read))
             .unzip();
+        let finds = finds.filter(|_| !belongs_to).map(Arc::new);
+        let is_required = finds.is_some();
         Self {
             key,
             relation: relation_name,
@@ -204,17 +217,32 @@ impl RelationColumn {
             is_text: false,
             load: Box::new(move |query, shown| {
                 let mut query = query.downcast::<M>();
-                // A required `#[belongs_to]` relation fails to load without its record, so the query tells apart the
-                // record that the list leaves out.
-                if belongs_to && let Some(shown) = shown.clone() {
+                // A required relation fails to load without its record, so the query tells apart the record that the list
+                // leaves out.
+                if (belongs_to || is_required)
+                    && let Some(shown) = shown.clone()
+                {
                     query = query.with_exists(Relation::query(relation, |related| related.filter(shown)));
                 }
                 ModelQuery::new(match (&load_alone, shown) {
                     (Some(load), shown) => load(query, shown),
+                    (None, Some(_)) if is_required => query,
                     (None, Some(shown)) if !belongs_to => {
                         query.with(Relation::query(relation, |related| related.filter(shown)))
                     }
                     (None, _) => query.with(relation),
+                })
+            }),
+            load_found: finds.map(|finds| -> LoadFound {
+                Box::new(move |records, shown| {
+                    let finds = Arc::clone(&finds);
+                    Box::pin(async move {
+                        let Some(records) = records.of_mut::<M>() else {
+                            return Ok(());
+                        };
+                        let related = Relation::query(relation, |related| related.filter(shown));
+                        load_found(records, &**finds, related).await
+                    })
                 })
             }),
             read: RecordFn::new(move |record: &M| {
@@ -424,6 +452,7 @@ impl RelationColumn {
             total: None,
             is_text: false,
             load: Box::new(move |query, untrashed| ModelQuery::new(load(query.downcast(), untrashed))),
+            load_found: None,
             read: RecordFn::new(move |record: &M| Ok(to_wire(read(record)?))),
             related_key: None,
             is_shown: None,
@@ -452,6 +481,14 @@ impl RelationColumn {
 
     pub(crate) fn load(&self, query: ModelQuery, condition: Option<Condition>) -> ModelQuery {
         (self.load)(query, condition)
+    }
+
+    // Loads into `records`, which the query of `load` with `condition` read, what that query leaves.
+    pub(crate) async fn load_found(&self, records: &mut Records, condition: Condition) -> laravel::Result<()> {
+        match &self.load_found {
+            Some(load) => load(records, condition).await,
+            None => Ok(()),
+        }
     }
 
     // Whether `record`'s related record met the condition that its relation loaded under.

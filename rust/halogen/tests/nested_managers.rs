@@ -351,6 +351,22 @@ async fn an_entry_shows_a_nested_resources_records(app: Application) -> laravel:
 }
 
 #[laravel::test(app = desk)]
+async fn an_entry_leaves_blank_a_record_whose_parent_is_out_of_reach(app: Application) -> laravel::Result<()> {
+    let recording = create!(Recording {
+        talk_id: season().await?.unannounced.id
+    })
+    .await?;
+    app.halogen::<User>()
+        .show::<RecordingResource>(recording.id)
+        .acting_as(&EDITOR)
+        .await
+        .assert_halogen()
+        .resource::<RecordingResource>()
+        .assert_infolist_entry_state(EntryName::relationship(Recording::talk, Talk::title), Value::Null);
+    Ok(())
+}
+
+#[laravel::test(app = desk)]
 async fn a_select_offers_a_nested_resources_records(app: Application) -> laravel::Result<()> {
     let season = season().await?;
     let panel = app.halogen::<User>();

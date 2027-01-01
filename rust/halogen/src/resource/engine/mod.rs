@@ -35,6 +35,7 @@ pub(crate) mod records;
 pub(crate) mod related;
 pub(crate) mod related_values;
 pub(crate) mod relations;
+pub(crate) mod required;
 mod search;
 pub(crate) mod source;
 pub(crate) mod viewer;

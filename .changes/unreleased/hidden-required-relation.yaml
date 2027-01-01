@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust, a record whose required relation is to a record that the user can't reach opens on its View page, in the API and for agents with that value left blank, where it answered a 500.
+time: 2027-01-02T06:00:00.000000+07:00
