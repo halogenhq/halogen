@@ -22,6 +22,7 @@
                 "versions": {
                     "halogen/backup": "dev-main",
                     "halogen/barcodes": "dev-main",
+                    "halogen/email-texts": "dev-main",
                     "halogen/feature-flags": "dev-main",
                     "halogen/health": "dev-main",
                     "halogen/maps": "dev-main",
@@ -43,6 +44,7 @@
         "halogen/halogen": "dev-main",
         "halogen/backup": "dev-main",
         "halogen/barcodes": "dev-main",
+        "halogen/email-texts": "dev-main",
         "halogen/feature-flags": "dev-main",
         "halogen/health": "dev-main",
         "halogen/maps": "dev-main",
@@ -71,6 +73,7 @@
         "psr-4": {
             "Halogen\\Backup\\Tests\\": "backup/php/tests/",
             "Halogen\\Barcodes\\Tests\\": "barcodes/php/tests/",
+            "Halogen\\EmailTexts\\Tests\\": "email-texts/php/tests/",
             "Halogen\\FeatureFlags\\Tests\\": "feature-flags/php/tests/",
             "Halogen\\Health\\Tests\\": "health/php/tests/",
             "Halogen\\Maps\\Tests\\": "maps/php/tests/",

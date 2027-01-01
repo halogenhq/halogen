@@ -1,0 +1,25 @@
+{
+    "name": "halogen/email-texts",
+    "description": "Lets your team word the emails that an application sends, in each language, from a Halogen panel.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-plugin", "email", "mail", "templates"],
+    "support": {
+        "issues": "https://github.com/halogenhq/halogen/issues",
+        "source": "https://github.com/halogenhq/halogen-email-texts"
+    },
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "^0.11"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\EmailTexts\\": "php/src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\EmailTexts\\EmailTextsServiceProvider"]
+        }
+    }
+}

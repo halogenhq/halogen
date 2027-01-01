@@ -1,0 +1,48 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The Email texts plugin's page at the Audience desk lists the two languages of the email that confirms a reader's address, each with the default text until the community team words it. A moderator, whose work the subscribers are, opens the page and a language's form. An author and a viewer are refused.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/confirm-subscription" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "locale": "en",
+                                "language": "English",
+                                "subject": "Confirm your subscription to {{ publication }}",
+                                "state": "default",
+                                "$etc": true
+                            },
+                            {
+                                "locale": "vi",
+                                "language": "Vietnamese",
+                                "subject": "Xác nhận đăng ký bản tin {{ publication }}",
+                                "state": "default",
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/confirm-subscription/vi/edit" },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/confirm-subscription", "persona": "author" },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/confirm-subscription", "persona": "viewer" },
+            "response": { "status": 403 }
+        }
+    ]
+}

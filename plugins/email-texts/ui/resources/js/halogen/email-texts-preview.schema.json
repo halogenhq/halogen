@@ -1,0 +1,110 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "EmailTextsPreviewProps",
+    "description": "What the `EmailTextsPreview` entry receives as its props, and under `$defs` the `EmailTextsPreviewValue` that it shows.",
+    "type": "object",
+    "properties": {
+        "subjectSlot": {
+            "description": "What stands in the frame for the subject.",
+            "type": "string"
+        },
+        "bodySlot": {
+            "description": "What stands in the frame for the body.",
+            "type": "string"
+        },
+        "labels": {
+            "$ref": "#/$defs/PreviewLabels"
+        }
+    },
+    "required": ["subjectSlot", "bodySlot", "labels"],
+    "additionalProperties": false,
+    "$defs": {
+        "PreviewLabels": {
+            "description": "The words of the preview, in the reader's language.",
+            "type": "object",
+            "properties": {
+                "subject": {
+                    "description": "The name of the subject's line.",
+                    "type": "string"
+                },
+                "width": {
+                    "description": "The name of the two buttons together.",
+                    "type": "string"
+                },
+                "desktop": {
+                    "description": "The button of the full width.",
+                    "type": "string"
+                },
+                "phone": {
+                    "description": "The button of a phone's width.",
+                    "type": "string"
+                },
+                "failed": {
+                    "description": "What shows when the sample email can't be drawn.",
+                    "type": "string"
+                }
+            },
+            "required": ["subject", "width", "desktop", "phone", "failed"],
+            "additionalProperties": false
+        },
+        "TagPreview": {
+            "description": "What a tag reads in the sample: text, or HTML of the application's own.",
+            "oneOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "text": {
+                            "type": "string"
+                        }
+                    },
+                    "required": ["text"],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "html": {
+                            "type": "string"
+                        }
+                    },
+                    "required": ["html"],
+                    "additionalProperties": false
+                }
+            ]
+        },
+        "EmailTextsPreviewValue": {
+            "description": "The sample email around the saved text, or null.",
+            "anyOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "frame": {
+                            "description": "The email's HTML with the slots in place of its words, or null when the sample can't be drawn.",
+                            "type": ["string", "null"]
+                        },
+                        "values": {
+                            "description": "What each tag reads, by its name.",
+                            "type": "object",
+                            "additionalProperties": {
+                                "$ref": "#/$defs/TagPreview"
+                            }
+                        },
+                        "subject": {
+                            "description": "The saved subject, with its tags.",
+                            "type": "string"
+                        },
+                        "body": {
+                            "description": "The saved body, with its tags.",
+                            "type": "string"
+                        }
+                    },
+                    "required": ["frame", "values", "subject", "body"],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        }
+    }
+}

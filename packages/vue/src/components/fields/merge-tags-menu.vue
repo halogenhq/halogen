@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { typeMergeTag, type MergeTag } from '@halogenhq/core';
 import { BracesIcon } from '@lucide/vue';
-import { useTemplateRef, type ComponentPublicInstance } from 'vue';
+import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -18,6 +18,7 @@ import { useTranslator } from '@/lib/i18n';
 const { inputId, tags } = defineProps<{ inputId: string; tags: MergeTag[] }>();
 const t = useTranslator();
 const trigger = useTemplateRef<ComponentPublicInstance>('trigger');
+const group = computed(() => elementOf(trigger.value)?.closest<HTMLElement>('[data-slot=input-group]'));
 let inserted: HTMLInputElement | null = null;
 
 function insert(tag: MergeTag) {
@@ -37,7 +38,12 @@ function insert(tag: MergeTag) {
             </template>
             <BracesIcon />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="w-auto min-w-48" :final-focus="() => inserted ?? elementOf(trigger)">
+        <DropdownMenuContent
+            :anchor="group ?? undefined"
+            align="end"
+            class="w-auto min-w-48"
+            :final-focus="() => inserted ?? elementOf(trigger)"
+        >
             <DropdownMenuGroup>
                 <DropdownMenuItem v-for="tag in tags" :key="tag.name" @select="insert(tag)">
                     {{ tag.label }}

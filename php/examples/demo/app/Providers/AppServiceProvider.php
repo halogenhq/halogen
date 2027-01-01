@@ -50,6 +50,8 @@ final class AppServiceProvider extends ServiceProvider
         Gate::define('viewOperations', [AdminPolicy::class, 'viewOperations']);
         Gate::define('viewWebhooks', [AdminPolicy::class, 'keepsTheWebhooks']);
         Gate::define('manageWebhooks', [AdminPolicy::class, 'keepsTheWebhooks']);
+        Gate::define('viewEmailTexts', [AdminPolicy::class, 'wordsEmails']);
+        Gate::define('manageEmailTexts', [AdminPolicy::class, 'wordsEmails']);
         Gate::define('viewRedirects', [AdminPolicy::class, 'viewRedirects']);
         Gate::define('manageRedirects', [AdminPolicy::class, 'manageRedirects']);
         Gate::policy(Tag::class, TopicPolicy::class);

@@ -225,6 +225,25 @@ func (u User) CanManageMedia() bool {
 	return u.Role.CanEdit()
 }
 
+// CanViewEmailTexts reports whether the staff member reads the words of the
+// readers' emails on the Email texts plugin's page: the community team, who
+// keep the subscribers.
+func (u User) CanViewEmailTexts() bool {
+	return u.Role.CanModerate()
+}
+
+// CanManageEmailTexts reports whether the staff member changes those words:
+// the community team.
+func (u User) CanManageEmailTexts() bool {
+	return u.Role.CanModerate()
+}
+
+// TestEmailAddress is where the plugin offers to send a test: the staff
+// member's own address.
+func (u User) TestEmailAddress() string {
+	return u.Email
+}
+
 // CanViewHealth reports whether the staff member sees the Health plugin's
 // checks: the admins, who call the host when one fails.
 func (u User) CanViewHealth() bool {

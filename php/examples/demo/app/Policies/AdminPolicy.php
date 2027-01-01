@@ -99,6 +99,12 @@ final class AdminPolicy
         return $user->role->canEdit();
     }
 
+    /** The community team, who keep the subscribers, word the emails they get. */
+    public function wordsEmails(User $user): bool
+    {
+        return $user->role->canModerate();
+    }
+
     public function viewRedirects(User $user): bool
     {
         return $user->role->canEdit() || $user->role === Role::Viewer;

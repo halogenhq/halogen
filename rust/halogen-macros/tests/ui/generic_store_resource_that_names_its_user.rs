@@ -40,16 +40,4 @@ impl<U: NoteUser> halogen::StoreHooks for NoteResource<U> {
     }
 }
 
-// A store is named by its type, never by a parameter of the resource.
-#[halogen::resource(store = NoteStore, policy = NotePolicy)]
-impl<U: NoteUser, S: RecordStore<U>> halogen::StoreHooks for StoredNoteResource<U, S> {
-    fn form(form: Form<Note>) -> Form<Note> {
-        form
-    }
-
-    fn table(table: Table<Note>) -> Table<Note> {
-        table
-    }
-}
-
 fn main() {}
