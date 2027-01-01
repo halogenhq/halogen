@@ -21,6 +21,7 @@ members = [
     "../plugins/media-library/rust",
     "../plugins/operations/rust",
     "../plugins/permissions/rust",
+    "../plugins/redirects/rust",
     "../plugins/settings/rust",
     "../plugins/tags/rust",
     "../plugins/translatable/rust",

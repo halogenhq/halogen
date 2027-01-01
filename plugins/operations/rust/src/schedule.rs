@@ -1,11 +1,17 @@
-use halogen::form::Form;
+use halogen::action::{Actions, ViewAction};
+use halogen::entries::{Infolist, RepeatableEntry, TableColumn, TextEntry};
+use halogen::store::{Capability, RecordStore};
 use halogen::table::{SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn};
-use halogen::{Badge, Color, HasColor, HasOptions, Icon, PageTable};
+use halogen::{Badge, Color, HasColor, HasOptions, Icon};
+use laravel::db::Json;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
-use spatie_schedule_monitor::{Health, MonitoredTask, ScheduleMonitor, TaskState, TaskStatus};
+use spatie_schedule_monitor::{Health, LogItem, MonitoredTask, ScheduleMonitor, TaskState, TaskStatus};
 
+use crate::runs::{RunOutcome, took};
 use crate::{OperationsPolicy, OperationsUser};
+
+const SHOWN_RUNS: usize = 25;
 
 /// How a scheduled task does.
 #[derive(
@@ -42,6 +48,16 @@ impl From<Health> for TaskHealth {
     }
 }
 
+/// A run of a scheduled task, without its output, which may hold a secret.
+#[derive(Clone, Serialize, Deserialize, halogen::Input)]
+pub struct ScheduledRun {
+    pub outcome: RunOutcome,
+    pub started_at: Timestamp,
+    pub took: Option<String>,
+    pub exit_code: Option<i32>,
+    pub error: Option<String>,
+}
+
 /// A task that the application's schedule monitor follows.
 #[derive(halogen::Row, Serialize, Clone)]
 pub struct ScheduledTask {
@@ -51,6 +67,8 @@ pub struct ScheduledTask {
     pub health: TaskHealth,
     pub last_finished_at: Option<Timestamp>,
     pub next_due_at: Option<Timestamp>,
+    /// The newest runs, on the task's own page alone.
+    pub runs: Json<Vec<ScheduledRun>>,
 }
 
 async fn tasks() -> laravel::Result<Vec<ScheduledTask>> {
@@ -97,24 +115,56 @@ fn scheduled(
         next_due_at: status
             .map(|status| Timestamp::from_millisecond(status.next_due_at))
             .transpose()?,
+        runs: Json(Vec::new()),
     })
 }
 
-/// The tasks of the application's schedule, under the plugin's `schedule_monitor`.
-#[halogen::page(
-    slug = "schedule",
-    title = "Schedule",
-    policy = OperationsPolicy::view_any,
-    navigation_icon = Icon::CalendarClock,
-    navigation_sort = 5
-)]
-impl<U: OperationsUser> halogen::Page for SchedulePage<U> {
-    fn components(form: Form<()>) -> Form<()> {
-        form
-    }
+// The monitor logs a run's start and its end, and the end knows how long the run took.
+async fn newest_runs(task: &str) -> laravel::Result<Vec<ScheduledRun>> {
+    let logs = laravel::resolve::<ScheduleMonitor>().await?.logs(task).await?;
+    logs.into_iter()
+        .rev()
+        .filter_map(|log| Some((ended(&log)?, log)))
+        .take(SHOWN_RUNS)
+        .map(|(outcome, log)| {
+            Ok(ScheduledRun {
+                outcome,
+                started_at: Timestamp::from_millisecond(log.created_at - log.runtime_ms.unwrap_or(0))?,
+                took: log.runtime_ms.map(took),
+                exit_code: log.exit_code,
+                error: log.failure_message,
+            })
+        })
+        .collect()
+}
 
-    fn table() -> Option<PageTable<U>> {
-        let table = Table::new()
+fn ended(log: &LogItem) -> Option<RunOutcome> {
+    match log.kind.as_str() {
+        "finished" => Some(RunOutcome::Succeeded),
+        "failed" => Some(RunOutcome::Failed),
+        "skipped" => Some(RunOutcome::Skipped),
+        _ => None,
+    }
+}
+
+/// The tasks of the application's schedule, under the plugin's `schedule_monitor`.
+#[halogen::resource(
+    store = ScheduledTasks,
+    policy = OperationsPolicy,
+    configuration = halogen::Placement,
+    slug = "schedule",
+    model_label = "scheduled task",
+    plural_model_label = "scheduled tasks",
+    navigation_label = "Schedule",
+    record_title_attribute = ScheduledTask::name,
+    navigation_icon = Icon::CalendarClock,
+    navigation_sort = 5,
+    without_create_page,
+    without_edit_page
+)]
+impl<U: OperationsUser> halogen::StoreHooks for ScheduledTaskResource<U> {
+    fn table(table: Table<ScheduledTask>) -> Table<ScheduledTask> {
+        table
             .columns((
                 TextColumn::new(ScheduledTask::name).label("Task"),
                 TextColumn::new(ScheduledTask::health)
@@ -136,24 +186,61 @@ impl<U: OperationsUser> halogen::Page for SchedulePage<U> {
             .empty_state_heading("No tasks")
             .empty_state_description("The schedule monitor follows none.")
             .empty_state_icon(Icon::CalendarClock)
-            .paginated([25, 50, 100]);
-        Some(PageTable::source(ScheduledTasks, table))
+            .paginated([25, 50, 100])
+    }
+
+    fn infolist(infolist: Infolist<ScheduledTask>) -> Infolist<ScheduledTask> {
+        infolist.components((
+            TextEntry::new(ScheduledTask::name).label("Task"),
+            TextEntry::new(ScheduledTask::health)
+                .label("Health")
+                .badge()
+                .labels(TaskHealth::options())
+                .colors(TaskHealth::colors()),
+            TextEntry::new(ScheduledTask::expression).label("Runs"),
+            TextEntry::new(ScheduledTask::next_due_at)
+                .label("Next due")
+                .date_time()
+                .placeholder("Run schedule-monitor:sync"),
+            RepeatableEntry::new(ScheduledTask::runs)
+                .label("Newest runs")
+                .column_span_full()
+                .schema((
+                    TextEntry::new(ScheduledRun::started_at).date_time(),
+                    TextEntry::new(ScheduledRun::outcome)
+                        .badge()
+                        .labels(RunOutcome::options())
+                        .colors(RunOutcome::colors()),
+                    TextEntry::new(ScheduledRun::took).placeholder("Unknown"),
+                    TextEntry::new(ScheduledRun::exit_code).placeholder("None"),
+                    TextEntry::new(ScheduledRun::error).placeholder("None"),
+                ))
+                .table([
+                    TableColumn::new("Started"),
+                    TableColumn::new("Outcome"),
+                    TableColumn::new("Took"),
+                    TableColumn::new("Exit code"),
+                    TableColumn::new("Error"),
+                ]),
+        ))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<ViewAction>()
     }
 
     // What needs someone: a task that failed or is late, and one that isn't synced, whose failures don't show.
-    fn navigation_badge(_user: &U) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
-        Some(async {
-            let tasks = tasks().await?;
-            let count = |healths: &[TaskHealth]| tasks.iter().filter(|task| healths.contains(&task.health)).count();
-            let (failing, not_synced) = (
-                count(&[TaskHealth::Failed, TaskHealth::Late]),
-                count(&[TaskHealth::NotSynced]),
-            );
-            Ok(match (failing, not_synced) {
-                (0, 0) => None,
-                (0, _) => Some(Badge::new(not_synced).color(Color::Warning)),
-                _ => Some(Badge::new(failing + not_synced).color(Color::Danger)),
-            })
+    async fn navigation_badge(_user: &U) -> laravel::Result<Option<Badge>> {
+        let tasks = tasks().await?;
+        let count = |healths: &[TaskHealth]| tasks.iter().filter(|task| healths.contains(&task.health)).count();
+        let (failing, not_synced) = (
+            count(&[TaskHealth::Failed, TaskHealth::Late]),
+            count(&[TaskHealth::NotSynced]),
+        );
+        Ok(match (failing, not_synced) {
+            (0, 0) => None,
+            (0, _) => Some(Badge::new(not_synced).color(Color::Warning)),
+            _ => Some(Badge::new(failing + not_synced).color(Color::Danger)),
         })
     }
 }
@@ -181,5 +268,24 @@ impl<U: OperationsUser> TableSource<U> for ScheduledTasks {
                 .collect(),
         )
         .total(total))
+    }
+}
+
+impl<U: OperationsUser> RecordStore<U> for ScheduledTasks {
+    const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Exists];
+
+    async fn find(&self, key: &str, _user: &U) -> laravel::Result<Option<ScheduledTask>> {
+        let Some(mut task) = tasks().await?.into_iter().find(|task| task.name == key) else {
+            return Ok(None);
+        };
+        if task.health != TaskHealth::NotSynced {
+            task.runs = Json(newest_runs(key).await?);
+        }
+        Ok(Some(task))
+    }
+
+    async fn exists(&self, key: &str) -> laravel::Result<bool> {
+        let monitor = laravel::resolve::<ScheduleMonitor>().await?;
+        Ok(monitor.definitions().any(|task| task.name() == key))
     }
 }

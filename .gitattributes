@@ -36,10 +36,10 @@
 /go/examples/demo/admin/script.json linguist-generated
 /go/examples/demo/database/seeders/media/** linguist-generated
 /*/examples/demo/themes/forge/dist/theme.css linguist-generated
-/*/examples/demo/plugins/redirects/dist/** linguist-generated
-/*/examples/demo/plugins/redirects/resources/js/** linguist-generated
-/rust/examples/demo/plugins/redirects/lang/vi.json linguist-generated
-/go/examples/demo/plugins/redirects/lang/vi.json linguist-generated
+/*/examples/demo/plugins/headline-notice/dist/** linguist-generated
+/*/examples/demo/plugins/headline-notice/resources/js/** linguist-generated
+/rust/examples/demo/plugins/headline-notice/lang/vi.json linguist-generated
+/go/examples/demo/plugins/headline-notice/lang/vi.json linguist-generated
 /go/examples/demo/lang/vi.json linguist-generated
 /go/examples/demo/resources/lang/** linguist-generated
 /plugins/*/*/dist/** linguist-generated
@@ -56,6 +56,7 @@
 /plugins/media-library/php/lang/** linguist-generated
 /plugins/media-library/rust/lang/** linguist-generated
 /plugins/permissions/go/lang/** linguist-generated
+/plugins/redirects/go/lang/** linguist-generated
 /plugins/tags/go/lang/** linguist-generated
 /rust/halogen-schema/contract/v1/** linguist-generated
 /go/schema/contract/v1/** linguist-generated

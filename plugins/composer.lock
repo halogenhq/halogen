@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a166384ddb41ae7daf5ea9717df84c69",
+    "content-hash": "ac99fc0cc48a8d63a0bb837c03f868b4",
     "packages": [
         {
             "name": "brick/math",
@@ -1670,6 +1670,49 @@
             "support": {
                 "issues": "https://github.com/halogenhq/halogen/issues",
                 "source": "https://github.com/halogenhq/halogen-permissions"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "halogen/redirects",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "./redirects"
+            },
+            "require": {
+                "halogen/halogen": "^0.11",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\Redirects\\RedirectsServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\Redirects\\": "php/src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "The website's redirects in a Halogen panel, with the old addresses of renamed records and the pages that are missing.",
+            "keywords": [
+                "404",
+                "halogen",
+                "halogen-plugin",
+                "laravel",
+                "redirects"
+            ],
+            "support": {
+                "issues": "https://github.com/halogenhq/halogen/issues",
+                "source": "https://github.com/halogenhq/halogen-redirects"
             },
             "transport-options": {
                 "relative": true
@@ -12568,6 +12611,7 @@
         "halogen/media-library": 20,
         "halogen/operations": 20,
         "halogen/permissions": 20,
+        "halogen/redirects": 20,
         "halogen/settings": 20,
         "halogen/tags": 20,
         "halogen/translatable": 20

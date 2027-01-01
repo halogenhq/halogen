@@ -55,6 +55,45 @@ pub mod file_names {
     }
 }
 
+pub mod loaded {
+    //#region infolists/file-entry/loaded
+    use std::collections::HashMap;
+
+    use halogen::entries::{EntryFile, FileEntry, Infolist};
+    use laravel::storage;
+    use laravel::stream::TryStreamExt;
+
+    use crate::models::Product;
+
+    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+        infolist.components([FileEntry::loaded(
+            "certificates",
+            |product: &Product| product.id,
+            certificates,
+        )
+        .disk("local")])
+    }
+
+    async fn certificates(
+        products: Vec<i64>,
+    ) -> laravel::Result<HashMap<i64, Vec<EntryFile>>> {
+        let disk = storage::disk("local")?;
+        let mut files = HashMap::new();
+        for id in products {
+            let paths: Vec<String> = disk
+                .files(&format!("certificates/{id}"))
+                .try_collect()
+                .await?;
+            let named = paths.into_iter().zip(1..).map(|(path, place)| {
+                EntryFile::new(path).name(format!("Certificate {place}.pdf"))
+            });
+            files.insert(id, named.collect());
+        }
+        Ok(files)
+    }
+    //#endregion infolists/file-entry/loaded
+}
+
 pub mod visibility {
     use crate::models::*;
     use halogen::entries::*;

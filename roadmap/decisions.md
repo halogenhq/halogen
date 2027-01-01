@@ -561,7 +561,8 @@ Why: 1.0 promises both servers, so what they run on has to be stable. In Rust an
 
 - **The platform is part of 1.0:** plugins configured in code, a generator for a plugin's repository, a test harness, Tailwind for plugins, themes as packages, frozen CSS hooks and a directory (D65). Authors build on a contract that is frozen with 1.0.
 - **No generator for the repository of a theme or an icon set.** Those that exist go before 1.0. Such a package has two files, which the docs show.
-- **The official plugins are free,** in every language. Each builds on Spatie's package or port where one exists, else on Halogen's own code over Laravel's public API (D38). Its components run on every renderer.
+- **The official plugins are free,** in every language. Their components run on every renderer.
+- **The bar for one:** it does a whole, regular task of a back office, shown by products that ship it, by trackers or by installs, and not covered by the core, a docs recipe or the public site. It has a sound way in each of Rust, Go and PHP, on documented APIs: Spatie's package or port where that does the plugin's job, else Halogen's own code over Laravel's public API (D38), and never a workaround. Its first version finishes the task, with policies, tenants, the activity log, personal data, keyboard access, tests and translations.
 
 Why: core covers most of what Filament's popular plugins add. What is left is a short list, which Filament's users get for free.
 

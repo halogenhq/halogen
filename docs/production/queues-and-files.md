@@ -192,7 +192,7 @@ The `halogen:prune` command deletes what your panels don't need any more:
 | Deletes | After |
 |---|---|
 | Uploads that no saved form uses | A day. |
-| Export and import files | A week, or the time you [choose below](#keeping-exports-longer). |
+| Export and import files, and the files of actions | A week, or the time you [choose below](#keeping-exports-longer). |
 | Drafts from [editing together](../panels/collaboration.md#deleting-old-drafts) | 30 days without an edit, or the time in `collaboration_draft_retention`. |
 | Conversations with the [assistant](../ai-and-api/assistant.md#limiting-use-and-cost) | 90 days without a message, or the time in the assistant's `retention`. |
 | Entries of the [activity log](../resources/activity-log.md#deleting-old-entries) | Only the time you set with `activity_log_retention`. |
@@ -205,7 +205,7 @@ The `halogen:prune` command deletes what your panels don't need any more:
 | Deletes | After |
 |---|---|
 | Uploads that no saved form uses | A day. |
-| Export and import files | A week, or the time you [choose below](#keeping-exports-longer). |
+| Export and import files, and the files of actions | A week, or the time you [choose below](#keeping-exports-longer). |
 | Drafts from [editing together](../panels/collaboration.md#deleting-old-drafts) | 30 days without an edit, or the time in `CollaborationDraftRetention`. |
 | Conversations with the [assistant](../ai-and-api/assistant.md#limiting-use-and-cost) | 90 days without a message, or the time in the assistant's `Retention`. |
 | Entries of the [activity log](../resources/activity-log.md#deleting-old-entries) | Only the time you set with `ActivityLogRetention`. |
@@ -218,7 +218,7 @@ The `halogen:prune` command deletes what your panels don't need any more:
 | Deletes | After |
 |---|---|
 | Uploads that no saved form uses | A day. |
-| Export and import files | A week, or the time you [choose below](#keeping-exports-longer). |
+| Export and import files, and the files of actions | A week, or the time you [choose below](#keeping-exports-longer). |
 | Drafts from [editing together](../panels/collaboration.md#deleting-old-drafts) | 30 days without an edit, or the time in `collaborationDraftRetention`. |
 | Conversations with the [assistant](../ai-and-api/assistant.md#limiting-use-and-cost) | 90 days without a message, or the time in the assistant's `retention`. |
 | Entries of the [activity log](../resources/activity-log.md#deleting-old-entries) | Only the time you set with `activityLogRetention`. |
@@ -253,7 +253,7 @@ A few other settings of the field matter in production:
 
 ## Keeping private files private [#files]
 
-The panel keeps its own files on one private disk. These are uploads that wait for a save, finished exports and the rows an import couldn't write.
+The panel keeps its own files on one private disk. These are uploads that wait for a save, finished exports, the rows an import couldn't write and the [files that actions make](../actions/results-and-undo.md#kept-files).
 
 By default, this is your default disk, which `FILESYSTEM_DISK` names. You may choose another using the :rust[`files_disk`]:go[`FilesDisk`]:php[`filesDisk`] method:
 
@@ -329,7 +329,7 @@ Your proxy may have a limit of its own, such as `client_max_body_size` in nginx.
 
 ## Keeping exports longer
 
-Halogen keeps the files of an [export](../resources/exporting.md) or an import for a week. After that, nobody can download the export or [try a failed import again](#restarting-a-stopped-import). You may change this time using :rust[`exports_retention`]:go[`ExportsRetention`]:php[`exportsRetention`]:
+Halogen keeps the files of an [export](../resources/exporting.md), an import or an [action](../actions/results-and-undo.md#kept-files) for a week. After that, nobody can download the file or [try a failed import again](#restarting-a-stopped-import). You may change this time using :rust[`exports_retention`]:go[`ExportsRetention`]:php[`exportsRetention`]:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/workers.rs#test-and-deploy/workers/files-6]{meta='title="src/admin/mod.rs"'}
 
@@ -348,7 +348,7 @@ These methods go on the panel:
 | Private disk | `files_disk` | `FilesDisk` | `filesDisk` | Choose where the panel keeps its own files. |
 | Public disk | `allow_public_files_disk` | `AllowPublicFilesDisk` | `allowPublicFilesDisk` | Skip the check that this disk is private. |
 | Waiting uploads | `max_pending_upload_bytes` | `MaxPendingUploadBytes` | `maxPendingUploadBytes` | Limit what each user has waiting to be saved. |
-| Export files | `exports_retention` | `ExportsRetention` | `exportsRetention` | Set how long export and import files are kept. |
+| Export files | `exports_retention` | `ExportsRetention` | `exportsRetention` | Set how long the files of exports, imports and actions are kept. |
 | Drafts | `collaboration_draft_retention` | `CollaborationDraftRetention` | `collaborationDraftRetention` | Set how long an unsaved draft is kept. |
 | Activity log | `activity_log_retention` | `ActivityLogRetention` | `activityLogRetention` | Set how long the log keeps its entries. |
 | Clean up | | `Prune` | | Delete the panel's old files and records from code. |

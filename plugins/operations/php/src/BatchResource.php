@@ -66,7 +66,7 @@ final class BatchResource extends Resource
     {
         return Table::make([
             TextColumn::make($batch->name)->label(__('Name'))->placeholder(__('Unnamed'))->searchable(),
-            TextColumn::make($batch->state)->label(__('State'))->badge(),
+            TextColumn::enum($batch->state)->label(__('State'))->badge(),
             TextColumn::make($batch->progress)->label(__('Progress'))->suffix('%'),
             TextColumn::make($batch->total_jobs)->label(__('Jobs')),
             TextColumn::make($batch->failed_jobs)->label(__('Failed jobs')),
@@ -84,7 +84,7 @@ final class BatchResource extends Resource
     {
         return Infolist::make([
             TextEntry::make($batch->name)->label(__('Name'))->placeholder(__('Unnamed')),
-            TextEntry::make($batch->state)->label(__('State'))->badge(),
+            TextEntry::enum($batch->state)->label(__('State'))->badge(),
             TextEntry::make($batch->progress)->label(__('Progress'))->suffix('%'),
             TextEntry::make($batch->total_jobs)->label(__('Jobs')),
             TextEntry::make($batch->failed_jobs)->label(__('Failed jobs')),
