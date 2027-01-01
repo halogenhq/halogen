@@ -10,7 +10,7 @@
     const DataTablePolling = lazyPart(() => import('@/components/table/data-table-polling.svelte'), 'DataTablePolling');
     // Only a list that promotes some of its filters shows them.
     const PromotedFilters = lazyPart(() => import('@/components/filters/promoted-filters.svelte'), 'PromotedFilters');
-    // Only a list with a board or a calendar shows it.
+    // Only a list with another layout than its rows shows it.
     const ListLayoutSwitch = lazyPart(() => import('@/components/table/list-layout-switch.svelte'), 'ListLayoutSwitch');
 
     const HIDDEN_FROM = { '3xl': '@3xl/list:hidden', '4xl': '@4xl/list:hidden' };
@@ -41,6 +41,7 @@
         RECORD_PROPS,
         searchDebounce,
         searchPlaceholder,
+        showsDays,
         headingsSort,
         showsCards,
         type Selection,
@@ -185,21 +186,22 @@
         resource.table.pollingInterval ?? (live && !panel.current.broadcasting ? LIVE_POLLING : undefined),
     );
     // The Display button holds the sort, the group and the columns.
-    // A calendar has its own order, and shows no column.
-    const inCalendar = $derived(query.layout === 'calendar');
+    const inDays = $derived(showsDays(query.layout));
     // A board's cards show the columns with a place on them, but for the one that its columns say.
     const board = $derived(query.layout === 'board' ? resource.table.board : undefined);
     const managesColumns = $derived(
-        !inCalendar &&
+        !inDays &&
             resource.table.columns.some(
                 (column) => column.toggleable && (!board || (!!column.card && column.name !== board.column)),
             ),
     );
-    const hasLayouts = $derived(!embedded && !!(resource.table.board ?? resource.table.calendar));
+    const hasLayouts = $derived(
+        !embedded && !!(resource.table.board ?? resource.table.calendar ?? resource.table.planner),
+    );
     const displaysMore = $derived(
         (!query.layout && !!resource.table.groups?.length) || managesColumns || (narrow && !!viewsMenu),
     );
-    const sorts = $derived(!inCalendar && shownColumns.some((column) => column.sortable));
+    const sorts = $derived(!inDays && shownColumns.some((column) => column.sortable));
     const promoted = $derived(promotedFilters(resource.table));
     const promotedBelow = $derived(promoted.length > PROMOTED_BESIDE_SEARCH);
     const inlineFrom = $derived(filtersInlineFrom(resource.table, beside));

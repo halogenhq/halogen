@@ -17,7 +17,7 @@ const notDrawn = [
     'filters/(?:filter-combobox/filter-combobox|form-filter/form-filter|query-builder/query-builder|table-filters/filters-panel)',
     'form/(?:conflict-dialog|content-locale-switcher|form-chunks|locale-switcher|suggestions/field-suggestion)',
     'table/(?:client-data-table|list-layout-switch|(?:saved-views-menu|tab-counts)/.+)',
-    'table/data-table-(?:board|bulk-bar|calendar|display|expansion|live|polling|reorder|tabs|tree-reorder)(?:/.+)?',
+    'table/data-table-(?:board|bulk-bar|calendar|display|expansion|live|planner|polling|reorder|tabs|tree-reorder)(?:/.+)?',
     'widgets/(?:chart|dashboard-layout)/.+',
 ];
 

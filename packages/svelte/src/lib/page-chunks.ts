@@ -15,6 +15,7 @@ export const chunks = {
     chartDrawing: () => import('@/components/widgets/chart-drawing.svelte'),
     tableWidget: () => import('@/components/widgets/table.svelte'),
     tableCalendar: () => import('@/components/table/data-table-calendar.svelte'),
+    tablePlanner: () => import('@/components/table/data-table-planner.svelte'),
     screenTable: () => import('@/components/screens/screen-table.svelte'),
     // A phone number, which brings every country's numbering plan.
     phoneNumber: () => import('@/components/phone-number.svelte'),

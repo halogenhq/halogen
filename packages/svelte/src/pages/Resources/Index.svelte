@@ -76,6 +76,7 @@
         recordVersions,
         groups,
         boardColumns,
+        plannerRows,
         recordParents,
         pageSummaries,
         allSummaries,
@@ -132,6 +133,7 @@
             {query}
             {groups}
             {boardColumns}
+            {plannerRows}
             {recordParents}
             {pageSummaries}
             {allSummaries}

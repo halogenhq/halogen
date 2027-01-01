@@ -59,7 +59,7 @@ const DataTablePolling = lazyExport(() => import('@/components/table/data-table-
 
 // Only a list that promotes some of its filters shows them.
 const PromotedFilters = lazyExport(() => import('@/components/filters/promoted-filters'), 'PromotedFilters');
-// Only a list with a board or a calendar shows it.
+// Only a list with another layout than its rows shows it.
 const ListLayoutSwitch = lazyExport(() => import('@/components/table/list-layout-switch'), 'ListLayoutSwitch');
 
 const HIDDEN_FROM = { '3xl': '@3xl/list:hidden', '4xl': '@4xl/list:hidden' };
