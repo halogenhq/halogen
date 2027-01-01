@@ -1,6 +1,6 @@
 # Halogen Operations for Laravel PHP
 
-Follow your application's queues, failed jobs, batches and scheduled tasks in a [Halogen](https://halogenhq.dev) panel.
+See the queues, failed jobs, finished jobs, batches and scheduled tasks of your application in your [Halogen](https://halogenhq.dev) panel, and start the tasks that you name from it.
 
 ## Install
 
@@ -33,7 +33,9 @@ return Panel::make('admin')
     ->plugins([Operations::make()]);
 ```
 
-A Laravel application starts with the tables of the failed jobs and the batches. If yours doesn't have them, run `php artisan make:queue-failed-table`, `php artisan make:queue-batches-table` and `php artisan migrate`.
+Run `php artisan migrate`. It creates `halogen_operations_runs`, where the plugin keeps the finished jobs and the runs of your tasks.
+
+A Laravel application starts with the tables of the failed jobs and the batches. If yours doesn't have them, run `php artisan make:queue-failed-table` and `php artisan make:queue-batches-table` before you migrate.
 
 ## The pages
 
@@ -41,8 +43,10 @@ A Laravel application starts with the tables of the failed jobs and the batches.
 |---|---|
 | Queues | How many jobs wait, are delayed and are running on each queue, on any of Laravel's queue drivers. It refreshes every 10 seconds |
 | Failed jobs | The jobs that failed for good. Open one to see its error. Retry or delete one, or a selection |
+| Finished jobs | The jobs that ended, with how long each took. [Turn it on](#finished-jobs) first |
 | Batches | Each batch's progress and failed jobs. Cancel a batch, or retry its failed jobs |
-| Schedule | Each scheduled task, with its last run, its next run and whether it's healthy. [Turn it on](#the-schedule-page) first |
+| Schedule | Each scheduled task, with its last run, its next run and whether it's healthy. Open one to see its newest runs. [Turn it on](#the-schedule-page) first |
+| Tasks | The work that you name, each with a button that starts it, its last run and who started it. Open one to see its newest runs. [Name a task](#tasks) first |
 
 The sidebar shows the number of failed jobs, and of scheduled tasks that failed or are late.
 
@@ -57,10 +61,84 @@ A job's payload never shows, since it may hold a token or a customer's data. An 
 | Setter | What it does |
 |---|---|
 | `queues(['redis:mail', 'redis:images'])` | Shows these queues too, named as in `queue:monitor`. Without it, the page shows only the default connection's own queue |
+| `finishedJobs()` | Keeps the jobs that end, and adds the Finished jobs page |
+| `finishedJobsRetention(days: 30)` | Keeps them for this many days instead of 7 |
+| `withoutFinishedJobs([CountView::class])` | Leaves out these jobs |
+| `tasks([RebuildSearchIndex::class])` | Adds the Tasks page, with these tasks |
+| `queuingTasks([SendReminders::class])` | Adds [tasks that only put jobs on a queue](#tasks) |
 | `scheduleMonitor()` | Adds the Schedule page |
 | `horizon()` | Leaves out Queues, Failed jobs and Batches, for an application with [Horizon](#with-horizon) |
 | `navigationGroup('Administration')` | Puts the pages in this sidebar group instead of Operations |
 | `cluster(BackOfficeCluster::class)` | Puts them in your cluster |
+
+## Finished jobs
+
+Laravel forgets a job once it succeeds. `finishedJobs()` keeps one row for each job that ends on a worker, and for each action that a panel runs on the queue:
+
+```php
+Operations::make()
+    ->finishedJobs()
+    ->finishedJobsRetention(days: 30)
+    ->withoutFinishedJobs([CountView::class])
+```
+
+- A row holds the job's name, queue, connection and attempts, how it ended and how long it took. For a panel's action, it also holds the key of the user who started it. It never holds the payload, the input, the output or the error.
+- Each job writes a row, so leave out the small jobs that run all day. Name each one by its class, or by what its `displayName()` returns.
+- [`halogen:prune`](https://halogenhq.dev/php/docs/0.x/production/queues-and-files) deletes the old rows. Schedule it.
+- If two panels have the plugin, they share the rows, and the shorter time applies.
+- Jobs on the `sync`, `deferred` and `background` connections aren't kept.
+- A job whose model is gone reads "Succeeded", since Laravel doesn't tell it from one that ran.
+
+## Tasks
+
+A task is work that your staff starts by hand, such as rebuilding a search index. Write it as a queued action on the plugin's `Task`:
+
+```php
+use Halogen\Action\Action;
+use Halogen\Action\ActionResult;
+use Halogen\Action\Definition;
+use Halogen\Operations\Task;
+
+/** @extends Action<Task> */
+final class RebuildSearchIndex extends Action
+{
+    public function ability(): string
+    {
+        return 'rebuild-search-index';
+    }
+
+    public function definition(Definition $action): Definition
+    {
+        return $action
+            ->label(__('Rebuild the search index'))
+            ->requiresConfirmation()
+            ->modalDescription(__('Takes a few minutes'))
+            ->queue('search')
+            ->withoutOverlapping();
+    }
+
+    public function handle(Task $task): ActionResult
+    {
+        RebuildIndex::dispatchSync();
+
+        return ActionResult::success(__('The search index is rebuilt'));
+    }
+}
+```
+
+Define its ability in your gate, then give the task to the plugin:
+
+```php
+Gate::define('rebuild-search-index', fn (User $user): bool => $user->isAdmin());
+
+Operations::make()->tasks([RebuildSearchIndex::class])
+```
+
+- The action's ability says who starts the task. `manageOperations` has no say in it.
+- The page shows the runs of the panel and the tenant that the user has open.
+- A task's runs are kept for a year, with or without `finishedJobs()`.
+- If the task only puts jobs on a queue, add it with `queuingTasks()`. Its runs then read "Queued" instead of "Succeeded".
+- A task must run on the queue, so the panel needs [database notifications](https://halogenhq.dev/php/docs/0.x/panels/notifications).
 
 ## The Schedule page
 
@@ -96,6 +174,8 @@ return Panel::make('admin')
     ]);
 ```
 
+Finished jobs, Schedule and Tasks work beside Horizon, each once you turn it on.
+
 Keep the plugin's pages if another driver than Redis runs some of your queues, or if your panel's users can't open Horizon.
 
 ## Roles
@@ -104,12 +184,14 @@ If you give abilities to roles with [Halogen Permissions](https://halogenhq.dev/
 
 | Ability | Allows | Your gate's ability |
 |---|---|---|
-| `Gate::view_operations` | Opening Queues and Schedule | `viewOperations` |
-| `OperationsPolicy::view_any` | Opening Failed jobs and Batches | `viewOperations` |
-| `OperationsPolicy::view` | Opening a job or a batch, with its error | `viewOperations` |
+| `Gate::view_operations` | Opening Queues | `viewOperations` |
+| `OperationsPolicy::view_any` | Opening the other pages | `viewOperations` |
+| `OperationsPolicy::view` | Opening a job, a batch or a task, with its errors | `viewOperations` |
 | `OperationsPolicy::delete` | Deleting failed jobs | `manageOperations` |
 | `OperationsPolicy::retry` | Retrying a failed job, or a batch's | `manageOperations` |
 | `OperationsPolicy::cancel` | Cancelling a batch | `manageOperations` |
+
+Each of your tasks is in the list as the ability that its action asks for, such as `Gate::rebuild_search_index`.
 
 If your panel has an [activity log](https://halogenhq.dev/php/docs/0.x/resources/activity-log), it records who did each of these.
 

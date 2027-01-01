@@ -9,14 +9,22 @@ use Halogen\Action\DeleteBulkAction;
 use Halogen\Operations\BatchResource;
 use Halogen\Operations\CancelBatch;
 use Halogen\Operations\FailedJobResource;
+use Halogen\Operations\FinishedJob;
+use Halogen\Operations\FinishedJobResource;
 use Halogen\Operations\Operations;
 use Halogen\Operations\QueueSizes;
 use Halogen\Operations\QueuesPage;
+use Halogen\Operations\Recorder;
 use Halogen\Operations\RetryBatch;
 use Halogen\Operations\RetryJob;
 use Halogen\Operations\RetryJobs;
-use Halogen\Operations\SchedulePage;
+use Halogen\Operations\RunKind;
+use Halogen\Operations\RunOutcome;
+use Halogen\Operations\ScheduledTaskResource;
+use Halogen\Operations\Task;
+use Halogen\Operations\TaskResource;
 use Halogen\Panel;
+use Halogen\PanelInfo;
 use Halogen\React\React;
 use Halogen\Testing\ResourceTester;
 use Illuminate\Console\Scheduling\Schedule;
@@ -26,6 +34,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
@@ -35,7 +44,7 @@ final class OperationsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        [SendIssue::$isAnswering, SendIssue::$sent] = [false, []];
+        [SendIssue::$isAnswering, SendIssue::$sent, RebuildIndex::$isAnswering] = [false, [], true];
         $this->actingAs(Member::who(sees: true, manages: true));
     }
 
@@ -249,13 +258,176 @@ final class OperationsTest extends TestCase
         $this->ran('late', ['last_started_at' => now()->subHours(3), 'last_finished_at' => now()->subHours(3)]);
         $this->ran('running', ['last_started_at' => now()->subSeconds(20), 'last_finished_at' => now()->subMinutes(59)]);
 
-        $rows = $this->panel()->get('schedule')->prop('table.records.data');
+        $rows = $this->panel()->list('schedule')->prop('records.data');
 
         $this->assertIsArray($rows);
         $this->assertSame(['failed' => 'failed', 'fine' => 'healthy', 'late' => 'late', 'running' => 'running', 'unsynced' => 'not_synced'], array_column($rows, 'health', 'name'));
         $this->assertStringStartsWith('2026-12-24T09:00:00', $rows[1]['next_due_at']);
         $this->assertNull($rows[4]['next_due_at'] ?? null);
         $this->assertSame(['/admin/schedule' => ['label' => '2', 'color' => 'danger']], $this->badges());
+    }
+
+    public function test_a_scheduled_task_lists_its_newest_runs(): void
+    {
+        $this->travelTo('2026-12-24 08:00:30');
+        $this->app?->make(Schedule::class)->command('fine')->hourly();
+        Artisan::call('schedule-monitor:sync');
+        foreach ([
+            ['starting', []],
+            ['finished', ['runtime' => 12.34, 'exit_code' => 0, 'output' => 'token=secret']],
+            ['skipped', null],
+            ['starting', []],
+            ['failed', ['runtime' => 192, 'exit_code' => 1, 'output' => null]],
+            ['failed', ['failure_message' => 'Scheduled command [fine] failed with exit code [1].']],
+        ] as [$type, $meta]) {
+            MonitoredScheduledTask::query()->sole()->logItems()->create(['type' => $type, 'meta' => $meta]);
+        }
+        $name = MonitoredScheduledTask::query()->sole()->getAttribute('name');
+
+        $page = $this->panel()->resource(ScheduledTaskResource::class)->show($name);
+
+        $this->assertSame([
+            ['failed', '3 min 12 s', 1, 'Scheduled command [fine] failed with exit code [1].'],
+            ['skipped', null, null, null],
+            ['succeeded', '12.3 s', 0, null],
+        ], array_map(fn (array $run): array => [$run['values']['outcome'], $run['values']['took'], $run['values']['exit_code'], $run['values']['error']], (array) $page->prop('record.runs')));
+        $this->assertStringStartsWith('2026-12-24T07:57:18', $page->prop('record.runs.0.values.started_at'));
+        $this->assertStringNotContainsString('secret', (string) json_encode($page->props));
+        $this->get('/admin/schedule/gone')->assertNotFound();
+    }
+
+    public function test_a_job_is_kept_as_it_ends(): void
+    {
+        SendIssue::$isAnswering = true;
+        SendIssue::dispatch('grace@example.com');
+        CountView::dispatch();
+        SendIssue::dispatchSync();
+        $this->work();
+        SendIssue::$isAnswering = false;
+        $failed = $this->failed();
+
+        $page = $this->finishedJobs()->index()
+            ->assertProp('records.data.0.label', SendIssue::class)->assertProp('records.data.0.outcome', 'failed')
+            ->assertProp('records.data.1.outcome', 'succeeded')->assertMissingProp('records.data.2');
+        $runs = FinishedJob::query()->orderByDesc('id')->get();
+        [$ofFailed, $ofSucceeded] = array_values((array) $page->prop('recordUrls'));
+        $this->assertStringEndsWith("/admin/failed-jobs/{$failed}", $ofFailed);
+        $this->assertNull($ofSucceeded);
+        $this->assertSame([RunKind::Job, 'database', 'default', 1], [$runs[0]?->kind, $runs[0]?->connection, $runs[0]?->queue, $runs[0]?->attempts]);
+        $this->assertNotNull($runs[0]?->duration_ms);
+        $this->assertStringNotContainsString('grace@example.com', (string) json_encode($runs));
+        $this->panel()->list('finished-jobs?filter[outcome]=succeeded')->assertProp('records.data.0.outcome', 'succeeded')->assertMissingProp('records.data.1');
+        $this->panel()->list('finished-jobs?search=nothing')->assertMissingProp('records.data.0');
+    }
+
+    public function test_a_job_that_runs_again_is_kept_once_it_ends(): void
+    {
+        $job = new SendIssue;
+        $job->tries = 2;
+        dispatch($job);
+
+        $this->work(once: true);
+        $this->assertDatabaseCount('halogen_operations_runs', 0);
+        $this->work(once: true);
+        $this->assertSame([RunOutcome::Failed, 2], [FinishedJob::query()->sole()->outcome, FinishedJob::query()->sole()->attempts]);
+
+        SendIssue::$isAnswering = true;
+        $this->artisan('queue:retry', ['id' => ['all']]);
+        $this->work();
+        $this->assertSame(RunOutcome::Succeeded, FinishedJob::query()->sole()->outcome);
+    }
+
+    public function test_no_finished_job_is_kept_until_the_application_asks(): void
+    {
+        $recorder = new Recorder;
+        $recorder->serves(new PanelInfo('admin', 'admin', 'web', null, [], []), Operations::make());
+        $this->app?->instance(Recorder::class, $recorder);
+        SendIssue::$isAnswering = true;
+        SendIssue::dispatch();
+        $this->work();
+
+        $this->assertDatabaseCount('halogen_operations_runs', 0);
+    }
+
+    public function test_a_finished_job_goes_after_its_time_and_a_tasks_run_after_a_year(): void
+    {
+        $this->travelTo('2026-12-24 08:00:00');
+        foreach ([['a', RunKind::Job, 4], ['b', RunKind::Job, 2], ['c', RunKind::Task, 400], ['d', RunKind::Task, 300]] as [$id, $kind, $days]) {
+            $this->ranFor($id, $kind, ['outcome' => RunOutcome::Succeeded, 'finished_at' => now()->subDays($days)]);
+        }
+
+        $this->artisan('halogen:prune')->assertSuccessful();
+
+        $this->assertSame(['b', 'd'], FinishedJob::query()->orderBy('run_id')->pluck('run_id')->all());
+    }
+
+    public function test_a_task_runs_on_its_queue_and_keeps_its_runs(): void
+    {
+        $this->actingAs(Member::hire('Bao', manages: false));
+        $this->tasks()->callAction(RebuildIndex::class, 'rebuild-index')->assertForbidden();
+        $this->actingAs(Member::hire('Ada', manages: true));
+        $this->tasks()->index()->assertProp('records.data.0.label', 'Rebuild the index')->assertProp('records.data.0.outcome', null)
+            ->assertProp('records.data.1.label', 'Send reminders')
+            ->assertRecordActionVisible(RebuildIndex::class, 'rebuild-index')->assertRecordActionHidden(RebuildIndex::class, 'send-reminders');
+        $this->tasks()->callAction(RebuildIndex::class, 'send-reminders')->assertForbidden();
+        $this->assertDatabaseCount('jobs', 0);
+
+        $this->tasks()->callAction(RebuildIndex::class, 'rebuild-index')->assertRedirect();
+        $this->workOn('search');
+        $this->tasks()->index()->assertProp('records.data.0.outcome', 'running')->assertProp('records.data.0.started_by', 'Ada');
+        $this->work();
+
+        $this->tasks()->index()->assertProp('records.data.0.outcome', 'succeeded')->assertProp('records.data.1.outcome', null);
+        $this->tasks()->show('rebuild-index')->assertProp('record.runs.0.values.outcome', 'succeeded')->assertProp('record.runs.0.values.started_by', 'Ada')->assertMissingProp('record.runs.1');
+        $this->finishedJobs()->index()->assertProp('records.data.0.label', 'Rebuild the index')->assertMissingProp('records.data.1');
+
+        RebuildIndex::$isAnswering = false;
+        Exceptions::fake();
+        $this->tasks()->callAction(RebuildIndex::class, 'rebuild-index')->assertRedirect();
+        $this->workOn('search');
+        $this->work();
+        $this->tasks()->index()->assertProp('records.data.0.outcome', 'failed');
+        $this->get('/admin/operations-tasks/gone')->assertNotFound();
+    }
+
+    public function test_a_task_that_queues_its_work_reads_queued(): void
+    {
+        $ada = Member::hire('Ada', manages: true);
+        $this->actingAs($ada);
+        SendIssue::$isAnswering = true;
+
+        $this->tasks()->callAction(SendReminders::class, 'send-reminders')->assertRedirect();
+        $this->work();
+
+        $run = FinishedJob::query()->where('kind', RunKind::Task)->sole();
+        $this->assertSame([RunOutcome::Queued, 'admin', (string) $ada->getKey()], [$run->outcome, $run->panel, $run->user_id]);
+        $this->assertSame(SendIssue::class, FinishedJob::query()->where('kind', RunKind::Job)->sole()->name);
+    }
+
+    public function test_a_run_that_never_ends_is_a_failed_one_after_a_day(): void
+    {
+        $this->ranFor('lost', RunKind::Task, ['outcome' => RunOutcome::Running, 'started_at' => now()]);
+        $this->tasks()->index()->assertProp('records.data.0.outcome', 'running')->assertProp('records.data.0.started_by', '7');
+        $this->travel(25)->hours();
+
+        $this->tasks()->index()->assertProp('records.data.0.outcome', 'failed');
+        $this->artisan('halogen:prune')->assertSuccessful();
+
+        $run = FinishedJob::query()->sole();
+        $this->assertSame(RunOutcome::Failed, $run->outcome);
+        $this->assertNotNull($run->finished_at);
+    }
+
+    public function test_a_task_of_the_request_and_a_retention_that_keeps_nothing_are_refused(): void
+    {
+        try {
+            Task::of(CountReaders::class);
+            $this->fail('A task that runs in the request passed.');
+        } catch (LogicException $refusal) {
+            $this->assertStringContainsString('add queued() or queue()', $refusal->getMessage());
+        }
+        $this->expectException(InvalidArgumentException::class);
+        Operations::make()->finishedJobsRetention(days: 0);
     }
 
     public function test_the_gate_says_who_sees_the_work_and_who_changes_it(): void
@@ -275,7 +447,7 @@ final class OperationsTest extends TestCase
         $this->assertFalse(Bus::findBatch($batch->id)?->cancelled());
 
         $this->actingAs(Member::who(sees: false, manages: true));
-        foreach (['queues', 'failed-jobs', "failed-jobs/{$id}", 'batches', "batches/{$batch->id}", 'schedule'] as $path) {
+        foreach (['queues', 'failed-jobs', "failed-jobs/{$id}", 'finished-jobs', 'batches', "batches/{$batch->id}", 'schedule', 'operations-tasks', 'operations-tasks/rebuild-index'] as $path) {
             $this->get("/admin/{$path}")->assertForbidden();
         }
         $this->failedJobs()->callAction(DeleteAction::class, $id)->assertForbidden();
@@ -286,7 +458,8 @@ final class OperationsTest extends TestCase
         $panel = fn (Operations $plugin): Panel => Panel::make('beside')->renderer(React::class)->accessFor('open-admin')->plugins([$plugin]);
 
         $beside = $panel(Operations::make()->horizon()->scheduleMonitor())->definition();
-        $this->assertSame([[SchedulePage::class], []], [$beside->pages, $beside->resources]);
+        $this->assertSame([[], [ScheduledTaskResource::class]], [$beside->pages, $beside->resources]);
+        $this->assertSame([FinishedJobResource::class], $panel(Operations::make()->horizon()->finishedJobs())->definition()->resources);
         $alone = $panel(Operations::make())->definition();
         $this->assertSame([[QueuesPage::class], [FailedJobResource::class, BatchResource::class]], [$alone->pages, $alone->resources]);
         $this->expectException(LogicException::class);
@@ -296,6 +469,16 @@ final class OperationsTest extends TestCase
     private function failedJobs(): ResourceTester
     {
         return $this->panel()->resource(FailedJobResource::class);
+    }
+
+    private function finishedJobs(): ResourceTester
+    {
+        return $this->panel()->resource(FinishedJobResource::class);
+    }
+
+    private function tasks(): ResourceTester
+    {
+        return $this->panel()->resource(TaskResource::class);
     }
 
     private function batches(): ResourceTester
@@ -316,6 +499,17 @@ final class OperationsTest extends TestCase
     private function work(bool $once = false): void
     {
         Artisan::call('queue:work', ['--sleep' => 0, $once ? '--once' : '--stop-when-empty' => true]);
+    }
+
+    private function workOn(string $queue): void
+    {
+        Artisan::call('queue:work', ['--sleep' => 0, '--queue' => $queue, '--stop-when-empty' => true]);
+    }
+
+    /** @param array<string, mixed> $values */
+    private function ranFor(string $id, RunKind $kind, array $values): void
+    {
+        FinishedJob::query()->create(['run_id' => $id, 'kind' => $kind, 'name' => 'rebuild-index', 'label' => 'Rebuild the index', 'panel' => 'admin', 'user_id' => '7', ...$values]);
     }
 
     private function keepFailuresIn(string $driver): void
