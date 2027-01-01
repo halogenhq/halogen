@@ -39,6 +39,15 @@ func (s OrderStatus) IsOpen() bool {
 	return s == OrderStatusPending || s == OrderStatusProcessing
 }
 
+//#region tables/relationship-columns/open-orders
+
+// Open keeps the orders of query that still wait to leave the warehouse.
+func (Order) Open(query *model.Builder[Order]) *model.Builder[Order] {
+	return query.WhereIn("status", []OrderStatus{OrderStatusPending, OrderStatusProcessing})
+}
+
+//#endregion tables/relationship-columns/open-orders
+
 // Label returns the status as the panel shows it.
 func (s OrderStatus) Label() string {
 	switch s {

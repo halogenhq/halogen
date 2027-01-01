@@ -57,6 +57,7 @@
         untrack(() => ratios[0] ?? component.imageAspectRatio ?? (component.circleCropper ? SQUARE : undefined)),
     );
     let crop = $state.raw<ImageCrop>();
+    const place = $derived(crop && { width: crop.width, height: crop.height, x: crop.x, y: crop.y });
     const frame = $derived(!!component.circleCropper);
 
     onMount(() => {
@@ -117,6 +118,8 @@
                         <ImageCropperImage alt="" class="select-none" />
                         <ImageCropperSelection
                             aria-label={t('forms.fields.file_upload.editor.selection')}
+                            aria-roledescription={t('forms.fields.file_upload.editor.selection_role')}
+                            aria-valuetext={place && t('forms.fields.file_upload.editor.selection_value', place)}
                             class="shadow-[0_0_0_9999px_rgb(0_0_0/0.5)] outline-2 outline-background focus-visible:outline-ring data-[shape=circle]:rounded-full"
                         />
                         {#if !frame}
@@ -124,6 +127,8 @@
                                 <ImageCropperHandle
                                     {position}
                                     aria-label={t(label)}
+                                    aria-roledescription={t('forms.fields.file_upload.editor.handle_role')}
+                                    aria-valuetext={place && t('forms.fields.file_upload.editor.handle_value', place)}
                                     class="size-4 -translate-1/2 rounded-full border-2 border-background bg-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-6"
                                 />
                             {/each}

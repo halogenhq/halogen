@@ -78,6 +78,15 @@
         "writer": "ci"
     },
     {
+        "source": "lang",
+        "targets": {
+            "rust": "rust/halogen/resources/lang/community",
+            "go": "go/internal/lang/community",
+            "php": "php/resources/lang/community"
+        },
+        "writer": "ci"
+    },
+    {
         "source": "node_modules/lucide-static/icon-nodes.json",
         "targets": {
             "rust": "rust/halogen/resources/icon-nodes.json",
@@ -243,35 +252,27 @@
         "writer": "author"
     },
     {
-        "source": "examples/forge/plugins/redirects/dist",
+        "source": "examples/forge/plugins/headline-notice/dist",
         "targets": {
-            "rust": "rust/examples/demo/plugins/redirects/dist",
-            "go": "go/examples/demo/plugins/redirects/dist",
-            "php": "php/examples/demo/plugins/redirects/dist"
+            "rust": "rust/examples/demo/plugins/headline-notice/dist",
+            "go": "go/examples/demo/plugins/headline-notice/dist",
+            "php": "php/examples/demo/plugins/headline-notice/dist"
         },
         "writer": "author"
     },
     {
-        "source": "examples/forge/plugins/redirects/lang/vi.json",
+        "source": "examples/forge/plugins/headline-notice/lang/vi.json",
         "targets": {
-            "rust": "rust/examples/demo/plugins/redirects/lang/vi.json",
-            "go": "go/examples/demo/plugins/redirects/lang/vi.json"
+            "rust": "rust/examples/demo/plugins/headline-notice/lang/vi.json",
+            "go": "go/examples/demo/plugins/headline-notice/lang/vi.json"
         },
         "writer": "author"
     },
     {
-        "source": "examples/forge/plugins/redirects/resources/js/halogen/broken-links-notice.schema.json",
+        "source": "examples/forge/plugins/headline-notice/resources/js/halogen/headline-notice.schema.json",
         "targets": {
-            "rust": "rust/examples/demo/plugins/redirects/resources/js/halogen/broken-links-notice.schema.json",
-            "go": "go/examples/demo/plugins/redirects/resources/js/halogen/broken-links-notice.schema.json"
-        },
-        "writer": "author"
-    },
-    {
-        "source": "examples/forge/plugins/redirects/resources/js/halogen/redirects-notice.schema.json",
-        "targets": {
-            "rust": "rust/examples/demo/plugins/redirects/resources/js/halogen/redirects-notice.schema.json",
-            "go": "go/examples/demo/plugins/redirects/resources/js/halogen/redirects-notice.schema.json"
+            "rust": "rust/examples/demo/plugins/headline-notice/resources/js/halogen/headline-notice.schema.json",
+            "go": "go/examples/demo/plugins/headline-notice/resources/js/halogen/headline-notice.schema.json"
         },
         "writer": "author"
     },
@@ -359,6 +360,11 @@
     {
         "source": "plugins/permissions/rust/lang/vi.json",
         "targets": { "go": "plugins/permissions/go/lang/vi.json" },
+        "writer": "author"
+    },
+    {
+        "source": "plugins/redirects/rust/lang/vi.json",
+        "targets": { "go": "plugins/redirects/go/lang/vi.json" },
         "writer": "author"
     },
     {

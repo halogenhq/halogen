@@ -12,7 +12,7 @@ homepage = "https://halogenhq.dev/plugins/operations"
 keywords = ["halogen", "halogen-plugin"]
 categories = ["web-programming"]
 # What the crate publishes. `cargo package --list` shows it.
-include = ["/src", "/lang", "/README.md", "/LICENSE"]
+include = ["/src", "/database", "/lang", "/build.rs", "/README.md", "/LICENSE"]
 
 # halogen leaves the database driver to the application, and laravel-rust's `database` feature, which halogen enables,
 # compiles only beside one, so a check of the crate alone and the API docs take SQLite's through this feature.

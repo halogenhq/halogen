@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The Operations plugin in PHP shows the state of a batch and the health of a scheduled task with their labels and colors. They read as raw values.'
+time: 2027-01-01T20:40:00.000000+07:00

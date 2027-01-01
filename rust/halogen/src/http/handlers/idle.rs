@@ -17,8 +17,11 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     session: Session,
 ) -> laravel::Result<Response> {
-    let seconds_left = idle::seconds_left(&panel, &session, &user)?.ok_or_else(|| laravel::abort(404))?;
-    Ok(([(header::CACHE_CONTROL, "no-store")], Json(IdleStatus { seconds_left })).into_response())
+    let status = idle::status(&panel, &session, &user)?;
+    if status == IdleStatus::default() {
+        return Err(laravel::abort(404));
+    }
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(status)).into_response())
 }
 
 // `SessionLoaded` counted the request.

@@ -1,14 +1,15 @@
 use laravel::db::{self, values};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 use serde_json::json;
 
 use super::at;
-use crate::models::{Issue, Publication, Subscriber, SubscriberStatus};
+use crate::models::{Issue, Publication, Role, Subscriber, SubscriberStatus, User};
 
 /// The work that the Operations plugin shows the editors and the admins: a reader's email of #6, which its job refused
 /// yesterday morning since #6 is still a draft, the batches of #4's send and of the export of the subscribers that is
-/// going on, and an import of a meetup's sign-up sheet that stopped at a row. The rows are the queue's and the
-/// workflows' tables, as their migrations describe them, with the job and the workflow that each names in Rust.
+/// going on, an import of a meetup's sign-up sheet that stopped at a row, and the editor's rebuild of the search index
+/// after the search engine's settings changed. The rows are the queue's, the workflows' and the plugin's tables, as their
+/// migrations describe them, with the job and the workflow that each names in Rust.
 /// The email's job is the one that the send queues, with its data, and the workflow the subscribers' import.
 pub async fn operations() -> laravel::Result<()> {
     let forge = Publication::query()
@@ -63,7 +64,33 @@ pub async fn operations() -> laravel::Result<()> {
         batch(id, name, created, finished, jobs).await?;
     }
 
+    rebuild(&forge).await?;
     import_run().await
+}
+
+async fn rebuild(forge: &Publication) -> laravel::Result<()> {
+    let editor = User::query()
+        .filter(User::role.eq(Role::Editor))
+        .order_by(User::id.asc())
+        .first_or_fail()
+        .await?;
+    let started = at(-2, 3, 10)?;
+    db::table("halogen_operations_runs")
+        .insert(values! {
+            run_id: "019b2f6a-5e10-7c3a-9a41-6f2d0c8e1a07",
+            kind: "task",
+            name: "rebuild-search-index",
+            label: "Rebuild the search index",
+            outcome: "succeeded",
+            duration_ms: 48_200,
+            started_at: started,
+            finished_at: started + 48.seconds(),
+            panel: "/admin",
+            tenant: format!("Publication:{}", forge.id),
+            user_id: editor.id.to_string(),
+        })
+        .await?;
+    Ok(())
 }
 
 async fn batch(

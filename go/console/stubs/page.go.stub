@@ -8,8 +8,7 @@ import (
 )
 
 // {{.Page}} returns the {{.Title}} page, a schema page of the panel, which
-// needs no Node: its form lays out fields, entries and layouts. List it with
-// `.Pages({{.Page}}())` on the panel.
+// needs no Node: its form lays out fields, entries and layouts.
 func {{.Page}}() *halogen.Page[struct{}, models.User] {
 	return halogen.NewPage[struct{}]("{{.Title}}", viewPanel).
 		Form(func(*struct{}) *form.Form {

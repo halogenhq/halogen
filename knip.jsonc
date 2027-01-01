@@ -1,5 +1,5 @@
 // Knip finds the unused files, exports and dependencies of every npm workspace: the published packages, The Forge, its
-// Redirects plugin and the browser suite. The root's `npm run check` runs it.
+// Headline notice plugin and the browser suite. The root's `npm run check` runs it.
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
     // The registry's primitives are shadcn's files as its CLI writes them, exports and all. Core's main
@@ -69,8 +69,8 @@
             "ignoreDependencies": ["tailwindcss"]
         },
         // Each language's plugin embeds a copy of its module and its stylesheet from `dist`.
-        "examples/forge/plugins/redirects": {
-            "entry": ["dist/redirects.js", "dist/redirects.css"],
+        "examples/forge/plugins/headline-notice": {
+            "entry": ["dist/headline-notice.js", "dist/headline-notice.css"],
             "ignoreDependencies": ["tailwindcss"]
         },
         "plugins/maps/ui": {

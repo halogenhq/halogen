@@ -1,3 +1,6 @@
+use std::borrow::Cow;
+use std::sync::Arc;
+
 use laravel::config::Config;
 use laravel::config::filesystems::{DiskConfig, Filesystems};
 use laravel::time::ExactDuration;
@@ -6,6 +9,7 @@ use super::{AnyPanel, Panel};
 use crate::PanelUser;
 use crate::import::Importer;
 use crate::panel_id::PanelId;
+use crate::resource::BoxFuture;
 
 const EXPORTS_RETENTION_SECONDS: i64 = 7 * 86_400;
 
@@ -15,6 +19,13 @@ pub(crate) struct Files {
     pub(crate) disk: Option<String>,
     pub(crate) exports_retention: i64,
     pub(crate) allows_public_disk: bool,
+    pub(crate) prune: Vec<PrunePart>,
+}
+
+#[derive(Clone)]
+pub(crate) struct PrunePart {
+    pub(crate) name: Cow<'static, str>,
+    pub(crate) run: Arc<dyn Fn() -> BoxFuture<'static, u64> + Send + Sync>,
 }
 
 impl Default for Files {
@@ -24,6 +35,7 @@ impl Default for Files {
             disk: None,
             exports_retention: EXPORTS_RETENTION_SECONDS,
             allows_public_disk: false,
+            prune: Vec::new(),
         }
     }
 }
@@ -71,6 +83,27 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         );
         self.checks.sets("exports_retention");
         self.files.exports_retention = i64::try_from(retention.as_secs()).unwrap_or(i64::MAX);
+        self
+    }
+
+    /// Adds a part to `halogen:prune`: `prune` deletes what is old and returns how many it deleted, and
+    /// `name` says what they are. A part that fails is reported and leaves the others to run. A plugin
+    /// prunes its own tables with it:
+    ///
+    /// ```ignore
+    /// panel.on_prune("webhook deliveries", || async {
+    ///     Delivery::query().filter(Delivery::created_at.lt(laravel::now() - 30.days())).delete().await
+    /// })
+    /// ```
+    pub fn on_prune<F, Fut>(mut self, name: impl Into<Cow<'static, str>>, prune: F) -> Self
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<u64>> + Send + 'static,
+    {
+        self.files.prune.push(PrunePart {
+            name: name.into(),
+            run: Arc::new(move || Box::pin(prune())),
+        });
         self
     }
 
@@ -125,6 +158,14 @@ fn disk_problems<U>(panel: &AnyPanel<U>, filesystems: &Filesystems) -> Vec<Strin
                 "{owner} is `{name}`, a public disk, from which anyone with a file's URL would download the users' \
                  uploads, exports and failed import rows: name a private disk, such as `local`, or allow it with \
                  `Panel::allow_public_files_disk`"
+            ));
+        }
+    }
+    for name in panel.http.content_security_policy.disks() {
+        if !filesystems.disks.contains_key(name) {
+            problems.push(format!(
+                "the panel's `content_security_policy_disk` is `{name}`, which the `filesystems` configuration \
+                 doesn't have: add the disk, or name another"
             ));
         }
     }
@@ -185,6 +226,18 @@ mod tests {
         let problems = disk_problems(&panel().files_disk("archive"), &filesystems);
         assert!(
             problems[0].contains("which the `filesystems` configuration doesn't have"),
+            "{problems:?}"
+        );
+
+        let problems = disk_problems(
+            &panel()
+                .content_security_policy_disk("public")
+                .content_security_policy_disk("archive"),
+            &filesystems,
+        );
+        assert_eq!(problems.len(), 2, "the default disk and the unknown one: {problems:?}");
+        assert!(
+            problems[1].starts_with("the panel's `content_security_policy_disk` is `archive`"),
             "{problems:?}"
         );
 

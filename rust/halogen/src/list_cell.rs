@@ -1,6 +1,13 @@
 //! A list in one cell of a file, as an export writes it and an import reads it.
 //! `conformance/vectors/list-cells.json` has the cases.
 
+use serde_json::Value;
+
+/// Whether `items` are lists themselves, such as a key-value field's pairs in order, which a cell holds as JSON.
+pub(crate) fn is_nested(items: &[Value]) -> bool {
+    items.iter().any(Value::is_array)
+}
+
 /// `items` between separators, each that the separator would split in quotes.
 pub(crate) fn join(items: impl IntoIterator<Item = String>, separator: &str) -> String {
     // An import trims its items, so a comma alone splits one too where the separator is a comma and a space.

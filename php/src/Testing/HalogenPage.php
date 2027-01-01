@@ -253,18 +253,28 @@ final readonly class HalogenPage
     }
 
     /**
-     * What the form that the page shows sends.
+     * What the form sends as the page opens: the values of the record, or the defaults of the fields on a create page. A test
+     * changes some and sends the rest, as the browser does.
+     *
+     * @return array<string, mixed>
+     */
+    public function submitted(): array
+    {
+        return $this->form()->input($this->opened());
+    }
+
+    /**
+     * What the create form sends with the values of the record that the page edits.
      *
      * @internal
      *
      * @return array<string, mixed>
      */
-    public function input(?Operation $operation = null): array
+    public function copied(): array
     {
-        $record = $this->prop('record') ?? $this->prop('recordModal.record');
-        $record = is_array($record) ? $record : [];
+        $record = $this->opened() ?? [];
 
-        return new ReadForm($this->components(), ($operation ?? Operation::Edit)->value, $record)->input($record);
+        return new ReadForm($this->components(), Operation::Create->value, $record)->input($record);
     }
 
     /**
@@ -279,14 +289,22 @@ final readonly class HalogenPage
 
     protected function form(): ReadForm
     {
-        $record = $this->prop('record') ?? $this->prop('recordModal.record');
+        $record = $this->opened();
         $operation = match (true) {
             $this->component === PageComponent::ResourcesView->value => Operation::View,
-            is_array($record) => Operation::Edit,
+            $record !== null => Operation::Edit,
             default => Operation::Create,
         };
 
-        return new ReadForm($this->components(), $operation->value, is_array($record) ? $record : null);
+        return new ReadForm($this->components(), $operation->value, $record);
+    }
+
+    /** @return array<mixed>|null */
+    private function opened(): ?array
+    {
+        $record = $this->prop('record') ?? $this->prop('recordModal.record');
+
+        return is_array($record) ? $record : null;
     }
 
     /** @internal What a failing assertion says of the exception behind the page, or behind a prop that it left out. */

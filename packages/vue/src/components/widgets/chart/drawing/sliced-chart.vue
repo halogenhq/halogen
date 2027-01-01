@@ -8,7 +8,7 @@ const THINNEST = 0.04;
 
 <script setup lang="ts">
 import { anchorBeside, onCircle, type Point } from '@halogenhq/core/chart-layout';
-import { chartSlices, type ChartSlice } from '@halogenhq/core/chart-shape';
+import { chartSlices, markUrl, type ChartSlice } from '@halogenhq/core/chart-shape';
 import { VisCircularBar, VisDonut, VisSingleContainer } from '@unovis/vue';
 import { computed, shallowRef } from 'vue';
 import type { Hover, Tip } from './hover';
@@ -63,7 +63,7 @@ function locate({ x, y }: Point): Hover | undefined {
     );
     if (!arc) return undefined;
     const middle = onCircle(center.value, (hole.value + arc.reach) / 2, (arc.start + arc.end) / 2);
-    return { ...middle, row: arc.slice.row };
+    return { ...middle, row: arc.slice.row, url: markUrl(data, 0, arc.slice.row) };
 }
 const tip = computed<Tip | undefined>(() => {
     const slice = hover.value && slices.value[hover.value.row];

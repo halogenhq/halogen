@@ -108,7 +108,10 @@ export const AppSidebar = memo(function AppSidebar() {
                                 />
                             ) : (
                                 <>
-                                    <BrandMonogram panel={panel} />
+                                    <BrandMonogram
+                                        panel={panel}
+                                        className="bg-sidebar-accent-foreground text-sidebar-accent"
+                                    />
                                     <span className="truncate font-semibold">{panel.brandName}</span>
                                 </>
                             )}

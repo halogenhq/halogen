@@ -338,7 +338,7 @@ func (p *panel) challenge(r *web.Request) *web.Response {
 		case slices.Contains(enabled, input.Provider):
 			factor = input.Provider
 		}
-		dispatch(r, SecondFactorFailed{Panel: p.path, Actor: user.AuthIdentifier(), Factor: factor, IP: r.IP()})
+		dispatch(r, SecondFactorFailed{Panel: p.path, Actor: user.AuthIdentifier(), Factor: factor, IP: r.IP(), Repeated: accountflows.NoteFailed(r, user)})
 		// The framework reads an empty recovery code as null: a wrong one, whose error shows where the user types it.
 		return p.invalidFactor(r, isRecovery)
 	}

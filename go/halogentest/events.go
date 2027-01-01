@@ -20,11 +20,11 @@ type WriteEvent interface {
 // failed login.
 type SecurityEvent interface {
 	AccountEvent | AIEvent | halogen.LoginFailed | halogen.Lockout | halogen.LoggedIn | halogen.LoggedOut |
-		halogen.LoggedOutForInactivity |
+		halogen.LoggedOutForInactivity | halogen.LoginExpired |
 		halogen.SecondFactorChanged | halogen.RecoveryCodesRegenerated | halogen.SecondFactorFailed |
 		halogen.PasswordResetRequested | halogen.PasswordReset | halogen.PasswordChanged |
 		halogen.OtherDevicesLoggedOut | halogen.AuthorizationDenied | halogen.ExportDownloaded | halogen.ImportStarted |
-		halogen.ImportEnded
+		halogen.ImportEnded | halogen.AIToolCalled
 }
 
 // AssertWriteEvent fails t unless the panel dispatched a write event of type

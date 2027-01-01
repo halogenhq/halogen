@@ -37,7 +37,7 @@ php artisan make:halogen-relation-manager Customer orders
 
 The command reads the related :rust[model and its table]:go[model and its table]:php[table], and fills in the form and the columns. Run your migrations first.
 
-A manager has its own :rust[`form`]:go[`Form`]:php[`form`] and :rust[`table`]:go[`Table`]:php[`table`], which work like those of a resource. Add the manager to its owner :rust[by calling `add` in `relation_managers`]:go[using `RelationManagers`]:php[by returning it from `relationManagers`]:php[, which the command does for you]:
+A manager has its own :rust[`form`]:go[`Form`]:php[`form`] and :rust[`table`]:go[`Table`]:php[`table`], which work like those of a resource. The owner's resource lists it :rust[by calling `add` in `relation_managers`]:go[using `RelationManagers`]:php[by returning it from `relationManagers`], which the command does for you:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/3]{meta='title="src/admin/relation_managers/orders.rs" preview="The orders of a customer with their number, status, total and date, under a New order button."'}
 

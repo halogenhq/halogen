@@ -142,6 +142,12 @@ return [
             ),
         // #endregion widgets/stats/ranges
     ]),
+    'widgets/stats/given-days' => fn (): StatsOverview => StatsOverview::make([
+        // #region widgets/stats/given-days
+        Stat::count('New customers during the sale', $context->scope(Customer::query()))
+            ->compareBetween($customer->created_at, Carbon::parse('2026-11-20'), Carbon::parse('2026-11-30')),
+        // #endregion widgets/stats/given-days
+    ]),
     'widgets/stats/sparkline' => fn (): StatsOverview => StatsOverview::make([
         // #region widgets/stats/sparkline
         Stat::make('Orders, last 7 days', 318)

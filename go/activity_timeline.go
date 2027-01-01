@@ -42,8 +42,8 @@ var writeEvents = []loggedWrite{
 }
 
 var securityEvents = []string{
-	"logged_in", "logged_out", "logged_out_for_inactivity", "password_reset", "password_changed", "other_devices_logged_out",
-	"second_factor_enabled", "second_factor_disabled",
+	"logged_in", "logged_out", "logged_out_for_inactivity", "login_expired", "password_reset", "password_changed",
+	"other_devices_logged_out", "second_factor_failed", "second_factor_enabled", "second_factor_disabled",
 	"recovery_codes_regenerated", "passkey_added", "passkey_removed", "email_change_requested", "email_changed", "email_change_reverted",
 	"impersonation_started", "impersonation_stopped", "access_token_created", "access_token_revoked", "ai_client_authorized",
 	"ai_client_revoked", "ai_scope_elevated", "account_deleted", "authorization_denied", "export_downloaded", "import_started",
@@ -564,7 +564,7 @@ func changesOfRelated(layout schema.Component, old, current jsontext.Value) []sc
 
 // A client shows by its name, never its token.
 func activityOrigin(origin Origin) *schema.ActivityOrigin {
-	if !slices.Contains([]schema.ActivityOriginKind{schema.ActivityOriginKindMCP, schema.ActivityOriginKindAPI, schema.ActivityOriginKindAssistant}, origin.Kind) {
+	if !slices.Contains([]schema.ActivityOriginKind{schema.ActivityOriginKindMCP, schema.ActivityOriginKindAPI, schema.ActivityOriginKindAssistant, schema.ActivityOriginKindImpersonation}, origin.Kind) {
 		return nil
 	}
 
@@ -572,9 +572,9 @@ func activityOrigin(origin Origin) *schema.ActivityOrigin {
 }
 
 func (p *panel) wordedFactor(ctx context.Context, d FieldChange) jsontext.Value {
-	for _, factor := range []string{appFactor, emailFactor} {
-		if d.Field == "factor" && string(d.New) == strconv.Quote(factor) {
-			worded, _ := json.Marshal(p.trans(ctx, "auth.multi_factor."+factor+".label", nil))
+	for _, factor := range []string{appFactor + ".label", emailFactor + ".label", passkeyFactor + ".label", "recovery_code"} {
+		if d.Field == "factor" && string(d.New) == strconv.Quote(strings.TrimSuffix(factor, ".label")) {
+			worded, _ := json.Marshal(p.trans(ctx, "auth.multi_factor."+factor, nil))
 			return worded
 		}
 	}
@@ -590,6 +590,13 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 			return e, err
 		}
 		e.Actor = &actor
+	}
+	if e.Origin != nil && stored.impersonator != nil {
+		impersonator, err := p.panelUser(ctx, stored.impersonator)
+		if err != nil {
+			return e, err
+		}
+		e.Origin.Impersonator = &impersonator.Name
 	}
 	isSecurity := stored.RecordKey == "" && slices.Contains(securityEvents, stored.Event)
 	if pr != nil && !isSecurity {

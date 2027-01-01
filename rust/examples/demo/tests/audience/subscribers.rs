@@ -1,7 +1,8 @@
 //! The subscribers: a long list that paints before its readers arrive, counts its first 10,000
 //! readers, opens on the confirmed readers and unsubscribes every bounced reader but a few at once,
 //! on the queue, a chunk at a time, which the editor can cancel; the double opt-in that a new reader
-//! gets, the View page that support reads, and the list's charts.
+//! gets, the View page that support reads, and the list's charts and its figure, which covers the range
+//! that a moderator picks.
 
 use std::io;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -9,15 +10,18 @@ use std::sync::{Arc, Mutex};
 
 use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, RemindPendingReaders, UnsubscribeSelected};
 use app::admin::resources::{PostResource, SubscriberInput, SubscriberResource};
+use app::admin::widgets::SignUps;
 use app::models::{DatabaseNotification, Role, Subscriber, SubscriberStatus, User};
 use halogen::action::DeleteAction;
-use halogen::events::{ActionRan, RecordCreated, RecordDeleted, RecordUpdated};
+use halogen::events::{
+    ActionRan, QueuedActionEnd, QueuedActionEnded, QueuedActionStarted, RecordCreated, RecordDeleted, RecordUpdated,
+};
 use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, SavedViewChoice};
 use halogen::{Notification, NotificationAction, Status};
 use laravel::db;
-use laravel::event::Event;
+use laravel::event::{self, Event};
 use laravel::mail::{self, Message};
 use laravel::model::{create, row};
 use laravel::testing::TestResponse;
@@ -676,6 +680,7 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
         .await?
         .expect("the reader");
     gone.update().status(SubscriberStatus::Unsubscribed).await?;
+    let events = event::fake().only::<QueuedActionStarted>().only::<QueuedActionEnded>();
     let broadcasts = broadcast::fake();
     let (jobs, finished) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
     for job in jobs {
@@ -688,6 +693,32 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
         app.job(finish.clone()).attempt(attempt).await.assert_succeeded();
     }
     notifications.assert_sent_times::<Notification>(1);
+
+    let (started, ended) = (
+        events.dispatched::<QueuedActionStarted>(),
+        events.dispatched::<QueuedActionEnded>(),
+    );
+    assert_eq!((started.len(), ended.len()), (1, 1));
+    let mut run = QueuedActionStarted::fixture();
+    run.run = started[0].run.clone();
+    run.tenant = Some(format!("Publication:{}", forge.id));
+    run.resource = Some("subscribers".into());
+    run.action = "unsubscribe-selected".into();
+    run.label = "Unsubscribe".into();
+    run.actor = json!(moderator.id);
+    run.records = 250;
+    assert_eq!(*started[0], run);
+    assert!(!run.run.is_empty());
+    let mut end = QueuedActionEnded::fixture();
+    end.run = run.run;
+    end.tenant = run.tenant;
+    end.resource = run.resource;
+    end.action = run.action;
+    end.label = run.label;
+    end.actor = run.actor;
+    end.records = 250;
+    end.succeeded = 249;
+    assert_eq!(*ended[0], end);
 
     assert_eq!(unsubscribed().await?, 250);
     assert_eq!(crate::records_told(&broadcasts), [100, 99, 50]);
@@ -715,10 +746,22 @@ async fn a_queued_run_stops_once_its_member_leaves_the_title(app: Application) -
         .assert_redirect();
     forge.users().detach(&moderator).await?;
 
-    let (jobs, _) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
+    let events = event::fake().only::<QueuedActionStarted>().only::<QueuedActionEnded>();
+    let (jobs, finished) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
     for job in jobs {
         app.job(job).await.assert_failed();
     }
+    app.callback(finished).total_jobs(2).finally().await?;
+    app.job(queue.queued_run_finish::<DatabaseNotification>())
+        .await
+        .assert_succeeded();
+    events.assert_not_dispatched::<QueuedActionStarted>();
+    let ended = events.dispatched::<QueuedActionEnded>();
+    assert_eq!(ended.len(), 1);
+    assert_eq!(
+        (ended[0].end, ended[0].records, ended[0].succeeded),
+        (QueuedActionEnd::Failed, 150, 0)
+    );
     assert_eq!(unsubscribed().await?, 0);
     Ok(())
 }
@@ -778,6 +821,7 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
         .missing("queuedRuns.0.cancelUrl")
         .missing("queuedRuns.0.notification");
 
+    let events = event::fake().only::<QueuedActionStarted>().only::<QueuedActionEnded>();
     // The first chunk ran before the cancel.
     let (jobs, finished) = queue.queued_run::<SubscriberResource, DatabaseNotification, _>();
     app.job(jobs[0].clone()).await.assert_succeeded();
@@ -785,6 +829,10 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
     app.job(queue.queued_run_finish::<DatabaseNotification>())
         .await
         .assert_succeeded();
+    events.assert_dispatched_times::<QueuedActionStarted>(1);
+    let ended = events.dispatched::<QueuedActionEnded>();
+    assert_eq!(ended.len(), 1);
+    assert_eq!((ended[0].end, ended[0].succeeded), (QueuedActionEnd::Cancelled, 100));
     assert_eq!(unsubscribed().await?, 100);
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
         notification.title == "Unsubscribe: done for 100, skipped 150"
@@ -967,6 +1015,7 @@ async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Res
         .equals("headerWidgets.0.name", "audience-growth")
         .equals("headerWidgets.0.component", "ChartWidget")
         .equals("headerWidgets.1.name", "subscribers-by-status")
+        .equals("headerWidgets.2.name", "sign-ups")
         .missing("widget:subscribers-by-status");
 
     let page = reload(&app, &moderator, "widget:audience-growth,widget:subscribers-by-status")
@@ -983,6 +1032,53 @@ async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Res
             "widget:subscribers-by-status.datasets.0.data",
             json!([0.0, 2.0, 0.0, 1.0]),
         );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_new_subscribers_cover_the_range_that_a_moderator_picks(app: Application) -> laravel::Result<()> {
+    app.travel_to("2026-12-21T10:30:00Z".parse::<Timestamp>()?);
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    for joined in [
+        "2026-12-18T09:00:00Z",
+        "2026-12-02T09:00:00Z",
+        "2026-11-25T09:00:00Z",
+        "2026-11-10T09:00:00Z",
+        "2026-10-01T09:00:00Z",
+    ] {
+        create!(Subscriber::factory() { created_at: joined.parse::<Timestamp>()? })
+            .recycle(&forge)
+            .await?;
+    }
+    let new_subscribers = async |range: &str| {
+        let page = app
+            .halogen()
+            .tenant(&forge)
+            .index::<SubscriberResource>()
+            .query([("sign-ups[range]", range)])
+            .acting_as_past_challenge(&moderator)
+            .await
+            .assert_ok()
+            .assert_halogen();
+        let stat = page.widget_data::<SignUps>().await.stats.remove(0);
+        let comparison = stat.comparison.expect("the new subscribers compare");
+        let range = stat.range.expect("the new subscribers cover a range").to_string();
+        assert_eq!(
+            stat.ranges.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            ["7d", "30d", "90d", "mtd", "qtd"]
+        );
+        (range, stat.value, comparison.change, comparison.days)
+    };
+
+    // The last 30 days until the moderator picks a range, against the 30 before them.
+    assert_eq!(new_subscribers("").await, ("30d".into(), json!(3), Some(2.0), 30));
+    assert_eq!(new_subscribers("7d").await, ("7d".into(), json!(1), None, 7));
+    assert_eq!(new_subscribers("90d").await, ("90d".into(), json!(5), None, 90));
+    // The month so far, against the same days of November.
+    assert_eq!(new_subscribers("mtd").await, ("mtd".into(), json!(2), Some(1.0), 21));
+    // A range that the stat doesn't offer covers its default.
+    assert_eq!(new_subscribers("ytd").await, ("30d".into(), json!(3), Some(2.0), 30));
     Ok(())
 }
 

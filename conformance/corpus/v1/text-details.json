@@ -1,8 +1,8 @@
 {
-    "description": "TextInput's masks, suggestions and copy button, an accepted Toggle, Textarea's width and ColorPicker's swatches, format and transparency.",
+    "description": "TextInput's masks, suggestions, copy button and merge tags, an accepted Toggle, Textarea's width and ColorPicker's swatches, format and transparency.",
     "cases": [
         {
-            "name": "a money mask, a pattern mask, suggestions, a copy button and a capitalized name",
+            "name": "a money mask, a pattern mask, suggestions, a capitalized name, and a copy button beside merge tags",
             "operation": "edit",
             "form": {
                 "columns": {
@@ -54,7 +54,13 @@
                         "copyable": true,
                         "name": "title",
                         "label": "Title",
-                        "required": false
+                        "required": false,
+                        "mergeTags": [
+                            {
+                                "name": "first_name",
+                                "label": "First name"
+                            }
+                        ]
                     }
                 ]
             },
@@ -80,6 +86,12 @@
                 {
                     "role": "button",
                     "name": "Copy Title"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.editor.merge_tags"
+                    }
                 }
             ]
         },

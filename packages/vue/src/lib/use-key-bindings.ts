@@ -43,12 +43,14 @@ export function useKeyBindings(bindings: MaybeRefOrGetter<KeyBinding[]>) {
             run: () => latest()[index]?.run(),
             isEnabled: () => latest()[index]?.isEnabled?.() ?? true,
         }));
-        const unregister = held.map((binding) =>
+        const unregister = held.flatMap((binding) =>
             // The keys are read on each press, so that the single-key preference applies at once.
-            shortcuts.register(() => availableKeys(binding.keys), binding.run, {
-                description: binding.label,
-                when: binding.isEnabled,
-            }),
+            binding.keys
+                ? shortcuts.register(() => availableKeys(binding.keys), binding.run, {
+                      description: binding.label,
+                      when: binding.isEnabled,
+                  })
+                : [],
         );
         publish(id, held);
         off = () => {

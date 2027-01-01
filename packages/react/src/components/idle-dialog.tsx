@@ -1,5 +1,5 @@
 import { localeOf, shownPanel } from '@halogenhq/core';
-import { followIdle, getIdleState, logOut, stayLoggedIn, subscribeToIdleState } from '@halogenhq/core/idle';
+import { followIdle, getIdleState, goOn, logOut, stayLoggedIn, subscribeToIdleState } from '@halogenhq/core/idle';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AlertDialogAction, AlertDialogContent } from '@/components/patterns/alert-dialog';
 import { Spinner } from '@/components/patterns/spinner';
@@ -39,11 +39,12 @@ export function IdleDialog() {
             </AlertDialog>
         );
 
+    const answer = state.endsAnyway ? goOn : stayLoggedIn;
     return (
-        <AlertDialog key="warning" open onOpenChange={(open) => !open && stayLoggedIn()}>
+        <AlertDialog key="warning" open onOpenChange={(open) => !open && answer()}>
             <AlertDialogContent initialFocus={() => stay.current}>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>{t('auth.idle.title')}</AlertDialogTitle>
+                    <AlertDialogTitle>{t(state.endsAnyway ? 'auth.idle.ending' : 'auth.idle.title')}</AlertDialogTitle>
                     <AlertDialogDescription className="tabular-nums">
                         {t('auth.idle.description', { count: state.secondsLeft })}
                         {state.unsaved && ` ${t('auth.idle.unsaved')}`}
@@ -57,8 +58,8 @@ export function IdleDialog() {
                     <AlertDialogAction variant="outline" onClick={logOut}>
                         {t('layout.user_menu.logout')}
                     </AlertDialogAction>
-                    <AlertDialogAction ref={stay} onClick={stayLoggedIn}>
-                        {t('auth.idle.stay')}
+                    <AlertDialogAction ref={stay} onClick={answer}>
+                        {t(state.endsAnyway ? 'layout.close' : 'auth.idle.stay')}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

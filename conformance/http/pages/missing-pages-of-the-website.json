@@ -1,0 +1,69 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An address that the website has no page at joins the missing pages, the most wanted first, with the page that linked to it. A board member sees them and answers none. An editor leads one to a page that the website has, which takes it off the list and answers the next reader.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/a-page-that-was-never-there", "headers": { "referer": "https://news.example.com/issues/13?reader=7" } },
+            "response": { "status": 404, "headers": { "location": null } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/missing-pages" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 1, "path": "/read/forge/the-borrow-checker-in-practice", "hits": 42, "linked_from": "/", "$etc": true },
+                            { "id": 2, "path": "/events/2025", "hits": 17, "linked_from": "https://news.example.com/issues/12", "$etc": true },
+                            { "path": "/a-page-that-was-never-there", "hits": 1, "linked_from": "https://news.example.com/issues/13", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/website/missing-pages/1/actions/add-redirect",
+                "persona": "viewer",
+                "json": { "to_path": "/read/forge/react-19-in-practice", "status": "permanent" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/website/missing-pages/1/actions/add-redirect",
+                "inertia": true,
+                "from": "/admin/forge/website/missing-pages",
+                "json": { "to_path": "/read/forge/react-19-in-practice", "status": "permanent" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/website/missing-pages" }
+        },
+        {
+            "request": { "method": "GET", "path": "/read/forge/the-borrow-checker-in-practice" },
+            "response": { "status": 301, "redirect": "/read/forge/react-19-in-practice" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/website/missing-pages" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            { "id": 2, "path": "/events/2025", "$etc": true },
+                            { "path": "/a-page-that-was-never-there", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

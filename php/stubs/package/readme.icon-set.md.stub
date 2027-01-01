@@ -1,3 +1,0 @@
-Its icons replace the panel's own. An icon that you set with `icon()` on the panel wins.
-
-You may use each icon in your code too, as in `new CustomIcon('{{ id }}-bell')`.

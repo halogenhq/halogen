@@ -218,6 +218,18 @@ type Post struct {
 	CommentsMaxCreatedAt *time.Time `json:"comments_max_created_at,omitzero" model:"max=comments.created_at"`
 }
 
+// LinkColumn returns the column that the post's address on the website
+// follows, which the Redirects plugin watches.
+func (Post) LinkColumn() string { return "slug" }
+
+// Link returns the post's address on the website while its slug is slug, under
+// its title's.
+func (p Post) Link(ctx context.Context, slug string) (string, error) {
+	publication, err := db.Table("publications").WhereEq("id", p.PublicationID).Value[string](ctx, "slug")
+
+	return "/read/" + publication + "/" + slug, err
+}
+
 // Creating keeps the new post's slug to its title, dates the review that it
 // is in, and lets only an editor give it a reviewer.
 func (p *Post) Creating(ctx context.Context) error {

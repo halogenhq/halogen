@@ -40,6 +40,7 @@ const FRAME = 'form[data-halogen-login]';
 export default function Login({
     form,
     url,
+    hasExpired,
     idleTimeout,
     requestPasswordResetUrl,
     registrationUrl,
@@ -92,6 +93,7 @@ export default function Login({
 
     return (
         <>
+            {hasExpired && <Banner>{t('auth.login.expired')}</Banner>}
             {idleTimeout && <Banner>{t('auth.login.idle', { count: Math.floor(idleTimeout / 60) })}</Banner>}
             <RenderHook hook="loginFormBefore" />
             {form && url && (

@@ -164,6 +164,12 @@ type Customer struct {
 	OrdersMaxPlacedAt *time.Time `json:"orders_max_placed_at,omitzero" model:"max=orders.placed_at"`
 	// OrdersExists is whether the customer has placed an order at all.
 	OrdersExists *bool `json:"orders_exists,omitzero" model:"exists=orders"`
+	//#region tables/relationship-columns/open-orders
+	// OpenOrders are the orders that still wait to leave the warehouse, and
+	// OpenOrdersCount is how many there are.
+	OpenOrders      []Order `json:"open_orders,omitzero" model:"has_many,scope=Open"`
+	OpenOrdersCount *int64  `json:"open_orders_count,omitzero" model:"count"`
+	//#endregion tables/relationship-columns/open-orders
 	// Items are what the customer bought: the items of their orders.
 	Items []OrderItem `json:"items,omitzero" model:"has_many_through,through=orders.items"`
 }

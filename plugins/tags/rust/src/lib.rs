@@ -52,7 +52,7 @@ use serde::{Deserialize, Serialize};
 pub use spatie_tags;
 use spatie_tags::{HasTags, Tag, TagModel};
 
-pub use self::page::{RenameTag, RenameTagInput, TagPolicy, TagResource, TagsPage};
+pub use self::page::{NewTag, RenameTag, RenameTagInput, TagPolicy, TagResource, TagsPage};
 pub use self::tags::Tags;
 use self::types::SharedTypes;
 
@@ -61,7 +61,7 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 /// What the plugin asks of the application's user, as `impl TagsUser for User`. A field's tags follow the field's own
 /// gates, and this decides the Tags pages alone.
 pub trait TagsUser: PanelUser {
-    /// Whether the user opens the Tags pages, where they rename, order and delete the tags.
+    /// Whether the user opens the Tags pages, where they add, rename, order and delete the tags.
     fn can_manage_tags(&self) -> bool;
 }
 
@@ -169,6 +169,15 @@ impl TagsPlugin {
 }
 
 impl<T> TagsPlugin<T> {
+    /// The pages as the panel registers them.
+    pub(crate) fn pages(&self) -> impl Iterator<Item = TagsPage> + '_ {
+        self.pages.iter().map(|page| {
+            let mut page = page.clone();
+            page.shared = self.shared.iter().any(|shared| shared.as_deref() == page.tag_type());
+            page
+        })
+    }
+
     /// Adds the page of a type's tags, such as `TagsPage::of_type("topic")`, which the users whom
     /// [`TagsUser::can_manage_tags`] lets open.
     pub fn page(mut self, page: TagsPage) -> Self {
@@ -212,9 +221,7 @@ impl<U: TagsUser, P: PanelId, T: TagsModel> Plugin<U, P> for TagsPlugin<T> {
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-        self.pages.iter().fold(panel, |panel, page| {
-            let mut page = page.clone();
-            page.shared = self.shared.iter().any(|shared| shared.as_deref() == page.tag_type());
+        self.pages().fold(panel, |panel, page| {
             panel.configured_resource(TagResource::<U, T>::with_configuration(page))
         })
     }

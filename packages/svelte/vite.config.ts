@@ -88,7 +88,7 @@ const groups = [
             '/@ui-sdk/core/dist/foundation/drag-and-drop/pointer\\.js$',
             '/svelte/src/components/(brand-logo|environment-indicator|patterns/button|fields/grid|form/field-placeholder)/',
             '/svelte/src/components/(icon|patterns/(spinner|status-badge))\\.svelte',
-            '/svelte/src/components/ui/(avatar|button|card|checkbox|collapsible|field|input|input-group|separator|skeleton|textarea|tooltip)/',
+            '/svelte/src/components/ui/(avatar|button|card|checkbox|collapsible|field|input|input-group|separator|skeleton|textarea|toggle-group|tooltip)/',
             '/svelte/src/lib/(clipboard|format|use-snapshot\\.svelte|writes)\\.ts$',
         ),
     },
