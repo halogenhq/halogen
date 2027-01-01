@@ -166,8 +166,6 @@ You may put a picture behind the card of the login page. The `data-halogen-auth-
         background: url('workshop.jpg') center / cover;
         color: white;
     }
-}
-```
 
     [data-halogen-auth-page] [data-halogen-brand-logo='light'] {
         display: none;
@@ -176,12 +174,61 @@ You may put a picture behind the card of the login page. The `data-halogen-auth-
     [data-halogen-auth-page] [data-halogen-brand-logo='dark'] {
         display: block;
     }
+}
+```
 
 The other pages that a guest sees get the picture too, such as those for registration, for a password reset and for a login error. On a phone the card fills the screen, so the rule only applies from 40rem on.
 
 The name or logo of your panel stands above the card, on the picture. `color` changes the name, so choose one that you can read on your picture. The last two rules are for a panel with [a second logo for dark mode](../panels/appearance.md#setting-the-name-and-logo): they show that one in light mode too, as this picture is dark. The text inside the card keeps its own color.
 
 Put the picture beside your CSS file. One from another site also needs an entry in the panel's [content security policy](../production/security.md#csp).
+
+### Making the sidebar dark
+
+The sidebar has [tokens of its own](design-tokens.md#surfaces-and-text), so you may give it a dark color while the pages stay light. This example makes it dark blue in both modes:
+
+```css {title="public/brand/theme.css"}
+:root {
+    --sidebar: #14213d;
+    --sidebar-foreground: #cdd5e4;
+    --sidebar-accent: #26365a;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #2f3f63;
+    --sidebar-ring: #ffffff;
+}
+
+@media (prefers-contrast: more) {
+    :root {
+        --sidebar-border: var(--sidebar-foreground);
+    }
+}
+
+[data-halogen-sidebar] {
+    --destructive: #f89996;
+    --success-text: #71d790;
+    --warning-text: #fac463;
+    --info-text: #70ccee;
+}
+
+[data-halogen-sidebar] [data-halogen-brand-logo='light'] {
+    display: none;
+}
+
+[data-halogen-sidebar] [data-halogen-brand-logo='dark'] {
+    display: block;
+}
+
+[data-halogen-auth-page] {
+    --sidebar: var(--background);
+}
+```
+
+- The `prefers-contrast` rule draws a stronger line for the users who ask their system for more contrast.
+- The four colors under `data-halogen-sidebar` are those of dark mode. The sidebar uses them for the counts beside its links.
+- The two rules for `data-halogen-brand-logo` always show your logo for dark mode in the sidebar. They change nothing if the panel has one logo.
+- On a computer, the login page takes its background from `--sidebar`. The last rule keeps it light, so that the name of the panel stays readable.
+
+If you choose other colors, [check their contrast](design-tokens.md#checking-the-contrast).
 
 ### Changing what a page prints
 
