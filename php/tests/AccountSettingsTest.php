@@ -57,13 +57,14 @@ it('names what the users, the routes and the policies lack', function () {
 
 it('names what the users lack for social logins, impersonation and email changes', function () {
     config(['auth.providers.users.model' => Guest::class]);
-    $social = array_map(SocialProvider::make(...), ['github', 'github', 'My Company']);
+    $social = [...array_map(SocialProvider::make(...), ['github', 'github', 'My Company']), SocialProvider::make('google')->with(['state' => '1', 'prompt' => 'select_account'])];
 
     expect(AccountProblems::of(lounge()->emailChangeVerification()->impersonation()->socialLogin($social)->definition()))->toBe([
         'emailChangeVerification(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Illuminate\Contracts\Auth\MustVerifyEmail, which marks the new address as verified.',
         'impersonation(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Halogen\Accounts\HasImpersonation, which says who may act as whom.',
         'socialLogin() names [github] twice.',
         'socialLogin(): [My Company] is a part of a URL, so name the provider in kebab case.',
+        'socialLogin() sends [state] to [google], and Socialite sets it itself: leave it out of `with()`, and ask for scopes with `scopes()`.',
         'socialLogin(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Halogen\Accounts\HasSocialLogin, which finds the user of an account.',
     ]);
 });

@@ -103,7 +103,8 @@ it('logs staff in with the GitHub account that verified their address, and never
     get('/admin/auth/github/redirect')->assertNotFound();
 
     config(['services.github.client_id' => 'forge', 'services.github.client_secret' => 'secret']);
-    expect(get('/admin/login')->inertiaProps('socialProviders.0.label'))->toBe('GitHub');
+    expect(get('/admin/login')->inertiaProps('socialProviders.0.label'))->toBe('GitHub')
+        ->and(get('/admin/auth/github/redirect')->headers->get('Location'))->toContain('prompt=select_account');
     $accounts = User::query()->count();
     $returns = function (string $email, ?string $verified): TestResponse {
         Socialite::fake('github', SocialUser::fake(['id' => '42', 'email' => $verified, 'name' => 'Staff'])->setRaw(['email' => $email]));

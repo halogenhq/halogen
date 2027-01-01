@@ -14,6 +14,7 @@ use Laravel\Socialite\One\AbstractProvider as OAuth1Provider;
 use Laravel\Socialite\SocialiteManager;
 use Laravel\Socialite\Two\AbstractProvider;
 use LogicException;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /** @internal */
 final readonly class SocialLogin
@@ -57,6 +58,16 @@ final readonly class SocialLogin
         }
 
         return $driver;
+    }
+
+    public function redirect(SocialProvider $provider): RedirectResponse
+    {
+        $driver = $this->driver($provider);
+        if ($driver instanceof AbstractProvider && $provider->parameters !== []) {
+            $driver->with($provider->parameters);
+        }
+
+        return $driver->redirect();
     }
 
     private static function hasClient(SocialProvider $provider): bool

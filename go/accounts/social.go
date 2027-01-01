@@ -2,6 +2,8 @@ package accounts
 
 import (
 	"context"
+	"maps"
+	"net/url"
 	"slices"
 
 	"go.laravel.com/auth/social"
@@ -31,7 +33,7 @@ type HasSocialLogin[U any] interface {
 	FindForSocialLogin(ctx context.Context, profile *social.Profile) (*U, error)
 }
 
-// Provider is a social login's button and the scopes it asks for.
+// Provider is a social login's button, and what it asks the provider for.
 type Provider struct {
 	providerBinding
 
@@ -45,10 +47,8 @@ type providerBinding = accountsession.SocialProviderBinding
 // social.GitHub, whose client the application's configuration sets.
 //
 // One that the application registers with app.SocialProvider, such as
-// "okta", takes its keys from OKTA_CLIENT_ID and OKTA_CLIENT_SECRET, and
-// the panel names its own callback, {panel}/auth/okta/callback. Without
-// both, it keeps the client that it was registered with, whose RedirectURI
-// is to be the panel's callback.
+// "okta", keeps the client that it was registered with. The panel names its
+// own callback, {panel}/auth/okta/callback.
 func NewProvider(name social.Provider) *Provider {
 	p := &Provider{settings: accountsession.SocialProvider{Name: name}}
 	p.providerBinding = p.bindProvider
@@ -77,9 +77,27 @@ func (p *Provider) Scopes(scopes ...string) *Provider {
 	return p
 }
 
+// Params sends these parameters with the user to the provider, such as a
+// prompt of select_account, which shows the account chooser of GitHub,
+// Google and Microsoft:
+//
+//	accounts.NewProvider(social.Google).Params(url.Values{"prompt": {"select_account"}})
+//
+// The panel refuses to boot with one that Laravel sets itself, such as
+// state or scope, which Scopes adds to.
+func (p *Provider) Params(params url.Values) *Provider {
+	if p.settings.Params == nil {
+		p.settings.Params = url.Values{}
+	}
+	maps.Copy(p.settings.Params, params)
+
+	return p
+}
+
 func (p *Provider) bindProvider() accountsession.SocialProvider {
 	settings := p.settings
 	settings.Scopes = slices.Clone(settings.Scopes)
+	settings.Params = maps.Clone(settings.Params)
 
 	return settings
 }

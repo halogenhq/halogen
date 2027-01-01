@@ -113,15 +113,23 @@ fn a_panels_actions_name_no_other_panel() {
 }
 
 #[test]
-fn the_boot_refuses_a_social_login_without_providers_with_one_twice_or_without_a_login_page() {
+fn the_boot_refuses_a_social_login_that_cannot_work() {
     let panel = || Panel::new(any_user::<User>).renderer::<React>();
     let none = boot_report(&panel().social_login([]));
     assert!(none.contains("its social login has no providers"), "{none}");
     let twice = boot_report(&panel().social_login([Provider::github(), Provider::github()]));
     assert!(twice.contains("offers the provider `github` twice"), "{twice}");
+    let set_by_laravel = boot_report(&panel().social_login([Provider::github().with([("state", "1")])]));
+    assert!(
+        set_by_laravel.contains("sends the parameter `state` to the provider `github`"),
+        "{set_by_laravel}"
+    );
     let hidden = boot_report(&panel().without_login().social_login([Provider::github()]));
     assert!(hidden.contains("it has a social login and no login page"), "{hidden}");
-    assert_panel_boots(&panel().social_login([Provider::github(), Provider::google()]));
+    assert_panel_boots(&panel().social_login([
+        Provider::github(),
+        Provider::google().with([("prompt", "select_account")]),
+    ]));
 }
 
 #[test]

@@ -106,7 +106,8 @@ final class AdminPanelProvider extends PanelProvider
             ->profile(ProfilePage::class)
             ->emailChangeVerification()
             ->impersonation()
-            ->socialLogin([SocialProvider::make('github')])
+            // Many staff keep a GitHub account of their own beside the magazine's, so GitHub asks which one each time.
+            ->socialLogin([SocialProvider::make('github')->with(['prompt' => 'select_account'])])
             ->accountDeletionFor('delete-own-account')
             ->multiFactorAuthentication(MultiFactorAuthentication::make()
                 ->app(AppAuthentication::make()->recoverable())

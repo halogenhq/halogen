@@ -131,6 +131,7 @@ Use `TextInput::new(Product::name)` for the name, or give the switch a column th
 | `two providers with the ID` | Give each second factor an ID of its own. |
 | `social login has no providers` | Name a service, such as Google. |
 | `social login offers the provider` … `twice` | Name each service once. |
+| `social login sends the parameter` … `Laravel sets it itself` | Leave it out of `with`. To ask for scopes, use [`scopes`](../users/social-login.md#changing-a-button). |
 | `social login and no login page` | Keep the login page, which has the buttons. |
 | `can't poll more often` | Set an interval of at least one millisecond. |
 | `Activity page lists` | Turn on the activity log before its page. |

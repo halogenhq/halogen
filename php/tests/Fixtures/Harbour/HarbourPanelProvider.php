@@ -22,7 +22,7 @@ final class HarbourPanelProvider extends PanelProvider
             ->multiFactorAuthentication(MultiFactorAuthentication::make()->app(AppAuthentication::make()))
             ->socialLogin([
                 SocialProvider::make('github')->icon(Icon::GitBranch)->scopes(['read:org']),
-                SocialProvider::make('google'),
+                SocialProvider::make('google')->with(['prompt' => 'select_account', 'hd' => 'example.com']),
                 SocialProvider::make('gitlab')->label('Our GitLab'),
             ])
             ->timebox(600);

@@ -92,6 +92,30 @@ By default, a button shows the name of its provider and no icon. You may change 
 
 These scopes are added to the ones that :rust[Laravel]:go[Laravel]:php[Socialite] already asks for.
 
+## Choosing an account
+
+Someone may have two accounts at a provider, such as a private one and one for work. The provider may then log them in with the account that the browser used last, without asking. To let them choose each time, send the provider a `prompt` using the :rust[`with`]:go[`Params`]:php[`with`] method:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/social_login.rs#users-and-access/social-login/parameters]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/social-login/admin/account_panel.go#users-and-access/social-login/parameters]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/social-login/parameters]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+You may send any parameter that your provider describes in its docs. These are useful for a panel:
+
+| Parameter | Providers | Does |
+|---|---|---|
+| `prompt=select_account` | GitHub, Google, Microsoft | Lets the user choose an account. |
+| `prompt=login` | Microsoft, Okta | Asks the user to log in again, even if the provider still knows them. |
+| `hd=example.com` | Google | Offers the accounts of your company's domain. |
+
+:::warning
+A user can change what the browser sends. To only let your company in, also check the account in :rust[`find_for_social_login`]:go[`FindForSocialLogin`]:php[`findForSocialLogin`], such as the `hd` value in :rust[`profile.raw`]:go[`profile.Raw`]:php[`$account->raw`].
+:::
+
+:rust[Laravel]:go[Laravel]:php[Socialite] sets `client_id`, `redirect_uri`, `response_type`, `scope`, `state` and the two `code_challenge` parameters itself. :rust[Your application doesn't start with one of these.]:go[Your application doesn't start with one of these.]:php[With one of these, the panel's test fails, and the panel shows an error while `APP_DEBUG` is on.]
+
 ## Adding another provider
 
 :::rust
@@ -126,6 +150,7 @@ If you don't set a label, the button shows the provider's name as you wrote it.
 | Label | `label` | `Label` | `label` | Name the provider on its button. |
 | Icon | `icon` | `Icon` | `icon` | Add an icon to the button. |
 | Scopes | `scopes` | `Scopes` | `scopes` | Ask the provider for more. |
+| Parameters | `with` | `Params` | `with` | Send the provider more with the user, such as `prompt`. |
 | Provider name | `name` | | `$provider->name` | Read the name of a provider. |
 | Sent data | `profile.raw` | `profile.Raw` | `$account->raw` | Read everything that the provider sent. |
 | Matching user | `find_for_social_login` | `FindForSocialLogin` | `findForSocialLogin` | Find the user of an account. |

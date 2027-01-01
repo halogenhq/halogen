@@ -86,3 +86,20 @@ pub mod customize_offered_button {
         //#endregion users-and-access/social-login/4
     }
 }
+
+pub mod choose_an_account {
+    use halogen::Panel;
+    use halogen::accounts::social::Provider;
+    use halogen_react::React;
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            //#region users-and-access/social-login/parameters
+            .social_login([Provider::google().with([("prompt", "select_account")])])
+        //#endregion users-and-access/social-login/parameters
+    }
+}

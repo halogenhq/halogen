@@ -60,6 +60,8 @@ Add the provider to your panel, and turn off the password form using :rust[`with
 
 The login page then only has the button "Continue with Acme". [Logging in without a password](login.md#logging-in-without-a-password) explains what else changes.
 
+If someone is still logged in at Okta, the button lets them in without a password. If several people share a computer, [send `prompt=login`](social-login.md#choosing-an-account), so that Okta asks the user to log in each time.
+
 ## Giving each group a role
 
 Halogen asks your user model who an account belongs to. This is also the place to read the groups, which are in :rust[`profile.raw`]:go[`profile.Raw`]:php[`$account->raw`] with everything else that the provider sent.

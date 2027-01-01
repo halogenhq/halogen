@@ -395,7 +395,7 @@ fn site() -> Panel<Member, Site> {
         .renderer::<Fixture>()
         .timebox(1.millisecond())
         .password_reset()
-        .social_login([Provider::github()])
+        .social_login([Provider::github().with([("prompt", "select_account")])])
 }
 
 fn configure(admin: Panel<Member>) -> ApplicationBuilder {
@@ -1143,13 +1143,18 @@ async fn an_idle_timeout_past_the_end_of_the_session_fails_the_boot(_app: Applic
 }
 
 #[laravel::test(app = with_github)]
-async fn each_panel_names_its_own_callback_for_a_provider_they_share(app: Application) {
+async fn each_panel_names_its_own_callback_and_parameters_for_a_provider_they_share(app: Application) {
     for panel in ["admin", "site"] {
         let redirect = app.get(format!("/{panel}/auth/github/redirect")).await;
         let location = redirect.header("location").unwrap_or_default();
         let callback = format!("redirect_uri=http%3A%2F%2Flocalhost%2F{panel}%2Fauth%2Fgithub%2Fcallback");
         assert!(location.contains(&callback), "{location}");
         assert!(location.contains("client_id=the-client"), "{location}");
+        assert_eq!(
+            location.contains("prompt=select_account"),
+            panel == "site",
+            "{location}"
+        );
     }
 }
 

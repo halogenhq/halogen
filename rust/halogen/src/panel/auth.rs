@@ -258,7 +258,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// [`HasSocialLogin`] links the provider's profile to a user, then the panel's access rule and the
     /// user's second factor follow, as after a password, throttled as the login is.
     ///
-    /// The panel fails to boot without providers, with two of one name, and without its login page.
+    /// The panel fails to boot without providers, with two of one name, with a parameter that
+    /// Laravel sets itself, and without its login page.
     pub fn social_login(mut self, providers: impl IntoIterator<Item = Provider>) -> Self
     where
         U: HasSocialLogin,
@@ -274,6 +275,13 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
             if providers[..index].iter().any(|other| other.name() == provider.name()) {
                 self.checks.problem(format!(
                     "its social login offers the provider `{}` twice: list each provider once",
+                    provider.name()
+                ));
+            }
+            for parameter in provider.parameters_set_by_laravel() {
+                self.checks.problem(format!(
+                    "its social login sends the parameter `{parameter}` to the provider `{}`, and Laravel sets it \
+                     itself: drop it from `with`, and ask for scopes with `scopes`",
                     provider.name()
                 ));
             }

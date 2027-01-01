@@ -97,6 +97,7 @@ PHPStan also refuses a field that doesn't suit the type of its column, such as a
 | `doesn't implement` … `MustVerifyEmail` | Implement Laravel's interface on your user model. |
 | `doesn't implement` … `HasImpersonation` | Say on your user model [who may act as whom](../users/impersonation.md). |
 | `doesn't implement` … `HasSocialLogin` | Say on your user model [how to find the user of an account](../users/social-login.md). |
+| `and Socialite sets it itself` | Leave the parameter out of `with()`. To ask for scopes, use [`scopes()`](../users/social-login.md#changing-a-button). |
 | `no route named [login]` | Give your own login route the name `login`, or let the panel have its login page. |
 | `needs an` `app.url` `that is https` | Set `APP_URL` to an address with a domain. Passkeys don't work on an IP address. |
 | `an Excel workbook needs` | Install the version that the message names, or [offer CSV alone](../resources/exporting.md). |

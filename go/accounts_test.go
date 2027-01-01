@@ -277,7 +277,7 @@ func twoPanels(t *testing.T, change ...func(admin *halogen.Panel[colleague])) *l
 		change(admin)
 	}
 	site := halogen.NewPanel("site", anyone).Renderer(renderer).LoginField("username").Timebox(time.Millisecond).
-		SocialLogin(accounts.NewProvider(social.GitHub))
+		SocialLogin(accounts.NewProvider(social.GitHub).Params(url.Values{"prompt": {"select_account"}}))
 
 	return laraveltest.New(t, laravel.Options{
 		Packages: []laravel.Package{admin, site},
@@ -820,9 +820,9 @@ func TestThePanelsRememberCookieLastsAsLongAsTheApplicationSays(t *testing.T) {
 	}
 }
 
-func TestEachPanelNamesItsOwnCallbackForAProviderTheyShare(t *testing.T) {
+func TestEachPanelNamesItsOwnCallbackAndParametersForAProviderTheyShare(t *testing.T) {
 	guest := twoPanels(t).Client.NewBrowser().WithoutRedirects()
-	for _, panel := range []string{"admin", "site"} {
+	for panel, prompt := range map[string]string{"admin": "", "site": "select_account"} {
 		redirect := guest.Get("/" + panel + "/auth/github/redirect").AssertRedirectContains("https://github.com/login/oauth/authorize")
 		location, err := url.Parse(redirect.Header.Get("Location"))
 		if err != nil {
@@ -834,6 +834,9 @@ func TestEachPanelNamesItsOwnCallbackForAProviderTheyShare(t *testing.T) {
 		}
 		if query.Get("client_id") != "the-client" {
 			t.Errorf("the client is %s", query.Get("client_id"))
+		}
+		if got := query.Get("prompt"); got != prompt {
+			t.Errorf("the %s panel sends the prompt %q", panel, got)
 		}
 	}
 }

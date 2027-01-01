@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/jsontext"
+	"net/url"
 	"reflect"
 	"slices"
 	"time"
@@ -315,12 +316,14 @@ type Page[F any] struct {
 	Authenticate func(r *web.Request, data any) error
 }
 
-// SocialProvider is a social login's button and the scopes it asks for.
+// SocialProvider is a social login's button, and what it asks the provider
+// for.
 type SocialProvider struct {
 	Name   social.Provider
 	Label  i18n.Label
 	Icon   schema.Icon
 	Scopes []string
+	Params url.Values
 }
 
 // PageBinding is the page that an accounts.Page holds.

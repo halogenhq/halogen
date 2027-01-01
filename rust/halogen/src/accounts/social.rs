@@ -14,6 +14,17 @@ use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::schema::{self, Icon};
 
+/// The parameters that `PendingRedirect::with` panics on, as Laravel sets each one itself.
+const SET_BY_LARAVEL: [&str; 7] = [
+    "client_id",
+    "redirect_uri",
+    "response_type",
+    "scope",
+    "state",
+    "code_challenge",
+    "code_challenge_method",
+];
+
 /// A provider that the login page offers, by its name in `laravel::auth::social`, such as `github`,
 /// as Filament's `Provider::make('github')`:
 ///
@@ -31,6 +42,7 @@ pub struct Provider {
     label: ProviderLabel,
     icon: Option<Icon>,
     pub(crate) scopes: Vec<String>,
+    pub(crate) parameters: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone)]
@@ -50,6 +62,7 @@ impl Provider {
             label: ProviderLabel::Name,
             icon: None,
             scopes: Vec::new(),
+            parameters: Vec::new(),
         }
     }
 
@@ -94,6 +107,17 @@ impl Provider {
         self
     }
 
+    /// Sends these parameters with the user to the provider, as in `.with([("prompt", "select_account")])`,
+    /// which shows the account chooser of GitHub, Google and Microsoft.
+    ///
+    /// The panel fails to boot with one that Laravel sets itself, such as `state` or `scope`, which
+    /// [`scopes`](Self::scopes) adds to.
+    pub fn with<K: Into<String>, V: Into<String>>(mut self, parameters: impl IntoIterator<Item = (K, V)>) -> Self {
+        self.parameters
+            .extend(parameters.into_iter().map(|(name, value)| (name.into(), value.into())));
+        self
+    }
+
     /// The provider's name, such as `github`.
     pub fn name(&self) -> &str {
         &self.name
@@ -101,6 +125,13 @@ impl Provider {
 
     pub(crate) fn is_configured(&self) -> bool {
         laravel::config().social.client(&self.name).is_some()
+    }
+
+    pub(crate) fn parameters_set_by_laravel(&self) -> impl Iterator<Item = &str> {
+        self.parameters
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .filter(|name| SET_BY_LARAVEL.contains(name))
     }
 
     pub(crate) fn to_schema<U: PanelUser>(

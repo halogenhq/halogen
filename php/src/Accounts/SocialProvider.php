@@ -17,6 +17,9 @@ final class SocialProvider
     /** @var list<string> */
     public private(set) array $scopes = [];
 
+    /** @var array<string, string> */
+    public private(set) array $parameters = [];
+
     private function __construct(public readonly string $name) {}
 
     public static function make(string $name): self
@@ -46,6 +49,18 @@ final class SocialProvider
     public function scopes(array $scopes): self
     {
         $this->scopes = $scopes;
+
+        return $this;
+    }
+
+    /**
+     * Sends these parameters with the user to the provider, as Socialite's `with()` does.
+     *
+     * @param  array<string, string>  $parameters
+     */
+    public function with(array $parameters): self
+    {
+        $this->parameters = $parameters;
 
         return $this;
     }

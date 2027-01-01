@@ -79,3 +79,12 @@ func TestWorkAccountButtons(t *testing.T) {
 		t.Fatal("missing read_user scope")
 	}
 }
+
+func TestGoogleAsksWhichAccountLogsIn(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{
+		"GOOGLE_CLIENT_ID": "test", "GOOGLE_CLIENT_SECRET": "test",
+	}), laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = []laravel.Package{sociallogin.AccountPanel()}
+	}))
+	client.WithoutRedirects().Get("/admin/auth/google/redirect").AssertRedirectContains("prompt=select_account")
+}

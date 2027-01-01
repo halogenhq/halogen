@@ -28,7 +28,7 @@ final readonly class SocialLoginController
 
     public function create(string $provider): Redirect
     {
-        return $this->social->driver($this->social->find($provider) ?? abort(404))->redirect();
+        return $this->social->redirect($this->social->find($provider) ?? abort(404));
     }
 
     public function store(Request $request, PanelGuard $guard, LoginThrottle $throttle, LoginFlow $flow, string $provider): RedirectResponse

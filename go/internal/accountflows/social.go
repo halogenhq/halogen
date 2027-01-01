@@ -23,6 +23,9 @@ func (a *Accounts) HasSocialProviders() bool {
 	return a.SocialProviders != nil
 }
 
+// setByLaravel are the parameters that social.RedirectWith panics on.
+var setByLaravel = []string{"client_id", "redirect_uri", "response_type", "scope", "state", "code_challenge", "code_challenge_method"}
+
 var providerName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 func (a *Accounts) socialProblems() []error {
@@ -32,10 +35,11 @@ func (a *Accounts) socialProblems() []error {
 	}
 	seen := map[social.Provider]bool{}
 	for _, provider := range a.SocialProviders {
-		var name social.Provider
+		var bound accountsession.SocialProvider
 		if provider != nil {
-			name = provider.BindProvider().Name
+			bound = provider.BindProvider()
 		}
+		name := bound.Name
 		if !providerName.MatchString(string(name)) {
 			problems = append(problems, errors.New("halogen: give each social login provider a kebab-case name"))
 			continue
@@ -44,6 +48,11 @@ func (a *Accounts) socialProblems() []error {
 			problems = append(problems, fmt.Errorf("halogen: social login provider %q is listed twice: offer it once", name))
 		}
 		seen[name] = true
+		for _, param := range setByLaravel {
+			if bound.Params.Has(param) {
+				problems = append(problems, fmt.Errorf("halogen: social login provider %q sends the parameter %q, and Laravel sets it itself: drop it from Params, and ask for scopes with Scopes", name, param))
+			}
+		}
 	}
 
 	return problems
@@ -98,7 +107,7 @@ func (a *Accounts) socialRedirect(r *web.Request, p accountsession.SocialProvide
 	// The panel names its own callback, so that each panel may offer the same provider.
 	callback := a.services.url("/auth/" + string(p.Name) + "/callback")
 
-	return social.RedirectWith(r, p.Name, social.Options{RedirectURI: callback, Scopes: p.Scopes})
+	return social.RedirectWith(r, p.Name, social.Options{RedirectURI: callback, Scopes: p.Scopes, Params: p.Params})
 }
 
 func (a *Accounts) socialCallback(r *web.Request, p accountsession.SocialProvider) *web.Response {

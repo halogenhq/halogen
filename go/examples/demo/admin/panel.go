@@ -7,8 +7,10 @@ package admin
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"time"
 
+	"go.laravel.com/auth/social"
 	"go.laravel.com/lang"
 	"go.laravel.com/middleware"
 	"go.laravel.com/web"
@@ -118,7 +120,10 @@ func Panel() *halogen.Panel[models.User] {
 		Login(staffLogin()).
 		PasswordReset().
 		EmailVerification().
-		EmailChangeVerification().Impersonation().SocialLogin(accounts.NewProvider("github")).
+		EmailChangeVerification().Impersonation().
+		// Many staff keep a GitHub account of their own beside the
+		// magazine's, so GitHub asks which one each time.
+		SocialLogin(accounts.NewProvider(social.GitHub).Params(url.Values{"prompt": {"select_account"}})).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(ctx context.Context, u *models.User) string {
 			return u.Name + " (" + lang.Get(ctx, u.Role.Label()) + ")"

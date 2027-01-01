@@ -144,7 +144,7 @@ describe('a social login', function () {
         Sailor::join();
         $to = Uri::of((string) get('/harbour/auth/google/redirect')->headers->get('Location'));
         $query = $to->query()->all();
-        expect($query)->toMatchArray(['client_id' => 'harbour', 'redirect_uri' => 'http://localhost/harbour/auth/google/callback']);
+        expect($query)->toMatchArray(['client_id' => 'harbour', 'redirect_uri' => 'http://localhost/harbour/auth/google/callback', 'prompt' => 'select_account', 'hd' => 'example.com']);
         expect($query['state'] ?? null)->toBe(Session::get('state'))->toHaveLength(40);
         expect(Uri::of((string) get('/harbour/auth/github/redirect')->headers->get('Location'))->query()->get('scope'))->toBe('user:email,read:org');
 

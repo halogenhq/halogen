@@ -19,6 +19,9 @@ use LogicException;
 /** @internal */
 final class AccountProblems
 {
+    /** What Socialite writes in the address of a login, where `with()` would replace it. */
+    private const array SET_BY_SOCIALITE = ['client_id', 'redirect_uri', 'response_type', 'scope', 'state', 'code_challenge', 'code_challenge_method'];
+
     /** @return list<string> */
     public static function of(PanelDefinition $panel): array
     {
@@ -99,6 +102,11 @@ final class AccountProblems
             }
             if (preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/D', (string) $name) !== 1) {
                 $problems[] = "socialLogin(): [{$name}] is a part of a URL, so name the provider in kebab case.";
+            }
+        }
+        foreach ($providers as $provider) {
+            foreach (array_intersect(array_keys($provider->parameters), self::SET_BY_SOCIALITE) as $parameter) {
+                $problems[] = "socialLogin() sends [{$parameter}] to [{$provider->name}], and Socialite sets it itself: leave it out of `with()`, and ask for scopes with `scopes()`.";
             }
         }
 

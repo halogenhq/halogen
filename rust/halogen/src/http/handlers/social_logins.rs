@@ -27,6 +27,7 @@ pub(crate) async fn redirect<U: HasSocialLogin, I: PanelId>(
     social::provider(provider.name().to_owned())
         .redirect_uri(panel.url(&format!("/auth/{}/callback", provider.name())))
         .scopes(provider.scopes.iter().cloned())
+        .with(provider.parameters.iter().cloned())
         .redirect()
 }
 

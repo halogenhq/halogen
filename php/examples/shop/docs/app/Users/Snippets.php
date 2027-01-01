@@ -94,6 +94,18 @@ final class Snippets
         // #endregion users-and-access/social-login/4
     }
 
+    public static function accountChooser(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region users-and-access/social-login/parameters
+            ->socialLogin([
+                SocialProvider::make('google')->with(['prompt' => 'select_account']),
+            ]);
+        // #endregion users-and-access/social-login/parameters
+    }
+
     public static function emailChange(): Panel
     {
         return Panel::make('admin')

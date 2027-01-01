@@ -1,0 +1,3 @@
+kind: Added
+body: 'A social login may send parameters to its provider, such as a `prompt` that lets the user choose an account. Use `with` in Rust and PHP, and `Params` in Go.'
+time: 2027-01-01T21:35:00+07:00

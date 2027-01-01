@@ -86,8 +86,9 @@ pub fn panel() -> Panel<User> {
         .email_verification()
         .email_change_verification()
         // Staff sign in with their GitHub account, whose button shows once `GITHUB_CLIENT_ID` and
-        // `GITHUB_CLIENT_SECRET` are set: the public deployment has no OAuth app, so it shows none.
-        .social_login([Provider::github()])
+        // `GITHUB_CLIENT_SECRET` are set: the public deployment has no OAuth app, so it shows none. Many
+        // keep a GitHub account of their own beside the magazine's, so GitHub asks which one each time.
+        .social_login([Provider::github().with([("prompt", "select_account")])])
         // Admins act as a writer from the Staff list to see what they see.
         .impersonation()
         // The publisher's titles, The Forge and The Anvil: each owns its posts, sections, tags, newsletter and

@@ -140,6 +140,7 @@ func TestAccountsSocialLoginLinksVerifiedStaffAndKeepsTheirSecondFactor(t *testi
 	guest := client.Client.NewBrowser().WithoutRedirects()
 	guest.Get("/admin/login").AssertOK().AssertProp("socialProviders.0.label", "GitHub").AssertProp("socialProviders.0.url", "http://example.com/admin/auth/github/redirect")
 	guest.Get("/admin/auth/google/redirect").AssertNotFound()
+	guest.Get("/admin/auth/github/redirect").AssertRedirectContains("prompt=select_account")
 	callback := func(email string, verified bool) *webtest.Response {
 		return guest.WithContext(func(ctx context.Context) context.Context {
 			return social.Fake(ctx, social.GitHub, &social.Profile{ID: "42", Provider: social.GitHub, Email: email, EmailVerified: verified})

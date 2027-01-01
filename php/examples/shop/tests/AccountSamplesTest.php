@@ -336,6 +336,13 @@ it('names the buttons of the providers', function () {
     expect(get('/admin/auth/gitlab/redirect')->headers->get('Location'))->toContain('scope=read_user+read_api');
 });
 
+it('asks Google which account logs in', function () {
+    config(['services.google' => ['client_id' => 'shop', 'client_secret' => 'secret', 'redirect' => null]]);
+    ServesPanel::serve(Snippets::accountChooser());
+
+    expect(get('/admin/auth/google/redirect')->headers->get('Location'))->toContain('prompt=select_account');
+});
+
 it('offers an admin to act as the staff of the team', function () {
     Team::serve();
     ServesPanel::signIn(Role::Admin);

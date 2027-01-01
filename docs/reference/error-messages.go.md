@@ -134,6 +134,7 @@ Use `form.NewTextInput(&p.Name)` for the name. Go can't check everything when it
 | `multi-factor authentication lists` … `twice` | Give each second factor an ID of its own. |
 | `SocialLogin needs at least one provider` | Name a service, such as Google. |
 | `social login provider` … `listed twice` | Name each service once. |
+| `social login provider` … `Laravel sets it itself` | Leave it out of `Params`. To ask for scopes, use [`Scopes`](../users/social-login.md#changing-a-button). |
 | `social login and no login page` | Keep the login page, which has the buttons. |
 | `can't poll more often` | Set an interval of at least one millisecond. |
 | `ActivityLogPage needs ActivityLog` | Turn on the activity log before its page. |
