@@ -44,9 +44,10 @@ export function isLocked(field: FieldBase, operation: Operation) {
 
 // The fields whose value is the one they would derive follow the fields they derive it from. So does an empty one whose
 // sources are empty too, as a blank create form's are, though its template has text of its own. Any other, such as a
-// slug edited before, starts edited.
-export function followers(fields: FormField[], values: FormValues): Set<string> {
-    return new Set(fields.filter((field) => follows(field, values)).map(({ name }) => name));
+// slug edited before, starts edited. A locked one of the edit page shows what the record holds, which no save changes.
+export function followers(fields: FormField[], values: FormValues, operation: Operation): Set<string> {
+    const isKept = (field: FormField) => operation === 'edit' && isLocked(field, operation);
+    return new Set(fields.filter((field) => !isKept(field) && follows(field, values)).map(({ name }) => name));
 }
 
 function follows(field: FormField, values: FormValues): boolean {

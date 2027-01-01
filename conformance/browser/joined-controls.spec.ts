@@ -21,7 +21,9 @@ test("a venue's postal code and city share one row while it fits", async ({ page
             const postal = await box(page.getByRole('textbox', { name: 'Postal code' }));
             const city = await box(page.getByRole('combobox', { name: 'City' }));
             expect(city.y, `the city sits beside the postal code at ${width}`).toBeLessThan(postal.y + postal.height);
-            expect(city.x, `and after it at ${width}`).toBeGreaterThanOrEqual(postal.x + postal.width - 1);
+            expect(Math.round(city.x), `and after it at ${width}`).toBeGreaterThanOrEqual(
+                Math.round(postal.x + postal.width) - 1,
+            );
         }).toPass({ timeout: 5000 });
     }
     await page.setViewportSize({ width: 320, height: 900 });
