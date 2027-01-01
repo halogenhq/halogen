@@ -153,6 +153,7 @@ func bindChildren(probe *bind.Probe, outer visibility, components []Component) (
 		}
 		inputs = append(inputs, bound...)
 	}
+	tellDays(inputs)
 
 	return children, inputs, errors.Join(problems...)
 }

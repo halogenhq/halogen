@@ -238,9 +238,10 @@ macro_rules! date_rules {
                 C: $crate::ModelColumn<M>,
                 C::Value: $bound,
             {
-                self.spec.field.rules_mut().add(
+                self.spec.field.rules_mut().add_compared(
                     $crate::form::RuleKind::After,
-                    ::laravel::validation::Rule::after(column.name()),
+                    column.name(),
+                    ::laravel::validation::Rule::after,
                 );
                 self
             }
@@ -251,9 +252,10 @@ macro_rules! date_rules {
                 C: $crate::ModelColumn<M>,
                 C::Value: $bound,
             {
-                self.spec.field.rules_mut().add(
+                self.spec.field.rules_mut().add_compared(
                     $crate::form::RuleKind::AfterOrEqual,
-                    ::laravel::validation::Rule::after_or_equal(column.name()),
+                    column.name(),
+                    ::laravel::validation::Rule::after_or_equal,
                 );
                 self
             }
@@ -264,9 +266,10 @@ macro_rules! date_rules {
                 C: $crate::ModelColumn<M>,
                 C::Value: $bound,
             {
-                self.spec.field.rules_mut().add(
+                self.spec.field.rules_mut().add_compared(
                     $crate::form::RuleKind::Before,
-                    ::laravel::validation::Rule::before(column.name()),
+                    column.name(),
+                    ::laravel::validation::Rule::before,
                 );
                 self
             }
@@ -277,9 +280,10 @@ macro_rules! date_rules {
                 C: $crate::ModelColumn<M>,
                 C::Value: $bound,
             {
-                self.spec.field.rules_mut().add(
+                self.spec.field.rules_mut().add_compared(
                     $crate::form::RuleKind::BeforeOrEqual,
-                    ::laravel::validation::Rule::before_or_equal(column.name()),
+                    column.name(),
+                    ::laravel::validation::Rule::before_or_equal,
                 );
                 self
             }

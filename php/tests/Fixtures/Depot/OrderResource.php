@@ -49,6 +49,8 @@ class OrderResource extends Resource
     /** The reader whose order meets a deadlock at each try. */
     public static ?string $fails = null;
 
+    public static bool $hidesPacker = false;
+
     public function tenantOwnershipRelationship(Columns $order): Relation
     {
         return $order->publication;
@@ -111,12 +113,14 @@ class OrderResource extends Resource
 
     public function import(Columns $order): Importer
     {
+        $packer = ImportColumn::relationship($order->packer->name)->label('Packed by')->fallback('Nobody');
+
         return Importer::make([
             ImportColumn::make($order->reference)->requiredMapping()->guess('Order no.')->example('F-1'),
             ImportColumn::make($order->email)->requiredMapping()->example('ann@example.com'),
             ImportColumn::make($order->total)->castUsing(fn (string $total): string => str_replace(' ', '', $total)),
             ImportColumn::make($order->cost)->sensitive(),
-            ImportColumn::relationship($order->packer->name)->label('Packed by')->fallback('Nobody'),
+            self::$hidesPacker ? $packer->sensitive() : $packer,
             ImportColumn::make($order->sent_on),
             ImportColumn::make($order->tags),
             ImportColumn::make($order->note)->ignoreBlankState(),

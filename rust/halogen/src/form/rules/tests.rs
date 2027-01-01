@@ -1,5 +1,6 @@
 use laravel::http::StatusCode;
 use laravel::numeric::Decimal;
+use laravel::time::Timestamp;
 use laravel::validation::{self, InvalidInput, Message, Rule, RuleError, Rules, ValidationError, ValidationRule};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -9,7 +10,8 @@ use super::*;
 use crate::action::InputField;
 use crate::form::expr::FieldStates;
 use crate::form::{
-    Checkbox, DateTimePicker, Form, IconPicker, Operation, Radio, Select, TagsInput, TextInput, Textarea, Toggle, field,
+    Checkbox, DatePicker, DateTimePicker, Form, IconPicker, Operation, Radio, Select, TagsInput, TextInput, Textarea,
+    Toggle, field,
 };
 use crate::model_column::ModelColumn;
 use crate::model_column::fixtures::Post;
@@ -1224,6 +1226,45 @@ fn text_rules_check_the_format_and_give_the_browser_their_patterns() {
         )[0]
         .1,
         ["The selected title is invalid."]
+    );
+}
+
+type Day = DateTimePicker<Post, Option<Timestamp>>;
+
+#[test]
+fn a_picker_without_a_time_compares_its_day_whatever_the_time_behind_it() {
+    // The record keeps 16:05 behind the day that nobody picked anew, and the form writes a picked day as its midnight.
+    let passes = |rule: fn(Day) -> Day, day| {
+        let form = Form::<Post>::new().components((
+            rule(DatePicker::new(Post::PUBLISHED_AT)),
+            DatePicker::new(Post::PUBLISHED_UNTIL),
+        ));
+        let sent = input(json!({ "published_at": day, "published_until": "2026-03-20T16:05:00Z" }));
+        let input = form.spec.dehydrate(Operation::Edit, sent, None).unwrap();
+        errors(&form, Operation::Edit, Value::Object(input)).is_empty()
+    };
+    let (before, on, later, after) = ("2026-03-19", "2026-03-20", "2026-03-20T18:00:00Z", "2026-03-21");
+    assert!(passes(|field| field.after_or_equal(Post::PUBLISHED_UNTIL), on));
+    assert!(!passes(|field| field.after_or_equal(Post::PUBLISHED_UNTIL), before));
+    assert!(!passes(|field| field.after(Post::PUBLISHED_UNTIL), later));
+    assert!(passes(|field| field.after(Post::PUBLISHED_UNTIL), after));
+    assert!(!passes(|field| field.before(Post::PUBLISHED_UNTIL), on));
+    assert!(passes(|field| field.before(Post::PUBLISHED_UNTIL), before));
+    assert!(passes(|field| field.before_or_equal(Post::PUBLISHED_UNTIL), later));
+    assert!(!passes(|field| field.before_or_equal(Post::PUBLISHED_UNTIL), after));
+    assert!(passes(|field| field.same(Post::PUBLISHED_UNTIL), on));
+    assert!(!passes(|field| field.same(Post::PUBLISHED_UNTIL), after));
+    assert!(!passes(|field| field.different(Post::PUBLISHED_UNTIL), on));
+    assert!(passes(|field| field.different(Post::PUBLISHED_UNTIL), after));
+
+    let timed = Form::<Post>::new().components((
+        DatePicker::new(Post::PUBLISHED_AT).before(Post::PUBLISHED_UNTIL),
+        DateTimePicker::new(Post::PUBLISHED_UNTIL),
+    ));
+    let input = json!({ "published_at": "2026-03-20T18:00:00Z", "published_until": "2026-03-20T16:05:00Z" });
+    assert!(
+        errors(&timed, Operation::Edit, input).is_empty(),
+        "a field that shows its time keeps it"
     );
 }
 

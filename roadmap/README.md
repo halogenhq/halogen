@@ -104,6 +104,7 @@ Taylor Otwell is [targeting January 4](https://x.com/taylorotwell/status/2130756
 | 0.9.0 | 0.7, PHP 13.47 | A dashboard for each user, tree tables and two plugins | 2026-12-29 |
 | 0.9.1 | 0.7, PHP 13.47 | Fixes of 0.10.0 for a panel that stays on 0.9 | 2026-12-31 |
 | 0.10.0 | 0.7, PHP 13.49 | Files over the HTTP API, and lists in the language of the page | 2026-12-31 |
+| 0.10.1 | 0.7, PHP 13.49 | Fixes of imports, saves and fields ([P83](phases/p83-imports-and-saves.md)) | 2027-01-01 |
 | 0.11.0 | 1.0 | Step 5 | |
 | 1.0.0 | 1.x | Step 6 | |
 

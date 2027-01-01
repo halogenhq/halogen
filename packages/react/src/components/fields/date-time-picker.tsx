@@ -104,7 +104,7 @@ export function usePickerParts(
     }
 
     const change = (next: Parts) => {
-        const written = wireOf(next, component, zone);
+        const written = wireOf(next, component, zone, shown);
         setParts(
             next.date !== null && next.time === null && !component.withoutTime ? { ...next, time: MIDNIGHT } : next,
         );

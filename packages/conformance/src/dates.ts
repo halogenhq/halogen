@@ -267,6 +267,14 @@ export function runDates({ mount }: DatesOptions): void {
                 expect(await form.saved()).toEqual({ ...evening, ends_at: '2027-03-04T15:45:00.000Z' });
             });
 
+            it('keeps the moment of the end that nobody changed, where the clocks repeat its time', async () => {
+                // The second 02:30 of the day in Paris.
+                const night = { starts_at: '2026-10-24T10:00:00Z', ends_at: '2026-10-25T01:30:00Z' };
+                await form.show([range({}, { timezone: 'Europe/Paris' })], { record: night });
+                await commit('Starts at', '10/23/2026');
+                expect(await form.saved()).toEqual({ ...night, starts_at: '2026-10-23T10:00:00.000Z' });
+            });
+
             it("marks each end's date as read-only or disabled", async () => {
                 for (const state of [{ readOnly: true }, { disabled: true }]) {
                     await form.show([range({}, state)], { record: evening });
