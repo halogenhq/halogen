@@ -222,6 +222,7 @@ export { UNDO_ACTION } from './undo';
 export { previewRestore, restorableFields, restoreWrite } from './activity-restore';
 export { followDownloads } from './action-downloads';
 export { followSession } from './session-ended';
+export { followGateway } from './gateway';
 export { MAX_WIDTHS, PHONE_SHEET, fieldWidth, modalWidth, pageWidth } from './width';
 export { focusFirstEmpty } from './focus-first-empty';
 export {

@@ -170,7 +170,7 @@ Keep the font files in your application, because the panel's security policy ref
 
 ## Changing the spacing
 
-If your team works with a lot of rows, you may bring everything closer together using the :rust[`density`]:go[`Density`]:php[`density`] method:
+If your team works with long forms on small screens, you may bring everything closer together using the :rust[`density`]:go[`Density`]:php[`density`] method:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/density]{meta='title="src/admin/mod.rs"'}
 
@@ -178,7 +178,7 @@ If your team works with a lot of rows, you may bring everything closer together 
 
 ::include[../../php/examples/shop/docs/app/Appearance/Snippets.php#panels/branding/density]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-On a touch screen, buttons stay large enough to press.
+The rows of a table are already compact by default, so this changes what is around them. You may set [the density of a table](../tables/layout.md#styling-the-rows) on its own. On a touch screen, buttons stay large enough to press.
 
 ## Light and dark mode
 
