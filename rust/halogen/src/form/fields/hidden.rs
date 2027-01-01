@@ -33,6 +33,7 @@ impl<M, V> std::fmt::Debug for Hidden<M, V> {
 
 impl<M, V: FormValue> Hidden<M, V> {
     /// A hidden input that writes `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,
@@ -54,6 +55,7 @@ impl<M, V: FormValue> Hidden<M, V> {
     /// value, as a `default` does.
     ///
     /// A user of another type than the panel's is a server error when a create runs.
+    #[track_caller]
     pub fn fill_on_create<C, U, O>(column: C, fill: impl Fn(&U) -> O + Send + Sync + 'static) -> Self
     where
         C: ModelColumn<M, Value = V>,

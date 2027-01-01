@@ -37,6 +37,7 @@ use crate::resource::{
     ResourceIdentity, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, Sealed,
 };
 use crate::schema::{BuiltinActionName, Icon, Width};
+use crate::site::Site;
 use crate::table::{Row, TableSpec, option_text};
 use crate::tenancy::TenantOwnership;
 use crate::trace::Trace;
@@ -222,11 +223,13 @@ impl<R: StoreResource> StoreParts<R> {
     /// can't serve, a table that sorts, searches or filters in a way that the store doesn't, a
     /// field that only a model's table can check, such as a unique one, and a
     /// table that only a model's query can list, such as one with tabs or groups.
+    #[track_caller]
     pub fn new(declaration: StoreDeclaration<R>) -> Self {
         Self::with(declaration, StoreAdditions::default())
     }
 
     /// The resource that `declaration` declares, as [`new`](Self::new) builds it, with `additions`.
+    #[track_caller]
     pub fn with(mut declaration: StoreDeclaration<R>, additions: StoreAdditions<R>) -> Self {
         let StoreAdditions {
             index_header_actions,
@@ -374,6 +377,7 @@ impl<R: StoreResource> StoreParts<R> {
             import: None,
             labels,
             problems: Vec::new(),
+            site: Site::here(),
             revisions: Default::default(),
             record_actions: record_actions.into(),
             toolbar_actions: toolbar_actions.into(),

@@ -73,7 +73,7 @@ final class AccountProblems
             $problems[] = "idleTimeout(): the session ends after {$lifetime} minutes, before the limit. Raise SESSION_LIFETIME or lower the limit.";
         }
         if ($accounts->login === null && ! Route::has('login')) {
-            $problems[] = 'withoutLogin(): the application has no route named [login], where a guest would log in.';
+            $problems[] = 'withoutLogin(): the application has no route named [login], where a guest would log in. Name your login route so, or keep the panel\'s login page.';
         }
         if ($accounts->deletionAbility !== null && ! Gate::has($accounts->deletionAbility)) {
             $policy = Gate::getPolicyFor($user);

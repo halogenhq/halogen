@@ -158,6 +158,17 @@ final readonly class ActivityRecorder
         $this->insert($panel, $panel->activityLog, $event->value, (string) $actor, $path, null, $changes, tenant: $tenant ?? $this->tenantKey());
     }
 
+    /** The user is gone, so the entry names them by its details alone. */
+    public function accountDeleted(PanelDefinition $panel, string $account, ?string $ip): void
+    {
+        if ($panel->activityLog !== null) {
+            $this->insert($panel, $panel->activityLog, LoggedEvent::AccountDeleted->value, null, null, null, [
+                ['field' => 'account', 'old' => null, 'new' => $account],
+                ['field' => 'ip', 'old' => null, 'new' => $ip],
+            ], tenant: $this->tenantKey());
+        }
+    }
+
     /**
      * Whether the log keeps no value of the attribute: the model hides it, encrypts it or hashes it.
      */

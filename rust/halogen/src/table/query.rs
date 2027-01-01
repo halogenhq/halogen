@@ -91,6 +91,14 @@ impl TableSpec {
         self.shown_columns().map(|column| column.column())
     }
 
+    /// `problem` with the line in front of it that makes the column `name`.
+    pub(crate) fn placed(&self, name: &str, problem: String) -> String {
+        match self.iter_columns().find(|column| column.name() == name) {
+            Some(column) => column.site().of(problem),
+            None => problem,
+        }
+    }
+
     /// Whether a column's cells write the record, as a `ToggleColumn`'s do, or a move on its board or its
     /// calendar does, so that each row carries its version, which the write sends.
     pub fn has_editable_columns(&self) -> bool {

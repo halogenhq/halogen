@@ -2,13 +2,16 @@ package panel
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
 	"net/http"
 	"testing"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
+	"go.laravel.com/str"
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/halogentest"
@@ -28,6 +31,14 @@ func TestAFreelanceWriterDeletesTheirAccountAndTheirPostsPassToTheTitlesEditor(t
 	if err != nil || len(posts) == 0 {
 		t.Fatal(posts, err)
 	}
+	const messages = "halogen_discussion_messages"
+	message := str.ULID()
+	if err := db.Table(messages).Insert(ctx, db.Values{
+		"id": message, "panel": "/write", "context_type": "posts", "context_key": fmt.Sprint(posts[0]), "user_id": writer.ID,
+		"body": "Call me on 555-0142.", "mentions": db.NewJSON([]jsontext.Value{}), "created_at": date.Now(ctx),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	client.ActingAs(writer).Get("/write/forge/profile").AssertOK().
 		AssertProp("accountDeletion", map[string]any{"url": "http://example.com/write/forge/profile"})
 	events := eventtest.New(client)
@@ -45,6 +56,7 @@ func TestAFreelanceWriterDeletesTheirAccountAndTheirPostsPassToTheTitlesEditor(t
 	if tokens, err := db.Table("halogen_access_tokens").WhereEq("user_id", writer.ID).Count(ctx); err != nil || tokens != 0 {
 		t.Fatal(tokens, err)
 	}
+	client.AssertDatabaseHas(messages, db.Values{"id": message, "user_id": nil, "body": ""})
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.AccountDeleted) bool {
 		return e.Panel == "/write" && e.Actor == fmt.Sprint(writer.ID)
 	})

@@ -29,7 +29,7 @@ var providerName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 func (a *Accounts) socialProblems() []error {
 	var problems []error
 	if a.SocialProviders != nil && len(a.SocialProviders) == 0 {
-		problems = append(problems, errors.New("halogen: SocialLogin needs at least one provider"))
+		problems = append(problems, errors.New("halogen: SocialLogin needs at least one provider: give it one, such as Google"))
 	}
 	seen := map[social.Provider]bool{}
 	for _, provider := range a.SocialProviders {

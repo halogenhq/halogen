@@ -32,11 +32,11 @@ it('reports what the assistant names and the panel lacks', function () {
         ->widget(ArticleFigures::class)->widget(ArticleFigures::make()->visibleFor('read-figures'));
     expect(assistantProblems(Panel::make('one')->accessFor('open-admin')->renderer(PlainRenderer::class)->assistant($assistant)))->toBe([
         'assistant(): '.PurgeCache::class.' is on no page of the panel and not in its user menu.',
-        'assistant() asks for the ability [no-such-gate], which no gate has.',
-        'assistant() asks for the ability [share-screens], which no gate has.',
+        'assistant() asks for the ability [no-such-gate], which no gate has. Define it with `Gate::define()`.',
+        'assistant() asks for the ability [share-screens], which no gate has. Define it with `Gate::define()`.',
         'assistant(): shareScreensFor() shares saved screens: add `screens()` to the panel, or drop it.',
         'assistant(): '.ArticleFigures::class.' and '.ArticleFigures::class.' are both [article-figures], by which a screen shows them. Drop one, or give it a `name()` of its own.',
-        'assistant(): '.ArticleFigures::class.' asks for the ability [read-figures], which no gate has.',
+        'assistant(): '.ArticleFigures::class.' asks for the ability [read-figures], which no gate has. Define it with `Gate::define()`.',
         "assistant(): the provider [nobody] can't answer: config/ai.php has no text provider of that name",
     ]);
     expect(assistantProblems(Panel::make('one')->accessFor('open-admin')->renderer(PlainRenderer::class)->screens()))->toBe(['screens() keeps what the assistant shows: add `assistant()`, or drop it.']);

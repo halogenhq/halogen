@@ -27,6 +27,7 @@
 //! | [`DatabaseNotificationStore`] | `DatabaseNotificationStore`, `#[database_notification(user = User)]` | `database_notifications::<S>()` |
 //! | [`ActivityLogStore`] | `ActivityLogStore`, `#[activity_log(user = User)]` | `activity_log::<S>()` |
 //! | [`DiscussionStore`] | `DiscussionStore`, `#[discussion(user = User, search = [User::name])]` | `discussions::<S>()` |
+//! | [`DiscussionMuteStore`] | `DiscussionMuteStore`, `#[discussion_mute(user = User)]` | `discussion_mutes::<S>()` |
 //! | [`CollaborationDraftStore`] | `CollaborationDraftStore` | `collaboration_drafts::<S>()` |
 //! | [`SavedViewStore`] | `SavedViewStore`, `#[saved_view(user = User)]` | `saved_views::<S>()` |
 //! | [`DashboardLayoutStore`] | `DashboardLayoutStore`, `#[dashboard_layout(user = User)]` | `dashboard_layouts::<S>()` |
@@ -61,6 +62,7 @@ pub use crate::assistant::{
 pub use crate::collaboration::drafts::CollaborationDraftStore;
 pub use crate::dashboard_layouts::store::DashboardLayoutStore;
 pub use crate::database_notifications::store::DatabaseNotificationStore;
+pub use crate::discussions::mutes::DiscussionMuteStore;
 pub use crate::discussions::store::DiscussionStore;
 pub use crate::saved_views::store::SavedViewStore;
 pub use crate::screens::{NewScreen, PinnedScreen, ScreenChanges, ScreenStore, StoredScreen};

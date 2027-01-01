@@ -140,7 +140,7 @@ final class Declarations
     {
         foreach ($panel->security->contentSecurityPolicy->disks as $disk) {
             if (config("filesystems.disks.{$disk}") === null) {
-                $check->problems[] = "The panel's contentSecurityPolicyDisk() [{$disk}] names a disk that config/filesystems.php lacks.";
+                $check->problems[] = "The panel's contentSecurityPolicyDisk() [{$disk}] names a disk that config/filesystems.php lacks. Add the disk there, or name one it has.";
             }
         }
     }

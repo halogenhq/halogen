@@ -84,7 +84,7 @@ final readonly class RelationManagers
     public function bind(Resource $resource, RegisteredManager $registered, Model $owner, string $ability, bool $isReadOnly = false, ?Resource $related = null): ManagedResource
     {
         $related ??= $this->container->make(PanelResources::class)->ofModel($registered->related())
-            ?? throw new LogicException($registered->declaredClass()." relates records of {$registered->related()}, and the panel has no resource of them.");
+            ?? throw new LogicException($registered->declaredClass()." relates records of {$registered->related()}, and the panel has no resource of them. Add one to the panel.");
 
         // The records of a nested resource have their pages under the owner that they belong to.
         $relation = $registered->of($owner);

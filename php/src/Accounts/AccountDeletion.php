@@ -22,7 +22,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 /** @internal */
 final readonly class AccountDeletion
 {
-    public function __construct(private PanelDefinition $panel, private Answers $answers, private Impersonation $impersonation, private Request $request) {}
+    public function __construct(private PanelDefinition $panel, private Answers $answers, private Impersonation $impersonation, private Request $request, private PersonalData $data) {}
 
     /** Why the user may not delete their account, or null where they may. */
     public function denial(Authenticatable $user): ?string
@@ -50,6 +50,10 @@ final readonly class AccountDeletion
                 }
                 if ($this->panel->accounts->onDeletion !== null) {
                     ($this->panel->accounts->onDeletion)($held);
+                }
+                $key = $held->getKey();
+                if (is_int($key) || is_string($key)) {
+                    $this->data->forget($held::class, $key);
                 }
                 if ($held->delete() !== true) {
                     throw new ConflictHttpException(Catalog::current()->message('resources.failed'));

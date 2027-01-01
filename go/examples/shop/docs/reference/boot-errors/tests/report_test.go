@@ -26,6 +26,6 @@ func TestAFailedStartReportsEveryProblem(t *testing.T) {
 	}
 	// Shop's own file moves its lines.
 	if got := regexp.MustCompile(`tags\.go:\d+`).ReplaceAllString(err.Error(), "tags.go"); got != want {
-		t.Fatalf("Shop starts with %s, not the report that docs/reference/error-messages.go.md quotes:\n%s", got, want)
+		t.Fatalf("Shop starts with %s, not the report that docs/reference/error-messages.md quotes:\n%s", got, want)
 	}
 }

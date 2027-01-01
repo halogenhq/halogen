@@ -67,6 +67,7 @@ impl<M> std::fmt::Debug for TagsInput<M> {
 
 impl<M> TagsInput<M> {
     /// Writes a list column, such as `Json<Vec<String>>`, a tag per item. It starts without any tag.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
@@ -123,6 +124,7 @@ impl<M> TagsInput<M> {
     /// plugin's table of tags: `value` loads, checks and saves them, in the save's transaction. A value
     /// whose `SEARCHES` is true also suggests tags as the user types. The value of each option that it
     /// finds is a tag, and its label isn't shown.
+    #[track_caller]
     pub fn related<R>(name: &'static str, value: R) -> Self
     where
         M: Any + Send + Sync,

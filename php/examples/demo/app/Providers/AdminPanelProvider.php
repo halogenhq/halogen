@@ -39,6 +39,7 @@ use Halogen\Api\Api;
 use Halogen\AssetModule;
 use Halogen\Assistant\Assistant;
 use Halogen\Backup\Backup;
+use Halogen\Barcodes\Barcodes;
 use Halogen\Colors;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Form\FormDefaults;
@@ -171,6 +172,7 @@ final class AdminPanelProvider extends PanelProvider
             ->discussions('name', 'email')
             // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.
             ->discussionMail(DiscussionReason::Mention)
+            ->discussionMutes()
             ->collaborationDrafts()
             // The mailing service picks up a workbook of readers' addresses the day it's exported.
             ->exportsRetention(2)
@@ -223,6 +225,8 @@ final class AdminPanelProvider extends PanelProvider
                 // Both titles share the meetups, so they share the photos and the topics too.
                 MediaLibrary::make()->navigationGroup(Desk::Events->name)->navigationLabel('Photos')->preview('thumb')->properties(MeetupResource::photoTexts())->acrossTenants(),
                 Maps::make(),
+                // The QR code on a meetup's page.
+                Barcodes::make(),
                 TagsPlugin::make()->sharedTypes('topic'),
                 Translatable::make(),
             ])

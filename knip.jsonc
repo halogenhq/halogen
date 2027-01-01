@@ -73,6 +73,9 @@
             "entry": ["dist/headline-notice.js", "dist/headline-notice.css"],
             "ignoreDependencies": ["tailwindcss"]
         },
+        "plugins/barcodes/ui": {
+            "ignoreDependencies": ["tailwindcss"]
+        },
         "plugins/maps/ui": {
             "ignoreDependencies": ["tailwindcss"]
         },

@@ -50,7 +50,7 @@ it('names what the users, the routes and the policies lack', function () {
         "passwordReset(): No broker of `auth.passwords` resets the passwords of the [web] guard's users.",
         'passwordReset() and emailVerification() mail the user, and Halogen\Tests\Fixtures\Lounge\Guest doesn\'t use Illuminate\Notifications\Notifiable.',
         'emailVerification(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Illuminate\Contracts\Auth\MustVerifyEmail, so it would let everyone in.',
-        'withoutLogin(): the application has no route named [login], where a guest would log in.',
+        'withoutLogin(): the application has no route named [login], where a guest would log in. Name your login route so, or keep the panel\'s login page.',
         'accountDeletionFor(): no gate and no policy of Halogen\Tests\Fixtures\Lounge\Guest has the ability [vanish].',
     ]);
 });

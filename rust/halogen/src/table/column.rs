@@ -11,12 +11,14 @@ use crate::i18n::Label;
 use crate::model_column::{RelationKey, RelationSource, RelationValue};
 use crate::resource::BoxAbility;
 use crate::schema::{self, Alignment, CardRole, ContainerSize, VerticalAlignment};
+use crate::site::Site;
 
 /// What every table column shares: the value it shows, its label, whether users can sort, search
 /// and hide it, and who sees it. The list query reads it to whitelist sorting and searching.
 #[derive(Debug, Clone)]
 pub struct Column {
     name: &'static str,
+    site: Site,
     source: Source,
     label: Option<Label>,
     sortable: bool,
@@ -88,14 +90,17 @@ enum Source {
 }
 
 impl Column {
+    #[track_caller]
     pub(crate) fn new(name: &'static str) -> Self {
         Self::of(name, Source::Attribute)
     }
 
+    #[track_caller]
     pub(crate) fn computed(name: &'static str) -> Self {
         Self::of(name, Source::Computed)
     }
 
+    #[track_caller]
     pub(crate) fn relation(source: RelationSource) -> Self {
         let name = match source.value() {
             RelationValue::Column(name)
@@ -110,13 +115,16 @@ impl Column {
         Self::of(name, Source::Relation(source))
     }
 
+    #[track_caller]
     pub(crate) fn join_row<J: 'static>(name: &'static str) -> Self {
         Self::of(name, Source::JoinRow(TypeId::of::<J>()))
     }
 
+    #[track_caller]
     fn of(name: &'static str, source: Source) -> Self {
         Self {
             name,
+            site: Site::here(),
             source,
             label: None,
             sortable: false,
@@ -155,6 +163,10 @@ impl Column {
     /// The model column the cell shows, which is also the record's key.
     pub fn name(&self) -> &'static str {
         self.name
+    }
+
+    pub(crate) fn site(&self) -> Site {
+        self.site
     }
 
     /// The header's text, which defaults to what the panel's catalog calls the column, or else its name in sentence

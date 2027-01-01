@@ -545,7 +545,7 @@ func (p *panel) layoutProblems() []error {
 		conflict bool
 		problem  string
 	}{
-		{top && topbarless, "it has TopNavigation and WithoutTopbar, but the top navigation shows in the topbar"},
+		{top && topbarless, "it has TopNavigation and WithoutTopbar, but the top navigation shows in the topbar: drop one of them"},
 		{top && sidebarless, "it has TopNavigation and WithoutNavigation: drop one of them"},
 		{sidebarless && topbarless, "it has WithoutNavigation and WithoutTopbar, which leave its user menu no place: keep one of the sidebar and the topbar"},
 	}

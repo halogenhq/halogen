@@ -8,6 +8,7 @@
 //! stability promise of the rest of the crate.
 
 pub use crate::accounts::app_authentication::remaining_recovery_codes;
+pub use crate::accounts::forget::user_key;
 pub use crate::action::actions::ActionsSpec;
 pub use crate::action::bulk::{BulkActionsSpec, BulkOutcome};
 pub use crate::action::followed::{FollowedRun, RETRY_AFTER, end_run};
@@ -108,6 +109,7 @@ pub use crate::resource::{
     registration_slug,
 };
 pub use crate::resource_url::current_url;
+pub use crate::site::Site;
 pub use crate::store::declaration::{
     StoreDeclaration, StorePages, StoreParts, StoreResource, StoreRules, delete_record as delete_store_record,
     page_url as store_page_url, row_labels, url as store_url, url_at,
@@ -168,6 +170,16 @@ pub fn keeps_related_value(field: &crate::form::Field) -> bool {
 /// What the related value that `field` keeps can't work with.
 pub fn related_value_problems(field: &crate::form::Field) -> Vec<String> {
     field.related_value().map(|value| value.problems()).unwrap_or_default()
+}
+
+/// `problem` with the line in front of it that makes `field`.
+pub fn field_problem(field: &crate::form::Field, problem: String) -> String {
+    field.site().of(problem)
+}
+
+/// `error` as the problem of `owner`'s `form`, with the line in front of it that makes the field at fault.
+pub fn form_problem(owner: &str, form: &FormSpec, error: &crate::form::SchemaError) -> String {
+    form.problem(owner, error)
 }
 
 /// The message that refuses a record that a link can't take, in the request's locale.

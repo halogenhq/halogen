@@ -45,6 +45,7 @@ use crate::action::RecordAction;
 use crate::form::{Operation, TranslationDriver, translatable};
 use crate::macro_support::untrashed_condition;
 use crate::schema::{Breadcrumb, BuiltinActionName};
+use crate::site::within;
 use crate::table::TableSpec;
 
 /// A declared resource: its parts, its typed code, and where it stands, as a resource of its own, one of
@@ -92,7 +93,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
         problems.extend(discussed::problems(&parts, typed.has_own_title()));
         parts.problems.extend(problems);
         Self {
-            parts: Arc::new(parts),
+            parts: Arc::new(parts.placed()),
             typed: Arc::new(typed),
             place: Place::Own,
             filtered: None,
@@ -464,7 +465,7 @@ fn infolist_problems<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Vec<
     let slug = &parts.labels.slug;
     problems
         .into_iter()
-        .map(|problem| format!("the resource `{slug}`: {problem}"))
+        .map(|problem| within(&problem, |problem| format!("the resource `{slug}`: {problem}")))
         .collect()
 }
 

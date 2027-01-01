@@ -54,6 +54,7 @@ const DiscussionButton = lazyExport(chunks.discussionButton, 'DiscussionButton')
 const PageHeaderActions = lazyExport(chunks.headerActions, 'PageHeaderActions');
 const MultiFactorAuthentication = lazyExport(chunks.multiFactorAuthentication, 'MultiFactorAuthentication');
 const Devices = lazyExport(chunks.devices, 'Devices');
+const DiscussionMail = lazyExport(chunks.discussionMail, 'DiscussionMail');
 const AccountDeletion = lazyExport(chunks.accountDeletion, 'AccountDeletion');
 
 // A schema page's form edits the mounted data, or starts from its fields' defaults, and submits to the page's own URL.
@@ -73,6 +74,7 @@ export default function Show({
     withoutPasswordLogin,
     multiFactorAuthentication,
     devices,
+    discussionMail,
     accountDeletion,
     aiAccess,
     table,
@@ -236,6 +238,7 @@ export default function Show({
                             !withoutPasswordLogin && t('auth.profile.password.title'),
                             multiFactorAuthentication && t('auth.multi_factor.title'),
                             devices && t('auth.devices.title'),
+                            discussionMail && t('auth.discussion_mail.title'),
                             hasAiAccess && aiAccess && t('ai.title'),
                             accountDeletion && t('auth.account_deletion.title'),
                         ]}
@@ -251,6 +254,11 @@ export default function Show({
                 {devices && (
                     <Suspense fallback={null}>
                         <Devices state={devices} />
+                    </Suspense>
+                )}
+                {discussionMail && (
+                    <Suspense fallback={null}>
+                        <DiscussionMail state={discussionMail} />
                     </Suspense>
                 )}
                 {hasAiAccess && (

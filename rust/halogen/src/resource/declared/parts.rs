@@ -24,6 +24,7 @@ use crate::resource::engine::model::ModelFacts;
 use crate::resource::engine::writes::WriteFacts;
 use crate::resource::{Exposure, Labels, LensSpec, Revisions};
 use crate::schema::{BuiltinActionName, Icon, Width};
+use crate::site::Site;
 use crate::table::spec::TableSpec;
 use crate::tenancy::TenantOwnership;
 use crate::widgets::WidgetConfiguration;
@@ -48,6 +49,8 @@ pub struct ResourceParts<U> {
     pub labels: Labels,
     /// What the boot check reports of the declaration.
     pub problems: Vec<String>,
+    /// The line that declares it.
+    pub site: Site,
     /// The revisions of its schema, by panel and locale.
     pub revisions: Revisions,
     /// The actions of a row.

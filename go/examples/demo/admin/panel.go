@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 	"golang.org/x/text/language"
 
+	barcodes "github.com/halogenhq/halogen-barcodes/go"
 	maps "github.com/halogenhq/halogen-maps/go"
 	settings "github.com/halogenhq/halogen-settings/go"
 	translatable "github.com/halogenhq/halogen-translatable/go"
@@ -189,6 +190,7 @@ func Panel() *halogen.Panel[models.User] {
 		// desk; a reply stays in the bell.
 		Discussions(Discussions).
 		DiscussionMail(halogen.DiscussionReasonMention).
+		DiscussionMutes(DiscussionMutes).
 		// A draft that nobody touched for a month goes with halogen:prune.
 		CollaborationDrafts(Drafts).
 		SavedViews(SavedViews).
@@ -262,6 +264,8 @@ func Panel() *halogen.Panel[models.User] {
 			topicsPlugin(),
 			photosPlugin(),
 			maps.New[models.User](),
+			// The QR code on a meetup's page.
+			barcodes.New[models.User](),
 			settings.New[models.User](),
 			// The issues' preheaders go through Spatie's laravel-translatable-go,
 			// as the rest of the newsroom's code reads them.

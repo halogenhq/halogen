@@ -378,7 +378,7 @@ impl<M: 'static> Table<M> {
         let interval = *interval.into();
         assert!(
             interval >= Duration::from_secs(1),
-            "a table can't poll more often than once a second"
+            "a table can't poll more often than once a second: choose a longer interval"
         );
         self.spec.poll = Some(interval);
         self

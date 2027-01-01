@@ -8,7 +8,7 @@
 {{ $action }}
 </x-mail::button>
 
-<p>{{ $reason }}</p>
+<p>{{ $reason }}@if ($profileUrl) <a href="{{ $profileUrl }}">{{ $turnOff }}</a>@endif</p>
 
 <x-slot:subcopy>
 <x-mail::subcopy>

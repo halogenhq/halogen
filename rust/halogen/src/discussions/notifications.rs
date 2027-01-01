@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::answers::{self, AskedQuestion};
 use super::context::{self, Context};
+use super::mutes;
 use super::store::UserDiscussions;
 use crate::database_notifications::NotifiableKey;
 use crate::i18n;
@@ -191,10 +192,13 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
             let Some(reached) = reached(&panel, store.as_ref(), &user, &delivery).await? else {
                 return Ok(());
             };
+            if mutes::is_muted(&panel, &reached.recipient, None).await? {
+                return Ok(());
+            }
             let reader = Reader::new(reached.locale, Arc::clone(&panel.localization.translator));
             laravel::mail::to(address(&reached.recipient))
                 .locale(&reader.locale)
-                .send(email(&reader, &reached.notification))
+                .send(email(&reader, &reached.notification, reached.profile))
                 .await?;
             Ok(())
         })
@@ -224,6 +228,8 @@ struct Reached<U> {
     recipient: U,
     locale: String,
     notification: schema::Notification,
+    /// The profile's URL, where the user turns the emails off.
+    profile: Option<String>,
 }
 
 // Checked again as it is delivered: the user may have lost the panel, the tenant or the discussion since.
@@ -249,9 +255,17 @@ async fn reached<U: PanelUser>(
         return Ok(None);
     };
     // The queue may run the delivery outside the request's tenant, whose segment the membership gave.
-    let link = segment
-        .and_then(|segment| panel.tenant_url(&segment, &context.path))
-        .unwrap_or_else(|| context.link(panel));
+    let url = |path: &str| {
+        segment
+            .as_deref()
+            .and_then(|segment| panel.tenant_url(segment, path))
+            .unwrap_or_else(|| panel.url(path))
+    };
+    let link = url(&context.path);
+    let profile = panel
+        .profile_slug()
+        .filter(|_| panel.switches_discussion_mail())
+        .map(|slug| url(&format!("/{slug}")));
     // The author reaches the record through their page, and the recipient perhaps through another.
     let mut notification = delivery.notification.clone();
     i18n::in_locale(&locale, || {
@@ -265,6 +279,7 @@ async fn reached<U: PanelUser>(
         recipient,
         locale,
         notification,
+        profile,
     }))
 }
 
@@ -327,7 +342,7 @@ fn excerpt(body: &str) -> String {
     body.squish().limit_with(EXCERPT, "…")
 }
 
-fn email(reader: &Reader, notification: &schema::Notification) -> DiscussionEmail {
+fn email(reader: &Reader, notification: &schema::Notification, profile: Option<String>) -> DiscussionEmail {
     let action = notification.actions.first();
     DiscussionEmail {
         title: notification.title.clone(),
@@ -335,6 +350,8 @@ fn email(reader: &Reader, notification: &schema::Notification) -> DiscussionEmai
         action: action.map(|action| action.label.clone()).unwrap_or_default(),
         url: action.and_then(|action| action.url.clone()).unwrap_or_default(),
         reason: reader.text("mail.discussion.reason", &[]),
+        turn_off: reader.text("mail.discussion.turn_off", &[]),
+        profile,
         link_hint: reader.text("mail.link", &[]),
     }
 }
@@ -614,7 +631,7 @@ mod tests {
     fn the_email_leads_to_the_page_the_user_reaches_the_discussion_through(_app: laravel::Application) {
         let mut notification = delivery("/admin/posts/1").notification;
         notification.actions[0].url = Some("/admin/posts/1/edit".into());
-        let email = email(&Reader::new("en".to_owned(), Arc::default()), &notification);
+        let email = email(&Reader::new("en".to_owned(), Arc::default()), &notification, None);
         assert_eq!(
             (email.title.as_str(), email.action.as_str(), email.url.as_str()),
             ("Ann mentioned you", "Open", "/admin/posts/1/edit")

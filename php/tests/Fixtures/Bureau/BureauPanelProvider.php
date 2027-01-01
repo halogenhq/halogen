@@ -20,7 +20,7 @@ final class BureauPanelProvider extends PanelProvider
         $panel = Panel::make('bureau')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)
             ->resources([DispatchResource::class])->pages([WirePage::class])
             ->databaseNotifications()->broadcasting()
-            ->discussions('name', 'email')->discussionMail(DiscussionReason::Mention)
+            ->discussions('name', 'email')->discussionMail(DiscussionReason::Mention)->discussionMutes()
             ->collaborationDrafts()->collaborationDraftRetention(7);
 
         return self::$assistant === null ? $panel : $panel->assistant(self::$assistant);

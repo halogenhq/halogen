@@ -63,6 +63,25 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             .filter(#ident::answer_status.is_null() | #ident::answer_status.eq("completed"))
     };
 
+    let forget_user = crate::forget::forget_user(
+        &user,
+        &[
+            quote! {{
+                let nobody: ::core::option::Option<#user_key> = ::core::option::Option::None;
+                let nothing = ::laravel::db::Json(::std::vec::Vec::<::halogen::json::Value>::new());
+                let theirs = #ident::query().filter(#ident::user_id.eq(::core::clone::Clone::clone(&user)));
+                ::laravel::model::update!(theirs {
+                    user_id: nobody,
+                    body: ::std::string::String::new(),
+                    mentions: nothing,
+                    deleted_at: ::laravel::now(),
+                })
+                .await?
+            }},
+            quote!(without_mentions(&::halogen::json::to_value(&user)?).await?),
+        ],
+    );
+
     Ok(quote! {
         impl ::halogen::store::DiscussionStore<#user> for #ident {
             async fn post(message: #store::NewMessage) -> ::laravel::Result<::std::string::String> {
@@ -248,6 +267,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     .await
             }
 
+            #forget_user
+
             async fn forget(panel: &str, context_type: &str, keys: &[::std::string::String]) -> ::laravel::Result<u64> {
                 #ident::query()
                     .filter(#ident::panel.eq(panel))
@@ -261,6 +282,29 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         impl ::laravel::notification::Receives<::halogen::DiscussionChannel> for #user {
             fn route(&self) -> ::core::option::Option<::halogen::NotifiableKey> {
                 ::core::option::Option::Some(::halogen::NotifiableKey::new(#user_meta.key.get(self)))
+            }
+        }
+
+        /// Takes `user` out of the mentions of every message, and returns how many mentioned them.
+        async fn without_mentions(user: &::halogen::json::Value) -> ::laravel::Result<u64> {
+            let mut changed: u64 = 0;
+            let mut after: ::core::option::Option<#model_key> = ::core::option::Option::None;
+            loop {
+                let mut messages = #ident::query().filter(#ident::mentions.json_contains(user));
+                if let ::core::option::Option::Some(after) = after.take() {
+                    messages = messages.filter(#ident::id.gt(after));
+                }
+                for message in messages.order_by(#ident::id.asc()).limit(200).get().await? {
+                    let mut mentions = message.mentions.0;
+                    mentions.retain(|mentioned| mentioned != user);
+                    let mentions = ::laravel::db::Json(mentions);
+                    let one = #ident::query().filter(#ident::id.eq(::core::clone::Clone::clone(&message.id)));
+                    changed += ::laravel::model::update!(one { mentions }).await?;
+                    after = ::core::option::Option::Some(message.id);
+                }
+                if after.is_none() {
+                    return ::core::result::Result::Ok(changed);
+                }
             }
         }
 

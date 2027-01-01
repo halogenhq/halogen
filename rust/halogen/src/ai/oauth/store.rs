@@ -3,6 +3,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::time::Timestamp;
+use serde_json::Value;
 
 use super::enterprise::EnterpriseIdentity;
 use super::host_of;
@@ -447,6 +448,14 @@ pub trait OauthStore<U>: Send + Sync + 'static {
         Self::revoke_tokens(user, client)
     }
 
+    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their consents, codes, tokens
+    /// and identities. It returns how many rows it deleted, or
+    /// `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+
     /// Deletes the codes and tokens that expired or were revoked before `before`, and returns how
     /// many.
     fn prune(before: Timestamp) -> impl Future<Output = laravel::Result<u64>> + Send;
@@ -487,6 +496,7 @@ pub(crate) trait UserOauthStore<U>: Send + Sync {
     fn revoke_token<'a>(&self, id: &'a str) -> BoxFuture<'a, bool>;
     fn rotate_token<'a>(&self, id: &'a str, user: &'a U, row: OauthTokenRow) -> BoxFuture<'a, Option<OauthToken>>;
     fn revoke_tokens<'a>(&self, user: &'a U, client: &'a str, is_own: IsOwn<'a>) -> BoxFuture<'a, ()>;
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>>;
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64>;
 }
 
@@ -547,6 +557,10 @@ impl<S: OauthStore<U>, U: Sync + 'static> UserOauthStore<U> for Store<S, U> {
 
     fn revoke_tokens<'a>(&self, user: &'a U, client: &'a str, is_own: IsOwn<'a>) -> BoxFuture<'a, ()> {
         Box::pin(S::revoke_tokens_at(user, client, is_own))
+    }
+
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>> {
+        Box::pin(S::forget_user(user))
     }
 
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64> {

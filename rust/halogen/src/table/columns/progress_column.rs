@@ -46,6 +46,7 @@ impl<M, V, S> std::fmt::Debug for ProgressColumn<M, V, S> {
 
 impl<M, V: Numeric> ProgressColumn<M, V> {
     /// A bar of `column`'s value, headed by the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self::of(Column::new(column.name()))
     }
@@ -60,6 +61,7 @@ impl<M, V: Numeric> ProgressColumn<M, V> {
 impl<M> ProgressColumn<M, i64, Aggregated> {
     /// A bar of how many records `relation` relates to each record, as
     /// [`TextColumn::count`](crate::table::TextColumn::count) counts them.
+    #[track_caller]
     pub fn count<R, Q>(_relation: R) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -72,6 +74,7 @@ impl<M> ProgressColumn<M, i64, Aggregated> {
 impl<M, V> ProgressColumn<M, V, Aggregated> {
     /// A bar of the sum of `column` over the records that `relation` relates to each record, as
     /// [`TextColumn::sum`](crate::table::TextColumn::sum) adds them up.
+    #[track_caller]
     pub fn sum<R, Q, C>(_relation: R, column: C) -> Self
     where
         R: Fn(&M) -> Q + 'static,
