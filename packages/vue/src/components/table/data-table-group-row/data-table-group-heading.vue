@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { HeadingLevel } from '@/components/table/list-frame';
+import type { HeadingLevel } from '@halogenhq/core/table';
 import { cn } from '@/lib/cn';
 import GroupTitle from './group-title.vue';
 

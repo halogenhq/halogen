@@ -1,4 +1,5 @@
 import type { Resource, SavedViews, TableLayout } from '@halogenhq/core';
+import type { HeadingLevel } from '@halogenhq/core/table';
 import { createContext, use, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { RenderHook } from '@/components/render-hook';
@@ -20,14 +21,6 @@ const TabCounts = lazyExport(() => import('@/components/table/tab-counts'), 'Tab
 const CountedPhoneTabs = lazyExport(() => import('@/components/table/tab-counts'), 'CountedPhoneTabs');
 // The saved views' code, which lays the columns out as the user's default view does, loads with a list that keeps them.
 const SavedViewLayout = lazyExport(() => import('@/components/table/saved-views-menu'), 'SavedViewLayout');
-
-const LEVELS = ['h2', 'h3', 'h4', 'h5', 'h6'] as const;
-
-export type HeadingLevel = (typeof LEVELS)[number];
-
-export function levelUnder(level: HeadingLevel): HeadingLevel {
-    return LEVELS[LEVELS.indexOf(level) + 1] ?? 'h6';
-}
 
 // Whether the list lies on a card of its own, whose edges and padding its parts keep to. A table inside a card, as a
 // widget's or a select's, lies on that one.

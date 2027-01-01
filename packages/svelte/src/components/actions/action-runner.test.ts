@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import type { Action, UploadTarget } from '@halogenhq/core';
 import type { RunOptions } from '@halogenhq/core/action-run';
+import type { UploadOwner } from '@halogenhq/core/upload';
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { cleanup, render } from '@/test/draw.svelte';
 import { component, part } from '@/test/parts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ActionRunnerModal, useActionRunner, type UploadOwner } from '@/components/actions/action-runner';
+import { ActionRunnerModal, useActionRunner } from '@/components/actions/action-runner';
 
 // What the modal's form hands its file fields to upload for.
 const targets = vi.fn();

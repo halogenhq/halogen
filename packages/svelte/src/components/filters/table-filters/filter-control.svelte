@@ -12,7 +12,7 @@
 </script>
 
 <script lang="ts">
-    import { isBuiltinFilter, isCustomFilter } from '@halogenhq/core/filters';
+    import { isBuiltinFilter, isCustomFilter, hasFilterForm } from '@halogenhq/core/filters';
     import type { FilterProps } from '@/components/filters/filter-select';
     import QueryFilter from '@/components/filters/query-filter.svelte';
     import SelectFilter from '@/components/filters/select-filter.svelte';
@@ -21,7 +21,6 @@
     import Suspense from '@/components/suspense.svelte';
     import { Skeleton } from '@/components/ui/skeleton';
     import { cn } from '@/lib/cn';
-    import { hasForm } from './props';
 
     let { filter, value, applied, form, labels, optionsUrl, onChange }: Omit<FilterProps, 'labelId' | 'popup'> =
         $props();
@@ -30,8 +29,8 @@
     const custom = $derived(isCustomFilter(filter) ? filter : null);
     const builtin = $derived(isBuiltinFilter(filter) ? filter : null);
     // A checkbox or a switch has its label beside it instead of above.
-    const choice = $derived(builtin?.component === 'QueryFilter' && !hasForm(builtin) ? builtin : null);
-    const formed = $derived(builtin?.component === 'QueryFilter' && hasForm(builtin) ? builtin : null);
+    const choice = $derived(builtin?.component === 'QueryFilter' && !hasFilterForm(builtin) ? builtin : null);
+    const formed = $derived(builtin?.component === 'QueryFilter' && hasFilterForm(builtin) ? builtin : null);
     const control = $derived({
         value,
         applied,

@@ -75,8 +75,3 @@ export function useRelatedSearch(
         },
     };
 }
-
-// Labelled by its key when none of them has it.
-export function optionOf(options: SelectOption[], key: string): SelectOption {
-    return options.find((option) => option.value === key) ?? { value: key, label: key };
-}

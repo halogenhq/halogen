@@ -3,7 +3,7 @@ import type { RenderHookComponent, RenderHookProps } from '@halogenhq/core';
 import { moduleLoading, registerHalogenComponent } from '@halogenhq/core/registry';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RenderHook, renderHooksOn } from '@/components/render-hook';
+import { RenderHook } from '@/components/render-hook';
 import { english } from '@/test/catalog';
 
 const renderHooks: RenderHookComponent[] = [
@@ -83,22 +83,5 @@ describe('RenderHook', () => {
         const end = render(<RenderHook hook="bodyEnd" />);
         await screen.findByText('At the end');
         expect(end.container.querySelector('[data-slot="render-hook"]')).toBeNull();
-    });
-});
-
-describe('renderHooksOn', () => {
-    it('names the components of every hook on a page, which the page waits for as it loads (UX-051)', () => {
-        const page = {
-            component: 'Halogen/Resources/Edit',
-            props: { panel: { renderHooks }, resource: { slug: 'posts' } },
-        } as unknown as Parameters<typeof renderHooksOn>[0];
-        expect(renderHooksOn(page)).toEqual([
-            renderHooks[0],
-            renderHooks[1],
-            renderHooks[2],
-            renderHooks[3],
-            renderHooks[5],
-            renderHooks[7],
-        ]);
     });
 });

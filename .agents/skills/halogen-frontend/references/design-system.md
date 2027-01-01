@@ -8,7 +8,7 @@ Every renderer uses the CSS in `packages/core/css/` (D45). Document token change
 | `preset.css` | Tailwind's theme over the tokens, the breakpoints, the utilities and the patterns' imports |
 | `patterns/*.css` | One file per composition that no component of the registry has, as `sticky-action-bar.css` or `record-row.css` |
 | `contrast.json` | The pairs that must hold a contrast |
-| `theme-contract.json` | The tokens and the hooks that each version of the theme contract freezes |
+| `theme-contract.json` | The tokens and the hooks of the theme contract, under its version |
 | `fonts.css` | The faces, served from the bundle |
 | `plugin.css` | The entry of a plugin's own stylesheet |
 
@@ -54,7 +54,7 @@ A pinned part takes `z-10`, a bar over it `z-20`, and the page's own layers more
 - **`controls.css`** of core is what every renderer adds to the registry's controls, by `data-slot`. A rule goes into its `components` layer, where a utility class wins over it: the hit areas, `halogen-input` and the heights of an account page. Outside the layers stands only what must win over the registry's own utilities in a place that a class can't name, with its reason: the 44 pixel targets, a form's read-only field, the View page's contrast, reduced motion and forced colours. A state that is wrong wherever a primitive stands is a class on the primitive, in `components/ui/` of the three renderers.
 - **A host's theme** (`Panel::theme`) imports `app.css`, adds its own sources and replaces it in the page, so that one pass orders every utility.
 - **A theme preset** (`Panel::theme_preset`) is a crate's or a Go module's sheet of token values and rules on the public hooks, layered over `app.css`. It has no component and no script, and it keeps to the theme contract (D66).
-- **The theme contract's version.** A token or a hook that you add joins `theme-contract.json` and its copy in `rust/halogen/resources/`, which `theme-contract.test.ts` and the crate's own test hold to core. A rename or a removal starts the next version, with Rust's `theme::CONTRACT` and Go's `bundle.ThemeContract`.
+- **The theme contract's version.** A token or a hook that you add joins `theme-contract.json` and its copies, which `theme-contract.test.ts` and each backend's own test hold to core. A rename or a removal starts the next version, which takes the place of the one before it, with Rust's `theme::CONTRACT`, Go's `bundle.ThemeContract` and PHP's `Theme::CONTRACT`. A panel refuses a theme for any other.
 - **A plugin's stylesheet** imports `plugin.css`: Halogen's utilities and patterns in the `components` layer, with no reset and no token values. A host's theme wins over it.
 - **Fonts** are a stylesheet of their own.
 

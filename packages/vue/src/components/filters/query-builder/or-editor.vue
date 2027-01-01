@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { canAddRule, newRule, type Group, type OrGroups } from '@halogenhq/core/query-builder';
+import { canAddRule, newRule, type Group, type OrGroups, replaceItem, itemKey } from '@halogenhq/core/query-builder';
 import { XIcon } from '@lucide/vue';
 import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import GroupEditor from './group-editor.vue';
-import { changeAndFocus, keyOf, replacing, type Context } from './items';
+import { changeAndFocus, type Context } from './items';
 import { Button } from '@/components/patterns/button';
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
@@ -18,7 +18,7 @@ const list = useTemplateRef('list');
 const addAlternative = useTemplateRef<ComponentPublicInstance>('addAlternative');
 
 function replace(index: number, group: Group) {
-    emit('change', { or: groups.or.map((current, at) => (at === index ? replacing(current, group) : current)) });
+    emit('change', { or: groups.or.map((current, at) => (at === index ? replaceItem(current, group) : current)) });
 }
 
 function remove(index: number) {
@@ -43,7 +43,7 @@ function add() {
 
 <template>
     <div ref="list" data-query-item="" class="flex flex-col gap-2 rounded-md border p-2">
-        <div v-for="(group, index) in groups.or" :key="keyOf(group)" data-query-item="" class="flex flex-col gap-2">
+        <div v-for="(group, index) in groups.or" :key="itemKey(group)" data-query-item="" class="flex flex-col gap-2">
             <span v-if="index > 0" class="text-xs font-medium text-muted-foreground uppercase">
                 {{ t('table.filters.query_builder.or') }}
             </span>

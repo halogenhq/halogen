@@ -14,6 +14,7 @@ import {
     recordActionRun,
     rowSlots,
     type SelectedRecords,
+    menusOf,
 } from '@halogenhq/core/action-items';
 import { actionsOf, actionUrl } from '@halogenhq/core/action-run';
 import {
@@ -24,13 +25,13 @@ import {
     type Selection,
     type RowState,
     type RecordNesting,
+    sameRow,
 } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/vue-table';
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue';
-import { menusOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import type { RecordRunProps } from '@/components/actions/record-actions';
-import { forwardToRowLink, sameRow, type RowsContext } from '@/components/table/data-table-cells';
+import { forwardToRowLink, type RowsContext } from '@/components/table/data-table-cells';
 import type { DataTableSlots, ListProps } from '@/components/table/data-table-props';
 import type { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useTranslator } from '@/lib/i18n';

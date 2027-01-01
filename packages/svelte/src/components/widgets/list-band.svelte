@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-    import { BAND_FOLDS_BELOW, type Chart, type Widget } from '@halogenhq/core';
+    import { BAND_FOLDS_BELOW, type Chart, type Widget, widgetProp } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
     import { getContext } from 'svelte';
@@ -16,7 +16,7 @@
     import { Card } from '@/components/ui/card';
     import WhenShown from '@/components/when-shown.svelte';
     import BandChart from '@/components/widgets/band-chart.svelte';
-    import { Loading, Poll, useFold, widgetProp } from '@/components/widgets/widget';
+    import { Loading, Poll, useFold } from '@/components/widgets/widget';
     import { useTranslator } from '@/lib/i18n';
     import { useIsBelow } from '@/lib/use-breakpoint.svelte';
 

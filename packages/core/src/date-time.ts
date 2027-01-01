@@ -104,3 +104,14 @@ export function timeRuns<Segment extends TimeSegment>(segments: readonly Segment
     }
     return runs;
 }
+
+export function calendarProps(component: DateTimePicker, zone: string) {
+    return {
+        min: component.minDate ?? undefined,
+        max: component.maxDate ?? undefined,
+        unavailable: component.disabledDates?.length ? component.disabledDates : undefined,
+        weekStartsOn: component.firstDayOfWeek ?? undefined,
+        closeOnSelect: true,
+        timeZone: component.withoutTime || component.withoutTimezone ? undefined : zone,
+    };
+}

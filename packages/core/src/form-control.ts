@@ -154,3 +154,13 @@ export function hasRoomForLink(component: Component) {
         !hasHint(component)
     );
 }
+
+// Fused fields keep their labels for screen readers alone.
+export function inGroup<C extends FormField>(component: C, { fused }: { fused?: boolean }): C {
+    return fused ? { ...component, hiddenLabel: true } : component;
+}
+
+// `inline-label` puts the label beside the control once the field's grid is `sm` wide.
+export function inlineLabel(component: FormField, context: { inlineLabel?: boolean }): string | undefined {
+    return component.inlineLabel || context.inlineLabel ? 'inline-label' : undefined;
+}

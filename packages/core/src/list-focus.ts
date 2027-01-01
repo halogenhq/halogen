@@ -29,3 +29,10 @@ export function focusNeighbour(leaving: HTMLElement, selector: string): boolean 
 export function takeBackFocus(list: HTMLElement | null | undefined, held: EventTarget | null): void {
     if (held instanceof HTMLElement && !held.isConnected && document.activeElement === document.body) focusList(list);
 }
+
+// The next filter's chip, or the one before it, takes the focus of the one that goes with its `remove` button, and the
+// list the last one's.
+export function passChipFocus(remove: HTMLElement): void {
+    if (!focusNeighbour(remove, '[data-filter-chip-remove]'))
+        focusList(remove.closest<HTMLElement>('[data-halogen-table]'));
+}

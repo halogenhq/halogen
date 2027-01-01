@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { isLocked, type SelectChoice } from '@halogenhq/core/choices';
     import type { Snippet } from 'svelte';
     import type { SvelteHTMLElements } from 'svelte/elements';
     import ValueChips, { CHIPS_BOX } from '@/components/fields/value-chips.svelte';
@@ -6,7 +7,6 @@
     import { cn } from '@/lib/cn';
     import { useTranslator } from '@/lib/i18n';
     import ChoiceAffix from './choice-affix.svelte';
-    import { isLocked, type Choice } from './choice';
 
     let {
         choice,
@@ -16,7 +16,7 @@
         actions,
         ...props
     }: Omit<SvelteHTMLElements['div'], 'children' | 'class'> & {
-        choice: Choice;
+        choice: SelectChoice;
         label: (key: string) => string;
         onReorder: (keys: string[]) => void;
         onBlur?: () => void;

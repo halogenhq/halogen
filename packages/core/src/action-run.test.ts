@@ -11,6 +11,7 @@ import {
     runBody,
     runUrl,
     type ActionRunOptions,
+    filledValues,
 } from './action-run';
 import type { Action, ActionItem } from './contract.gen';
 import type { Translator } from './i18n';
@@ -203,4 +204,12 @@ describe('the rules of an action', () => {
         const items = [action('a'), { group: [action('b'), { group: [action('c')] }] }] as unknown as ActionItem[];
         expect(actionsOf(items).map(({ name }) => name)).toEqual(['a', 'b', 'c']);
     });
+});
+
+it("fills a modal's form with the values of `fill`, and the other fields with their defaults", () => {
+    const components = [
+        { component: 'TextInput', name: 'title', label: 'Title', required: false, default: 'Untitled' },
+        { component: 'TextInput', name: 'note', label: 'Note', required: false, default: 'None' },
+    ] as Parameters<typeof filledValues>[0];
+    expect(filledValues(components, { title: null, other: 1 })).toEqual({ title: null, note: 'None' });
 });

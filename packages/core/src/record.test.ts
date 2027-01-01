@@ -1,6 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { breadcrumbItems, cellState, inCurrency, listUrl, ownCurrency, recordTitle, rowTarget } from './record';
+import {
+    breadcrumbItems,
+    cellState,
+    inCurrency,
+    listUrl,
+    ownCurrency,
+    recordTitle,
+    rowTarget,
+    createPageProps,
+} from './record';
 import type { Resource } from './contract.gen';
 
 describe('breadcrumbItems', () => {
@@ -119,5 +128,18 @@ describe('rowTarget', () => {
         const can = { '7': ['update' as const] };
         expect(target({ can, embedded: 'action' })).toBeNull();
         expect(target({ can, embedded: 'action', recordUrls: { '7': '/blog/hello' } })?.url).toBe('/blog/hello');
+    });
+});
+
+it('draws the Create page before its answer from the page before it, without an action', () => {
+    const resource = { slug: 'posts' };
+    const page = { resource, headerActions: [{}], records: [] } as unknown as Parameters<typeof createPageProps>[0];
+    const shared = { panel: { path: '/admin' } } as unknown as Parameters<typeof createPageProps>[1];
+    expect(createPageProps(page, shared)).toEqual({
+        ...shared,
+        resource,
+        formActions: {},
+        headerActions: [],
+        actionStates: {},
     });
 });

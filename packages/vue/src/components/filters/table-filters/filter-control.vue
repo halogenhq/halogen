@@ -9,9 +9,8 @@ const FormFilter = lazyPart(() => import('@/components/filters/form-filter/form-
 </script>
 
 <script setup lang="ts">
-import { isBuiltinFilter, isCustomFilter } from '@halogenhq/core/filters';
+import { isBuiltinFilter, isCustomFilter, hasFilterForm } from '@halogenhq/core/filters';
 import { computed, useId } from 'vue';
-import { hasForm } from './props';
 import type { FilterEmits, FilterProps } from '@/components/filters/filter-select';
 import QueryFilter from '@/components/filters/query-filter.vue';
 import SelectFilter from '@/components/filters/select-filter.vue';
@@ -29,10 +28,10 @@ const custom = computed(() => (isCustomFilter(filter) ? filter : null));
 const builtin = computed(() => (isBuiltinFilter(filter) ? filter : null));
 // A checkbox or a switch has its label beside it instead of above.
 const choice = computed(() =>
-    builtin.value?.component === 'QueryFilter' && !hasForm(builtin.value) ? builtin.value : null,
+    builtin.value?.component === 'QueryFilter' && !hasFilterForm(builtin.value) ? builtin.value : null,
 );
 const formed = computed(() =>
-    builtin.value?.component === 'QueryFilter' && hasForm(builtin.value) ? builtin.value : null,
+    builtin.value?.component === 'QueryFilter' && hasFilterForm(builtin.value) ? builtin.value : null,
 );
 const control = computed(() => ({
     value,

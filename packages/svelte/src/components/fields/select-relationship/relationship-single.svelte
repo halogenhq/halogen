@@ -1,14 +1,9 @@
 <script lang="ts">
     import type { SelectOption } from '@halogenhq/core';
+    import { optionOf } from '@halogenhq/core/choices';
     import PencilIcon from '@lucide/svelte/icons/pencil';
     import { untrack } from 'svelte';
-    import {
-        labelOf,
-        Options,
-        SearchInput,
-        useSelectedLabel,
-        type SingleProps,
-    } from '@/components/fields/select-parts';
+    import { Options, SearchInput, useSelectedLabel, type SingleProps } from '@/components/fields/select-parts';
     import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
     import { InputGroupButton } from '@/components/ui/input-group';
     import { useTranslator } from '@/lib/i18n';
@@ -16,7 +11,7 @@
     import CreateOption from './create-option.svelte';
     import RelatedModals from './related-modals.svelte';
     import TableButton from './table-button.svelte';
-    import { optionOf, useRelatedSearch, type Related } from './use-related-search.svelte';
+    import { useRelatedSearch, type Related } from './use-related-search.svelte';
 
     // A combobox over a related model's records, searched on the server as the user types. It starts with the chosen
     // record, labelled by the preloaded label, and loads the first records when it opens.
@@ -68,7 +63,7 @@
     {...search.props}
     {announcement}
     autoHighlight={related.optionForm.create}
-    itemToLabel={(key: string) => labelOf(all, key)}
+    itemToLabel={(key: string) => optionOf(all, key).label}
     name={choice.name}
     required={choice.required}
     disabled={choice.disabled}

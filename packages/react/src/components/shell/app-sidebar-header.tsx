@@ -3,8 +3,8 @@ import {
     sameJson,
     type BreadcrumbItem as Crumb,
     type NavigationPlace,
-    type Panel,
     type SubNavigationItem,
+    paletteKeys,
 } from '@halogenhq/core';
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
@@ -158,12 +158,6 @@ function SearchField({ onOpen }: { onOpen: () => void }) {
             </Kbd>
         </Button>
     );
-}
-
-// Each apart by a space, as UI SDK takes them: the global search's key bindings, or ⌘K or Ctrl+K in a panel without
-// one.
-export function paletteKeys(panel: Pick<Panel, 'globalSearch'>): string {
-    return panel.globalSearch?.keyBindings || 'mod+k';
 }
 
 // The breadcrumbs' landmark already sets them apart from the toggle, so the line is for the eye alone.

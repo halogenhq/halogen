@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { ChosenValue, listData, SelectOptions, Trigger, type ListProps } from '@/components/fields/select-parts';
+    import { listData } from '@halogenhq/core/choices';
+    import { ChosenValue, SelectOptions, Trigger, type ListProps } from '@/components/fields/select-parts';
     import { Select, SelectContent } from '@/components/ui/select';
 
     let { choice, value, onChange, onBlur }: ListProps = $props();

@@ -51,3 +51,10 @@ export function arrivalQuery(
     if (hasDefaultView) return current === remembered ? '' : undefined;
     return current === '' ? remembered : undefined;
 }
+
+// The part of an address's query that a dashboard's filters fill.
+/** @internal */
+export function filtersQuery(search: string): string {
+    const params = new URLSearchParams(search);
+    return new URLSearchParams([...params].filter(([name]) => name.startsWith('filters['))).toString();
+}

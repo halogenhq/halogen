@@ -1,4 +1,4 @@
-import { toastTranslator } from '@halogenhq/core';
+import { toastTranslator, requestUrl } from '@halogenhq/core';
 import { HttpNetworkError, type PendingVisit } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { WifiOffIcon } from 'lucide-react';
@@ -21,13 +21,6 @@ function useOnline(): boolean {
         () => navigator.onLine,
         () => true,
     );
-}
-
-// As the visit's request names it, without the hash.
-function requestUrl(url: URL | string): string {
-    const parsed = new URL(url, window.location.href);
-    parsed.hash = '';
-    return parsed.href;
 }
 
 function isWrite({ method }: PendingVisit): boolean {

@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import type { SelectChoice } from '@halogenhq/core/choices';
 import { SelectValue } from '@/components/ui/select';
-import type { Choice } from './choice';
 
-defineProps<{ choice: Choice }>();
+defineProps<{ choice: SelectChoice }>();
 </script>
 
 <template>

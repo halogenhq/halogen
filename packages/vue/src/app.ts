@@ -17,13 +17,13 @@ import {
     trackVisits,
     translator,
     type SharedProps,
+    renderHooksOn,
+    initializeAppearance,
 } from '@halogenhq/core';
 import { defineHalogenElement, loadAssetModules, modulesOf, registeredElement } from '@halogenhq/core/registry';
 import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/vue3';
 import type { DefineComponent } from 'vue';
-import { renderHooksOn } from '@/components/render-hook';
-import { initializeAppearance } from '@/lib/use-appearance';
 import { startChunks } from '@/lib/page-chunks';
 import { appOptions, halogenPage } from '@/lib/panel-app';
 import { loadHostComponent } from '@/lib/registry';

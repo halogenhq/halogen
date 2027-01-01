@@ -9,9 +9,11 @@ export {
     hasShownAction,
     headerSlots,
     linkedOnNone,
+    menusOf,
     rowSlots,
 } from './action-slots';
 export { actionLabel, modalText, recordHeading } from './action-words';
 export { type RecordRunOptions, type SelectedRecords, onRecord, recordActionRun } from './record-run';
 export { actionButtonLook } from './action-button';
-export { type TriggerLook, LABELED_FROM, alignmentOf, triggerLook } from './action-look';
+export { type TriggerLook, LABELED_FROM, alignmentOf, menuPlacement, quietItem, triggerLook } from './action-look';
+export { type ActionRun, actionKeyBinding, focusedRow } from './action-key-binding';

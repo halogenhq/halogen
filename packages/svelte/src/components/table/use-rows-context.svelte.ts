@@ -15,6 +15,7 @@ import {
     rowSlots,
     type SelectedRecords,
     type RecordRunOptions,
+    menusOf,
 } from '@halogenhq/core/action-items';
 import { actionsOf, actionUrl } from '@halogenhq/core/action-run';
 import {
@@ -25,11 +26,11 @@ import {
     type Selection,
     type RowState,
     type RecordNesting,
+    sameRow,
 } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/svelte-table';
-import { menusOf } from '@/components/actions/action-group-menu';
 import type { RunnerState } from '@/components/actions/action-runner';
-import { forwardToRowLink, sameRow, type RowsContext } from '@/components/table/data-table-cells';
+import { forwardToRowLink, type RowsContext } from '@/components/table/data-table-cells';
 import type { DataTableSlots, ListProps } from '@/components/table/data-table-props';
 import type { RowExpansion } from '@/components/table/use-row-expansion.svelte';
 import { useTranslator } from '@/lib/i18n';

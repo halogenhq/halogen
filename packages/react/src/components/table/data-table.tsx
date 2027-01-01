@@ -16,6 +16,7 @@ import {
     shownTab,
     shownView,
     withoutTools,
+    levelUnder,
 } from '@halogenhq/core/table';
 import { announce } from '@ui-sdk/core';
 import { memo, useMemo, useRef, useState } from 'react';
@@ -43,7 +44,7 @@ import {
 } from '@/components/table/data-table-props';
 import { DataTableScroll } from '@/components/table/data-table-scroll';
 import { SummariesContext, TabCountsContext } from '@/components/table/late-props';
-import { levelUnder, ListCardBand, ListFrame } from '@/components/table/list-frame';
+import { ListCardBand, ListFrame } from '@/components/table/list-frame';
 import { listFilters } from '@/components/table/list-filters';
 import { CardsLoading } from '@/components/table/list-cards';
 import { ListRows } from '@/components/table/list-rows';

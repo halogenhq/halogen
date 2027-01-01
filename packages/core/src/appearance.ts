@@ -1,5 +1,6 @@
-import { isPrinting, watchPrint } from '@halogenhq/core';
+import { isPrinting, watchPrint } from './print';
 
+/** @internal */
 export type Appearance = 'light' | 'dark' | 'system';
 
 // The server reads the cookie to render the first page in its theme. It is the Laravel starter kits' cookie, so that
@@ -10,8 +11,9 @@ const COOKIE = 'appearance';
 const SCHEME_COOKIE = 'prefers_color_scheme';
 const YEAR = 60 * 60 * 24 * 365;
 
+const listeners = new Set<() => void>();
 // The server renders the System choice, and the browser reads the page's own once it starts.
-let current = $state<Appearance>('system');
+let current: Appearance = 'system';
 
 const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -35,7 +37,8 @@ function apply() {
 
 // Runs before the first render. The server already rendered the page dark or light, unless it couldn't tell the
 // system's color scheme, as on a first visit without a client hint.
-export function initializeAppearance() {
+/** @internal */
+export function initializeAppearance(): void {
     const rendered = document.documentElement.dataset.appearance;
     current = isAppearance(rendered) ? rendered : 'system';
     apply();
@@ -43,17 +46,19 @@ export function initializeAppearance() {
     watchPrint(apply);
 }
 
-function updateAppearance(appearance: Appearance) {
+/** @internal */
+export const getAppearance = (): Appearance => current;
+
+/** @internal */
+export function subscribeToAppearance(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+}
+
+/** @internal */
+export function updateAppearance(appearance: Appearance): void {
     current = appearance;
     setCookie(COOKIE, appearance);
     apply();
-}
-
-export function useAppearance(): { readonly appearance: Appearance; updateAppearance: typeof updateAppearance } {
-    return {
-        get appearance() {
-            return current;
-        },
-        updateAppearance,
-    };
+    for (const listener of listeners) listener();
 }

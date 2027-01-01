@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import type { Action, UploadTarget } from '@halogenhq/core';
 import type { RunOptions } from '@halogenhq/core/action-run';
+import type { UploadOwner } from '@halogenhq/core/upload';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useActionRunner, type UploadOwner } from '@/components/actions/action-runner';
+import { useActionRunner } from '@/components/actions/action-runner';
 
 // What the modal's form hands its file fields to upload for.
 const targets = vi.fn();

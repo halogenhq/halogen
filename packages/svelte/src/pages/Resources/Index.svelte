@@ -49,7 +49,7 @@
 </script>
 
 <script lang="ts">
-    import { recordKey, type ResourceRecord } from '@halogenhq/core';
+    import { recordKey, type ResourceRecord, widgetProp } from '@halogenhq/core';
     import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
     import { countsBandChart, LIST_PROPS } from '@halogenhq/core/table';
     import { Deferred, usePage } from '@inertiajs/svelte';
@@ -61,7 +61,7 @@
     import DataTableLoading from '@/components/table/data-table-loading.svelte';
     import { COUNTS_PLACE } from '@/components/table/late-props';
     import ListBand from '@/components/widgets/list-band.svelte';
-    import { widgetProp, Widgets } from '@/components/widgets/widget';
+    import { Widgets } from '@/components/widgets/widget';
     import { useRecordModalStart } from '@/lib/use-record-modal-start.svelte';
 
     // A simple resource's modal opens from its URL, as `?edit=12`, whose prop the list's links reload alone.

@@ -1,9 +1,9 @@
 <script lang="ts">
     import { isCustomField, type CustomField } from '@halogenhq/core';
-    import { inShownLocale, isTranslatable, onPage, shownLocales } from '@halogenhq/core/form-control';
+    import { inShownLocale, isTranslatable, onPage, shownLocales, inGroup } from '@halogenhq/core/form-control';
     import { setContext, untrack } from 'svelte';
     import { FORM_STORE } from '@/components/fields/form-actions';
-    import { BuiltinField, HostField, inGroup, type BuiltinControl } from '@/components/form/form-field';
+    import { BuiltinField, HostField, type BuiltinControl } from '@/components/form/form-field';
     import { useTranslator } from '@/lib/i18n';
     import { useFormField, useFormSelector } from '@/lib/use-form-store.svelte';
     import FieldBox from './field-box.svelte';

@@ -14,11 +14,11 @@ const CardsFooterSummary = lazyPart(() => import('@/components/table/data-table-
 
 <script setup lang="ts">
 import type { Column, ColumnSummaries, RecordGroup, Resource } from '@halogenhq/core';
-import { groupId, summarizers, type GroupedRows } from '@halogenhq/core/table';
+import { groupId, summarizers, type GroupedRows, type HeadingLevel } from '@halogenhq/core/table';
 import { computed, inject } from 'vue';
 import PartSuspense from '@/components/suspense.vue';
 import { SUMMARIES } from '@/components/table/late-props';
-import { useIsOnCard, type HeadingLevel } from '@/components/table/list-frame';
+import { useIsOnCard } from '@/components/table/list-frame';
 import type { GroupProps } from '@/components/table/use-list-table';
 import type { ListRow, RowStateOf } from '@/components/table/use-rows-context';
 import { Bare } from '@/lib/bare';

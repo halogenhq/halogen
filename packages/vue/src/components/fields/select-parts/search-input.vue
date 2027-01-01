@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasSuffix, isLocked, hasPrefix, type SelectChoice } from '@halogenhq/core/choices';
 import { XIcon } from '@lucide/vue';
 import { ComboboxClear, ComboboxInput } from '@ui-sdk/vue/combobox';
 import { useTemplateRef, type ComponentPublicInstance } from 'vue';
@@ -9,11 +10,10 @@ import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/i
 import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import ChoiceAffix from './choice-affix.vue';
-import { hasPrefix, hasSuffix, isLocked, type Choice } from './choice';
 
 // The input of a single combobox, after it its clear button and then its chevron, with the `actions` slot before them,
 // which the registry's own input has no place for. The list opens beside its box, as wide as it.
-defineProps<{ choice: Choice }>();
+defineProps<{ choice: SelectChoice }>();
 const emit = defineEmits<{ blur: [] }>();
 defineSlots<{ actions?: () => unknown }>();
 const t = useTranslator();
