@@ -69,8 +69,7 @@ final readonly class AccountForm
      */
     private function fields(AccountPage $page): array
     {
-        // A remembered login would outlast the panel's limit.
-        $remembers = ! $page instanceof Login || $this->panel->accounts->idleSeconds === null;
+        $remembers = ! $page instanceof Login || $this->panel->accounts->remembers();
 
         return array_values(array_filter($this->form->fields(self::resource($page), null), fn (Field $field): bool => $remembers || $field->name() !== 'remember'));
     }

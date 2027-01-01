@@ -5,6 +5,8 @@ import (
 	"testing/fstest"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -17,6 +19,7 @@ import (
 	"shop/database/factories"
 	"shop/docs/panels/pages/custom-pages/admin"
 	query "shop/docs/panels/pages/custom-pages/query"
+	"shop/docs/panels/pages/own-html/handlers"
 	"shop/models"
 	"shop/tests"
 )
@@ -44,4 +47,22 @@ func TestThePackerShipsAScannedOrder(t *testing.T) {
 	browser.PostJSON(shipURL, map[string]string{"number": "nope"}).AssertNotFound()
 	browser.PostJSON(shipURL, map[string]string{}).AssertUnprocessable()
 	_ = query.ScanToShipPage()
+}
+
+func TestALoginToThePanelOpensAPageOfHTMLBesideIt(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
+		o.Routes.Web = handlers.Web
+		o.Middleware = func(m *laravel.Middleware, _ *config.Config) {
+			m.Web.Append(auth.Session[models.User]{})
+		}
+	}))
+	user := client.Create(factories.User)
+	browser := client.Client.WithoutRedirects()
+
+	browser.NewBrowser().Get("/packing-board").AssertUnauthorized()
+	browser.PostJSON("/admin/login", map[string]any{"email": user.Email, "password": "password"}).AssertFound()
+	page := browser.Get("/packing-board").AssertOK().AssertSee("Packing board")
+	if policy := page.Header.Get("Content-Security-Policy"); policy != "" {
+		t.Errorf("the page has the policy %s", policy)
+	}
 }

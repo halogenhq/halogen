@@ -43,3 +43,26 @@ it('remembers the files that a fake format wrote', function () {
     $format->assertWrote(['reference', 'email'], 1);
     expect(fn () => $format->assertWrote(['email'], 1))->toThrow(ExpectationFailedException::class, 'The export format [json-lines] wrote no such file');
 });
+
+it('sends the form as its page opens it', function () {
+    /** @var DepotTestCase $this */
+    [$publication] = depot('editor');
+    $order = order($publication, 'F-1', ['note' => 'Ring twice', 'cost' => 12]);
+    $orders = $this->panel('depot', $publication)->resource(OrderResource::class);
+
+    $opened = $orders->edit($order)->submitted();
+    expect($opened)->toMatchArray(['reference' => 'F-1', 'note' => 'Ring twice'])
+        ->and($opened)->not->toHaveKeys(['cost', '$version']);
+    $orders->update($order, [...$opened, 'note' => 'Ring once'])->assertSaved();
+    expect($order->refresh()->note)->toBe('Ring once')->and($order->cost)->toBe(12);
+});
+
+it('sends the defaults of a create form', function () {
+    /** @var DepotTestCase $this */
+    [$publication] = depot();
+    $orders = $this->panel('depot', $publication)->resource(OrderResource::class);
+
+    $opened = $orders->create()->submitted();
+    expect($opened)->toBe(['status' => 'open', 'total' => 0, 'is_gift' => false, 'tags' => []]);
+    $orders->store([...$opened, 'reference' => 'F-9', 'email' => 'i@example.com'])->assertSaved();
+});

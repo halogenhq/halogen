@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/log"
 
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -34,15 +35,14 @@ import (
 
 var masked = jsontext.Value(`"[redacted]"`)
 
-const originKey = "halogen.origin"
-
 // Origin is where a write or a refused request comes from: an AI client
-// through the panel's MCP server, a script through its HTTP API, or the
-// panel's assistant. The zero Origin is the panel's own pages. The write
-// events and AuthorizationDenied carry it, and the activity log shows it, as
-// "Minh Nguyen via Claude".
+// through the panel's MCP server, a script through its HTTP API, the panel's
+// assistant, or a user who acts as the actor. The zero Origin is the actor on
+// the panel's own pages. The write events and AuthorizationDenied carry it,
+// and the activity log shows it, as "Minh Nguyen via Claude".
 type Origin struct {
-	// Kind is what acted as the user, and empty for the panel's own pages.
+	// Kind is what acted as the user, and empty for the user on the panel's
+	// own pages.
 	Kind schema.ActivityOriginKind `json:"kind"`
 	// Client is the client's name: its OAuth registration's, or its personal
 	// access token's. The assistant has none.
@@ -53,19 +53,22 @@ type Origin struct {
 	// Conversation is the ID of the assistant's conversation in which the user
 	// approved the write.
 	Conversation string `json:"conversation,omitzero"`
+	// Impersonator is the ID of the user who acted as the actor in an
+	// impersonation, as auth.ID gives it.
+	Impersonator string `json:"impersonator,omitzero"`
 }
 
 // OriginOf returns where ctx's request comes from, or the request that
 // dispatched ctx's job or workflow. It is the zero Origin for the panel's own
 // pages and outside a request.
 func OriginOf(ctx context.Context) Origin {
-	origin, _ := log.Hidden[Origin](ctx, originKey)
+	origin, _ := log.Hidden[Origin](ctx, accountflows.OriginKey)
 
 	return origin
 }
 
 func withOrigin(ctx context.Context, origin Origin) context.Context {
-	return log.WithHidden(ctx, originKey, origin)
+	return log.WithHidden(ctx, accountflows.OriginKey, origin)
 }
 
 // FieldChange is the change that a write made to one of its form's fields:
@@ -261,6 +264,9 @@ type SecondFactorFailed struct {
 	// recovery_code. It is empty for one that the user hasn't turned on.
 	Factor string
 	IP     string
+	// Repeated is whether the panel refused an answer to the same challenge
+	// before. The activity log keeps the first one alone.
+	Repeated bool
 }
 
 // LoggedIn is a user who logged in to the panel, or who came back to it with
@@ -346,6 +352,66 @@ type ImportEnded struct {
 	Refused int
 }
 
+// QueuedActionStarted is an action on the queue whose first job began, once
+// the panel let its user in again. What its modal took stays out, since it
+// may hold a secret.
+type QueuedActionStarted struct {
+	// Run is the run's ID, a ULID, which its [QueuedActionEnded] and each
+	// [BulkActionRan] of it hold too, the latter as its Batch.
+	Run string
+	// Panel is the panel's path, such as /admin.
+	Panel string
+	// Tenant is the tenant that the action runs under, as tenancy.ID names
+	// it, such as Publication:3, or "".
+	Tenant string
+	// Resource is the resource's slug, or the path of a relation manager's
+	// list, such as orders/7/relations/items. It is empty for an action of a
+	// page.
+	Resource string
+	// Page is the page's path under the panel's, for an action of a page.
+	Page   string
+	Action string
+	// Label is the action's label, in the words of who ran it.
+	Label string
+	// Actor is the key of the user who ran it.
+	Actor string
+	// Origin is where the run was asked for.
+	Origin Origin
+	// Records is how many records it runs on, and 0 for an action on none.
+	Records int
+}
+
+// QueuedActionEnd is how the run of a queued action ended.
+type QueuedActionEnd string
+
+// The values of QueuedActionEnd. A run that failed or was cancelled keeps
+// what it wrote.
+const (
+	QueuedActionEndFinished  QueuedActionEnd = "finished"
+	QueuedActionEndFailed    QueuedActionEnd = "failed"
+	QueuedActionEndCancelled QueuedActionEnd = "cancelled"
+)
+
+// QueuedActionEnded is an action on the queue whose jobs ran, or that its
+// user cancelled. It has no [QueuedActionStarted] when none of them began.
+// Its fields read as those of that event.
+type QueuedActionEnded struct {
+	Run      string
+	Panel    string
+	Tenant   string
+	Resource string
+	Page     string
+	Action   string
+	Label    string
+	Actor    string
+	Origin   Origin
+	Records  int
+	// Succeeded is how many of Records the action ran on, without those
+	// that it skipped or failed on.
+	Succeeded int
+	End       QueuedActionEnd
+}
+
 type writeEvent interface{ from(origin Origin) any }
 
 func (e RecordCreated) from(origin Origin) any     { e.Origin = origin; return e }
@@ -419,6 +485,10 @@ func (e LoggedOutForInactivity) log(ctx context.Context) {
 	slog.InfoContext(ctx, "Panel logout for inactivity", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
 }
 
+func (e LoginExpired) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel login expired", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
+}
+
 func (e OtherDevicesLoggedOut) log(ctx context.Context) {
 	slog.InfoContext(ctx, "Panel other devices logged out", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
 }
@@ -427,6 +497,9 @@ func (e AuthorizationDenied) log(ctx context.Context) {
 	attrs := []any{"panel", e.Panel, "actor", e.Actor, "origin", cmp.Or(string(e.Origin.Kind), "panel")}
 	if e.Origin.Client != "" {
 		attrs = append(attrs, "client", e.Origin.Client)
+	}
+	if e.Origin.Impersonator != "" {
+		attrs = append(attrs, "impersonator", e.Origin.Impersonator)
 	}
 	slog.WarnContext(ctx, "Panel authorization denied", append(attrs, "method", e.Method, "path", e.Path)...)
 }

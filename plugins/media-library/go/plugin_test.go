@@ -282,4 +282,7 @@ func TestAPanelWithTenantsBootsTheMediaPageOnceTheHostLetsItCrossThem(t *testing
 	if err := medialibrary.New[user]().AcrossTenants().Boot(nil, tenanted); err != nil {
 		t.Errorf("the host lets the Media page cross the tenants, and its boot fails: %v", err)
 	}
+	if err := medialibrary.New[user]().WithoutMediaPage().Boot(nil, tenanted); err != nil {
+		t.Errorf("the panel has no Media page, and its boot fails: %v", err)
+	}
 }

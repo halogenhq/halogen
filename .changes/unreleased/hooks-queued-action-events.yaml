@@ -1,0 +1,3 @@
+kind: Added
+body: "`QueuedActionStarted` and `QueuedActionEnded` tell a listener when a queued action begins and how it ended, with its tenant, its user and how many records it ran on."
+time: 2027-01-01T19:50:00+07:00

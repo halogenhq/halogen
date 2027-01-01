@@ -22,6 +22,8 @@ final readonly class SecondFactorSession
 
     private const string PASSED = 'halogen.multi_factor_passed';
 
+    private const string FAILED = 'halogen.multi_factor_failed';
+
     private const string PREPARED = 'halogen.multi_factor_prepared';
 
     private const int PENDING_SECONDS = 600;
@@ -102,7 +104,16 @@ final readonly class SecondFactorSession
 
     public function forget(Request $request): void
     {
-        $request->session()->forget([self::PENDING, self::PREPARED]);
+        $request->session()->forget([self::PENDING, self::PREPARED, self::FAILED]);
+    }
+
+    /** Notes that the panel refused an answer, and tells whether it had refused one to the same challenge. */
+    public function fail(Request $request, Authenticatable $user): bool
+    {
+        $isRepeated = $request->session()->get(self::FAILED) === self::user($user);
+        $request->session()->put(self::FAILED, self::user($user));
+
+        return $isRepeated;
     }
 
     /** Whether the factor sent a code to this browser, or null before it was asked to: a reload of the page sends no other. */

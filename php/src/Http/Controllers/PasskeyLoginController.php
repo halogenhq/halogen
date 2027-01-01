@@ -39,7 +39,7 @@ final readonly class PasskeyLoginController
             throw ValidationException::withMessages(['credential' => Catalog::current()->choice('auth.throttled', $wait)]);
         }
         $credential = $request->input('credential');
-        $isRemembered = $request->boolean('remember') && $panel->accounts->idleSeconds === null;
+        $isRemembered = $request->boolean('remember') && $panel->accounts->remembers();
         $user = $guard->checkFound(
             fn (UserProvider $users) => is_string($credential) ? $passkeys->login(SecondFactorSession::name($request), $credential, $users) : null,
             $isRemembered,

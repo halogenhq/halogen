@@ -94,6 +94,11 @@ type queuedRun struct {
 	// duration type.
 	Queue   string `json:"queue,omitzero"`
 	Timeout int64  `json:"timeout,omitzero"`
+	// Tenant is how the run's events name the tenant.
+	Tenant string `json:"tenant,omitzero"`
+	// Records counts the keys of the whole run in a job that has those of its
+	// chunk.
+	Records int `json:"records,omitzero"`
 	// Lock is what a run without overlapping holds until its batch ends.
 	Lock *heldLock `json:"lock,omitzero"`
 }
@@ -114,6 +119,7 @@ func (run *queuedRun) chunkKeys(chunk int) []string {
 }
 
 func (run queuedRun) part(chunk int) queuedRun {
+	run.Records = len(run.Keys)
 	run.Keys = run.chunkKeys(chunk)
 	if len(run.Versions) > 0 {
 		versions := make(map[string]string, len(run.Keys))
@@ -126,6 +132,35 @@ func (run queuedRun) part(chunk int) queuedRun {
 	}
 
 	return run
+}
+
+func (run *queuedRun) started(ctx context.Context, p *panel) QueuedActionStarted {
+	started := QueuedActionStarted{
+		Run: run.ID, Panel: p.path, Tenant: run.Tenant, Action: run.Action, Label: run.Label,
+		Actor: run.Origin.Owner, Origin: OriginOf(ctx), Records: max(run.Records, len(run.Keys)),
+	}
+	if run.Kind == queuedPage {
+		started.Page = run.Origin.Resource
+	} else {
+		started.Resource = run.Origin.list()
+	}
+
+	return started
+}
+
+func (run *queuedRun) ended(ctx context.Context, p *panel, records []schema.RecordOutcome, end QueuedActionEnd) QueuedActionEnded {
+	at := run.started(ctx, p)
+	succeeded := 0
+	for _, record := range records {
+		if record.Outcome == schema.OutcomeSucceeded {
+			succeeded++
+		}
+	}
+
+	return QueuedActionEnded{
+		Run: at.Run, Panel: at.Panel, Tenant: at.Tenant, Resource: at.Resource, Page: at.Page, Action: at.Action, Label: at.Label,
+		Actor: at.Actor, Origin: at.Origin, Records: at.Records, Succeeded: succeeded, End: end,
+	}
 }
 
 func (run *queuedRun) outcomeKey(chunk int) string {
@@ -218,6 +253,9 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 		// The program that asked may not read the records.
 		WithoutTitles: asked.withoutTitles,
 		NamesViewed:   pg.namesViewed,
+	}
+	if tenant, ok := tenantOf(r); ok {
+		run.Tenant = tenant.ID()
 	}
 	if kind == queuedRecord {
 		run.Version = asked.version
@@ -376,6 +414,13 @@ func (run *queuedRun) runChunk(ctx context.Context, chunk int, user auth.Authent
 	pg, req, err := reachRun(ctx, run, user)
 	if err != nil {
 		return jobError(err)
+	}
+	isFirst, err := cache.Add(req, names.CacheKey("halogen.queued-run.running", run.ID), true, queuedRunLifetime)
+	if err != nil {
+		return err
+	}
+	if isFirst {
+		dispatch(req, run.started(req, pg.panel))
 	}
 	gathered, tell := gather(req)
 	defer tell()
@@ -639,6 +684,14 @@ func (run *queuedRun) finish(ctx context.Context, cancelled bool, user auth.Auth
 	if err := p.tellRun(req, run.Origin, run.ID, notification); err != nil {
 		return err
 	}
+	end := QueuedActionEndFinished
+	switch {
+	case cancelled:
+		end = QueuedActionEndCancelled
+	case notification.toast.Status == schema.StatusDanger:
+		end = QueuedActionEndFailed
+	}
+	dispatch(req, run.ended(req, p, records, end))
 	for chunk := range run.chunks() {
 		if err := cache.Forget(req, run.outcomeKey(chunk)); err != nil {
 			laravel.Report(req, err)

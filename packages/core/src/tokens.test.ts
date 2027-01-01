@@ -99,13 +99,12 @@ describe('the dark sidebar of the Themes page', () => {
         const page = readFileSync(new URL('../../../docs/customization/themes.md', import.meta.url), 'utf8');
         const sample = page.split('```').find((fence) => fence.startsWith('css') && fence.includes('--sidebar: '))!;
         const own = [...declarations(sample, ':root'), ...declarations(sample, '[data-halogen-sidebar]')];
-        // No part of the sidebar draws these two.
-        const unused = ['gray-text', 'control'];
         for (const mode of [light, dark]) {
             const theme = new Map([...mode, ...own]);
             for (const { ratio, opacity = 1, pairs } of rules) {
                 for (const [foreground, surface] of pairs) {
-                    if (!surface.startsWith('sidebar') || unused.includes(foreground)) continue;
+                    // The sidebar has no field, whose edge `control` is.
+                    if (!surface.startsWith('sidebar') || foreground === 'control') continue;
                     const measured = translucentContrast(theme, foreground, opacity, surface);
                     expect(measured, `${foreground} on ${surface}`).toBeGreaterThanOrEqual(ratio);
                 }
@@ -113,6 +112,7 @@ describe('the dark sidebar of the Themes page', () => {
             for (const count of ['destructive', 'success-text', 'warning-text', 'info-text']) {
                 expect(contrast(theme, count, 'sidebar-accent'), `${count} on a link`).toBeGreaterThanOrEqual(4.5);
             }
+            expect(contrast(theme, 'primary-text', 'sidebar'), "the environment's badge").toBeGreaterThanOrEqual(4.5);
         }
     });
 });

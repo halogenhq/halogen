@@ -128,6 +128,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             homeUrl: $this->home->prop($isMember ? $user : null),
             idleTimeout: $isMember ? $this->panel->accounts->idleSeconds ?? Absent::Property : Absent::Property,
             locales: count($this->panel->languages->offered) > 1 ? $this->panel->languages->offered : Absent::Property,
+            loginSecondsLeft: $isMember ? $this->idle->loginSecondsLeft($request) ?? Absent::Property : Absent::Property,
             loginUrl: $user === null ? $this->panel->loginUrl() : Absent::Property,
             databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema($this->panel->shell) : Absent::Property,
             globalSearch: $isMember ? $this->palette->toSchema() ?? Absent::Property : Absent::Property,

@@ -193,10 +193,10 @@ Leave a `401` to this function, also in a visit that handles other errors itself
 
 ### When the user is idle
 
-A panel may log out a user who does nothing for a while. The [`panel` prop](page-props.md) then has `idleTimeout`, in seconds. `@halogenhq/core/idle` reports what the user does, keeps the tabs of the browser together and asks the server for the time left. Your renderer draws the question:
+A panel may log out a user who does nothing for a while. The [`panel` prop](page-props.md) then has `idleTimeout`, in seconds. It may also end a login after a set time, and then has `loginSecondsLeft`. `@halogenhq/core/idle` reports what the user does, keeps the tabs of the browser together and asks the server for the time left. Your renderer draws the question:
 
 ```ts
-import { followIdle, getIdleState, logOut, stayLoggedIn, subscribeToIdleState } from '@halogenhq/core/idle'
+import { followIdle, getIdleState, goOn, logOut, stayLoggedIn, subscribeToIdleState } from '@halogenhq/core/idle'
 ```
 
 Call `followIdle` once the frame of the panel shows in the browser, and the function that it returns when the frame goes away. Do this in a panel without a limit too, since the user's work there may count for another panel. Then draw the `phase` of `getIdleState`:
@@ -204,18 +204,18 @@ Call `followIdle` once the frame of the panel shows in the browser, and the func
 | Phase | Draw |
 |---|---|
 | `active` | Nothing |
-| `warning` | A dialog above everything, with `secondsLeft`. If `unsaved` is true, say that unsaved changes are lost. Its buttons call `stayLoggedIn` and `logOut`, and Escape calls `stayLoggedIn` |
+| `warning` | A dialog above everything, with `secondsLeft`. If `unsaved` is true, say that unsaved changes are lost. Its buttons call `stayLoggedIn` and `logOut`, and Escape calls `stayLoggedIn`. If `endsAnyway` is true, say that the login is about to end, and call `goOn` in place of `stayLoggedIn`, which closes the dialog |
 | `checking` | A cover over the whole window while the page asks whether the login still stands, such as after the computer slept |
 
 Announce the time as the dialog opens and once more at 20 seconds, and not each second. The page leaves for the login by itself.
 
-The [`Login` page](page-props.md#account-pages) has `idleTimeout` after such a logout. Say above the form why the user was logged out.
+The [`Login` page](page-props.md#account-pages) has `idleTimeout` or `hasExpired` after such a logout. Say above the form why the user was logged out.
 
 ### When the server doesn't answer
 
 While the application restarts, a proxy in front of it, such as Nginx, answers with an error page of its own. Call `followGateway` once when your renderer starts. Such a request then fails with Inertia's `networkError` event, as it does when the connection is lost. An error that your application answers itself still shows its message.
 
-When a visit of the user fails in this way, keep the page and show a toast with a button to try again. Do this on the account pages as well.
+When a page doesn't load because of this, keep the one that the user has and show a toast with a button to try again. The form of a record says beside its own buttons that no answer came. For any other write, such as an action or a login, show a toast without a button to try again, as the server may have done it already. Say nothing about a reload in the background. Show these toasts on the account pages as well.
 
 ### When the server is updated
 

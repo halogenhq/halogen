@@ -111,8 +111,6 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
         $table = Str::snake($class);
         $files = [
             ...$this->packageFiles(),
-            ...$this->uiFiles(),
-            '.github/workflows/ui.yml' => 'plugin/ui.yml',
             "php/src/{$class}.php" => 'plugin',
             "php/src/{$class}ServiceProvider.php" => 'package/service-provider',
             "php/config/{$name->id}.php" => 'package/config',
@@ -131,26 +129,15 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
         if ($this->refusesExisting(array_map($at, array_keys([...$files, ...$modules])))) {
             return false;
         }
-        $provider = addslashes($name->namespace);
         $values = [
-            ...$this->packageValues($name, 'plugin', Str::headline($class), "plugins([{$class}::make()])", $panel, $repository),
+            ...$this->packageValues($name, $panel, $repository),
             ...$this->moduleValues($class, $name->kebab, $name->id, $panel->renderer),
-            ...$this->testCaseValues(["{$name->namespace}\\{$class}ServiceProvider"]),
             'plugin' => $class,
             'directory' => "__DIR__.'/../dist'",
             'env' => Str::upper($table),
             'table' => $table,
             'bundle' => $isElement ? 'src' : 'dist',
             'renderers' => $isElement ? '' : "\n      renderers: {$panel->renderer->id}",
-            'extra' => "\n".<<<JSON
-                    "extra": {
-                        "laravel": {
-                            "providers": [
-                                "{$provider}\\\\{$class}ServiceProvider"
-                            ]
-                        }
-                    },
-                JSON,
             'readme_database' => '',
         ];
         $migrations = $this->option('migration') ? [
@@ -161,7 +148,6 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
             $values['readme_database'] = "Then run `php artisan migrate`, which creates the plugin's table.\n\n";
         }
         $values = $this->withParts($values, [
-            'readme_part' => ['package/readme.plugin.md'],
             'contributing_tests' => ['package/contributing.md', ...$this->option('migration') ? ['package/contributing.databases.md'] : []],
             'frontend' => [$isElement ? 'plugin/contributing.element.md' : 'plugin/contributing.renderer.md'],
             'contributing_release' => ['package/contributing.release.md'],

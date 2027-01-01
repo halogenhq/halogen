@@ -11,6 +11,19 @@ namespace Halogen\Support;
 final class ListCell
 {
     /**
+     * Whether a cell holds the value's items between separators. Lists of lists, such as a key-value field's pairs in order,
+     * are JSON.
+     *
+     * @internal
+     *
+     * @phpstan-assert-if-true list<mixed> $value
+     */
+    public static function isJoined(mixed $value): bool
+    {
+        return is_array($value) && array_is_list($value) && ! array_any($value, fn (mixed $item): bool => is_array($item));
+    }
+
+    /**
      * @internal
      *
      * @param  list<string>  $items

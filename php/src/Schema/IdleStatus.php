@@ -8,6 +8,7 @@ namespace Halogen\Schema;
 final readonly class IdleStatus extends WireObject
 {
     public function __construct(
-        public int $secondsLeft,
+        public int|Absent $loginSecondsLeft = Absent::Property,
+        public int|Absent $secondsLeft = Absent::Property,
     ) {}
 }
