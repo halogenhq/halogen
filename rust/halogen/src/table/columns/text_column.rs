@@ -141,6 +141,7 @@ impl<V> ColumnList<Related> for V {}
 
 impl<M, V> TextColumn<M, V> {
     /// A column of text that shows `column`, headed by the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self::of(Column::new(column.name()), None)
     }
@@ -260,6 +261,7 @@ impl<M, V> TextColumn<M, V> {
 impl<M, V> TextColumn<M, V, Computed> {
     /// Shows what `state` computes from each record, under `name`, which also gives the default
     /// label. Name it apart from the table's other columns and the model's attributes.
+    #[track_caller]
     pub fn computed(name: &'static str, state: impl Fn(&M) -> V + Send + Sync + 'static) -> Self
     where
         M: 'static,
@@ -325,6 +327,7 @@ impl<M, V> TextColumn<M, V, Loaded> {
     /// The column is [`lazy`](TextColumn::lazy): the cell shows a placeholder until the table shows
     /// and asks for its page's values, so the rows don't wait for the service. A relation manager's
     /// and a table widget's rows, which carry their lazy values with them, show none.
+    #[track_caller]
     pub fn loaded<K, F, L, Fut>(name: &'static str, key: F, load: L) -> Self
     where
         M: 'static,
@@ -346,6 +349,7 @@ impl<M, V> TextColumn<M, V, Loaded> {
     /// gives the default label, with one `load` for the page, as a plugin's field keeps it in rows of
     /// its own, such as a type of tags. The column is [`lazy`](TextColumn::lazy), as
     /// [`loaded`](TextColumn::loaded)'s is.
+    #[track_caller]
     pub fn related<R>(name: &'static str, value: R) -> Self
     where
         M: Any + Clone + Send + Sync,
@@ -365,6 +369,7 @@ impl<M, V> TextColumn<M, V, Joined> {
     /// `#[belongs_to_many]` relation whose join row is `J`, as `BelongsToMany<Category, Beat>`'s is.
     /// The manager reads each page's join rows with one more query, and the record carries the
     /// column under its name, which no column of the related model may share.
+    #[track_caller]
     pub fn join_row<J: 'static>(column: laravel::model::Column<J, V>) -> Self {
         Self::of(Column::join_row::<J>(column.name()), None)
     }
@@ -373,6 +378,7 @@ impl<M, V> TextColumn<M, V, Joined> {
 impl<M, V> TextColumn<M, V, Related> {
     /// Shows `column` of the record that `relation` relates to each record, as in
     /// `TextColumn::relationship(Post::user, User::name)`, or nothing when there is none.
+    #[track_caller]
     pub fn relationship<R, Q, C>(_relation: R, column: C) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -479,6 +485,7 @@ impl<M, V> TextColumn<M, V, Related> {
 impl<M> TextColumn<M, i64, Aggregated> {
     /// Shows how many records `relation` relates to each record, as in
     /// `TextColumn::count(Post::comments)`.
+    #[track_caller]
     pub fn count<R, Q>(_relation: R) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -492,6 +499,7 @@ impl<M> TextColumn<M, bool, Existence> {
     /// Shows whether `relation` relates any record to each record, as Yes or No in the viewer's
     /// language, as in `TextColumn::exists(Post::comments)`.
     /// [`IconColumn::exists`](crate::table::IconColumn::exists) shows it as a check or a cross.
+    #[track_caller]
     pub fn exists<R, Q>(_relation: R) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -511,6 +519,7 @@ impl<M, V> TextColumn<M, V, Aggregated> {
 
     /// Shows the sum of `column` over the records that `relation` relates to each record, as in
     /// `TextColumn::sum(Post::comments, Comment::votes)`, which is 0 when there are none.
+    #[track_caller]
     pub fn sum<R, Q, C>(_relation: R, column: C) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -525,6 +534,7 @@ impl<M, V> TextColumn<M, V, Aggregated> {
 impl<M> TextColumn<M, Option<f64>, Aggregated> {
     /// Shows the average of `column` over the records that `relation` relates to each record, as in
     /// `TextColumn::avg(Post::comments, Comment::rating)`, or nothing when none has a value.
+    #[track_caller]
     pub fn avg<R, Q, C>(_relation: R, column: C) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -540,6 +550,7 @@ impl<M, V> TextColumn<M, Option<V>, Aggregated> {
     /// Shows the largest value of `column` over the records that `relation` relates to each
     /// record, as in `TextColumn::max(Customer::orders, Order::placed_at)`, or nothing when none has a
     /// value.
+    #[track_caller]
     pub fn max<R, Q, C>(_relation: R, column: C) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -553,6 +564,7 @@ impl<M, V> TextColumn<M, Option<V>, Aggregated> {
     /// Shows the smallest value of `column` over the records that `relation` relates to each
     /// record, as in `TextColumn::min(Customer::orders, Order::placed_at)`, or nothing when none has a
     /// value.
+    #[track_caller]
     pub fn min<R, Q, C>(_relation: R, column: C) -> Self
     where
         R: Fn(&M) -> Q + 'static,
@@ -565,6 +577,7 @@ impl<M, V> TextColumn<M, Option<V>, Aggregated> {
 }
 
 impl<M, V, S> TextColumn<M, V, S> {
+    #[track_caller]
     fn of_relation<R: 'static>(value: RelationValue) -> Self {
         Self::of(Column::relation(RelationSource::of::<R>(value)), None)
     }

@@ -67,6 +67,7 @@ impl StoredImages for Described {}
 
 impl<M, V> ImageColumn<M, V> {
     /// A column of images that shows `column`, headed by the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,
@@ -112,6 +113,7 @@ impl<M> ImageColumn<M, Vec<String>, Loaded> {
     ///
     /// The column is lazy, as [`TextColumn::related`](crate::table::TextColumn::related)'s is, and loads the images
     /// itself, so give it the field's `visible_for`.
+    #[track_caller]
     pub fn related<R>(name: &'static str, value: R) -> Self
     where
         M: Any + Clone + Send + Sync,

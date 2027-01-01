@@ -127,7 +127,7 @@ final readonly class EntryProblems
             return;
         }
         if (! $source instanceof Computed && $source->model() !== $resource->model()) {
-            $this->check->problems[] = "{$at} names a column of {$source->model()}, but the resource's model is {$resource->model()}.";
+            $this->check->problems[] = "{$at} names a column of {$source->model()}, but the resource's model is {$resource->model()}. Take it from the method's argument.";
 
             return;
         }

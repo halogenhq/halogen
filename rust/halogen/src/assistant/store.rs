@@ -95,6 +95,14 @@ pub trait ConversationStore<U>: Send + Sync + 'static {
         before: &str,
     ) -> impl Future<Output = laravel::Result<u64>> + Send;
 
+    /// Erases the user whose key is `user`, as JSON, from the table: it deletes their conversations, with
+    /// the count of the tokens they spent. It returns how many rows it deleted, or
+    /// `None`, as its default does, when the store can't, which `halogen:forget-user` tells.
+    fn forget_user(user: &Value) -> impl Future<Output = laravel::Result<Option<u64>>> + Send {
+        let _ = user;
+        async { Ok(None) }
+    }
+
     /// Whether the database has the three tables, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
 }
@@ -312,6 +320,8 @@ pub(crate) trait UserConversations<U>: Send + Sync {
 
     fn prune<'a>(&'a self, panel: &'a str, tenants: bool, nested: &'a [String], before: &'a str) -> BoxFuture<'a, u64>;
 
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>>;
+
     fn has_table(&self) -> BoxFuture<'static, bool>;
 }
 
@@ -452,6 +462,10 @@ where
 
     fn prune<'a>(&'a self, panel: &'a str, tenants: bool, nested: &'a [String], before: &'a str) -> BoxFuture<'a, u64> {
         Box::pin(async move { transaction_on(&connection::<S>()?, S::prune(panel, tenants, nested, before)).await })
+    }
+
+    fn forget_user<'a>(&self, user: &'a Value) -> BoxFuture<'a, Option<u64>> {
+        Box::pin(async move { transaction_on(&connection::<S>()?, S::forget_user(user)).await })
     }
 
     fn has_table(&self) -> BoxFuture<'static, bool> {

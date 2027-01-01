@@ -96,6 +96,23 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let message_id = ulid(quote!(&message.id));
     let in_conversation = ulid(quote!(conversation));
 
+    let held = quote!(::core::clone::Clone::clone(&user));
+    let forget_user = crate::forget::forget_user(
+        &user,
+        &[
+            quote! {
+                #messages::query()
+                    .filter(#messages::conversation_id.is_in(
+                        #ident::query().filter(#ident::user_id.eq(#held)).select_column(#ident::id),
+                    ))
+                    .delete()
+                    .await?
+            },
+            quote!(#tokens.filter(::laravel::db::col("user_id").eq(#held)).delete().await?),
+            crate::forget::delete(ident),
+        ],
+    );
+
     Ok(quote! {
         impl ::halogen::store::ConversationStore<#user> for #ident {
             async fn conversations(
@@ -299,6 +316,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 #tokens.filter(::laravel::db::col("created_at").lt(spent_before)).delete().await?;
                 old.delete().await
             }
+
+            #forget_user
 
             async fn has_table() -> ::laravel::Result<bool> {
                 let connection = ::halogen::macro_support::connection::<#ident>()?;

@@ -826,11 +826,17 @@ fn writes_the_discussions_model_and_migration_once() {
     assert!(model.contains("    pub parent_id: Option<Ulid>,\n"));
     assert_eq!(
         project.read(MODELS),
-        "mod discussion_message;\nmod user;\n\npub use discussion_message::DiscussionMessage;\npub use user::User;\n"
+        "mod discussion_message;\nmod discussion_mute;\nmod user;\n\npub use discussion_message::DiscussionMessage;\n\
+             pub use discussion_mute::DiscussionMute;\npub use user::User;\n"
     );
-    let [migration] = &migrations(&project)[..] else {
-        panic!("expected one migration");
+    let mute = project.read("src/models/discussion_mute.rs");
+    assert!(mute.contains("#[derive(halogen::DiscussionMuteStore)]\npub struct DiscussionMute {"));
+    assert!(mute.contains("    pub user_id: i64,\n"));
+    // The mutes' table names the messages', so its migration comes after.
+    let [migration, mutes] = &migrations(&project)[..] else {
+        panic!("expected two migrations");
     };
+    assert!(mutes.ends_with("_create_halogen_discussion_mutes_table.rs"), "{mutes}");
     assert!(
         migration.ends_with("_create_halogen_discussion_messages_table.rs"),
         "{migration}"
@@ -839,6 +845,10 @@ fn writes_the_discussions_model_and_migration_once() {
     assert!(migration.contains("table.foreign_id(\"user_id\").nullable().constrained().null_on_delete();"));
     assert!(migration.contains(".name(\"halogen_discussion_messages_context_index\");"));
     assert!(has_snippet(&notes, ".discussions::<DiscussionMessage>()"), "{notes:?}");
+    assert!(
+        has_snippet(&notes, ".discussion_mutes::<DiscussionMute>()"),
+        "{notes:?}"
+    );
 
     let installed = migrations(&project);
     install(

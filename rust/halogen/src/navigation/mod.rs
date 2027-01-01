@@ -66,7 +66,8 @@ impl Shell {
         let conflicts = [
             (
                 self.top_navigation && self.without_topbar,
-                "it has `top_navigation` and `without_topbar`, but the top navigation shows in the topbar",
+                "it has `top_navigation` and `without_topbar`, but the top navigation shows in the topbar: drop \
+                 one of them",
             ),
             (
                 self.top_navigation && self.without_navigation,

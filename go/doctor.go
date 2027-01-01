@@ -50,6 +50,7 @@ func (p *panel) Checkup(ctx context.Context) (doctor.Report, error) {
 	for _, problem := range p.languages.translator.Misfilled(ctx) {
 		report.Findings = append(report.Findings, doctor.Advice(problem))
 	}
+	report.Contrast = p.hardToRead(ctx)
 	report.Untranslated, err = p.untranslated(ctx)
 
 	return report, err

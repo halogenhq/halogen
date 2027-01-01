@@ -45,6 +45,15 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let model_key = quote!(<#ident as ::laravel::model::Model>::Key);
     let user_meta = quote!(<#user as ::laravel::model::Model>::META);
 
+    let forget_user = crate::forget::forget_user(
+        &user,
+        &[quote! {{
+            let nobody: ::core::option::Option<#user_key> = ::core::option::Option::None;
+            let theirs = #ident::query().filter(#ident::user_id.eq(::core::clone::Clone::clone(&user)));
+            ::laravel::model::update!(theirs { user_id: nobody }).await?
+        }}],
+    );
+
     Ok(quote! {
         impl ::halogen::store::ActivityLogStore<#user> for #ident {
             async fn record(activity: #store::NewActivity) -> ::laravel::Result<()> {
@@ -150,6 +159,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 let actors = #ident::query().filter(#ident::panel.eq(panel)).select_column(#ident::user_id);
                 #user::query().filter(#user_meta.key.is_in(actors)).get().await
             }
+
+            #forget_user
 
             async fn prune(panel: &str, before: &str) -> ::laravel::Result<u64> {
                 let before: #created_at = ::halogen::json::from_value(::halogen::json::to_value(before)?)?;

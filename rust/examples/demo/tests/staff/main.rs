@@ -3,7 +3,8 @@
 //! invitation that the Create page sends in place of an insert, the View page, stale saves, the API
 //! token that admins regenerate in the form, the Contact details page beside the profile, the Posts
 //! and Reviews managers, the admins' impersonation of a writer, the role that an admin changes once they
-//! confirmed it's them, and the staff's AI access: the personal access tokens that each creates on
+//! confirmed it's them, what the newsroom forgets of a colleague who asks for it, and the staff's AI
+//! access: the personal access tokens that each creates on
 //! their profile and that an admin revokes from a colleague's Staff page, the AI clients that staff
 //! connect to the newsroom's MCP server with OAuth, what those clients read of the staff, and the
 //! Access page, which shows what a member's role may do of every ability that the panel checks, and the
@@ -19,6 +20,7 @@ mod ai_access;
 mod api;
 mod conflicts;
 mod contact_details;
+mod forget_user;
 mod form;
 mod impersonation;
 mod invitations;

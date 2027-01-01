@@ -105,7 +105,7 @@ final readonly class FormProblems
             $this->outerFields($at, $form, []);
         }
         if ($cycle !== []) {
-            $this->check->problems[] = "{$at}: the conditions that hide or disable [".implode('] and [', $cycle).'] read these fields themselves, so the form never settles which of them it submits.';
+            $this->check->problems[] = "{$at}: the conditions that hide or disable [".implode('] and [', $cycle).'] read these fields themselves, so the form never settles which of them it submits. Remove one of the conditions.';
         }
     }
 

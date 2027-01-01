@@ -44,6 +44,7 @@ impl<M> std::fmt::Debug for TimePicker<M> {
 
 impl<M> TimePicker<M> {
     /// A time picker that writes `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

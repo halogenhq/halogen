@@ -2,12 +2,14 @@
 //! That the panel asks them to confirm it's them first, and that the newsroom refuses staff with its reason, is the
 //! HTTP case `authentication/account-deletion.json`.
 
-use app::models::{AccessToken, Post, Role, User};
+use app::models::{AccessToken, DiscussionMessage, Post, Role, User};
 use app::write::{PortalProfilePage, Write};
 use halogen::events::AccountDeleted;
 use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
+use laravel::db::Json;
 use laravel::event;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -27,6 +29,15 @@ async fn a_freelance_writer_deletes_their_account_and_their_posts_pass_to_the_ti
         .json(json!({ "name": "Drafting", "scopes": ["read"], "expiresInDays": 30 }))
         .await
         .assert_ok();
+    let message = create!(DiscussionMessage {
+        user_id: writer.id,
+        panel: "/write",
+        context_type: "posts",
+        context_key: post.id.to_string(),
+        body: "Call me on 555-0142.",
+        mentions: Json(Vec::<serde_json::Value>::new()),
+    })
+    .await?;
     let profile = app
         .halogen()
         .panel::<Write>()
@@ -50,6 +61,7 @@ async fn a_freelance_writer_deletes_their_account_and_their_posts_pass_to_the_ti
 
     assert!(User::find(writer.id).await?.is_none());
     assert_eq!(Post::find_or_fail(post.id).await?.user_id, editor.id);
+    assert_eq!(DiscussionMessage::find_or_fail(message.id).await?.body, "");
     assert!(
         AccessToken::query()
             .filter(AccessToken::user_id.eq(writer.id))

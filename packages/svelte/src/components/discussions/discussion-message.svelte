@@ -16,9 +16,11 @@
         message,
         canReply = false,
         hasActions = false,
+        isMuted,
         onReply,
         onEdit,
         onDelete,
+        onMute,
         onAskAgain,
         editor,
     }: {
@@ -26,9 +28,12 @@
         canReply?: boolean;
         // Shows the message's actions, whose events its place answers.
         hasActions?: boolean;
+        // Whether the reader muted the thread that the message starts, where its replies notify them.
+        isMuted?: boolean;
         onReply?: () => void;
         onEdit?: () => void;
         onDelete?: () => void;
+        onMute?: () => void;
         // Asks the assistant once more for an answer that failed.
         onAskAgain?: () => void;
         // The message's editor, in place of its text while the reader edits it.
@@ -60,8 +65,16 @@
             <!-- Rendered from Markdown and sanitized on the server, and sanitized again here. -->
             <div class="rich-content text-sm wrap-anywhere">{@html html}</div>
         {/if}
-        {#if !editor && !message.deleted && hasActions}
-            <MessageActions {message} {canReply} {onReply} {onEdit} {onDelete} />
+        {#if !editor && hasActions && (!message.deleted || isMuted !== undefined)}
+            <MessageActions
+                {message}
+                canReply={canReply && !message.deleted}
+                {isMuted}
+                {onReply}
+                {onEdit}
+                {onDelete}
+                {onMute}
+            />
         {/if}
     </MessageLayout>
 {/if}

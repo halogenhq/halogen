@@ -228,9 +228,9 @@ func (f filtersForm) layOutFilters(bound *bind.Table) error {
 		for _, name := range component.Filters {
 			switch {
 			case slices.Contains(named, name):
-				problems = append(problems, fmt.Errorf("the table's filters form lays the %s filter out twice", name))
+				problems = append(problems, fmt.Errorf("the table's filters form lays the %s filter out twice: keep one", name))
 			case !slices.ContainsFunc(table.Filters, func(filter schema.Filter) bool { return filter.Name == name }):
-				problems = append(problems, fmt.Errorf("the table's filters form lays out a %s filter, which isn't among its table's filters", name))
+				problems = append(problems, fmt.Errorf("the table's filters form lays out a %s filter, which isn't among its table's filters: add it to Filters too", name))
 			}
 			named = append(named, name)
 		}

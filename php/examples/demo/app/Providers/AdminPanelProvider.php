@@ -168,6 +168,7 @@ final class AdminPanelProvider extends PanelProvider
             ->discussions('name', 'email')
             // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.
             ->discussionMail(DiscussionReason::Mention)
+            ->discussionMutes()
             ->collaborationDrafts()
             // The mailing service picks up a workbook of readers' addresses the day it's exported.
             ->exportsRetention(2)

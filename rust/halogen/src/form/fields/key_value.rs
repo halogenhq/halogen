@@ -58,6 +58,7 @@ impl<M, V> std::fmt::Debug for KeyValue<M, V> {
 
 impl<M, V> KeyValue<M, V> {
     /// A list of key-value pairs that writes `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,

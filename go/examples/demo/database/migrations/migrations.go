@@ -3,8 +3,9 @@
 // titles, the framework's cache, queue and workflow tables, the newsroom, the
 // events desk, the audience desk, the settings, the tables of Halogen's
 // activity log, notifications, saved views, dashboard layouts, imports,
-// collaborative drafts, discussions, access tokens and OAuth server, the indexes that the lists'
-// searches read, and the schedule monitor's tables.
+// collaborative drafts, discussions and their mutes, access tokens and OAuth
+// server, the indexes that the lists' searches read, and the schedule monitor's
+// tables.
 package migrations
 
 import (
@@ -50,4 +51,5 @@ var All = []db.Migration{
 	{Name: "2026_12_18_090000_create_schedule_monitor_tables", Run: createScheduleMonitorTables},
 	{Name: "2026_12_20_090000_create_deliveries_table", Run: createDeliveriesTable},
 	{Name: "2026_12_27_090000_create_dashboard_layouts_table", Run: createDashboardLayoutsTable},
+	{Name: "2027_01_01_090000_create_halogen_discussion_mutes_table", Run: createDiscussionMutesTable},
 }

@@ -76,6 +76,10 @@ final class DoctorCommand extends Command
         $this->rows('Plugins', array_map($this->plugin(...), $report['plugins']));
         $this->rows('Themes', array_map(fn (array $theme): array => [$theme['id'], "contract {$theme['contract']}"], $report['themes']));
         $this->rows('Icon sets', array_map(fn (array $set): array => [$set['id'], ''], $report['iconSets']));
+        if (isset($report['contrast'])) {
+            $this->components->info('Colors that are hard to read');
+            $this->components->bulletList($report['contrast']);
+        }
         foreach ($report['resources'] as $resource) {
             $this->rows("Resource [{$resource['slug']}]", array_map(fn (array $policy): array => [$policy['ability'], self::method($policy['method'])], $resource['policy']));
             $this->findings($resource['findings']);

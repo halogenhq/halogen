@@ -110,7 +110,8 @@ impl PeekSpec {
         };
         if chosen.model != model {
             return vec![format!(
-                "its `peek_with` chooses entries of `{}`, which isn't the related model",
+                "its `peek_with` chooses entries of `{}`, which isn't the related model: choose entries of the \
+                 related model's infolist",
                 chosen.model_name
             )];
         }

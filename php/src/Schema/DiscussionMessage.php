@@ -18,6 +18,7 @@ final readonly class DiscussionMessage extends WireObject
         public bool|Absent $canEdit = Absent::Property,
         public bool|Absent $deleted = Absent::Property,
         public string|Absent $editedAt = Absent::Property,
+        public bool|Absent $isMuted = Absent::Property,
         public bool|Absent $isOwn = Absent::Property,
         public string|Absent $parentId = Absent::Property,
     ) {}

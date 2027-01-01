@@ -79,6 +79,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         }
     };
 
+    let forget_user = crate::forget::forget_user(&user, &[crate::forget::delete(ident)]);
+
     Ok(quote! {
         impl ::halogen::store::ScreenStore<#user> for #ident {
             async fn screens(
@@ -185,6 +187,8 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 update.await?;
                 ::core::result::Result::Ok(())
             }
+
+            #forget_user
 
             async fn delete(user: &#user, place: &str, id: &str) -> ::laravel::Result<()> {
                 match #mine.filter(#ident::id.eq(#id)).delete().await? {

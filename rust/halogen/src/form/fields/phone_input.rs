@@ -46,6 +46,7 @@ impl<M> std::fmt::Debug for PhoneInput<M> {
 
 impl<M> PhoneInput<M> {
     /// A phone number input that writes `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

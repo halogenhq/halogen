@@ -584,7 +584,7 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	}
 	for _, block := range e.blocks {
 		if slices.ContainsFunc(editor.CustomBlocks, func(b schema.RichEditorBlock) bool { return b.ID == block.BlockID() }) {
-			problems = append(problems, fmt.Errorf("the %s editor declares the custom block %s twice", column.Column, block.BlockID()))
+			problems = append(problems, fmt.Errorf("the %s editor declares the custom block %s twice: keep one", column.Column, block.BlockID()))
 		}
 		label := block.BlockLabel().Message(context.Background())
 		editor.CustomBlocks = append(editor.CustomBlocks, schema.RichEditorBlock{ID: block.BlockID(), Label: label, Icon: block.BlockIcon()})

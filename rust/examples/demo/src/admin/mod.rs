@@ -45,7 +45,7 @@ use self::resources::{PostResource, Shelf};
 use self::widgets::{NextMeetupData, PostsPerWeek, WriterFees};
 use crate::models::{
     AccessToken, ActivityEntry, CollaborationDraft, Conversation, DashboardLayout, DatabaseNotification,
-    DiscussionMessage, Issue, OauthClient, PostPolicy, Publication, SavedView, Screen, User,
+    DiscussionMessage, DiscussionMute, Issue, OauthClient, PostPolicy, Publication, SavedView, Screen, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::renderer::ForgeRenderer;
@@ -192,6 +192,7 @@ pub fn panel() -> Panel<User> {
         // desk; a reply stays in the bell.
         .discussions::<DiscussionMessage>()
         .discussion_mail([DiscussionReason::Mention])
+        .discussion_mutes::<DiscussionMute>()
         // Editors and moderators work the same lists and posts: a post or a comment that one of them changes shows in
         // the others' lists, badges and dashboards, two editors on one post see each other and each other's saves, and
         // a writer whose post an editor publishes sees it as a toast.
