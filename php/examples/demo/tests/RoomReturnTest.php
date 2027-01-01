@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Admin\PersonaRoles;
 use App\Admin\RoomReturn;
 use App\Enums\Role;
 use App\Models\Meetup;
@@ -79,4 +80,17 @@ it('keeps a signature with its own evening', function () {
     postJson("/admin/forge/meetups/{$meetup->id}/actions/delete")->assertRedirect()->assertSessionHasNoErrors();
     expect(RoomReturn::signature()->isSigned($meetup))->toBeFalse();
     Storage::disk('local')->assertMissing((string) $signed?->path);
+});
+
+it('clears no signature for an editor whose role lacks the ability', function () {
+    actAs(Role::Moderator);
+    $meetup = heldMeetup(4);
+    handBack($meetup)->assertRedirect()->assertSessionHasNoErrors();
+    $isClearable = fn (): mixed => get("/admin/forge/meetups/{$meetup->id}/edit")->assertOk()->inertiaProps('record.room_return.clearable');
+    actAs(Role::Editor);
+    expect($isClearable())->toBeTrue();
+
+    app(PersonaRoles::class)->of(Role::Editor)->revokePermissionTo('MeetupPolicy::clear_room_return');
+    actAs(Role::Editor);
+    expect($isClearable())->toBeFalse();
 });

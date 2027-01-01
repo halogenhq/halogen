@@ -8,6 +8,7 @@ use app::admin::room_return::{STATEMENT, room_return};
 use app::models::{Meetup, Role, User, Venue};
 use halogen::action::{DeleteAction, ReplicateAction};
 use halogen::testing::prelude::*;
+use halogen_permissions::spatie_permission::{Identifier, Registrar, TeamRole};
 use halogen_signature::{SignatureValue, SigningMethod};
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -15,6 +16,7 @@ use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan, Unit};
+use serde_json::Value;
 
 use crate::support::{forge, staff};
 
@@ -131,5 +133,38 @@ async fn a_signature_belongs_to_one_evening(app: Application) -> laravel::Result
         .assert_redirect();
     assert!(!room_return().is_signed(&meetup).await?);
     assert!(signed.picture().await.is_err(), "the picture goes with its signature");
+    Ok(())
+}
+
+/// A persona's role only narrows what the policy allows, so the editors clear a signature until the editor-in-chief
+/// takes that from them.
+#[laravel::test]
+async fn a_role_without_the_ability_clears_no_signature(app: Application) -> laravel::Result<()> {
+    let _local = storage::fake("local")?;
+    let forge = forge().await?;
+    let (moderator, editor) = (staff(Role::Moderator).await?, staff(Role::Editor).await?);
+    let meetup = held(4).await?;
+    hand_back(&app, &moderator, &meetup).await?.assert_redirect();
+    let clearable = async || {
+        let page = app
+            .halogen()
+            .tenant(&forge)
+            .edit::<MeetupResource>(meetup.id)
+            .acting_as_past_challenge(&editor)
+            .await
+            .assert_halogen();
+        page.prop("record.room_return.clearable").and_then(Value::as_bool)
+    };
+    assert_eq!(clearable().await, Some(true));
+
+    let editors = TeamRole::query()
+        .filter(TeamRole::name.eq("editor"))
+        .first_or_fail()
+        .await?;
+    let registrar = laravel::resolve::<Registrar<TeamRole>>().await?;
+    let assignments = registrar.role(&editors).await?;
+    let clears = Identifier::Name("MeetupPolicy::clear_room_return".to_owned());
+    Box::pin(assignments.revoke_permission_to(clears)).await?;
+    assert_eq!(clearable().await, Some(false));
     Ok(())
 }
