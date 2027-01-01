@@ -1342,7 +1342,7 @@
     "Run the checks, or schedule health:check, to see how they change over time.": "Lancez les vérifications ou planifiez health:check pour suivre leur évolution.",
     "Running": "En cours",
     "Running in the background": "Exécution en arrière-plan",
-    "Runs": "Exécutions",
+    "Runs": "Fréquence",
     "Save": "Enregistrer",
     "Save a copy": "Enregistrer une copie",
     "Save a copy of :name": "Enregistrer une copie : :name",
