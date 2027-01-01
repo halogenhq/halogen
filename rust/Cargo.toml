@@ -21,6 +21,7 @@ members = [
     "../plugins/operations/rust",
     "../plugins/permissions/rust",
     "../plugins/settings/rust",
+    "../plugins/signature/rust",
     "../plugins/tags/rust",
     "../plugins/translatable/rust",
 ]
