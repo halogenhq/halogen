@@ -2,23 +2,36 @@ use std::collections::BTreeMap;
 
 use laravel::inertia::{self, Page, Props};
 use laravel::prelude::*;
+use laravel::url;
 use serde_json::{Value, json};
 
+use super::exports::{START_LIMIT, STREAM_LIFETIME_MINUTES};
 use super::filter_options::asked_options;
 use crate::PanelId;
 use crate::activity_log::ActivityLog;
+use crate::activity_log::export::{self, ActivityExport};
 use crate::activity_log::page::{ActivityRow, ActivitySource, TenantMembers, chosen_actors, found_actors, table};
+use crate::export::owner;
+use crate::http::throttle;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
 use crate::schema::{self, PageComponent, SelectOption, Version};
 use crate::table::{FilterValue, Row, SourceQuery, TableSource};
+use crate::tenancy;
 use crate::{Panel, PanelUser};
 
 async fn opened<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &U) -> laravel::Result<&'a ActivityLog<U>> {
     let log = panel.features.activity_log.as_ref();
     let log = log.ok_or_else(|| laravel::abort(404))?;
     let ability = log.page.as_ref().ok_or_else(|| laravel::abort(404))?;
+    ability.check(user).await?.authorize()?;
+    Ok(log)
+}
+
+async fn exported<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &U) -> laravel::Result<&'a ActivityLog<U>> {
+    let log = opened(panel, user).await?;
+    let ability = log.export.as_ref().ok_or_else(|| laravel::abort(404))?;
     ability.check(user).await?.authorize()?;
     Ok(log)
 }
@@ -40,6 +53,29 @@ pub(crate) async fn actor_options<U: PanelUser, I: PanelId>(
     Ok(Json(options))
 }
 
+// What a query string asks of the log: the table that the page shows, its state, and what the source reads.
+async fn asked<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    query_string: &str,
+) -> laravel::Result<(schema::Table, TableQuery, SourceQuery)> {
+    let query = TableQuery::parse(query_string);
+    let record_key = query.filters.get("record_key").and_then(FilterValue::as_str);
+    let table = table(panel, user, record_key).await?;
+    let shown = table.to_schema();
+    let query = query.apply_defaults(&shown, query_string);
+    let asked = SourceQuery::new(&table, ActivityRow::KEY, &query);
+    Ok((shown, query, asked))
+}
+
+fn source<U: PanelUser, I: PanelId>(panel: &Panel<U, I>, log: &ActivityLog<U>, request: Request) -> ActivitySource<U> {
+    ActivitySource {
+        panel: panel.erased(),
+        store: log.store.clone(),
+        members: TenantMembers::new(request),
+    }
+}
+
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -47,19 +83,13 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Page> {
     let log = opened(&panel, &user).await?;
     let query_string = request.uri().query().unwrap_or_default().to_owned();
-    let members = TenantMembers::new(request);
-    let query = TableQuery::parse(&query_string);
-    let record_key = query.filters.get("record_key").and_then(FilterValue::as_str);
-    let table = table(&panel, &user, record_key).await?;
-    let schema_table = table.to_schema();
-    let query = query.apply_defaults(&schema_table, &query_string);
-    let asked = SourceQuery::new(&table, ActivityRow::KEY, &query);
-    let source = ActivitySource {
-        panel: panel.erased(),
-        store: log.store.clone(),
-        members,
-    };
-    let page = source.records(&asked, &user).await?;
+    let (mut schema_table, query, asked) = asked(&panel, &user, &query_string).await?;
+    if let Some(ability) = &log.export
+        && ability.check(&user).await?.allowed()
+    {
+        schema_table.exporter = Some(export::exporter(&panel));
+    }
+    let page = source(&panel, log, request).records(&asked, &user).await?;
     let full = page.rows.len() as u64 >= asked.per_page;
     let mut urls = BTreeMap::new();
     let mut rows = Vec::new();
@@ -101,4 +131,60 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         .with("recordIconNodes", record_icon_nodes)
         .with("query", query);
     Ok(inertia::render(PageComponent::ActivityIndex, props))
+}
+
+pub(crate) async fn store_export<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    mut request: Request,
+) -> laravel::Result<Response> {
+    exported(&panel, &user).await?;
+    request.load_input().await?;
+    let sent: ActivityExport = request.parse()?;
+    throttle(&panel, &format!("halogen.exports:{}", owner(&user)), START_LIMIT).await?;
+    sent.columns(&panel)?;
+    // The link has all that the dialog sent, so the log is read for whoever opens it.
+    let link = url::temporary_signed_route(
+        exports::show::<U, I>,
+        STREAM_LIFETIME_MINUTES.minutes(),
+        tenancy::with_tenant([("export", serde_json::to_string(&sent)?)]),
+    )?;
+    Ok(inertia::location(link)?.into_response())
+}
+
+pub(crate) mod exports {
+    use laravel::prelude::*;
+    use serde::Deserialize;
+
+    use super::{asked, exported, source};
+    use crate::activity_log::export::{self, ActivityExport};
+    use crate::activity_log::page::SLUG;
+    use crate::events::{ExportDownloaded, dispatch_security};
+    use crate::{Panel, PanelId, PanelUser};
+
+    #[derive(Deserialize)]
+    pub(crate) struct Link {
+        export: String,
+    }
+
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Query(link): Query<Link>,
+        request: Request,
+    ) -> laravel::Result<Response> {
+        let log = exported(&panel, &user).await?;
+        let sent: ActivityExport = serde_json::from_str(&link.export)?;
+        let columns = sent.columns(&panel)?;
+        let (_, _, asked) = asked(&panel, &user, &sent.query).await?;
+        let source = source(&panel, log, request);
+        dispatch_security(ExportDownloaded {
+            panel: panel.path.to_string(),
+            resource: SLUG.to_owned(),
+            actor: serde_json::to_value(user.auth_id())?,
+            file: None,
+        })
+        .await;
+        export::download(source, user, columns, asked).await
+    }
 }

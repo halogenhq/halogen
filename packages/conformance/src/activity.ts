@@ -230,5 +230,33 @@ export function runActivity({ mount }: ActivityOptions): void {
             await get('button', 'Show more of Settings saved');
             await scene.audit();
         });
+
+        it('exports the log as its page filters it, when the page has an exporter', async () => {
+            const query = { sort: [], filters: { event: ['updated'] }, searchColumns: {}, page: 2, perPage: 25 };
+            const records = { data: [], current_page: 2, per_page: 25, from: null, to: null };
+            const show = (exporter?: object) => {
+                const table = { ...posts.table, columns: posts.table.columns.slice(0, 1), exporter };
+                const resource = { ...posts, slug: 'activity', table } as unknown as Resource;
+                const props = { resource, records, recordUrls: {}, query, can: {} };
+                const url = '/admin/activity?filter[event][]=updated&page=2';
+                return scene.show({}, { component: 'Halogen/Activity/Index', url, props });
+            };
+            await show();
+            await settle();
+            expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
+
+            const columns = ['Time', 'User'].map((label) => ({ name: label.toLowerCase(), label, selected: true }));
+            await show({ columns, formats: ['csv'] });
+            await click(await get('button', 'Export'));
+            const dialog = within(await get('dialog', /^Export/));
+            await click(dialog.getByRole('checkbox', { name: 'User' }));
+            await scene.audit();
+            await click(dialog.getByRole('button', { name: 'Export' }));
+            const [{ path, data }] = scene.visits.filter((visit) => visit.method === 'post');
+            expect([path, data]).toEqual([
+                '/admin/activity/exports',
+                { query: 'filter%5Bevent%5D%5B%5D=updated', columns: ['time'], format: 'csv' },
+            ]);
+        });
     });
 }

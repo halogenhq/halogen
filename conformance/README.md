@@ -29,6 +29,7 @@ Every backend and every renderer passes the cases here, each with its own test r
 | `averages.json` | A decimal column's average |
 | `brand-icons.json` | The browser tab's icon of a panel that sets none, from its brand name |
 | `csv-cells.json` | The cells of a CSV file that a spreadsheet would run as a formula, as an export writes them and an import reads them back |
+| `activity-cells.json` | What the export of the activity log writes for the values of a change |
 | `csv-files.json` | What an import reads in a CSV file, and the files it refuses |
 | `imports.json` | The header that an import's column reads, and the value that a cell stands for by its form field |
 | `date-ranges.json` | The days that a named range stands for, in a time zone and a locale |
