@@ -1,10 +1,23 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A stat covers the range that the viewer picks: a moderator opens the subscribers, whose new ones count the last 30 days against the 30 before them and offer 7, 30 or 90 days and the month and the quarter so far, then reloads that widget alone with each range in its query key, as the picker does, and gets the stat over that range, compared over as many days before it, or over the same days of the month or the quarter before. A range that the stat doesn't offer covers its default.",
+    "description": "A stat covers the range that the viewer picks: a moderator opens the subscribers, whose new ones load after the page, count the last 30 days against the 30 before them and offer 7, 30 or 90 days and the month and the quarter so far, then reloads that widget alone with each range in its query key, as the picker does, and gets the stat over that range, compared over as many days before it, or over the same days of the month or the quarter before. A range that the stat doesn't offer covers its default.",
     "persona": "moderator",
     "steps": [
         {
             "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "widget:sign-ups": "$absent", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "inertia": true,
+                "partial": { "component": "Halogen/Resources/Index", "only": ["widget:sign-ups"] }
+            },
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
@@ -23,8 +36,7 @@
                             ]
                         },
                         "$etc": true
-                    },
-                    "$etc": true
+                    }
                 }
             }
         },

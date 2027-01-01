@@ -1,11 +1,12 @@
 // The dashboard, the editor-in-chief's morning: the audience figures show with the page, against the 30 days before,
-// and the pending comments lead to the moderation queue; one period drives the new subscribers and their chart; the other widgets load after it, from skeletons, and the charts once they scroll into view; the
-// new subscribers' chart with its table of values; the posts of a section behind its count; the
-// pending comments in the moderation queue's own table, which opens the queue, and whose pages keep apart from the
-// page's query; the next meetup with its place on the map; the writer fees and the subscribers' chart, which only
-// those allowed see; an invalid filter shows its error; the posts' weekly chart follows the list's "My posts" toggle;
-// and axe finds no violation (WCAG 2.2 AA) in light and dark mode. Above the subscribers, the new ones cover the range
-// that the user picks, which a reload keeps. It changes no data.
+// and the pending comments lead to the moderation queue; one period drives the new subscribers and their chart; the
+// other widgets load after it, from skeletons, and the charts once they scroll into view; the new subscribers' chart
+// with its table of values; the posts of a section behind its count; the pending comments in the moderation queue's own
+// table, which opens the queue, and whose pages keep apart from the page's query; the next meetup with its place on the
+// map; the writer fees and the subscribers' chart, which only those allowed see; an invalid filter shows its error; the
+// posts' weekly chart follows the list's "My posts" toggle; and axe finds no violation (WCAG 2.2 AA) in light and dark
+// mode. Above the subscribers, the new ones cover the range that the user picks, which a reload keeps. It changes no
+// data.
 import type { Locator, Page } from '@playwright/test';
 
 import { audit, dashboardReady, expect, openDashboard, signIn, test } from './support';
