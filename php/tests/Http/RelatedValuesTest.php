@@ -283,6 +283,7 @@ describe('a file that a component uploads', function () {
         [, , $article] = gazette();
         $url = GAZETTE."/{$article->id}";
         $token = post("/gazette/forge/uploads?resource=articles&record={$article->id}&action=file-print&field=print", ['file' => sent(png(), 'harbour.png')], ['Accept' => 'application/json'])->assertOk()->json('token');
+        assert(is_string($token));
         $file = fn (mixed $print, bool $sealed = false): TestResponse => postJson("{$url}/actions/file-print", ['print' => $print, 'sealed' => $sealed]);
 
         $file(photo())->assertUnprocessable()->assertJsonValidationErrors(['print' => 'The selected print is invalid.']);
@@ -292,6 +293,15 @@ describe('a file that a component uploads', function () {
         $file($token)->assertRedirect();
         expect(Storage::disk('public')->allFiles('prints'))->toBe(['prints/harbour.png'])->and(Storage::disk('local')->allFiles())->toHaveCount(1)
             ->and(fn () => Upload::take($token))->toThrow(LogicException::class, 'no such action runs here');
+    });
+
+    it('comes through the pages alone, so no program runs the action', function () {
+        [, $editor, $article] = gazette();
+        $token = WireTestCase::token($editor, 'gazette');
+        foreach ([[], ['print' => 'a-token', 'sealed' => false]] as $input) {
+            WireTestCase::wire($token, 'POST', '/gazette/forge/api/articles/actions/file-print', ['selection' => ['keys' => [$article->id]], 'input' => $input])
+                ->assertStatus(406);
+        }
     });
 });
 

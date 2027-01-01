@@ -45,7 +45,10 @@ func leadIssues[O any](manager *halogen.RelationManager[O, models.Issue, models.
 		Form(func(i *models.Issue) *form.Form {
 			return form.New(
 				form.NewTextInput(&i.Number).Required().MinValue(1).Unique().DisabledOn(schema.OperationEdit),
-				form.NewTextInput(&i.Subject).Required().MaxLength(150),
+				form.NewTextInput(&i.Subject).
+					Required().
+					MaxLength(150).
+					MergeTags(form.Option(string(models.SubscriberTagFirstName), "First name")),
 			)
 		}).
 		Table(func(i *models.Issue) *table.Table {

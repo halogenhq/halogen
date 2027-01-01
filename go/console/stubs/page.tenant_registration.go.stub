@@ -28,8 +28,7 @@ type New{{.Tenant}} struct {
 // to none lands. Its submit creates it, under the policy's
 // Create{{.Tenant}}, with the user as its first member, and takes them
 // there. Add the {{.TenantTitle}}'s other columns to New{{.Tenant}}, the
-// form and the create. List it with `.TenantRegistration({{.Page}}())` on
-// the panel.
+// form and the create.
 func {{.Page}}() *halogen.Page[New{{.Tenant}}, models.User] {
 	return halogen.NewPage[New{{.Tenant}}]("Register {{.TenantTitle}}", policies.Create{{.Tenant}}).
 		Slug("new").

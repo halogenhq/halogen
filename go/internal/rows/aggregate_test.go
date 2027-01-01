@@ -36,11 +36,20 @@ func TestARangeComparesWithTheSpanBeforeIt(t *testing.T) {
 			Current  [2]time.Time     `json:"current"`
 			Days     int              `json:"days"`
 		} `json:"cases"`
+		Between []struct {
+			Now      time.Time    `json:"now"`
+			Timezone string       `json:"timezone"`
+			From     date.Date    `json:"from"`
+			To       date.Date    `json:"to"`
+			Previous [2]time.Time `json:"previous"`
+			Current  [2]time.Time `json:"current"`
+			Days     int          `json:"days"`
+		} `json:"between"`
 	}
 	if err := json.Unmarshal(file, &vectors); err != nil {
 		t.Fatal(err)
 	}
-	if len(vectors.Cases) == 0 {
+	if len(vectors.Cases) == 0 || len(vectors.Between) == 0 {
 		t.Fatal("no range cases")
 	}
 	for _, c := range vectors.Cases {
@@ -54,6 +63,16 @@ func TestARangeComparesWithTheSpanBeforeIt(t *testing.T) {
 		}
 		if !spans.Previous[0].Equal(c.Previous[0]) || !spans.Previous[1].Equal(c.Previous[1]) || !spans.Current[0].Equal(c.Current[0]) || !spans.Current[1].Equal(c.Current[1]) || spans.Days != c.Days {
 			t.Errorf("%s at %s in %s covers %v after %v over %d days, want %v after %v over %d", c.Range, c.Now, c.Timezone, spans.Current, spans.Previous, spans.Days, c.Current, c.Previous, c.Days)
+		}
+	}
+	for _, c := range vectors.Between {
+		zone, err := time.LoadLocation(c.Timezone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		spans := SpansBetween(c.From, c.To, c.Now.In(zone))
+		if !spans.Previous[0].Equal(c.Previous[0]) || !spans.Previous[1].Equal(c.Previous[1]) || !spans.Current[0].Equal(c.Current[0]) || !spans.Current[1].Equal(c.Current[1]) || spans.Days != c.Days {
+			t.Errorf("%s to %s at %s in %s covers %v after %v over %d days, want %v after %v over %d", c.From, c.To, c.Now, c.Timezone, spans.Current, spans.Previous, spans.Days, c.Current, c.Previous, c.Days)
 		}
 	}
 	if _, err := Spans("07d", time.Now()); err == nil {

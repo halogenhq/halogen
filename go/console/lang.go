@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -18,7 +19,9 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/console"
+	"go.laravel.com/lang"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
 )
@@ -34,7 +37,8 @@ var Files embed.FS
 
 // langCommand is halogen:lang, which adds Halogen's messages to a language's
 // file in the application's lang directory, each with an empty translation,
-// as lang:publish adds Laravel's. It keeps the translations that are there.
+// or with the community's, as lang:publish adds Laravel's. It keeps the
+// translations that are there.
 type langCommand struct{}
 
 // Name returns the command's name.
@@ -78,6 +82,11 @@ func (*langCommand) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 	before := len(lines)
+	given, err := readCommunity(ctx, tag)
+	if err != nil {
+		c.Warnf("The community's translations can't be read: %v.", err)
+	}
+	filled := fill(ctx, lines, given.translations, translator.English())
 	if err := addMessages(lines, translator.English(), localize.PluralCategories(tag)); err != nil {
 		return err
 	}
@@ -97,36 +106,128 @@ func (*langCommand) Run(ctx context.Context, c *console.Console) error {
 		}
 		c.Info("Register your translations with `Translations: lang.Files` in `bootstrap/app.go`.")
 	}
-	switch added := len(lines) - before; added {
-	case 0:
+	switch added := len(lines) - before; {
+	case added == 0 && filled > 0:
+	case added == 0:
 		c.Info("No messages to add to " + display + ".")
-	case 1:
+	case added == 1:
 		c.Success("1 message added to " + display + ".")
 	default:
 		c.Successf("%d messages added to %s.", added, display)
+	}
+	if filled > 0 {
+		reviewed := "Nobody who reads the language has reviewed them."
+		if len(given.reviewers) > 0 {
+			reviewed = "Reviewed by " + strings.Join(given.reviewers, ", ") + "."
+		}
+		c.Infof("Translated by the community: %d. %s", filled, reviewed)
 	}
 
 	return nil
 }
 
-// The language's file as the directory spells it, such as pt_BR.json for pt-br, and whether the directory has a Go
-// file to embed it.
+// The language's file in the application's lang directory, and whether the directory has a Go file to embed it.
 func languageFile(directory, locale string) (name string, isEmbedded bool, err error) {
 	entries, err := os.ReadDir(directory)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", false, err
 	}
-	name = locale + ".json"
+	isEmbedded = slices.ContainsFunc(entries, func(entry fs.DirEntry) bool {
+		return strings.HasSuffix(entry.Name(), ".go") && !strings.HasSuffix(entry.Name(), "_test.go")
+	})
+
+	return cmp.Or(fileOf(entries, locale), locale+".json"), isEmbedded, nil
+}
+
+// The language's file as the directory spells it, such as pt_BR.json for pt-br, or "" for none.
+func fileOf(entries []fs.DirEntry, locale string) string {
 	for _, entry := range entries {
-		if existing, ok := strings.CutSuffix(entry.Name(), ".json"); ok && strings.EqualFold(strings.ReplaceAll(existing, "_", "-"), strings.ReplaceAll(locale, "_", "-")) {
-			name = entry.Name()
-		}
-		if strings.HasSuffix(entry.Name(), ".go") && !strings.HasSuffix(entry.Name(), "_test.go") {
-			isEmbedded = true
+		if name, ok := strings.CutSuffix(entry.Name(), ".json"); ok && strings.EqualFold(strings.ReplaceAll(name, "_", "-"), strings.ReplaceAll(locale, "_", "-")) {
+			return entry.Name()
 		}
 	}
 
-	return name, isEmbedded, nil
+	return ""
+}
+
+// The community's translations into a language, and who has reviewed them.
+type community struct {
+	translations map[string]jsontext.Value
+	reviewers    []string
+}
+
+// The ones into the language of tag, or else into the language without its region. No binary embeds them: they are read
+// from the module's source, where the go command finds it.
+func readCommunity(ctx context.Context, tag string) (community, error) {
+	module, err := exec.CommandContext(ctx, "go", "list", "-mod=readonly", "-m", "-f", "{{.Dir}}", "halogenhq.dev/halogen").Output()
+	if err != nil {
+		return community{}, fmt.Errorf("go list: %w", err)
+	}
+	source := strings.TrimSpace(string(module))
+	if source == "" {
+		return community{}, errors.New("run `go mod download halogenhq.dev/halogen` first")
+	}
+	directory := filepath.Join(source, "internal", "lang", "community")
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return community{}, err
+	}
+	language, _, _ := strings.Cut(tag, "-")
+	name := cmp.Or(fileOf(entries, tag), fileOf(entries, language))
+	if name == "" {
+		return community{}, nil
+	}
+	var found community
+	if err := readJSON(filepath.Join(directory, name), &found.translations); err != nil {
+		return community{}, err
+	}
+	var reviewers map[string][]string
+	if err := readJSON(filepath.Join(directory, "reviewers.json"), &reviewers); err != nil {
+		return community{}, err
+	}
+	found.reviewers = reviewers[strings.TrimSuffix(name, ".json")]
+
+	return found, nil
+}
+
+func readJSON(path string, into any) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+
+	return json.Unmarshal(data, into)
+}
+
+// Gives each text of the application that has no translation the community's, and returns how many it gave.
+func fill(ctx context.Context, lines, translations map[string]jsontext.Value, english map[string]bool) int {
+	// A plugin's file in Vietnamese has each of its texts, so one that none has is of a plugin that isn't there. One that
+	// nothing translates reads as its singular.
+	vietnamese := lang.WithLocale(ctx, i18n.Vietnamese)
+	filled := 0
+	for text, translation := range translations {
+		if _, ok := english[text]; !ok && localize.TranslateCount(vietnamese, 1, "", text) == "" {
+			continue
+		}
+		if line, ok := lines[text]; !ok || isEmpty(line) {
+			lines[text] = translation
+			filled++
+		}
+	}
+
+	return filled
+}
+
+func isEmpty(line jsontext.Value) bool {
+	if line.Kind() != '{' {
+		return string(line) == `""`
+	}
+	var forms map[string]string
+	if err := json.Unmarshal(line, &forms); err != nil {
+		return false
+	}
+
+	return !slices.ContainsFunc(slices.Collect(maps.Values(forms)), func(form string) bool { return form != "" })
 }
 
 func addMessages(lines map[string]jsontext.Value, english map[string]bool, categories []string) error {

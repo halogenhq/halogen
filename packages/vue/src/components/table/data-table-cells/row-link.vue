@@ -3,11 +3,13 @@ import type { RowTarget } from '@halogenhq/core/table';
 import { config, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useIsPanelUrl } from '@/lib/use-is-panel-url';
+import { useNavigation } from '@/lib/use-row-navigation';
 
 // Out of the tab order where the row takes the focus. A panel link prefetches on mousedown, which a pointer sweeping
 // across the rows never starts; any other may lead to a page that isn't Inertia's, so it is a plain link.
 const { target, focusable } = defineProps<{ target: RowTarget; focusable: boolean }>();
 const isPanelUrl = useIsPanelUrl();
+useNavigation('links');
 const link = computed(() => ({ tabindex: focusable ? undefined : -1, 'data-row-link': '' }));
 </script>
 

@@ -13,7 +13,7 @@ This page builds Stock alerts. It counts the products that are running low, show
 
 ## Creating the plugin
 
-This command writes a plugin into your application:rust[ and adds it to your panel]:
+This command writes a plugin into your application:rust[ and adds it to your panel]:go[ and adds it to your panel]:
 
 :::rust
 ```shell
@@ -34,14 +34,6 @@ php artisan make:halogen-plugin StockAlerts --element
 :::
 
 With `--element`, its component is a [custom element](../customization/custom-elements.md). Leave the option out to write a component for the panel's renderer, in React, Vue or Svelte.
-
-:::go
-Then add the plugin to the panel yourself, with the line that the command prints:
-
-```text
-.Plugins(plugins.StockAlerts{})
-```
-:::
 
 :::php
 Then add the plugin to the panel yourself, with the line that the command prints:
@@ -701,7 +693,7 @@ The order matters here. The panel may change a setting after `Plugins`, and its 
 :::php
 - the look: `density`, `colors`, `themeColor` and `withoutThemeSwitcher`
 - the menu: `navigationUsing`, `sidebar`, `topNavigation` and `withoutNavigation`
-- the language and the time: `locale`, `localeUsing`, `timezone` and `timezoneUsing`
+- the language and the time: `locale`, `localeUsing`, `translationDriver`, `timezone` and `timezoneUsing`
 - the user's name and picture: `userNameUsing` and `userAvatarUsing`
 - forms and logins: `formDefaults` and `timebox`
 
@@ -717,7 +709,7 @@ Decisions about safety belong to the application. :rust[The application doesn't 
 - who gets in, and how: `accessFor`, `guard`, `login`, `registration`, `socialLogin`, `multiFactorAuthentication`, `impersonation`, `tenant` and the other methods for accounts
 - what programs and AI may do: `accessTokens`, `api`, `mcp`, `oauth`, `assistant`, and `openToAi` on a resource
 - how data is kept safe: `filesDisk`, `allowPublicFilesDisk`, `maxPendingUploadBytes`, `activityLog`, `sessionLock`, `withoutSessionLock`, `withoutHistoryEncryption`, `contentSecurityPolicyReportOnly`, and `contentSecurityPolicy` with `Directive::FrameAncestors`
-- the languages of the application: `locales`, `contentLocale`, `onLocaleChanged` and `translationDriver`
+- the languages of the application: `locales`, `contentLocale` and `onLocaleChanged`
 
 If your plugin needs one of them, ask for it in your README.
 :::

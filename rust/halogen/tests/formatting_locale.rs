@@ -39,3 +39,18 @@ async fn a_readers_number_format_overrides_the_panels_only_for_a_valid_tag(app: 
             .equals("panel.formattingLocale", expected);
     }
 }
+
+fn create_with_a_lost_placeholder() -> Application {
+    support::create(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .translations("es", r#"{"layout.back": "Volver"}"#),
+    )
+}
+
+#[laravel::test(app = create_with_a_lost_placeholder)]
+async fn the_doctor_names_a_translation_that_lost_a_placeholder(app: Application) {
+    app.command("halogen:doctor")
+        .await
+        .assert_error_output_contains("The `es` translation of \"Back to :title\" lacks `:title`: \"Volver\".");
+}

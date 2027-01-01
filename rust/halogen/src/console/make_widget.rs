@@ -26,17 +26,17 @@ pub(super) async fn make_widget(
     /// `area()`, `pie()` or `doughnut()` turn it into another.
     #[arg(long)]
     chart: bool,
-    /// A table of the records of the resource that `--resource` names.
+    /// A table of the records of `--model`, in the columns of their resource.
     #[arg(long)]
     table: bool,
-    /// The resource of a table widget, such as `PostResource`.
+    /// The resource of a table widget, such as `PostResource`, where the model has several.
     #[arg(long)]
     resource: Option<String>,
     /// Leave the widget off the dashboard, for a resource's page.
     #[arg(long)]
     without_dashboard: bool,
-    /// The model whose records the figures or the chart count, such as `Post`. The figures count
-    /// several: repeat it for each.
+    /// The model whose records the widget counts or lists, such as `Post`. The figures count several:
+    /// repeat it for each.
     #[arg(long)]
     model: Vec<String>,
     /// The model's file, relative to the application, when the modules of `src/lib.rs` don't lead to it.
@@ -61,10 +61,7 @@ pub(super) async fn make_widget(
             force,
             panel: PanelModule::of(panel.as_deref()),
         })
-        .and_then(|options| {
-            check(&options)?;
-            make(&base, &name, &options)
-        });
+        .and_then(|options| make(&base, &name, &options));
     report(console, made)
 }
 
@@ -73,12 +70,12 @@ pub(super) async fn make_widget(
 pub(crate) enum Kind<'a> {
     Stats,
     Chart,
-    /// A table of the records of the resource that this names.
-    Table(&'a str),
+    /// A table of the records of the model's resource, or of the one that this names, where the model has several.
+    Table(Option<&'a str>),
 }
 
 /// What `make:halogen-widget` writes: the widget's kind, the models that a stats overview counts or the
-/// one that a chart does, the model's file when the modules of `src/lib.rs` don't lead to it, whether the
+/// one that a chart or a table reads, the model's file when the modules of `src/lib.rs` don't lead to it, whether the
 /// dashboard shows the widget, and the panel's module.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Options<'a> {
@@ -109,21 +106,19 @@ fn kind<'a>(stats: bool, chart: bool, table: bool, resource: Option<&'a str>) ->
     match (stats, chart, table, resource) {
         (_, false, false, None) => Ok(Kind::Stats),
         (false, true, false, None) => Ok(Kind::Chart),
-        (false, false, true, Some(resource)) => Ok(Kind::Table(resource)),
-        (false, false, true, None) => Err("A table widget lists a resource's records: name it with --resource.".into()),
+        (false, false, true, resource) => Ok(Kind::Table(resource)),
         (_, _, false, Some(_)) => Err("Only a table widget takes --resource.".into()),
         _ => Err("Pass one of --stats, --chart and --table.".into()),
     }
 }
 
-/// A stats overview or a chart reads what `--model` names, and a table its resource's model.
+/// A stats overview counts the models that `--model` names, and a chart or a table reads one.
 fn check(options: &Options<'_>) -> Result<(), String> {
     match (options.kind, options.models.as_slice(), &options.path) {
-        (Kind::Table(_), [_, ..], _) | (Kind::Table(_), _, Some(_)) => {
-            Err("A table widget reads its resource's model, so it takes no --model or --path.".into())
-        }
         (_, [], Some(_)) => Err("Name the model in --path with --model.".into()),
-        (Kind::Chart, [_, _, ..], _) => Err("A chart counts the records of one model.".into()),
+        (Kind::Chart | Kind::Table(_), [_, _, ..], _) => {
+            Err("A chart and a table read the records of one model.".into())
+        }
         (_, [_, _, ..], Some(_)) => Err("--path is the file of one model: leave it out to count several.".into()),
         _ => Ok(()),
     }
@@ -132,6 +127,7 @@ fn check(options: &Options<'_>) -> Result<(), String> {
 /// Writes `widgets/<name>.rs` of the panel's module under the project at `base`, exports it from the `widgets`
 /// module of the panel, and adds it to the dashboard.
 pub(crate) fn make(base: &Path, name: &str, options: &Options<'_>) -> Result<Vec<Note>, String> {
+    check(options)?;
     let project = Project { base };
     let draft = draft(&project, &name.studly(), options)?;
     let mut notes = draft.write(&project)?;
@@ -219,7 +215,8 @@ pub(super) fn draft(project: &Project<'_>, widget: &str, options: &Options<'_>) 
             policy = list_policy(&krate, panel, &found.model.name);
             chart_of(project, &found, widget, &values)?
         }
-        (Kind::Table(resource), _) => table_of(project, &krate, panel, &resource.studly(), widget),
+        (Kind::Table(resource), [model, ..]) => table_of(project, &krate, options, &model.studly(), resource, widget)?,
+        (Kind::Table(_), []) => return Err("A table widget lists a model's records: name it with --model.".into()),
     };
     Ok(Draft {
         panel: panel.clone(),
@@ -405,16 +402,22 @@ fn chart_of(project: &Project<'_>, found: &Found, widget: &str, values: &[(&str,
     Ok(project.render("widget.chart.model.rs.stub", &[values, more.as_slice()].concat()))
 }
 
-/// The code of a table of the records of `resource`: the latest by `created_at`, when the resource's table can
-/// sort by it, or else the first of the table's own sort.
-fn table_of(project: &Project<'_>, krate: &Crate, panel: &PanelModule, resource: &str, widget: &str) -> String {
-    let declared = krate.find(resource);
-    let model = declared.and_then(|declared| declared.argument("model"));
-    let latest = declared
-        .and_then(|declared| project.read(&declared.file).ok())
-        .zip(model)
-        .filter(|(source, model)| edit::sorts_by(source, model, "created_at"))
-        .and_then(|(_, model)| model::find(project.base, krate, model, None).ok())
+/// The code of a table of the records of `model`, in its resource, which `named` picks where it has several: the latest
+/// by `created_at`, when the resource's table can sort by it, or else the first of the table's own sort.
+fn table_of(
+    project: &Project<'_>,
+    krate: &Crate,
+    options: &Options<'_>,
+    model: &str,
+    named: Option<&str>,
+    widget: &str,
+) -> Result<String, String> {
+    let (resource, declared) = options.panel.resource_of(krate, model, named)?;
+    let latest = project
+        .read(&declared.file)
+        .ok()
+        .filter(|source| edit::sorts_by(source, model, "created_at"))
+        .and_then(|_| model::find(project.base, krate, model, options.path.as_deref()).ok())
         .filter(|found| {
             let created = |field: &model::Field| field.name == "created_at" && field.kind == FieldKind::Timestamp;
             found.model.fields.iter().any(created)
@@ -425,9 +428,8 @@ fn table_of(project: &Project<'_>, krate: &Crate, panel: &PanelModule, resource:
         uses.add("halogen::widgets", item);
     }
     uses.add("crate::models", "User");
-    let name = uses.name(&panel.path("resources"), resource, &taken);
-    let words = model.unwrap_or_else(|| resource.strip_suffix("Resource").unwrap_or(resource));
-    let plural = words.headline().plural().to_lowercase();
+    let name = uses.name(&declared.module, resource, &taken);
+    let plural = model.headline().plural().to_lowercase();
     let (mut order, mut sort, mut label) = ("", String::new(), plural.upper_first());
     if let Some(found) = &latest {
         uses.add("halogen::table", "SortDirection");
@@ -444,7 +446,7 @@ fn table_of(project: &Project<'_>, krate: &Crate, panel: &PanelModule, resource:
         ("order", order),
         ("sort", &sort),
     ];
-    project.render("widget.table.rs.stub", &values)
+    Ok(project.render("widget.table.rs.stub", &values))
 }
 
 #[cfg(test)]
@@ -458,13 +460,20 @@ mod tests {
         Scratch::new(&[("src/admin/mod.rs", "pub mod resources;\n\nuse halogen::Panel;\n")])
     }
 
+    fn table<'a>(model: &str, resource: Option<&'a str>) -> Options<'a> {
+        Options {
+            models: vec![model.to_owned()],
+            ..Options::of(Kind::Table(resource))
+        }
+    }
+
     #[test]
     fn each_kind_of_widget_is_written_and_exported() {
-        let project = panel();
+        let project = blog("table");
 
         make(&project.0, "posts_overview", &Options::of(Kind::Stats)).unwrap();
         make(&project.0, "PostsChart", &Options::of(Kind::Chart)).unwrap();
-        let notes = make(&project.0, "LatestPosts", &Options::of(Kind::Table("post_resource"))).unwrap();
+        let notes = make(&project.0, "LatestPosts", &table("post", None)).unwrap();
 
         let overview = project.read("src/admin/widgets/posts_overview.rs");
         assert!(
@@ -559,7 +568,12 @@ mod tests {
     #[test]
     fn a_widget_joins_the_home_of_the_panel_that_it_names() {
         let project = panel();
-        project.write("src/wholesale/mod.rs", "use halogen::Panel;\n");
+        project.write("src/lib.rs", "pub mod wholesale;\n");
+        project.write("src/wholesale/mod.rs", "pub mod resources;\n\nuse halogen::Panel;\n");
+        project.write(
+            "src/wholesale/resources.rs",
+            "#[halogen::resource(model = Order)]\nimpl ResourceHooks for OrderResource {}\n",
+        );
         let home = "impl Dashboard for Home {\n    fn widgets(widgets: Widgets<User>) -> Widgets<User> {\n        \
                     widgets\n    }\n}\n";
         project.write(DASHBOARD, home);
@@ -567,7 +581,7 @@ mod tests {
 
         let options = Options {
             panel: PanelModule::of(Some("wholesale")),
-            ..Options::of(Kind::Table("OrderResource"))
+            ..table("Order", None)
         };
         make(&project.0, "RecentOrders", &options).unwrap();
 
@@ -750,12 +764,12 @@ mod tests {
 
     #[test]
     fn a_table_is_of_the_latest_records_when_its_resource_can_sort_by_them() {
-        for table in [
+        for sorts in [
             "table.columns((TextColumn::new(Post::id), TextColumn::new(Post::created_at).date_time().sortable()))",
             "table.default_sort(Post::created_at, SortDirection::Asc)",
         ] {
-            let project = blog(table);
-            make(&project.0, "RecentPosts", &Options::of(Kind::Table("PostResource"))).unwrap();
+            let project = blog(sorts);
+            make(&project.0, "RecentPosts", &table("Post", None)).unwrap();
             let widget = project.read("src/admin/widgets/recent_posts.rs");
             assert!(widget.contains("/// The latest records of `PostResource`"), "{widget}");
             assert!(
@@ -767,7 +781,7 @@ mod tests {
         }
 
         let project = blog("table.columns((TextColumn::new(Post::id).sortable(), TextColumn::new(Post::created_at)))");
-        make(&project.0, "LatestPosts", &Options::of(Kind::Table("PostResource"))).unwrap();
+        make(&project.0, "LatestPosts", &table("Post", None)).unwrap();
         let widget = project.read("src/admin/widgets/latest_posts.rs");
         assert!(widget.contains(r#"Some("Posts")"#), "{widget}");
         assert!(!widget.contains("sort"), "{widget}");
@@ -775,31 +789,65 @@ mod tests {
     }
 
     #[test]
+    fn a_table_reads_the_resource_that_its_command_names() {
+        let project = blog("table");
+        project.write(
+            "src/admin/resources/mod.rs",
+            "mod draft;\nmod post;\n\npub use draft::DraftResource;\npub use post::PostResource;\n",
+        );
+        project.write(
+            "src/admin/resources/draft.rs",
+            "#[halogen::resource(model = Post)]\nimpl ResourceHooks for DraftResource {}\n",
+        );
+
+        assert_eq!(
+            make(&project.0, "Drafts", &table("Post", None)).unwrap_err(),
+            "`Post` has several resources: name one with --resource, DraftResource or PostResource."
+        );
+        assert_eq!(
+            make(&project.0, "Drafts", &Options::of(Kind::Table(Some("DraftResource")))).unwrap_err(),
+            "A table widget lists a model's records: name it with --model."
+        );
+        make(&project.0, "Drafts", &table("Post", Some("DraftResource"))).unwrap();
+        assert!(
+            project
+                .read("src/admin/widgets/drafts.rs")
+                .contains("TableWidget<DraftResource>")
+        );
+        assert_eq!(
+            make(&project.0, "Tags", &table("Tag", None)).unwrap_err(),
+            "The panel has no resource of `Tag`: create it first, with `laravel make:halogen-resource Tag`, or name \
+             another panel's with --resource."
+        );
+    }
+
+    #[test]
     fn the_flags_pick_one_kind() {
         assert_eq!(kind(false, false, false, None), Ok(Kind::Stats));
         assert_eq!(kind(false, true, false, None), Ok(Kind::Chart));
+        assert_eq!(kind(false, false, true, None), Ok(Kind::Table(None)));
         assert_eq!(
             kind(false, false, true, Some("PostResource")),
-            Ok(Kind::Table("PostResource"))
+            Ok(Kind::Table(Some("PostResource")))
         );
-        assert!(kind(false, false, true, None).is_err());
         assert!(kind(true, true, false, None).is_err());
         assert!(kind(false, true, false, Some("PostResource")).is_err());
     }
 
     #[test]
-    fn a_table_takes_no_model_and_a_path_needs_one() {
+    fn a_table_and_a_chart_read_one_model_and_a_path_needs_one() {
         let of = |kind, models: &[&str], path: Option<&str>| Options {
             models: models.iter().map(|model| (*model).to_owned()).collect(),
             path: path.map(Into::into),
             ..Options::of(kind)
         };
         let file = Some("src/models/post.rs");
-        assert!(check(&of(Kind::Table("PostResource"), &["Post"], None)).is_err());
+        assert!(check(&of(Kind::Table(None), &["Post", "Tag"], None)).is_err());
         assert!(check(&of(Kind::Stats, &[], file)).is_err());
         assert!(check(&of(Kind::Chart, &["Post", "Tag"], None)).is_err());
         assert!(check(&of(Kind::Stats, &["Post", "Tag"], file)).is_err());
         assert_eq!(check(&of(Kind::Stats, &["Post", "Tag"], None)), Ok(()));
         assert_eq!(check(&of(Kind::Chart, &["Post"], file)), Ok(()));
+        assert_eq!(check(&of(Kind::Table(None), &["Post"], file)), Ok(()));
     }
 }

@@ -132,6 +132,7 @@ These methods change the login page and the pages around it:
 | [Failed logins](../users/login.md#limit-failed-logins) | `login_rate_limit` | `LoginRateLimit` | `loginRateLimit` | Limit the attempts. |
 | [Least time](../users/login.md#make-every-attempt-take-as-long) | `timebox` | `Timebox` | `timebox` | Set how long a password login or a request for a reset link takes at least. The default is 500 ms. |
 | [Idle logout](../users/login.md#idle-timeout) | `idle_timeout` | `IdleTimeout` | `idleTimeout` | Log out a user who does nothing for this long. There is no limit by default. |
+| [Login lifetime](../users/login.md#login-lifetime) | `login_lifetime` | `LoginLifetime` | `loginLifetime` | End a login after this long, however busy the user is. There is no limit by default. |
 | [Show password](../users/login.md#hiding-what-is-typed) | `without_revealable_passwords` | `WithoutRevealablePasswords` | `withoutRevealablePasswords` | Remove the button that shows a password. |
 | [Password reset](../users/password-reset.md) | `password_reset` | `PasswordReset` | `passwordReset` | Send a link to users who forgot theirs. A reset [ends their tokens and connected apps](../users/password-reset.md#access-tokens-and-connected-apps). |
 | [Reset forms](../users/password-reset.md#changing-the-forms) | `password_reset_pages` | `PasswordResetPages` | `passwordResetPages` | Use forms of your own. |
@@ -164,6 +165,7 @@ These methods control what the browser may load and keep:
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | [Other addresses](../production/security.md#allowing-another-address) | `content_security_policy` | `ContentSecurityPolicy` | `contentSecurityPolicy` | Load images, scripts or styles from another host. |
+| [Disks](../production/security.md#allowing-the-files-of-a-disk) | `content_security_policy_disk` | `ContentSecurityPolicyDisk` | `contentSecurityPolicyDisk` | Show the images, audio and video of a disk with an address of its own. |
 | [Try it first](../production/security.md#trying-a-policy-first) | `content_security_policy_report_only` | `ContentSecurityPolicyReportOnly` | `contentSecurityPolicyReportOnly` | Report what would be refused without refusing it. |
 | [Reports](../production/security.md#seeing-what-was-refused) | `content_security_policy_report_to`, `content_security_policy_report_to_panel` | `ContentSecurityPolicyReportTo`, `ContentSecurityPolicyReportToPanel` | `contentSecurityPolicyReportTo`, `contentSecurityPolicyReportToPanel` | Send reports to a service, or to your own log. |
 | [History](../production/security.md#protecting-the-browsers-history) | `without_history_encryption` | `WithoutHistoryEncryption` | `withoutHistoryEncryption` | Keep pages in the browser's history as plain text. |

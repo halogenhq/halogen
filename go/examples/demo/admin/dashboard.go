@@ -32,7 +32,7 @@ func dashboards(posts *Resource[models.Post], comments *Resource[models.Comment]
 		PersistFilters().
 		Filters(func(f *widgets.DashboardFilters) *form.Form {
 			return form.New(
-				days(f),
+				form.NewSelect(&f.Period).EnumOptions(widgets.Periods...).Label("Period"),
 				form.NewSelect(&f.CategoryID).
 					Relationship(&f.Category, &f.Category.Name).
 					Label("Section").

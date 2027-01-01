@@ -1,10 +1,10 @@
 // The panel's shell: the theme that the server paints from the `appearance` cookie with no script, the user menu's
 // theme choice, the prompt before leaving a form with unsaved changes, and the toast of a save that failed, as its
-// CSRF token expired or its record is gone, which keeps the create or edit form with its values unsaved. It saves
-// nothing.
+// CSRF token expired or its record is gone, which keeps the create or edit form with its values unsaved, and the logo
+// and a figure that lead out of the panel, where the browser goes. It saves nothing.
 import type { Page, Route } from '@playwright/test';
 
-import { expect, openDashboard, signIn, test, toast } from './support';
+import { changeProps, expect, openDashboard, signIn, test, toast } from './support';
 
 test.use({ colorScheme: 'light' });
 
@@ -132,4 +132,27 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
     await page.waitForURL('/admin/forge/posts');
     await page.goto(`${update}/edit`);
     await expect(name, 'the failed saves wrote nothing').toHaveValue('The Forge Loft');
+});
+
+test('the logo and a figure open an address outside the panel in place of it', async ({ page }) => {
+    await signIn(page, 'admin');
+    await page.route('**/analytics', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Analytics</title><h1>Analytics</h1>' }),
+    );
+    await changeProps(page, (props) => {
+        if (props.panel) Object.assign(props.panel, { homeUrl: '/analytics' });
+        const overview = props['widget:audience-overview'] as { stats: { url?: string }[] } | undefined;
+        for (const stat of overview?.stats ?? []) if (stat.url) stat.url = '/analytics';
+    });
+    const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
+    for (const link of [
+        page.getByRole('link', { name: 'Pending comments', exact: true }),
+        sidebar.getByRole('link').first(),
+    ]) {
+        await openDashboard(page);
+        await link.click();
+        await page.waitForURL('/analytics');
+        await expect(page.getByRole('heading', { name: 'Analytics' })).toBeVisible();
+    }
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
 });

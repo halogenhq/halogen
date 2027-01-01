@@ -6933,14 +6933,14 @@
             ]
         },
         "MergeTag": {
-            "description": "A merge tag, which the content stores by its name and the application replaces as it renders it.",
+            "description": "A merge tag of a rich editor or a text input, which the value holds by its name and the application replaces\nwith the tag's own value.",
             "properties": {
                 "label": {
-                    "description": "What the editor shows for it, written `{{ label }}`.",
+                    "description": "What the menu calls it. A rich editor shows it in the content too, written `{{ label }}`.",
                     "type": "string"
                 },
                 "name": {
-                    "description": "The name that the content stores.",
+                    "description": "The name that the value holds.",
                     "type": "string"
                 }
             },
@@ -11060,6 +11060,13 @@
                         "maxValue": {
                             "description": "The largest number a number input takes.",
                             "type": "number"
+                        },
+                        "mergeTags": {
+                            "description": "The merge tags that a menu beside the input inserts at the caret. The value holds a tag as the text\n`{{ name }}`, which the application fills, and a value with a tag that isn't listed is invalid.",
+                            "items": {
+                                "$ref": "#/$defs/MergeTag"
+                            },
+                            "type": "array"
                         },
                         "minLength": {
                             "description": "The fewest characters the value may have.",

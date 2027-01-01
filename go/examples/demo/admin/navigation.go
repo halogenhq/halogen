@@ -23,13 +23,14 @@ var (
 // Website is what keeps the magazine's website working, under one item of
 // the Administration desk and a sub-navigation, at /admin/{title}/website:
 // the publication's settings, and the Redirects plugin's redirects and
-// Check a link.
+// missing pages.
 var Website = halogen.NewCluster("Website").NavigationIcon(schema.IconGlobe).NavigationGroup(deskAdministration)
 
 // Operations is the work that the website and the newsletter do outside a
 // request, under one item of the Administration desk and a sub-navigation, at
-// /admin/{title}/operations: the Operations plugin's queues, failed jobs,
-// batches, workflows' runs and the schedule's tasks.
+// /admin/{title}/operations: the Operations plugin's queues, failed and
+// finished jobs, batches, workflows' runs, the schedule's tasks and the
+// editors' own.
 var Operations = halogen.NewCluster("Operations").NavigationIcon(schema.IconServerCog).NavigationGroup(deskAdministration)
 
 // Each role works at one or two desks, and most at the first ones, so Administration starts collapsed.

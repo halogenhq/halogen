@@ -44,6 +44,7 @@ Check signatures against the module, for example with `go doc halogenhq.dev/halo
 | Install a panel, or update this skill | `getting-started/installation.md`, `getting-started/ai-coding-agents.md` |
 | See a whole application built | `tutorial/catalog.md` |
 | Declare a resource and its pages | `resources/index.md` |
+| Run code around a write, or replace it | `resources/lifecycle-hooks.md` |
 | Build a form and validate it | `forms/index.md`, `forms/layout.md` |
 | List, search, sort and filter | `tables/index.md` |
 | Show a record | `infolists/index.md` |
@@ -53,15 +54,16 @@ Check signatures against the module, for example with `go doc halogenhq.dev/halo
 | Decide who may do what, and how they log in | `users/index.md` |
 | Keep each tenant's records apart | `users/tenancy.md` |
 | Notify users, or show changes live | `panels/notifications.md`, `panels/realtime.md` |
+| Open the panel to an API or to AI clients | `ai-and-api/index.md` |
 | Write a component, a theme or a plugin | `customization/index.md`, `plugins/index.md`, `plugins/build-a-plugin.md` |
 | Test it | `testing/index.md` |
 | Read an error | `reference/error-messages.md` |
 | Release, or upgrade | `production/deployment.md`, `prologue/upgrade/index.md` |
-| Port Filament code | `getting-started/coming-from-filament.md` |
+| Port Filament code | `getting-started/coming-from-filament.md`, `reference/filament-map.md` |
 
 ## Declare over a model's fields
 
-`laravel make:halogen-resource Product` writes a resource from the model and its table, with its test. Its policy refuses everyone until you write it. Prefer the `make:halogen-*` generators to writing files from scratch. Each takes `--help`. A resource, a panel and a migration are listed for you in `panel.go`, `bootstrap/app.go` and `migrations.go`. For the rest, or a file with another layout, the command prints the line to add.
+`laravel make:halogen-resource Product` writes a resource from the model and its table, with its test. Its policy refuses everyone until you write it. Prefer the `make:halogen-*` generators to writing files from scratch. Each takes `--help`. They also register what they write: a resource, a page, a dashboard, a component, a plugin or a theme on the panel in `panel.go`, a relation manager, an export or an import on the model's resource, a panel in `bootstrap/app.go` and a migration in `migrations.go`. Read the output before you add a line yourself. The command prints the line for an action, a widget or a cluster, and where your code is laid out in another way. After a theme, or a component without `--element`, run the npm build before the next `laravel` command.
 
 - **A column is a pointer to the model's field,** `form.NewTextInput(&p.Name)`, never a string, inside the function that the builder takes: `Form(func(p *models.Product) *form.Form { .. })`. A related record's column is a pointer through one relationship, `table.NewTextColumn(&p.Category.Name)`. A relationship to several records takes a function, `table.NewRelationshipTextColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name })`. The panel resolves them when the application starts.
 - **Constructors are `NewX` in their area's package:** `form`, `table`, `entries`, `action`, `widgets`, `export` and `imports`. Setters return the same builder, so a chain changes the value that it starts from.

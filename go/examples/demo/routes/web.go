@@ -22,9 +22,8 @@ import (
 // reader's subscription, which only the signed link of their mail opens, a
 // post before it's published, which only the signed link of the panel's
 // Preview opens, the form that readers comment on a post with, throttled so
-// that no one floods the moderation queue, a public post under its title's
-// slug and its own, and the redirect of an old link or a 404 for any other
-// address.
+// that no one floods the moderation queue, and a public post under its title's
+// slug and its own.
 func Web(route *routing.Router, _ *config.Config) {
 	route.Get("/", welcome.Show).Name("home")
 	route.Get("/style-guide", styleguide.Show).Name("style-guide")
@@ -41,6 +40,4 @@ func Web(route *routing.Router, _ *config.Config) {
 	// Under /read, since /{publication}/posts/{slug} would match the panels'
 	// /admin/{tenant}/posts as closely, and the router refuses both.
 	route.Get("/read/{publication}/{post:slug}", posts.Show).Name("posts.show")
-
-	route.Fallback(posts.Missing)
 }

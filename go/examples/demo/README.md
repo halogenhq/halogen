@@ -30,7 +30,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 - **Scheduled work.** `laravel schedule:work` runs the health checks each minute, the cleanup each hour and the backup each night, which goes to `storage/app/backups` and needs the engine's dump tool, such as `pg_dump` or `sqlite3`. Run `laravel schedule-monitor:sync` once after you migrate, and again when the schedule changes, to fill the Schedule page.
 - **Live updates.** Set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/go/docs/0.x/broadcasting#configuration), then run `laravel reverb:start`. Without Reverb the lists poll.
 - **Log in with GitHub.** Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` to an OAuth app whose callback URL is `http://localhost:8001/admin/auth/github/callback`. It signs in a member of staff whose verified GitHub address is theirs.
-- **The Redirects plugin** reads the two variables that [its README](plugins/redirects/README.md#configuration) lists.
+- **The Headline notice plugin** reads the two variables that [its README](plugins/headline-notice/README.md#configuration) lists.
 - **A check of the whole application.** `laravel halogen:doctor` reads the panels, their tables and their storage.
 
 ## Layout
@@ -49,7 +49,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 | `public` | Links to the logos, the icons and the frontend's build in `examples/forge` |
 | `lang` | The magazine's own words in Vietnamese, CI's copy of `examples/forge/lang/vi.json` |
 | `resources` | The views of the website and of the mails, and CI's copy of `examples/forge/lang/overrides` |
-| `plugins/redirects` | [The Redirects plugin](plugins/redirects/README.md), a module with its migration, its embedded files and its tests |
+| `plugins/headline-notice` | [The Headline notice plugin](plugins/headline-notice/README.md), a package of the magazine's own with its embedded files |
 | `themes/forge` | The house style of both panels, a copy of `examples/forge/theme/theme.css` |
 | `tests` | The application's tests, a package for each area of the magazine |
 
@@ -58,7 +58,6 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 ```sh
 go vet ./...
 DATABASE_URL='sqlite::memory:' go test ./...
-(cd plugins/redirects && go test ./...)
 ```
 
 With a server's `DATABASE_URL`, such as `postgres://postgres@127.0.0.1/halogen_demo`, each test gets a database of its own on that server.

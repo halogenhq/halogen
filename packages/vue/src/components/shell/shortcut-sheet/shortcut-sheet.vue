@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { type KeyBinding, availableKeys, pageKeyBindings, writeSingleKeys } from '@halogenhq/core';
-import { CARD_KEYS, ROW_KEYS, TREE_KEYS } from '@halogenhq/core/rows';
+import { CARD_KEYS, CELL_KEYS, ROW_KEYS, TREE_KEYS } from '@halogenhq/core/rows';
 import { shortcuts } from '@ui-sdk/vue/shortcuts';
 import { computed, shallowRef, useId, watch } from 'vue';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -21,7 +21,9 @@ const bindings = useRegisteredKeyBindings();
 const singleKeys = useSingleKeyShortcuts();
 const switchId = useId();
 const hasRows = useHasNavigation('rows');
+const hasLinks = useHasNavigation('links');
 const hasBranches = useHasNavigation('branches');
+const hasCells = useHasNavigation('cells');
 const hasCards = useHasNavigation('cards');
 
 // The bindings that UI SDK would run at this moment, with the keys that the single-key setting leaves them.
@@ -30,6 +32,7 @@ function runnable(): KeyBinding[] {
     return bindings.value.flatMap((binding) => {
         const keys = availableKeys(binding.keys);
         const runs =
+            keys !== '' &&
             binding.isEnabled?.() !== false &&
             running.some((shortcut) => shortcut.description === binding.label && shortcut.keys === keys);
         return runs ? [{ ...binding, keys }] : [];
@@ -62,18 +65,24 @@ const rowKeys = computed<Listed[]>(() => {
         label: t(`shortcuts.row.${id}`),
         keys: ROW_KEYS[id],
     });
+    const cell = { id: 'cell', label: t('shortcuts.row.cell'), keys: CELL_KEYS };
     const branches = [
         { id: 'expand', label: t('shortcuts.row.expand'), keys: TREE_KEYS.open },
         { id: 'collapse', label: t('shortcuts.row.collapse'), keys: TREE_KEYS.close },
     ];
-    return [row('previous'), row('next'), row('open'), row('select'), ...(hasBranches.value ? branches : [])];
+    return [
+        row('previous'),
+        row('next'),
+        ...(hasLinks.value ? [row('open')] : []),
+        row('select'),
+        ...(hasCells.value ? [cell] : []),
+        ...(hasBranches.value ? branches : []),
+    ];
 });
 const cardKeys = computed<Listed[]>(() =>
-    (['previous', 'next', 'left', 'right', 'open', 'select'] as const).map((id) => ({
-        id,
-        label: t(`shortcuts.card.${id}`),
-        keys: CARD_KEYS[id],
-    })),
+    (['previous', 'next', 'left', 'right', 'open', 'select'] as const)
+        .filter((id) => id !== 'open' || hasLinks.value)
+        .map((id) => ({ id, label: t(`shortcuts.card.${id}`), keys: CARD_KEYS[id] })),
 );
 </script>
 

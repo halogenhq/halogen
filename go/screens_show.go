@@ -173,14 +173,25 @@ func shown(path string, kind schema.ScreenPartKind, data schema.ScreenPartData) 
 // showScreen shows the user the screen that call composes, resolved as the user, and tells the model its figures. A
 // fault refuses the whole screen, with each fault's path.
 func (x *run) showScreen(call assistant.ToolCall) assistant.ContentPart {
+	result, err := x.composeScreen(call)
+	// The model reads the screen's figures, and the user its records.
+	x.toolbox().tell(x.r, showScreen, nil, outcomeOf(x.r, err), 0)
+	if err != nil {
+		return x.refused(call, x.refusal(err))
+	}
+
+	return result
+}
+
+func (x *run) composeScreen(call assistant.ToolCall) (assistant.ContentPart, error) {
 	var screen schema.Screen
 	if err := json.Unmarshal(call.Arguments, &screen); err != nil {
-		return x.refused(call, newToolError("invalid_arguments", "The screen isn't valid JSON of show-screen's schema: %s.", err.Error()))
+		return nil, newToolError("invalid_arguments", "The screen isn't valid JSON of show-screen's schema: %s.", err.Error())
 	}
 	base := x.panel.callScreenURL(x.r, x.conversation, call.ID)
 	parts, faults := x.panel.screenToolbox(x.r, "assistant:"+x.conversation).resolveScreen(x.r, screen, base)
 	if len(faults) > 0 {
-		return x.refused(call, screenRefusal(faults))
+		return nil, screenRefusal(faults)
 	}
 	view := schema.ScreenView{Title: screen.Title, Description: screen.Description, URL: new(base), Parts: make([]schema.ScreenPartView, len(parts))}
 	answer := screenAnswer{URL: base, Parts: make([]shownPart, len(parts))}
@@ -195,7 +206,7 @@ func (x *run) showScreen(call assistant.ToolCall) assistant.ContentPart {
 			answer.Parts[i], err = shown(answer.Parts[i].Path, part.view.Type, data)
 		}
 		if err != nil {
-			return x.refused(call, x.refusal(err))
+			return nil, err
 		}
 	}
 	output, _ := json.Marshal(schema.ToolOutput{Screen: &schema.ScreenOutput{Screen: view}})
@@ -207,7 +218,7 @@ func (x *run) showScreen(call assistant.ToolCall) assistant.ContentPart {
 	x.live.publish(event, false)
 	value, _ := json.Marshal(answer)
 
-	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(value)}
+	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(value)}, nil
 }
 
 func (p *panel) callScreenURL(r *web.Request, conversation, call string) string {

@@ -15,8 +15,8 @@ use App\Models\Post;
 use App\Models\Publication;
 use App\Models\Tag;
 use App\Models\User;
+use Halogen\Redirects\MissingPage;
 use Halogen\Redirects\Redirect;
-use Halogen\Redirects\Status;
 use Halogen\SavedViews\SavedView;
 use Halogen\Screens\StoredScreen;
 use Illuminate\Database\Seeder;
@@ -218,9 +218,16 @@ final class NewsroomSeeder extends Seeder
         // Three published posts were retitled once they ran, and the writers' guide became the style guide.
         foreach (array_slice($published, 0, 3) as $post) {
             $link = "/read/{$forge->slug}/{$post->slug}";
-            Redirect::query()->create(['post_id' => $post->id, 'from_path' => "{$link}-first-look", 'to_path' => $link]);
+            Redirect::query()->create(['owner_type' => $post->getMorphClass(), 'owner_id' => (string) $post->id, 'from_path' => "{$link}-first-look", 'to_path' => $link]);
         }
-        Redirect::query()->create(['from_path' => '/writers-guide', 'to_path' => '/style-guide', 'status' => Status::PermanentRedirect]);
+        Redirect::query()->create(['from_path' => '/writers-guide', 'to_path' => '/style-guide']);
+        // Readers asked for these, and the website has neither: the home page links to the first, and an old newsletter to the second.
+        foreach ([
+            ['path' => '/read/forge/the-borrow-checker-in-practice', 'hits' => 42, 'linked_from' => '/', 'has_own_link' => true, 'first_seen_at' => now()->subDays(2)],
+            ['path' => '/events/2025', 'hits' => 17, 'linked_from' => 'https://news.example.com/issues/12', 'first_seen_at' => now()->subDays(5)],
+        ] as $page) {
+            MissingPage::query()->create([...$page, 'last_seen_at' => now()]);
+        }
 
         $this->views($forge, $editor, $sections['Tutorials']);
 

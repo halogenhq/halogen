@@ -16,6 +16,7 @@ use Halogen\Form\FieldStates;
 use Halogen\Form\FormValues;
 use Halogen\Icons\IconSearch;
 use Halogen\Icons\IconSet;
+use Halogen\RichContent\MergeTags;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActivityKind;
 use Halogen\Schema\DateRange;
@@ -30,6 +31,7 @@ use Halogen\Table\DecimalAverage;
 use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Contract\Definitions;
 use Halogen\Tests\Contract\Reader;
+use Halogen\Widgets\StatDays;
 use Halogen\Widgets\StatRange;
 use Illuminate\Support\Arr;
 
@@ -160,6 +162,21 @@ it('compares the periods of a range', function (array $case) {
         'days' => $range->length($now),
     ])->toBe($case);
 })->with(vectorCases('stat-ranges', 'cases', 'range'));
+
+it('compares given days with as many before them', function (array $case) {
+    /** @var array{now: string, timezone: string, from: string, to: string} $case */
+    $days = StatDays::between(CarbonImmutable::parse($case['from']), CarbonImmutable::parse($case['to']), CarbonImmutable::parse($case['now'])->setTimezone($case['timezone']));
+
+    expect([
+        'now' => $case['now'],
+        'timezone' => $case['timezone'],
+        'from' => $case['from'],
+        'to' => $case['to'],
+        'previous' => moments(...$days->previous),
+        'current' => moments(...$days->current),
+        'days' => $days->length,
+    ])->toBe($case);
+})->with(vectorCases('stat-ranges', 'between', 'from'));
 
 it('gives the days of a named range', function (array $case) {
     /** @var array{now: string, timezone: string, locale: string, range: string, from: ?string, until: ?string} $case */
@@ -315,6 +332,15 @@ it('writes a phone number in E.164, or refuses it', function (array $case) {
 
     expect($phones->normalize($case['text']))->toBe($case['value'])->and($phones->refusal($case['text']))->toBe($case['error'] ?? null);
 })->with(vectorCases('phone-numbers', 'cases', 'name'));
+
+it('fills the merge tags of plain text, and names the first that it doesn\'t know', function (array $case) {
+    /** @var array{text: string, filled: string, unknown?: string} $case */
+    /** @var array<string, string> $values */
+    $values = vectors('merge-tags')['values'];
+
+    expect(MergeTags::fill($case['text'], fn (string $tag): ?string => $values[$tag] ?? null))->toBe($case['filled'])
+        ->and(MergeTags::firstUnknown($case['text'], array_keys($values)))->toBe($case['unknown'] ?? null);
+})->with(vectorCases('merge-tags', 'cases', 'text'));
 
 it('tells a file by its first bytes', function (array $case) {
     /** @var array{bytes: string, type: string|null, viewer: string|null} $case */

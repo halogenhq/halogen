@@ -785,6 +785,7 @@ mod tests {
             requires_version,
             is_queued: false,
             is_download: false,
+            requires_file: false,
             input: Some(json!({})),
             fields: Vec::new(),
         }

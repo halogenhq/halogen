@@ -20,8 +20,9 @@ final readonly class ContentSecurityPolicy
     /**
      * @param  array<value-of<Directive>, list<string>>  $sources  The host's, after the panel's own.
      * @param  string|true|null  $reports  The URL of a collector, or true for the panel's own route.
+     * @param  list<string>  $disks  Those whose files the pages show.
      */
-    public function __construct(private array $sources = [], private string|bool|null $reports = null, private bool $isReportOnly = false) {}
+    public function __construct(private array $sources = [], private string|bool|null $reports = null, private bool $isReportOnly = false, public array $disks = []) {}
 
     /** @param array<string> $sources */
     public function allow(Directive $directive, array $sources): self
@@ -38,24 +39,36 @@ final readonly class ContentSecurityPolicy
             }
         }
 
-        return new self([...$this->sources, $directive->value => [...$this->sources[$directive->value] ?? [], ...array_values($sources)]], $this->reports, $this->isReportOnly);
+        return new self([...$this->sources, $directive->value => [...$this->sources[$directive->value] ?? [], ...array_values($sources)]], $this->reports, $this->isReportOnly, $this->disks);
+    }
+
+    public function allowDisk(string $disk): self
+    {
+        return new self($this->sources, $this->reports, $this->isReportOnly, [...$this->disks, $disk]);
+    }
+
+    public function withDiskOrigins(): self
+    {
+        $origins = DiskOrigins::of($this->disks);
+
+        return $this->allow(Directive::ImgSrc, $origins)->allow(Directive::MediaSrc, $origins);
     }
 
     public function reportTo(string $url): self
     {
         self::check('report-uri', $url);
 
-        return new self($this->sources, $url, $this->isReportOnly);
+        return new self($this->sources, $url, $this->isReportOnly, $this->disks);
     }
 
     public function reportToPanel(): self
     {
-        return new self($this->sources, true, $this->isReportOnly);
+        return new self($this->sources, true, $this->isReportOnly, $this->disks);
     }
 
     public function reportOnly(): self
     {
-        return new self($this->sources, $this->reports, true);
+        return new self($this->sources, $this->reports, true, $this->disks);
     }
 
     public function reportsToPanel(): bool

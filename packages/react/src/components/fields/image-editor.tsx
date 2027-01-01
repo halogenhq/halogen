@@ -46,6 +46,7 @@ export function ImageEditor({ file, component, onDone }: Props) {
     const fixed = component.imageAspectRatio ?? (component.circleCropper ? SQUARE : undefined);
     const [ratio, setRatio] = useState<AspectRatio | undefined>(ratios[0] ?? fixed);
     const [crop, setCrop] = useState<ImageCrop>();
+    const place = crop && { width: crop.width, height: crop.height, x: crop.x, y: crop.y };
     const frame = !!component.circleCropper;
 
     useEffect(() => {
@@ -110,6 +111,10 @@ export function ImageEditor({ file, component, onDone }: Props) {
                                     <ImageCropperImage alt="" className="select-none" />
                                     <ImageCropperSelection
                                         aria-label={t('forms.fields.file_upload.editor.selection')}
+                                        aria-roledescription={t('forms.fields.file_upload.editor.selection_role')}
+                                        aria-valuetext={
+                                            place && t('forms.fields.file_upload.editor.selection_value', place)
+                                        }
                                         className="shadow-[0_0_0_9999px_rgb(0_0_0/0.5)] outline-2 outline-background focus-visible:outline-ring data-[shape=circle]:rounded-full"
                                     />
                                     {!frame &&
@@ -118,6 +123,10 @@ export function ImageEditor({ file, component, onDone }: Props) {
                                                 key={position}
                                                 position={position}
                                                 aria-label={t(label)}
+                                                aria-roledescription={t('forms.fields.file_upload.editor.handle_role')}
+                                                aria-valuetext={
+                                                    place && t('forms.fields.file_upload.editor.handle_value', place)
+                                                }
                                                 className="size-4 -translate-1/2 rounded-full border-2 border-background bg-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-6"
                                             />
                                         ))}

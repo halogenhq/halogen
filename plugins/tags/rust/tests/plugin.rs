@@ -553,6 +553,66 @@ async fn the_page_lists_renames_orders_and_deletes_the_applications_own_tags(app
 }
 
 #[laravel::test(app = create)]
+async fn the_topics_page_adds_a_tag_of_its_type(app: Application) -> laravel::Result<()> {
+    spatie_tags::Tags::new("en")?
+        .create(json!({ "en": "Rust" }), Some("role"))
+        .await?;
+    let add = async |user: Organizer, name: &str| {
+        app.post("/admin/topic-tags")
+            .json(json!({ "tag_name": name }))
+            .acting_as(&user)
+            .await
+    };
+    add(ada(), " Rust ").await.assert_redirect();
+    let added = Tag::query()
+        .filter(Tag::r#type.eq(Some("topic".to_owned())))
+        .get()
+        .await?;
+    assert_eq!(added.len(), 1);
+    assert_eq!(added[0].name.0, json!({ "en": "Rust" }));
+    assert_eq!(added[0].slug.0, json!({ "en": "rust" }));
+    add(ada(), "Rust").await.assert_invalid(&["tag_name"]);
+    add(ada(), "").await.assert_invalid(&["tag_name"]);
+    add(bao(), "Go").await.assert_redirect();
+    assert_eq!(
+        Tag::query().count().await?,
+        2,
+        "a user who can't manage the tags adds none"
+    );
+    Ok(())
+}
+
+fn with_two_pages() -> Application {
+    application(
+        Panel::new(any_user::<Organizer>).renderer::<React>().plugin_with(
+            TagsPlugin::default()
+                .page(TagsPage::of_type("topic").slug("labels"))
+                .page(TagsPage::untyped().cluster::<Community>().slug("labels")),
+        ),
+    )
+}
+
+#[laravel::test(app = with_two_pages)]
+async fn a_page_in_a_cluster_adds_a_tag_of_its_own_type(app: Application) -> laravel::Result<()> {
+    for path in ["/admin/labels", "/admin/community/labels"] {
+        app.post(path)
+            .json(json!({ "tag_name": "Rust" }))
+            .acting_as(&ada())
+            .await
+            .assert_redirect();
+    }
+    let types: Vec<_> = Tag::query()
+        .order_by(Tag::id)
+        .get()
+        .await?
+        .into_iter()
+        .map(|tag| tag.r#type)
+        .collect();
+    assert_eq!(types, [Some("topic".to_owned()), None]);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
 async fn the_topics_page_is_for_whom_tags_user_lets(app: Application) -> laravel::Result<()> {
     let rust = topic("Rust").await?;
     app.get("/admin/topic-tags").acting_as(&bao()).await.assert_status(403);

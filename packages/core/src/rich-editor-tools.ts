@@ -330,23 +330,25 @@ const ROOM = 2 * GAP;
 
 // Where a floating toolbar goes: over its text, or under it where the space above, down from the window's top, is the main
 // toolbar's. A table's goes under it, where `editor-content` keeps its room, so that it covers no line of the text, or
-// beside it, and else at the window's end over its rows (`overRows`).
+// beside it, and else at the window's end over its rows (`overRows`). Each hides while what it's for is scrolled away,
+// and would otherwise follow it over the page's header, whose height the document's scroll padding holds.
 export function floatingOptions(editor: Editor, field: () => HTMLElement | null | undefined, node: string) {
     const isTable = node === 'table';
     const edges = () => {
         const box = field();
         const toolbar = box?.querySelector('[data-editor-toolbar]');
         const bar = box?.closest('form')?.querySelector('[data-sticky-action-bar]');
+        const header = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
         return {
             boundary: [],
             padding: {
-                top: Math.max(0, toolbar?.getBoundingClientRect().bottom ?? 0),
+                top: Math.max(header, toolbar?.getBoundingClientRect().bottom ?? 0),
                 bottom:
                     Math.max(0, bar ? window.innerHeight - bar.getBoundingClientRect().top : 0) + (isTable ? ROOM : 0),
             },
         };
     };
-    if (!isTable) return { placement: 'top-start' as const, offset: GAP, flip: edges };
+    if (!isTable) return { placement: 'top-start' as const, offset: GAP, flip: edges, hide: edges };
     return {
         placement: 'bottom-start' as const,
         offset: GAP,
@@ -358,6 +360,7 @@ export function floatingOptions(editor: Editor, field: () => HTMLElement | null 
             fallbackStrategy: 'initialPlacement' as const,
         }),
         shift: () => ({ ...edges(), crossAxis: true, limiter: { fn: overRows(editor) } }),
+        hide: edges,
     };
 }
 

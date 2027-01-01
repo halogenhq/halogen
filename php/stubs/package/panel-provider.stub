@@ -21,6 +21,6 @@ class AdminPanelProvider extends PanelProvider
         return Panel::make('admin')
             ->renderer({{ renderer }}::class)
             ->accessFor('open-admin')
-            ->{{ adds }};
+            ->plugins([{{ class }}::make()]);
     }
 }

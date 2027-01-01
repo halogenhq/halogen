@@ -16,6 +16,7 @@ use Halogen\Entries\FileEntry;
 use Halogen\Entries\ImageEntry;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Files\RecordFiles;
+use Halogen\Form\CustomField;
 use Halogen\Form\Field;
 use Halogen\Form\FieldAt;
 use Halogen\Form\FileUpload;
@@ -423,7 +424,13 @@ final readonly class ProgramRecords
     /** Whether only the panel's pages write the field: they upload its files, or ask for the user's own password. */
     public static function isOfPages(Field $field): bool
     {
-        return $field instanceof FileUpload || RecordForm::isCurrentPassword($field);
+        return self::isFile($field) || RecordForm::isCurrentPassword($field);
+    }
+
+    /** Whether the field's value is a file, or the upload that a custom field hands to an action. An editor's is its text. */
+    public static function isFile(Field $field): bool
+    {
+        return $field instanceof FileUpload || $field instanceof CustomField && $field->takesFiles() && $field->related === null;
     }
 
     /**

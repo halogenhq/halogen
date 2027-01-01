@@ -26,12 +26,11 @@ impl Widget for PostsByCategory {
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         let filters = context.filters();
-        let days = match (filters.from, filters.to) {
-            (None, None) => None,
-            _ => {
-                let (from, to) = filters.days()?;
-                Some((start_of_day(from)?, start_of_day(to.tomorrow()?)?))
-            }
+        let days = if filters.has_days() {
+            let (from, to) = filters.days()?;
+            Some((start_of_day(from)?, start_of_day(to.tomorrow()?)?))
+        } else {
+            None
         };
         let posts = context.scope::<Post>(Post::query()).filter(Post::published.eq(true));
         let posts = match days {

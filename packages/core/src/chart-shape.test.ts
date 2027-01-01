@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { cartesianShape, chartSlices, isListed, radarRows } from './chart-shape';
+// @vitest-environment jsdom
+import { router } from '@inertiajs/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cartesianShape, chartSlices, isListed, markClicks, markUrl, radarRows } from './chart-shape';
 import type { Chart } from './contract.gen';
 
 const weekly: Chart = {
@@ -107,5 +109,51 @@ describe('chartSlices', () => {
             [1, 0],
             [1, 0],
         ]);
+    });
+});
+
+describe('markUrl', () => {
+    it("gives the address of a dataset's value, and none where it has no list", () => {
+        const chart = {
+            ...weekly,
+            datasets: [weekly.datasets[0], { label: 'Guides', data: [2, 3], urls: [null, '/a'] }],
+        };
+        expect([0, 1, 2].map((row) => markUrl(chart, 1, row))).toEqual([undefined, '/a', undefined]);
+        expect(markUrl(chart, 0, 1)).toBeUndefined();
+    });
+});
+
+describe('markClicks', () => {
+    afterEach(() => void vi.restoreAllMocks());
+
+    const visits = () => vi.spyOn(router, 'visit').mockImplementation(() => {});
+    const tap = ({ press, open }: ReturnType<typeof markClicks>, row: number, pointer = 'touch') => {
+        press(pointer);
+        open(`/posts?row=${row}`, row, new MouseEvent('click'));
+    };
+
+    it('opens the records with a click of the mouse, in a tab of their own with a modifier', () => {
+        const visit = visits();
+        const tab = vi.spyOn(window, 'open').mockReturnValue(null);
+        const clicks = markClicks();
+        tap(clicks, 1, 'mouse');
+        expect(visit).toHaveBeenCalledExactlyOnceWith('/posts?row=1');
+        clicks.open('/posts', 1, new MouseEvent('click', { metaKey: true }));
+        expect(visit).toHaveBeenCalledOnce();
+        expect(tab).toHaveBeenCalledExactlyOnceWith('/posts', '_blank', 'noopener');
+    });
+
+    it('opens them with the second tap on the same row, as the first one shows the value', () => {
+        const visit = visits();
+        const clicks = markClicks();
+        tap(clicks, 1);
+        tap(clicks, 2);
+        expect(visit).not.toHaveBeenCalled();
+        // A tap beside the marks.
+        clicks.press('touch');
+        tap(clicks, 2);
+        expect(visit).not.toHaveBeenCalled();
+        tap(clicks, 2);
+        expect(visit).toHaveBeenCalledExactlyOnceWith('/posts?row=2');
     });
 });

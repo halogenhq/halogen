@@ -15,6 +15,7 @@ use halogen_media_library::{
 };
 use halogen_react::React;
 use laravel::Application;
+use laravel::config::filesystems::LaravelCloudDisk;
 use laravel::lang;
 use laravel::model::model;
 use laravel::queue;
@@ -111,6 +112,48 @@ async fn spatie_s_library_registers_beside_another_spatie_package(app: Applicati
         .await
         .assert_successful()
         .assert_output_contains("0 media deleted");
+    Ok(())
+}
+
+fn on_a_bucket() -> Application {
+    configure(panel(MediaLibraryPlugin::default()).content_security_policy_disk("scans"))
+        .with_env("MEDIA_DISK", "photos")
+        .with_env("MEDIA_CONVERSIONS_DISK", "thumbs")
+        .with_config(|config, _| {
+            for name in ["photos", "thumbs", "scans"] {
+                let bucket = LaravelCloudDisk::new(name, format!("https://{name}.r2.example.com"), "key", "secret");
+                config.filesystems.add_disk(name, bucket);
+            }
+        })
+        .create()
+}
+
+#[laravel::test(app = on_a_bucket)]
+async fn the_panel_allows_the_addresses_of_spatie_s_disks_beside_the_host_s(app: Application) {
+    let page = app.get("/admin").acting_as(&ada()).await;
+    let policy = page.header("content-security-policy").expect("the panel's policy");
+    for disk in ["photos", "thumbs", "scans"] {
+        let address = format!("https://{disk}.r2.example.com");
+        assert_eq!(policy.matches(&address).count(), 2, "images and media: {policy}");
+    }
+}
+
+fn in_a_directory_of_its_own() -> Application {
+    let base = std::env::temp_dir().join(format!("halogen-media-library-lang-{}", std::process::id()));
+    configure(panel(MediaLibraryPlugin::default()))
+        .with_env("APP_BASE_PATH", base.to_string_lossy())
+        .create()
+}
+
+#[laravel::test(app = in_a_directory_of_its_own)]
+async fn a_community_s_language_file_holds_the_plugin_s_texts(app: Application) -> laravel::Result<()> {
+    app.command("halogen:lang es").await.assert_successful();
+    let base = laravel::config().app.base_path.clone();
+    let written: BTreeMap<String, serde_json::Value> =
+        serde_json::from_slice(&std::fs::read(base.join("lang/es.json"))?)?;
+    std::fs::remove_dir_all(&base)?;
+    assert_eq!(written["Video"], "Vídeo", "Vietnamese writes it as English does");
+    assert!(!written.contains_key("No archives"), "a text of another plugin");
     Ok(())
 }
 
@@ -362,6 +405,9 @@ async fn a_panel_with_tenants_boots_the_media_page_once_the_host_lets_it_cross_t
     boot(MediaLibraryPlugin::default().across_tenants())
         .await
         .expect("the host lets the Media page cross them");
+    boot(MediaLibraryPlugin::default().without_media_page())
+        .await
+        .expect("the panel has no Media page");
 }
 
 #[laravel::test(app = create)]

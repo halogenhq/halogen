@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
+	"go.laravel.com/log"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
@@ -17,6 +18,9 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
+
+// OriginKey is the log context's key of a request's halogen.Origin.
+const OriginKey = "halogen.origin"
 
 // ImpersonationBanner returns the link back to the original account for the
 // user whom an impersonation acts as, or nil.
@@ -220,6 +224,8 @@ func (a *Accounts) stop(r *web.Request) *web.Response {
 	r.Session().Forget(accountsession.ImpersonatorKey)
 	a.carry(r, state.Passed, actor)
 	inertia.ClearHistory(r)
+	// The request began as the other user's.
+	r = r.WithContext(log.WithoutHidden(r.Context(), OriginKey))
 	dispatch(r, accounts.ImpersonationStopped{Panel: panel, Actor: state.Actor, Impersonated: state.Target, IP: r.IP()})
 	a.notify(r, a.services.Trans(r, "auth.impersonation.stopped", nil), schema.StatusSuccess, false)
 

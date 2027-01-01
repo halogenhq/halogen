@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The Operations plugin has a migration, and its Schedule is a resource: `ScheduledTaskResource` in place of `SchedulePage` in Rust and PHP. A role in PHP opens it with `OperationsPolicy::view_any` in place of `Gate::view_operations`.'
+time: 2027-01-01T20:36:00.000000+07:00

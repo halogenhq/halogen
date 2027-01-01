@@ -4,11 +4,20 @@ declare(strict_types=1);
 
 namespace Halogen\Ai\Tools;
 
+use Closure;
 use Halogen\Action\ResourceAction;
 use Halogen\Ai\Program;
+use Halogen\Events\AiToolCalled;
+use Halogen\Events\AiToolOutcome;
+use Halogen\Events\Origin;
+use Halogen\PanelDefinition;
+use Halogen\PanelResources;
 use Halogen\Records\Exposed;
 use Halogen\Records\InsufficientScope;
+use Halogen\Resource;
 use Halogen\Screens\ScreenReader;
+use Halogen\Support\Dispatch;
+use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Container\Container;
 use Throwable;
 
@@ -59,11 +68,73 @@ final readonly class Toolbox
     /** @param array<mixed> $sent */
     public function call(Tool $tool, array $sent, Approval $approval): ToolReply
     {
+        $slug = $sent['resource'] ?? null;
+
+        return $this->telling($tool->value, is_string($slug) ? $slug : null, function () use ($tool, $sent, $approval): ToolReply {
+            try {
+                return $this->answer($tool, Arguments::of($tool, $sent), $approval);
+            } catch (Throwable $failure) {
+                throw $this->advised($tool, $sent, $failure);
+            }
+        }, fn (ToolReply $reply): int => $reply->proposal === null ? self::recordsIn($reply->value) : count($reply->proposal->keys));
+    }
+
+    /**
+     * Makes a call, and tells the application's listeners of it, never of what it sent or read.
+     *
+     * @template TAnswer
+     *
+     * @param  Closure(): TAnswer  $call
+     * @param  Closure(TAnswer): int  $records
+     * @return TAnswer
+     */
+    public function telling(string $tool, ?string $resource, Closure $call, Closure $records): mixed
+    {
         try {
-            return $this->answer($tool, Arguments::of($tool, $sent), $approval);
+            $answer = $call();
         } catch (Throwable $failure) {
-            throw $this->advised($tool, $sent, $failure);
+            $this->tell($tool, $resource, ToolError::of($failure) === null ? AiToolOutcome::Failed : AiToolOutcome::Refused, 0);
+            throw $failure;
         }
+        $this->tell($tool, $resource, $answer instanceof ToolReply && $answer->proposal !== null ? AiToolOutcome::Proposed : AiToolOutcome::Answered, $records($answer));
+
+        return $answer;
+    }
+
+    private function tell(string $tool, ?string $resource, AiToolOutcome $outcome, int $records): void
+    {
+        $actor = $this->reach->program->user->getAuthIdentifier();
+        $tenant = $this->container->make(CurrentTenant::class)->get()?->getKey();
+        $isRegistered = array_any($this->container->make(PanelResources::class)->all(), fn (Resource $registered): bool => $registered->slug() === $resource);
+        Dispatch::event(new AiToolCalled(
+            $this->container->make(PanelDefinition::class)->id,
+            is_int($actor) || is_string($actor) ? $actor : null,
+            Origin::current(),
+            is_int($tenant) || is_string($tenant) ? $tenant : null,
+            $tool,
+            $isRegistered ? $resource : null,
+            $records,
+            $outcome,
+        ));
+    }
+
+    /** How many records an answer holds: those that it lists, or the one that it is of. */
+    public static function recordsIn(mixed $answer): int
+    {
+        if (! is_array($answer)) {
+            return 0;
+        }
+        if (is_array($answer['parts'] ?? null)) {
+            return array_sum(array_map(self::recordsIn(...), $answer['parts']));
+        }
+        $held = $answer['records'] ?? $answer['results'] ?? $answer['outcomes'] ?? null;
+
+        // A queued run answers how many it goes over.
+        return match (true) {
+            is_array($held) => count($held),
+            is_int($held) => $held,
+            default => isset($answer['key']) || isset($answer['record']) ? 1 : 0,
+        };
     }
 
     /**

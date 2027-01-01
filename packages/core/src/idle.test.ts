@@ -2,7 +2,7 @@
 import { http, HttpNetworkError, HttpResponseError, router, type HttpRequestConfig } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Panel } from './contract.gen';
-import { followIdle, getIdleState, logOut, stayLoggedIn, subscribeToIdleState } from './idle';
+import { followIdle, getIdleState, goOn, logOut, stayLoggedIn, subscribeToIdleState } from './idle';
 import * as ended from './session-ended';
 import { followPage } from './toast';
 
@@ -28,8 +28,9 @@ const channel = () => Channel.open.at(-1)!;
 const hear = (data: unknown) => channel().dispatchEvent(new MessageEvent('message', { data }));
 
 let sent: string[];
-// What the server knows: when the member was last active, in another tab too.
+// What the server knows: when the member was last active, in another tab too, and when their login ends, if ever.
 let activeAt: number;
+let endsAt: number | undefined;
 let failure: Error | undefined;
 let stops: (() => void)[];
 
@@ -40,9 +41,11 @@ async function answer({ method, url }: HttpRequestConfig) {
     sent.push(`${method} ${url}`);
     if (failure) throw failure;
     const left = Math.ceil(activeAt / 1000 + LIMIT - Date.now() / 1000);
-    if (left <= 0) throw refusal(401, { reason: 'idle' });
+    const loginLeft = endsAt === undefined ? undefined : Math.ceil((endsAt - Date.now()) / 1000);
+    if (left <= 0 || (loginLeft ?? 1) <= 0) throw refusal(401, { reason: 'idle' });
     if (method === 'post') activeAt = Date.now();
-    return { status: 200, data: method === 'post' ? '' : JSON.stringify({ secondsLeft: left }), headers: {} };
+    const status = { secondsLeft: left, loginSecondsLeft: loginLeft };
+    return { status: 200, data: method === 'post' ? '' : JSON.stringify(status), headers: {} };
 }
 
 const navigate = (panel: Partial<Panel>) =>
@@ -61,6 +64,7 @@ beforeEach(() => {
     sent = [];
     failure = undefined;
     activeAt = Date.now();
+    endsAt = undefined;
     stops = [followPage()];
     navigate({ idleTimeout: LIMIT, reportsActivity: true });
     stops.push(followIdle());
@@ -137,7 +141,7 @@ describe('the warning', () => {
         await pass(LIMIT - 61);
         expect(getIdleState()).toEqual({ phase: 'active' });
         await pass(1);
-        expect(getIdleState()).toEqual({ phase: 'warning', secondsLeft: 60, unsaved: false });
+        expect(getIdleState()).toEqual({ phase: 'warning', secondsLeft: 60, unsaved: false, endsAnyway: false });
         type();
         await pass(10);
         expect(getIdleState()).toMatchObject({ phase: 'warning', secondsLeft: 50 });
@@ -193,6 +197,70 @@ describe('the warning', () => {
         await pass(LIMIT - 30);
         logOut();
         expect(post).toHaveBeenCalledExactlyOnceWith('/admin/logout', {}, expect.anything());
+    });
+});
+
+describe('a login that lasts for so long at most', () => {
+    const SPAN = 1200;
+    const limits = { idleTimeout: LIMIT, reportsActivity: true, loginSecondsLeft: SPAN };
+    const work = async (seconds: number) => {
+        for (let second = 0; second < seconds; second += 30) {
+            type();
+            await pass(30);
+        }
+    };
+    beforeEach(() => {
+        endsAt = Date.now() + SPAN * 1000;
+        navigate(limits);
+    });
+
+    it('warns a minute before its end, however active the member is', async () => {
+        await work(SPAN - 90);
+        expect(getIdleState()).toEqual({ phase: 'active' });
+        await work(30);
+        await pass(0);
+        expect(getIdleState()).toEqual({ phase: 'warning', secondsLeft: 60, unsaved: false, endsAnyway: true });
+    });
+
+    it('leaves the last minute to the member who read the warning, and then ends', async () => {
+        await work(SPAN - 60);
+        goOn();
+        expect(getIdleState()).toEqual({ phase: 'active' });
+        await work(30);
+        expect(getIdleState()).toEqual({ phase: 'active' });
+        expect(leave).not.toHaveBeenCalled();
+        await pass(31);
+        expect(leave).toHaveBeenCalled();
+    });
+
+    it('asks first whether an idle member is there', async () => {
+        await pass(LIMIT - 60);
+        expect(getIdleState()).toMatchObject({ phase: 'warning', endsAnyway: false });
+    });
+
+    it('counts from the first page that told, which one from the history does not move', async () => {
+        await work(600);
+        navigate(limits);
+        await work(SPAN - 660);
+        await pass(0);
+        expect(getIdleState()).toMatchObject({ phase: 'warning', endsAnyway: true });
+    });
+
+    it('goes on after another login in this browser', async () => {
+        await work(600);
+        endsAt = Date.now() + SPAN * 1000;
+        await work(SPAN - 660);
+        await pass(0);
+        expect(getIdleState()).toEqual({ phase: 'active' });
+    });
+
+    it('ends in a panel where nothing counts as an activity', async () => {
+        navigate({ loginSecondsLeft: SPAN });
+        activeAt += SPAN * 1000;
+        await work(SPAN - 60);
+        await pass(0);
+        expect(sent).toEqual(['get /admin/idle']);
+        expect(getIdleState()).toMatchObject({ phase: 'warning', endsAnyway: true });
     });
 });
 

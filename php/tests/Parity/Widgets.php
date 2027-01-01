@@ -67,6 +67,7 @@ final class Widgets
         return [[new FixedStats('audience-overview', 'Audience', [
             Stat::make('Seats reserved', 52)->target(80)->color(Color::Info),
             Stat::make('Costs', '1800.50')->money('eur')->target('2000')->lowerIsBetter(),
+            Stat::make('Refunds', 1999)->minorUnits()->money('USD')->target(2500),
             Stat::make('Delivered', 0)->target(0),
         ])]];
     }

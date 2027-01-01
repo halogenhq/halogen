@@ -17,6 +17,8 @@ final class LoungePanelProvider extends PanelProvider
 
     public static ?int $idle = null;
 
+    public static ?int $lifetime = null;
+
     public function panel(): Panel
     {
         $panel = Panel::make('lounge');
@@ -25,6 +27,9 @@ final class LoungePanelProvider extends PanelProvider
         }
         if (self::$idle !== null) {
             $panel->idleTimeout(self::$idle);
+        }
+        if (self::$lifetime !== null) {
+            $panel->loginLifetime(self::$lifetime);
         }
 
         return $panel->renderer(PlainRenderer::class)->accessFor('open-lounge')
