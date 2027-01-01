@@ -260,9 +260,9 @@ final readonly class ActionController
      */
     private static function deleted(Request $request, Resource $resource, Model $found): ?string
     {
-        $sent = $request->headers->get('If-Match');
+        $sent = trim((string) $request->headers->get('If-Match'));
 
-        return $sent === null ? null : RecordVersion::seen($resource, $found, $sent);
+        return $sent === '' ? null : RecordVersion::seen($resource, $found, $sent);
     }
 
     private function told(string $message): Response
