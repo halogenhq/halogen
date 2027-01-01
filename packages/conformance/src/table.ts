@@ -1058,6 +1058,59 @@ export function runTable({ mount }: TableOptions): void {
             });
         });
 
+        describe('on a planner', () => {
+            const visit = { id: 1, title: 'Checkup', starts_at: '2026-12-30T09:00:00Z', room_id: 3 };
+            const rooms = [
+                { value: null },
+                { value: '3', label: 'Room A' },
+                {
+                    value: '4',
+                    label: 'Room B',
+                    unavailable: [{ start: '2026-12-30T00:00:00Z', end: '2026-12-31T00:00:00Z' }],
+                },
+            ];
+            const planner = async (view: 'day' | 'week', changes: SceneProps & { rows?: ResourceRecord[] } = {}) => {
+                const query = { layout: 'planner', planner: view, date: '2026-12-30' } as const;
+                const shown = { planner: { start: 'starts_at', row: 'room_id' }, toolbarActions: [remove] };
+                const url = `/admin/posts?layout=planner&planner=${view}`;
+                await show(shown, { rows: [visit], plannerRows: rooms, ...queried(query), page: { url }, ...changes });
+            };
+
+            it('names each row, the records in it and the time that it is not free', async () => {
+                await planner('week');
+                const checkup = await get('link', /^Checkup, Room A, .*December 30, 2026/);
+                expect(link(checkup)).toMatch(/^\/admin\/posts\/1/);
+                for (const text of ['None', 'Room A', 'Room B', 'Not free: Wednesday, December 30, 2026'])
+                    await find({ text });
+                expect(screen.queryByText('Select page'), 'a record takes no selection').toBeNull();
+                expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
+                await scene.audit();
+            });
+
+            it('goes to the period beside it, to another view and to today', async () => {
+                await planner('week');
+                await get('group', 'December 28, 2026 – January 3, 2027');
+                await click(await get('button', 'Next'));
+                expect(query()).toMatchObject({ layout: 'planner', planner: 'week', date: '2027-01-06' });
+                const views = within(await get('group', 'View'));
+                expect(views.getAllByRole('button').map(said)).toEqual(['Day', 'Week', 'Month']);
+                await click(views.getByRole('button', { name: 'Month' }));
+                expect(query()).toMatchObject({ planner: 'month' });
+                await click(await get('button', 'Today'));
+                expect(query()).not.toHaveProperty('date');
+            });
+
+            it('shows its rows without a record, and says so without a row', async () => {
+                await planner('day', { rows: [] });
+                await find({ text: 'Room A' });
+                expect(screen.queryByText('Nothing here')).toBeNull();
+                await scene.clear();
+                await planner('day', { rows: [], plannerRows: [] });
+                await find({ text: 'Nothing here' });
+                await scene.audit();
+            });
+        });
+
         describe('its pages', () => {
             it('lead to the first and the last, and to a typed one when the links leave pages out', async () => {
                 const numbered = (number: number | null) => ({

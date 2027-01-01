@@ -80,6 +80,22 @@ const calendar: ListScene = {
     props: { query: { layout: 'calendar', calendar: 'week', date: '2026-12-30' } },
 };
 
+// A day whose record runs from nine to ten in the first of two rows.
+const planner: ListScene = {
+    resource: {
+        ...posts,
+        table: { ...posts.table, planner: { start: 'starts_at', end: 'ends_at', row: 'author_id' } },
+    },
+    records: [{ ...records[0], starts_at: '2026-12-30T09:00:00Z', ends_at: '2026-12-30T10:00:00Z', author_id: 3 }],
+    props: {
+        query: { layout: 'planner', planner: 'day', date: '2026-12-30' },
+        plannerRows: [
+            { value: '3', label: 'Ada Lovelace' },
+            { value: '4', label: 'Grace Hopper' },
+        ],
+    },
+};
+
 async function event(title: string): Promise<HTMLElement> {
     const [text] = await find({ text: title });
     return text.closest<HTMLElement>('a, [role="button"]')!;
@@ -494,6 +510,50 @@ export function runList({ mount }: ListOptions): void {
                 const [write] = visits;
                 expect([write.method, write.path]).toEqual(['patch', '/admin/posts/1/columns/starts_at']);
                 expect(write.data).toEqual({ value: '2026-12-30T09:15:00.000Z', end: '2026-12-30T10:15:00.000Z' });
+                expect(write.options.headers).toEqual({ 'If-Match': '"v3"' });
+                await scene.audit();
+            });
+        });
+
+        describe('its planner', () => {
+            it('moves a record to another time and another row from the keyboard, and writes both at once', async () => {
+                const props = { ...planner.props, page: { recordVersions: { '1': '"v3"' } } };
+                await scene.show({ ...planner, resourcePage: 'index', headerActions: [], props });
+                const stands = (...words: string[]) =>
+                    waitFor(async () => {
+                        const name = (await event('Rust in production')).getAttribute('aria-label');
+                        for (const word of words) expect(name).toContain(word);
+                    });
+                // The planner prevents the default of each key that it takes.
+                const press = (key: string) =>
+                    waitFor(() => expect(fireEvent.keyDown(document.activeElement!, { key }), key).toBe(false));
+                const grab = async () => {
+                    (await event('Rust in production')).focus();
+                    await press(' ');
+                };
+                await stands('Ada Lovelace', '9:00');
+                await grab();
+                await press('ArrowRight');
+                await stands('9:15');
+                await press('ArrowDown');
+                await stands('Grace Hopper', '9:15');
+                await press('Escape');
+                await stands('Ada Lovelace', '9:00');
+                expect(visits, 'Escape writes nothing').toEqual([]);
+
+                await grab();
+                await press('ArrowRight');
+                await press('ArrowDown');
+                await stands('Grace Hopper', '9:15');
+                await press('Enter');
+                await waitFor(() => expect(visits).toHaveLength(1));
+                const [write] = visits;
+                expect([write.method, write.path]).toEqual(['patch', '/admin/posts/1/columns/starts_at']);
+                expect(write.data).toEqual({
+                    value: '2026-12-30T09:15:00.000Z',
+                    end: '2026-12-30T10:15:00.000Z',
+                    row: '4',
+                });
                 expect(write.options.headers).toEqual({ 'If-Match': '"v3"' });
                 await scene.audit();
             });
