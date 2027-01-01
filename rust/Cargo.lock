@@ -2810,6 +2810,7 @@ dependencies = [
  "halogen-tags",
  "halogen-translatable",
  "halogen-vue",
+ "halogen-webhooks",
  "laravel-rust",
  "mimalloc",
  "rust_xlsxwriter",

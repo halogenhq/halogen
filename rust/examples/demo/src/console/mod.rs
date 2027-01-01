@@ -25,4 +25,6 @@ fn schedule(schedule: &mut Schedule) {
     monitored("backup:monitor", "backup:monitor");
     // The monitor keeps a month of the tasks' runs.
     monitored("schedule-monitor:prune", "schedule-monitor:prune");
+    // The calls of the newsletter's provider, which name its readers, go after a month.
+    monitored("webhook-client:prune", "webhook-client:prune");
 }

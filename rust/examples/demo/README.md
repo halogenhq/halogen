@@ -48,7 +48,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 | `src/admin/blocks.rs` | The card that a post shows of a meetup |
 | `src/admin/assistant.rs` | The assistant, its script and its provider |
 | `src/admin/auth`, `profile.rs`, `navigation.rs` | The login page, the profile, and the sidebar's desks and clusters |
-| `src/admin/redirects.rs`, `health.rs`, `backup.rs`, `operations.rs`, `permissions.rs`, `topics.rs`, `photos.rs` | The magazine's side of each plugin |
+| `src/admin/redirects.rs`, `health.rs`, `backup.rs`, `operations.rs`, `permissions.rs`, `webhooks.rs`, `topics.rs`, `photos.rs` | The magazine's side of each plugin |
 | `src/write` | The writers' portal and its sign-up |
 | `src/stores` | Media, a record store over the articles' images |
 | `src/routes`, `src/http`, `resources/views` | The website's own pages, its login page, the preview of a post and the mails |
