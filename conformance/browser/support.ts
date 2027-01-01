@@ -83,6 +83,12 @@ class BrowserErrors {
 }
 
 /**
+ * What the browser logs as Playwright's own scripts reach a frame without `allow-scripts`, such as an email's preview. A
+ * test that allows it checks that the frame holds no script of its own.
+ */
+export const SANDBOXED_FRAME = /^Blocked script execution in 'about:(blank|srcdoc)'/;
+
+/**
  * One blank map tile, which answers the maps' requests for OpenStreetMap's tiles in every context, so
  * that no scenario reaches the network and every screenshot of the map is the same.
  */
