@@ -2,6 +2,11 @@
 
 Send webhooks from your [Halogen](https://halogenhq.dev) panel, and see the webhooks that your application receives.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/webhooks/cover-dark.webp">
+  <img src="https://raw.githubusercontent.com/halogenhq/plugins/main/listings/webhooks/cover-light.webp" alt="The Deliveries page: a delivery that was answered with 200 on its first try, and one that failed with 503 after five">
+</picture>
+
 - Addresses that staff add, each with a secret and the events that it receives.
 - Your application's own events, which your code dispatches as it does today.
 - Each delivery with its body, its tries and the start of every answer.

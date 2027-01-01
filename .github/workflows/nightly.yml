@@ -577,6 +577,12 @@ jobs:
       # cargo-hack warns that it finds no `halogen-shop*`, a pattern that Cargo alone reads.
       - run: cargo hack check --rust-version --workspace-behavior=cargo --all-targets --locked $CRATES
         working-directory: rust
+      # A check builds no optimized code, where the compiler also limits how deep the types nest, and S3 nests them deepest.
+      - if: ${{ !cancelled() }}
+        run: >-
+          cargo hack build --release --rust-version --workspace-behavior=cargo --locked
+          --features laravel-rust/database-postgres,laravel-rust/s3 $CRATES
+        working-directory: rust
       - if: ${{ !cancelled() }}
         run: cargo package --locked --features laravel-rust/database-postgres $CRATES
         working-directory: rust

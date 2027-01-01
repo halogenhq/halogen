@@ -33,6 +33,8 @@
 //! optional fields to those structs. It keeps the fields of structs without `Default` fixed.
 
 #![warn(missing_docs, missing_debug_implementations)]
+// With Laravel's `s3`, the futures of a release build nest deeper than Rust 1.99's default of 128.
+#![recursion_limit = "256"]
 
 pub mod accounts;
 pub mod action;
