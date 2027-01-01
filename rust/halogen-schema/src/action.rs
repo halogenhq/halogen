@@ -59,6 +59,10 @@ pub struct Action {
     pub requires_password_confirmation: bool,
     /// The components of the modal that collects the action's input before it runs.
     pub schema: Option<Vec<Component>>,
+    /// The labels of the choices that the modal's selects start with by their defaults, which a field of
+    /// the modal's `fill` has no use for.
+    #[serde(default, skip_serializing_if = "OptionLabels::is_empty")]
+    pub option_labels: OptionLabels,
     /// The page the action opens instead of running on the server.
     pub url: Option<String>,
     /// Whether the action's URL opens in a new tab.

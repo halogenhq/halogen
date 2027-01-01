@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { fitActions, fittingCount, takenWidth } from './fit';
+import { fitActions, fittingCount, primaryWidth, takenWidth } from './fit';
 
 describe('fittingCount', () => {
     it('keeps every control that fits, and reserves the "More" button only when some do not', () => {
@@ -15,6 +15,20 @@ describe('fittingCount', () => {
         expect(takenWidth([80, 90, 100], 220, 8, 36, false), 'one and the menu').toBe(124);
         expect(takenWidth([80, 90], 60, 8, 36, true), 'the menu alone').toBe(36);
         expect(takenWidth([], 300, 8, 36, false)).toBe(0);
+    });
+});
+
+describe('primaryWidth', () => {
+    it('measures the main action as if its bar had the room, and leaves it as it was', () => {
+        document.body.innerHTML = '<div><b data-toolbar-primary></b></div><div></div>';
+        const [toolbar, without] = [...document.body.children] as HTMLElement[];
+        const primary = toolbar.firstElementChild as HTMLElement;
+        vi.spyOn(primary, 'getBoundingClientRect').mockImplementation(
+            () => ({ width: primary.style.flex === '' ? 123 : 180 }) as DOMRect,
+        );
+        expect(primaryWidth(toolbar)).toBe(180);
+        expect(primary.style.flex).toBe('');
+        expect(primaryWidth(without)).toBe(0);
     });
 });
 

@@ -30,7 +30,7 @@ import (
 // it alone.
 
 const (
-	unaccepted = "Accept the signature before you save, or clear the name and the box."
+	unaccepted = "Accept the signature first, or clear the name and the box."
 	misnamed   = "Type the signer's name, in at most 255 characters."
 	taken      = "The record is already signed."
 	unclear    = "You may not clear this signature."

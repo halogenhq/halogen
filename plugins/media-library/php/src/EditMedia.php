@@ -32,7 +32,7 @@ final class EditMedia extends Action
     {
         $texts = $this->plugin->texts();
 
-        return $action->label(__('Edit'))->icon(Icon::Pencil)
+        return $action->label(__('Edit'))->icon(Icon::Pencil)->modalSubmitActionLabel(__('Save changes'))
             ->schema(EditMediaInput::class, fn (Columns $input): array => [
                 TextInput::make($input->name)->label(__('Name'))->required()->maxLength(255),
                 ...($texts->isEmpty() ? [] : [

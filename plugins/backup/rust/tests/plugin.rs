@@ -89,13 +89,18 @@ fn create_for_runs() -> Application {
     )
 }
 
+// laravel-backup builds a manager for each run, and a test that holds a run up shares its own.
 fn create_for_runs_of_a_second() -> Application {
-    application(
+    builder(
         Panel::new(any_user::<Staffer>)
             .renderer::<React>()
             .database_notifications::<DatabaseNotification>()
             .plugin_with(Backup::default().timeout(1.second())),
     )
+    .with_services(|services| {
+        services.singleton(async |_| Ok(Mutex::new(BackupManager::from_framework()?)));
+    })
+    .create()
 }
 
 fn application<U: BackupUser>(panel: Panel<U>) -> Application {

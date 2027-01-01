@@ -215,6 +215,7 @@ final class StaffResource extends Resource
             TextColumn::avg($user->posts->reading_time)
                 ->label(__('Average reading time'))
                 ->wrapHeader()
+                ->width('9rem')
                 ->numeric(1)
                 ->suffix(' '.__('min'))
                 ->sortable()

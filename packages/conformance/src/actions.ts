@@ -185,6 +185,31 @@ export function runActions({ mount }: ActionsOptions): void {
             await scene.audit();
         });
 
+        it("names the choices that its modal's selects start with, by default and as the record fills them", async () => {
+            const month = (value: string): Action => ({
+                name: 'statement',
+                label: 'Statement',
+                requiresConfirmation: false,
+                modalHeading: 'Open the statement',
+                schema: [{ component: 'Select', name: 'month', label: 'Month', searchResults: true, default: value }],
+                optionLabels: { month: 'December' },
+            });
+            const shown = async () => {
+                const [dialog] = await find({ role: 'dialog', name: 'Open the statement' });
+                return within(dialog).findByRole<HTMLInputElement>('combobox', { name: 'Month' });
+            };
+            await scene.show(list([month('2026-12')]));
+            fireEvent.click(await trigger('Async traits', 'Statement'));
+            await waitFor(async () => expect((await shown()).value).toBe('December'));
+            await scene.audit();
+            await scene.clear();
+
+            answer({ fill: { month: '2026-11' }, optionLabels: { month: 'November' } });
+            await scene.show(list([{ ...month('2026-12'), recordModal: true }]));
+            fireEvent.click(await trigger('Async traits', 'Statement'));
+            await waitFor(async () => expect((await shown()).value).toBe('November'));
+        });
+
         it("opens from the page's address on the record it names, once the server authorizes it, and runs as confirmed", async () => {
             history.replaceState(null, '', '/admin/posts?action=publish&record=2');
             try {

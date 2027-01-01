@@ -75,7 +75,7 @@ func postInfolist(p *models.Post) *entries.Infolist {
 				// the others never receive it. It reads as the writers' contracts
 				// write it, in đồng as Vietnam writes them, whatever the admin's
 				// language.
-				entries.NewTextEntry(&p.Fee).Money("VND").Locale("vi-VN").Placeholder("No fee").VisibleFor(policies.ViewFee),
+				entries.NewTextEntry(&p.Fee).Money("VND").Placeholder("No fee").VisibleFor(policies.ViewFee),
 			),
 			form.NewSection("Details").ResponsiveColumns(schema.NewResponsive(2)).Schema(
 				entries.NewTextEntry(&p.User.Name).Label("Author").Avatar().SuffixAction[ChangeAuthor]().ColumnSpanFull(),
