@@ -1,0 +1,21 @@
+{
+    "name": "halogen/headline-notice",
+    "description": "Tells the writer who renames a post that its old links still lead to it.",
+    "license": "MIT",
+    "type": "library",
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "dev-main",
+        "halogen/redirects": "dev-main"
+    },
+    "autoload": {
+        "psr-4": {
+            "Halogen\\HeadlineNotice\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["Halogen\\HeadlineNotice\\HeadlineNoticeServiceProvider"]
+        }
+    }
+}

@@ -28,7 +28,7 @@ updates:
         patterns: ['*']
 
   - package-ecosystem: gomod
-    directories: ['/go', '/go/tools', '/go/examples/*', '/go/examples/demo/plugins/redirects', '/plugins/*/go']
+    directories: ['/go', '/go/tools', '/go/examples/*', '/plugins/*/go']
     schedule:
       interval: weekly
     cooldown:

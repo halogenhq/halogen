@@ -30,6 +30,7 @@ These plugins are made with Halogen and released with it, so each has the same v
 | [Media library](https://halogenhq.dev/plugins/media-library) | Images and files for your records, and a page with all of them. |
 | [Operations](https://halogenhq.dev/plugins/operations) | Pages for your queues, failed jobs, batches:rust[, workflows]:go[, workflows] and scheduled tasks. |
 | [Permissions](https://halogenhq.dev/plugins/permissions) | Roles that an admin edits, and a field that gives them to users. |
+| [Redirects](https://halogenhq.dev/plugins/redirects) | The old addresses of your website, which lead to the right page, and the addresses that visitors missed. |
 | [Settings](https://halogenhq.dev/plugins/settings) | Settings that your team edits on a page and your code reads in one call. |
 | [Tags](https://halogenhq.dev/plugins/tags) | Tags in a form, in a list, on a record's page and in a filter. |
 | [Translatable](https://halogenhq.dev/plugins/translatable) | Forms for models that keep each text in several languages. |
