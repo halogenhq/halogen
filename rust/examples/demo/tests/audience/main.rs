@@ -8,6 +8,7 @@ use laravel::broadcast::{BroadcastFake, Broadcasted};
 
 mod api;
 mod deliveries;
+mod emails;
 mod export;
 mod import;
 mod issues;

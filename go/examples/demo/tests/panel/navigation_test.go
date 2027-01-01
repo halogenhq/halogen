@@ -90,8 +90,8 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	if got := urls(admin["Events"].Items); !slices.Equal(got, []string{"/admin/forge/meetups", "/admin/forge/venues", "/admin/forge/topics", "/admin/forge/media-library"}) {
 		t.Errorf("Events holds %v", got)
 	}
-	// The desk's own dashboard leads it.
-	if got := urls(admin["Audience"].Items); !slices.Equal(got, []string{"/admin/forge/audience", "/admin/forge/subscribers", "/admin/forge/issues"}) {
+	// The desk's own dashboard leads it, and the Email texts plugin's page closes it.
+	if got := urls(admin["Audience"].Items); !slices.Equal(got, []string{"/admin/forge/audience", "/admin/forge/subscribers", "/admin/forge/issues", "/admin/forge/confirm-subscription"}) {
 		t.Errorf("Audience holds %v", got)
 	}
 

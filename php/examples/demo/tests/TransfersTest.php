@@ -5,13 +5,13 @@ declare(strict_types=1);
 use App\Admin\Widgets\AgendaOverview;
 use App\Enums\Role;
 use App\Enums\SubscriberStatus;
+use App\Mail\ConfirmSubscription;
 use App\Models\AgendaItem;
 use App\Models\Post;
 use App\Models\Publication;
 use App\Models\Subscriber;
-use App\Notifications\ConfirmSubscription;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
@@ -38,7 +38,7 @@ function download(string $list, array $asked): array
 }
 
 it('starts the double opt-in of a sheet\'s new readers, and keeps those on the list', function () {
-    Notification::fake();
+    Mail::fake();
     actAs(Role::Moderator);
     $forge = Publication::query()->where('slug', 'forge')->firstOrFail();
     $known = Subscriber::query()->whereBelongsTo($forge)->where('status', SubscriberStatus::Subscribed)->whereNotNull('last_name')->firstOrFail();
@@ -48,14 +48,15 @@ it('starts the double opt-in of a sheet\'s new readers, and keeps those on the l
     expect($new->only('publication_id', 'source', 'status', 'interests', 'locale', 'confirmed_at'))
         ->toBe(['publication_id' => $forge->id, 'source' => 'import', 'status' => SubscriberStatus::Pending, 'interests' => ['weekly', 'events'], 'locale' => 'en', 'confirmed_at' => null])
         ->and($known->refresh()->only('first_name', 'last_name', 'status'))->toBe(['first_name' => 'Renamed', 'last_name' => $known->last_name, 'status' => SubscriberStatus::Subscribed]);
-    Notification::assertSentTimes(ConfirmSubscription::class, 1);
-    Notification::assertSentTo($new, ConfirmSubscription::class);
+    Mail::assertQueuedOnce(ConfirmSubscription::class);
+    Mail::assertQueued(ConfirmSubscription::class, fn (ConfirmSubscription $email): bool => $email->hasTo($new->email));
 
     upload('subscribers', "Email,First name\r\nlan@example.com,Lan\r\n");
-    Notification::assertSentTimes(ConfirmSubscription::class, 1);
+    Mail::assertQueuedOnce(ConfirmSubscription::class);
 
     get("/subscriptions/{$new->id}/confirm")->assertForbidden();
-    get((string) (new ConfirmSubscription)->toMail($new)->actionUrl)->assertOk();
+    preg_match('~href="([^"]*/subscriptions/[^"]*)"~', ConfirmSubscription::for($new)->render(), $link);
+    get(html_entity_decode($link[1] ?? ''))->assertOk();
     expect($new->refresh()->status)->toBe(SubscriberStatus::Subscribed)->and($new->confirmed_at)->not()->toBeNull();
     $new->forceFill(['status' => SubscriberStatus::Bounced])->save();
     get(URL::signedRoute('subscriptions.confirm', $new))->assertOk();
