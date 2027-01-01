@@ -254,6 +254,7 @@
                                 "label": "Summary"
                             }
                         ],
+                        "csvEncoding": "windows-1258",
                         "maxRows": 1000
                     },
                     "paginationPageOptions": [

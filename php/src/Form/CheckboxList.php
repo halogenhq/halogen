@@ -127,7 +127,7 @@ final class CheckboxList extends Field implements ChoosesRecords
 
     public function link(): ?Link
     {
-        return $this->column instanceof RelatedColumn ? new Link($this->column->relation()) : null;
+        return $this->column instanceof RelatedColumn ? new Link($this->column->relation(), $this->maxItemsForProcessing) : null;
     }
 
     /** @internal */

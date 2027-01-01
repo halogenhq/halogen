@@ -15,6 +15,7 @@ final readonly class Importer extends WireObject
         public array $columns,
         public int $maxRows,
         public int|Absent $headerOffset = Absent::Property,
+        public string|Absent $csvEncoding = Absent::Property,
         public array|Absent $options = Absent::Property,
     ) {}
 }

@@ -19,6 +19,7 @@ use Halogen\Http\ResourceAccess;
 use Halogen\RelatedValues\Check;
 use Halogen\RelatedValues\ImportsValue;
 use Halogen\Resource;
+use Halogen\Support\ListCell;
 use Halogen\Transfers\TransferOptions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\LockProvider;
@@ -188,7 +189,7 @@ final readonly class RowImport
             }
             if ($text === '') {
                 if (! $column->isBlankIgnored) {
-                    $values[$offered->name] = null;
+                    $values[$offered->name] = $column->isSeveral ? [] : null;
                 }
 
                 continue;
@@ -200,7 +201,7 @@ final readonly class RowImport
                 continue;
             }
             $values[$offered->name] = $column->column instanceof RelatedColumn
-                ? $this->relatedKey($offered, $column->column, $text, $run->header[$at]) ?? throw new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $run->header[$at], 'value' => $text]))
+                ? $this->related($offered, $column->column, $text, $run->header[$at])
                 : self::value($offered, new FieldCell($offered->field->importedAs(), $run->origin->timezone, $run->header[$at]), $text);
         }
 
@@ -211,16 +212,31 @@ final readonly class RowImport
     {
         $source = $offered->column->column;
         $cast = $source instanceof RelatedColumn ? null : $source->cast();
-        if ($offered->column->separator === null && ModelCast::isJson($cast) && in_array($text[0], ['[', '{'], true)) {
-            return json_decode($text, true) ?? $text;
-        }
         if ($offered->column->separator !== null || ModelCast::isJson($cast)) {
-            $items = array_filter(array_map(trim(...), explode($offered->column->separator ?: ',', $text)), fn (string $item): bool => $item !== '');
-
-            return array_values(array_map($cell->read(...), $items));
+            return array_map($cell->read(...), ListCell::split($text, $offered->column->separator ?? ','));
         }
 
         return $cast !== null && ValueKind::ofCast($cast) === ValueKind::Boolean ? FieldCell::boolean($text) : $cell->read($text);
+    }
+
+    /**
+     * The key of the record that the text names, or those of several.
+     *
+     * @param  RelatedColumn<*, mixed>  $title
+     * @return string|list<string>
+     */
+    private function related(OfferedColumn $offered, RelatedColumn $title, string $text, string $header): string|array
+    {
+        if (! $offered->column->isSeveral) {
+            return $this->relatedKey($offered, $title, $text, $header);
+        }
+        $names = ListCell::split($text, $offered->column->separator ?? ',');
+        $link = $offered->field instanceof ChoosesRecords ? $offered->field->link() : null;
+
+        // The form refuses more than its field takes, before a query looks for each.
+        return $link === null || count($names) > $link->maxItems
+            ? $names
+            : array_values(array_unique(array_map(fn (string $name): string => $this->relatedKey($offered, $title, $name, $header), $names)));
     }
 
     /**
@@ -228,12 +244,10 @@ final readonly class RowImport
      *
      * @param  RelatedColumn<*, mixed>  $title
      */
-    private function relatedKey(OfferedColumn $offered, RelatedColumn $title, string $text, string $header): ?string
+    private function relatedKey(OfferedColumn $offered, RelatedColumn $title, string $text, string $header): string
     {
-        $records = $offered->field instanceof ChoosesRecords ? $offered->field->relatedRecords() : null;
-        if ($records === null) {
-            return null;
-        }
+        $unmatched = new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $header, 'value' => $text]));
+        $records = ($offered->field instanceof ChoosesRecords ? $offered->field->relatedRecords() : null) ?? throw $unmatched;
         foreach (array_unique(array_filter([$text, $offered->column->fallback], is_string(...))) as $name) {
             $query = $this->related->offered($records, null);
             $found = $query->where($query->qualifyColumn($title->name()), $name)->limit(2)->get();
@@ -246,7 +260,7 @@ final readonly class RowImport
             }
         }
 
-        return null;
+        throw $unmatched;
     }
 
     /**

@@ -49,13 +49,13 @@ func linkTo[R any](relation *[]R, titleColumn string, problem error) func(probe 
 	}
 }
 
-func (l linked) input(input bind.Input) bind.Input {
+func (l linked) input(input bind.Input, maxItems int) bind.Input {
 	input.Wire = l.field.Type
 	input.Related = l.related
 	input.Exists = l.exists
 	input.Options, input.OptionsPage = l.records.Options, l.records.Page
 	input.OptionLabels = l.records.Labels
-	input.Link = &bind.Link{Relation: l.field.Column, Keys: l.records.Parse}
+	input.Link = &bind.Link{Relation: l.field.Column, Keys: l.records.Parse, MaxItems: maxItems}
 	input.Format = func(stored jsontext.Value) (jsontext.Value, error) {
 		keys, err := l.records.KeysOf(stored)
 		if err != nil {

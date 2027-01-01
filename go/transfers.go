@@ -187,6 +187,10 @@ func (r *resource) bootTransfers(probe *bind.Probe, form bind.Form) []error {
 			problems = append(problems, fmt.Errorf("its import writes %s, a related value that a plugin keeps in rows of its own and reads from no file's text: leave the column out of the import", column.Name))
 			continue
 		}
+		if column.Related != nil && column.Related.Several && form.Inputs[at].Link == nil {
+			problems = append(problems, fmt.Errorf("its import links the records of %s, which the form's field doesn't choose: make it a form.NewBelongsToManySelect", column.Name))
+			continue
+		}
 		if column.Label.English() == "" {
 			importer.Columns[i].Label = i18n.LabelOf(form.Inputs[at].Label)
 			if label := form.Inputs[at].LabelKey; label != nil {

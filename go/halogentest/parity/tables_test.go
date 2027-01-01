@@ -347,7 +347,7 @@ func tables(t testing.TB) []conformance.Parts {
 		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title), form.NewTextInput(&p.Excerpt)) }).
 		Table(titled).
 		Import(func(p *post) *imports.Importer {
-			return imports.New(imports.NewColumn(&p.Title).RequiredMapping(), imports.NewColumn(&p.Excerpt).Label("Summary")).MaxRows(1000)
+			return imports.New(imports.NewColumn(&p.Title).RequiredMapping(), imports.NewColumn(&p.Excerpt).Label("Summary")).CSVEncoding("windows-1258").MaxRows(1000)
 		}).
 		Export(func(*post) *export.Exporter { return export.New() }).
 		ToolbarActions(action.NewImportAction(), action.NewExportAction())

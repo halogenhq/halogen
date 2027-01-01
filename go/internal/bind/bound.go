@@ -376,6 +376,8 @@ type Link struct {
 	// Pivot holds the columns that a write sets in the join row of each
 	// record that it links, nil for none.
 	Pivot db.Values
+	// MaxItems is how many keys the field takes before any rule reads them.
+	MaxItems int
 }
 
 // Morph is a polymorphic relationship, whose key one field writes beside the

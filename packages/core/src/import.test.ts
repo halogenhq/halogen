@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { guessHeader, importHeaders, importMapping, isWorkbook } from './import';
 import type { ImportColumn, Importer } from './contract.gen';
+import encodings from '../../../conformance/vectors/csv-encodings.json';
 import vector from '../../../conformance/vectors/imports.json';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -53,6 +54,19 @@ describe('importHeaders', () => {
         expect(importHeaders(new Uint8Array([0x50, 0x72, 0xe9, 0x6e, 0x6f, 0x6d, 0x0a]), {})).toEqual(['Prénom']);
         const utf16 = new Uint8Array([0xff, 0xfe, ...[...'Email,Name\n'].flatMap((char) => [char.charCodeAt(0), 0])]);
         expect(importHeaders(utf16, {})).toEqual(['Email', 'Name']);
+    });
+
+    it.each([
+        ...encodings.encodings.map((each) => ({ ...each, csvEncoding: each.name })),
+        // The server refuses a file with a byte that its encoding has no character for.
+        ...encodings.files.filter((each) => each.text !== null),
+    ])('reads $name', ({ bytes, text, csvEncoding }) => {
+        expect(
+            importHeaders(
+                Uint8Array.from(bytes.match(/../g) ?? [], (byte) => Number.parseInt(byte, 16)),
+                { csvEncoding },
+            ),
+        ).toEqual([text]);
     });
 
     it('keeps a character that the dialog reads only the start of', () => {

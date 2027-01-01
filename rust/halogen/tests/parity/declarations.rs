@@ -2834,6 +2834,7 @@ fn tables() -> Vec<Built> {
                     ImportColumn::new(Post::title).required_mapping(),
                     ImportColumn::new(Post::excerpt).label("Summary"),
                 ])
+                .csv_encoding("windows-1258")
                 .max_rows(1000);
             let mut table = Table::<Post>::new()
                 .columns((TextColumn::new(Post::title),))
