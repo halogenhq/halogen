@@ -70,6 +70,7 @@ export {
     isConfirmationRequired,
     errorMessage,
     fieldErrors,
+    ifMatch,
 } from './writes';
 
 // What only a renderer runs. Each has `@internal` where it is declared, which its type in `dist` keeps.
@@ -235,7 +236,6 @@ export {
     trackVisits,
     withRecordOrder,
     failed,
-    ifMatch,
     isVisitingConfirmation,
     type RecordWrite,
 } from './writes';
