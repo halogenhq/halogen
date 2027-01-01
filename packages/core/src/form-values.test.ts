@@ -168,17 +168,27 @@ describe('followers', () => {
     const fields = [field('TextInput', { name: 'title' }), slug];
 
     it('are the fields whose value is the one they derive', () => {
-        expect(followers(fields, { title: '', slug: '' })).toEqual(new Set(['slug']));
-        expect(followers(fields, { title: 'Hello World', slug: 'hello-world' })).toEqual(new Set(['slug']));
-        expect(followers(fields, { title: 'Hello World', slug: 'hello' })).toEqual(new Set());
+        expect(followers(fields, { title: '', slug: '' }, 'create')).toEqual(new Set(['slug']));
+        expect(followers(fields, { title: 'Hello World', slug: 'hello-world' }, 'create')).toEqual(new Set(['slug']));
+        expect(followers(fields, { title: 'Hello World', slug: 'hello' }, 'create')).toEqual(new Set());
+    });
+
+    it('leave out a field that the edit page locks', () => {
+        const locked = [field('TextInput', { name: 'title' }), { ...slug, disabledOn: ['edit' as const] }];
+        const values = { title: 'Hello World', slug: 'hello-world' };
+        expect(followers(locked, values, 'create')).toEqual(new Set(['slug']));
+        expect(followers(locked, values, 'edit')).toEqual(new Set());
+        expect(followers(fields, values, 'edit')).toEqual(new Set(['slug']));
     });
 
     it('are the empty fields whose sources are empty, whatever text their template has', () => {
         const label = (template: string) =>
             field('TextInput', { name: 'label', deriveFrom: { field: 'code', using: { template } } });
         for (const template of ['{code} {name}', 'No. {code}']) {
-            expect(followers([label(template)], { code: '', name: null, label: '' })).toEqual(new Set(['label']));
-            expect(followers([label(template)], { code: 'A1', name: null, label: '' })).toEqual(new Set());
+            expect(followers([label(template)], { code: '', name: null, label: '' }, 'create')).toEqual(
+                new Set(['label']),
+            );
+            expect(followers([label(template)], { code: 'A1', name: null, label: '' }, 'create')).toEqual(new Set());
         }
     });
 
@@ -189,7 +199,7 @@ describe('followers', () => {
         });
         const people = [field('TextInput', { name: 'first_name' }), field('TextInput', { name: 'last_name' }), name];
         const values = { first_name: 'Ada', last_name: 'Lovelace', name: 'Ada ' };
-        const following = followers(people, { ...values, last_name: '' });
+        const following = followers(people, { ...values, last_name: '' }, 'create');
         expect(following).toEqual(new Set(['name']));
         expect(derivedValues(people, following, 'last_name', values)).toEqual({ name: 'Ada Lovelace' });
         expect(derivedValues(people, following, 'title', values)).toEqual({});
