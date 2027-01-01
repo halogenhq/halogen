@@ -1,0 +1,58 @@
+name: bench three languages
+
+# Temporary: The Forge at v0.10.1 in Rust, Go and PHP on one runner.
+
+on:
+  push:
+    branches: [bench/three-languages]
+
+permissions: {}
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go
+        with:
+          cache: 'false'
+      - run: rustup toolchain install
+        working-directory: rust
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.6'
+          extensions: pdo_pgsql
+          coverage: none
+          tools: composer:v2
+      - name: Servers and tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq --no-install-recommends -y tzdata-legacy cloc >/dev/null
+          command -v nginx || sudo apt-get install -qq -y nginx-light
+          command -v php-fpm8.6 || sudo apt-get install -y php8.6-fpm
+          gh release download "$FRANKENPHP" --repo php/frankenphp --pattern frankenphp-linux-x86_64-gnu --output frankenphp
+          gh attestation verify frankenphp --repo php/frankenphp
+          sudo install frankenphp /usr/local/bin/frankenphp
+          gh release download "$K6" --repo grafana/k6 --pattern "k6-$K6-linux-amd64.tar.gz" --pattern "k6-$K6-checksums.txt"
+          sha256sum --check --ignore-missing "k6-$K6-checksums.txt"
+          tar -xzf "k6-$K6-linux-amd64.tar.gz"
+          sudo install "k6-$K6-linux-amd64/k6" /usr/local/bin/k6
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FRANKENPHP: v1.14.2
+          K6: v1.3.0
+      - name: Measure
+        run: python3 bench/three-languages/bench.py
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: three-languages
+          path: bench/three-languages/out
+          retention-days: 14
