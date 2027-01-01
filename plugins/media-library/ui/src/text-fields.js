@@ -125,7 +125,7 @@ export function textFields({
             const text = (code ? value?.[code] : value) ?? '';
             const typed = (event) => change(code, event.target.value);
             return html`
-                <div class="flex flex-col gap-1.5">
+                <div class="flex flex-col gap-2">
                     <label for=${controlOf} class="text-sm leading-snug font-medium">
                         ${code ? `${label} (${language})` : label}${
                             isRequired ? html`<span class="text-destructive" aria-hidden="true"> *</span>` : nothing

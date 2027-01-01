@@ -386,6 +386,10 @@
                     "description": "Such as \"Remove the crop\".",
                     "type": "string"
                 },
+                "close": {
+                    "description": "The button at the top of a window, such as \"Close\".",
+                    "type": "string"
+                },
                 "cropCancel": {
                     "description": "Such as \"Cancel\".",
                     "type": "string"
@@ -546,6 +550,7 @@
                 "cropHeight",
                 "cropApply",
                 "cropRemove",
+                "close",
                 "cropCancel",
                 "cropLoading",
                 "cropFailed",
