@@ -67,8 +67,8 @@ final readonly class Faults
     public function notice(): ?string
     {
         return match (true) {
-            $this->unknown !== [] => __('This text isn\'t sent, because the email has no :tags any more. The default goes out.', ['tags' => self::listed($this->unknown)]),
-            $this->missing !== [] => __('This text isn\'t sent, because the email needs :tags. The default goes out.', ['tags' => self::listed($this->missing)]),
+            $this->unknown !== [] => trans()->string('This text isn\'t sent, because the email has no :tags any more. The default goes out.', ['tags' => self::listed($this->unknown)]),
+            $this->missing !== [] => trans()->string('This text isn\'t sent, because the email needs :tags. The default goes out.', ['tags' => self::listed($this->missing)]),
             default => null,
         };
     }
