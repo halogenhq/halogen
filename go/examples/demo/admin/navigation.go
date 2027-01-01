@@ -23,7 +23,7 @@ var (
 // Website is what keeps the magazine's website working, under one item of
 // the Administration desk and a sub-navigation, at /admin/{title}/website:
 // the publication's settings, and the Redirects plugin's redirects and
-// Check a link.
+// missing pages.
 var Website = halogen.NewCluster("Website").NavigationIcon(schema.IconGlobe).NavigationGroup(deskAdministration)
 
 // Operations is the work that the website and the newsletter do outside a

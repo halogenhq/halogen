@@ -17,8 +17,8 @@ pub enum Desk {
 }
 
 /// What keeps the magazine's website working, under one item of the Administration desk and a
-/// sub-navigation, at `/admin/website`: the publication's settings, and the Redirects plugin's old
-/// links and its page that checks where a reader's link leads, which the panel files here.
+/// sub-navigation, at `/admin/website`: the publication's settings, and the Redirects plugin's redirects
+/// and missing pages, which the panel files here.
 #[derive(halogen::Cluster)]
 #[cluster(title = "Website", navigation_icon = Icon::Globe, navigation_group = Desk::Administration)]
 pub struct WebsiteCluster;

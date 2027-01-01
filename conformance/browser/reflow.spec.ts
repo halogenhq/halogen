@@ -55,7 +55,7 @@ const PAGES = {
     admin: [
         ...SHARED,
         ...['/staff/create', '/staff/{record}/edit', '/staff/lenses/top-writers', '/activity'],
-        ...['/website/settings', '/website/redirects', '/website/check-link'],
+        ...['/website/settings', '/website/redirects', '/website/missing-pages'],
         ...['/backups', '/health', '/roles', '/roles/create', '/roles/{record}/edit'],
         ...['queues', 'failed-jobs', 'finished-jobs', 'batches', 'workflow-runs', 'schedule', 'operations-tasks'].map(
             (page) => `/operations/${page}`,

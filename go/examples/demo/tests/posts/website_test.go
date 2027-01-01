@@ -8,12 +8,12 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/model"
 
+	redirects "github.com/halogenhq/halogen-redirects/go"
 	settings "github.com/halogenhq/halogen-settings/go"
 
 	"demo/admin"
 	"demo/models"
 	"demo/tests"
-	"redirects"
 )
 
 // The website reads a post outside the panels, at its title's slug and its

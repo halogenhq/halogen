@@ -4,5 +4,5 @@ parameters:
     paths:
         - app
         - database
-        - plugins/redirects/src
+        - plugins/headline-notice/src
         - tests
