@@ -110,7 +110,11 @@ async fn the_search_index_is_rebuilt_on_the_queue_for_the_titles_posts(app: Appl
         .assert_halogen()
         .equals("records.data.0.outcome", "succeeded")
         .equals("records.data.0.started_by", format!("{} (Editor)", editor.name));
-    let sister = create!(User::factory().has(User::publications, &anvil).editor()).await?;
+    let sister = User::factory()
+        .has(User::publications, &anvil)
+        .editor()
+        .create()
+        .await?;
     app.halogen()
         .tenant(&anvil)
         .index::<TaskResource<User>>()
