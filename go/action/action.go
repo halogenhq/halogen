@@ -56,6 +56,7 @@ type RecordAction[M, U, I any] struct {
 	modal[*RecordAction[M, U, I]]
 
 	action  Record[M, U, I]
+	visible func(record *M) bool
 	footers []func(target bind.ActionTarget) (*bind.Action, error)
 }
 
@@ -70,6 +71,30 @@ func NewRecordAction[M, U, I any](action Record[M, U, I]) *RecordAction[M, U, I]
 	a.trigger.self, a.modal.self, a.actionBinding = a, a, bind.PlacedAction(a.bindAction)
 
 	return a
+}
+
+// VisibleFunc shows the action on the records for which visible holds, in
+// place of its definition's VisibleFunc.
+func (a *RecordAction[M, U, I]) VisibleFunc(visible func(record *M) bool) *RecordAction[M, U, I] {
+	a.visible = visible
+
+	return a
+}
+
+// Schema returns how the action shows, in the language of ctx: its name, its
+// label, its confirmation's words and whether it runs on the queue. A plugin
+// that takes an action from the application reads what to list it by.
+func (a *RecordAction[M, U, I]) Schema(ctx context.Context) (schema.Action, error) {
+	item, err := a.bindAction(bind.ActionTarget{})
+	if err != nil {
+		return schema.Action{}, err
+	}
+	shown := item.Action.Schema
+	if word := item.Action.Wording(); word != nil {
+		word(ctx, &shown)
+	}
+
+	return shown, nil
 }
 
 func (a *RecordAction[M, U, I]) bindAction(target bind.ActionTarget) (bind.ActionItem, error) {
@@ -91,6 +116,9 @@ func (a *RecordAction[M, U, I]) bindAction(target bind.ActionTarget) (bind.Actio
 	a.trigger.apply(&bound.Schema, "")
 	a.bindLabel(bound)
 	a.modal.apply(bound)
+	if a.visible != nil {
+		bound.Visible = func(_ context.Context, record any) bool { return a.visible(rows.As[M](record)) }
+	}
 	bound.Kind = bind.ActionRecord
 	bound.Type = bind.TypeOf(a.action)
 	bound.Authorizes(true, func(ctx context.Context, user *U, record any) error {
