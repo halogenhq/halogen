@@ -159,6 +159,12 @@ func (l *Log[U]) Prune(ctx context.Context, panel string, before time.Time) (int
 	return db.Table(l.table).WhereEq("panel", panel).WhereLt("created_at", before).Delete(ctx)
 }
 
+// ForgetUser clears user from the entries of what they did, which stay, and
+// returns how many.
+func (l *Log[U]) ForgetUser(ctx context.Context, user string) (int64, error) {
+	return db.Table(l.table).WhereEq("user_id", user).Update(ctx, db.Values{"user_id": nil})
+}
+
 // HasTable reports whether the application migrated the log's table.
 func (l *Log[U]) HasTable(ctx context.Context) (bool, error) {
 	return db.From(ctx).Schema().HasTable(ctx, l.table)

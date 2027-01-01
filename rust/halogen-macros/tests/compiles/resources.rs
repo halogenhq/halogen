@@ -291,6 +291,21 @@ impl Action for Archive {
     }
 }
 
+// Each starts with the line of its part, which moves with the test.
+fn unplaced(problems: &[String]) -> Vec<&str> {
+    let of = |problem: &String| {
+        problem
+            .split_once(".rs:")
+            .and_then(|(_, rest)| rest.split_once(": "))
+            .is_some()
+    };
+    assert!(problems.iter().all(of), "{problems:?}");
+    problems
+        .iter()
+        .filter_map(|problem| Some(problem.split_once(": ")?.1))
+        .collect()
+}
+
 #[test]
 fn resources_declare_what_their_hooks_say() {
     let acted = ActedResource::new().schema().declared();
@@ -308,12 +323,15 @@ fn resources_declare_what_their_hooks_say() {
     assert_eq!((input.user_id, input.r#type), (7, None));
 
     assert_eq!(
-        IndirectResource::new().schema().problems()[0],
+        unplaced(IndirectResource::new().schema().problems())[0],
         "IndirectResource can't save the form field `title`: write its column as `Post::title` in `form()`"
     );
     assert_eq!(
-        UserResource::new().schema().problems(),
-        ["UserResource can't check that `password` is unique: `Rule::unique` can't look up its column's type"]
+        unplaced(UserResource::new().schema().problems()),
+        [
+            "UserResource can't check that `password` is unique: `Rule::unique` can't look up its column's type, so check \
+             it with a rule of your own"
+        ]
     );
 
     let categories = CategoryResource::new();

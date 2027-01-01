@@ -72,6 +72,11 @@ func (v *Views) mine(user, scope, resource string) *db.Query {
 	return v.list(scope, resource).WhereEq("user_id", user)
 }
 
+// ForgetUser deletes user's views in every panel, and returns how many.
+func (v *Views) ForgetUser(ctx context.Context, user string) (int64, error) {
+	return db.Table(v.table).WhereEq("user_id", user).Delete(ctx)
+}
+
 // HasTable reports whether the database on ctx has the table that keeps the
 // views.
 func (v *Views) HasTable(ctx context.Context) (bool, error) {

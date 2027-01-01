@@ -8,6 +8,7 @@ use App\Admin\ProductResource;
 use App\Enums\Role;
 use App\Listeners\ReportLockout;
 use App\Models\Product;
+use App\Models\User;
 use Docs\Forms\Saving;
 use Docs\Production;
 use Illuminate\Auth\Events\Lockout;
@@ -54,6 +55,15 @@ it('keeps the revenue, and sends the overview with the page', function () {
     $page = $this->panel()->get('');
     expect($page->prop('deferredProps'))->toBeNull()
         ->and($page->prop('dashboard.widgets'))->toHaveCount(3);
+});
+
+it('deletes a user with what the panel keeps about them', function () {
+    ServesPanel::serve(ServesPanel::panel());
+    $user = User::factory()->create();
+
+    app(Production\Erasure\EraseUser::class)->handle($user);
+
+    expect($user->fresh())->toBeNull();
 });
 
 it('works with models that load no relation by themselves', function () {

@@ -154,6 +154,21 @@ func (s *Server) Prune(ctx context.Context) (int, error) {
 	return s.store.prune(ctx, dialect.Now(ctx).Add(-kept))
 }
 
+// ForgetUser deletes user's codes, tokens, consents and identities, and
+// returns how many.
+func (s *Server) ForgetUser(ctx context.Context, user string) (int64, error) {
+	var deleted int64
+	for _, table := range []string{s.store.codes(), s.store.tokens(), s.store.consents(), s.store.identities()} {
+		rows, err := db.Table(table).WhereEq("user_id", user).Delete(ctx)
+		if err != nil {
+			return deleted, err
+		}
+		deleted += rows
+	}
+
+	return deleted, nil
+}
+
 // Connections returns user's consents, one for each client and server, the
 // newest first.
 func (s *Server) Connections(ctx context.Context, user string) ([]Connection, error) {

@@ -46,6 +46,9 @@
 /plugins/*/*/resources/js/** linguist-generated
 /plugins/*/ui/** -linguist-generated
 /plugins/backup/go/lang/** linguist-generated
+/plugins/barcodes/go/lang/** linguist-generated
+/plugins/barcodes/php/lang/** linguist-generated
+/plugins/barcodes/rust/lang/** linguist-generated
 /plugins/documents/go/lang/** linguist-generated
 /plugins/documents/php/lang/** linguist-generated
 /plugins/feature-flags/go/lang/** linguist-generated
@@ -57,6 +60,9 @@
 /plugins/media-library/rust/lang/** linguist-generated
 /plugins/permissions/go/lang/** linguist-generated
 /plugins/redirects/go/lang/** linguist-generated
+/plugins/signature/go/lang/** linguist-generated
+/plugins/signature/php/lang/** linguist-generated
+/plugins/signature/rust/lang/** linguist-generated
 /plugins/tags/go/lang/** linguist-generated
 /rust/halogen-schema/contract/v1/** linguist-generated
 /go/schema/contract/v1/** linguist-generated

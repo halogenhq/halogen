@@ -41,6 +41,7 @@ impl Options {
             (self.dashboard_layouts, &DASHBOARD_LAYOUTS),
             (self.activity_log, &ACTIVITY_LOG),
             (self.discussions, &DISCUSSIONS),
+            (self.discussions, &DISCUSSION_MUTES),
             (self.collaboration, &COLLABORATION),
             (self.ai, &ACCESS_TOKENS),
             (self.ai, &OAUTH),
@@ -147,6 +148,27 @@ static DISCUSSIONS: Feature = Feature {
 Panel::new(AdminPolicy::view_panel)
     .database_notifications::<DatabaseNotification>()
     .discussions::<DiscussionMessage>()",
+};
+
+static DISCUSSION_MUTES: Feature = Feature {
+    models: &[FeatureModel {
+        module: "discussion_mute",
+        name: "DiscussionMute",
+        stub: "model.discussion-mute.rs.stub",
+    }],
+    migration: Migration {
+        suffix: "_create_halogen_discussion_mutes_table.rs",
+        stub: "migration.discussion-mutes.rs.stub",
+    },
+    has_user: true,
+    call: ".discussion_mutes::<",
+    title: "Let users mute a thread and turn the discussions' emails off, in src/admin/mod.rs, after the discussions",
+    code: "use crate::models::DiscussionMute;
+
+Panel::new(AdminPolicy::view_panel)
+    .database_notifications::<DatabaseNotification>()
+    .discussions::<DiscussionMessage>()
+    .discussion_mutes::<DiscussionMute>()",
 };
 
 static COLLABORATION: Feature = Feature {

@@ -65,6 +65,11 @@ export function askAgain(url: string, id: string): Promise<DiscussionPosted> {
     return requestJson<DiscussionPosted>({ method: 'post', url: `${messageUrl(url, id)}/answer` });
 }
 
+// A muted thread tells the reader of a mention alone. `id` is the message that starts it.
+export async function muteThread(url: string, id: string, isMuted: boolean): Promise<void> {
+    await requestJson<undefined>({ method: isMuted ? 'post' : 'delete', url: `${messageUrl(url, id)}/mute` });
+}
+
 // `search` is what the user typed after `@`. Only the users who may read the discussion match.
 export async function searchMentionUsers(url: string, search: string, signal?: AbortSignal): Promise<DiscussionUser[]> {
     const params: Record<string, string> = search ? { search } : {};
@@ -107,6 +112,12 @@ export function threads(messages: readonly DiscussionMessage[]): DiscussionThrea
         else items.push({ message, replies: [] });
     }
     return items.sort((a, b) => compareIds(a.message.id, b.message.id));
+}
+
+// Whether the reader muted the thread, or nothing where its replies don't notify them: they wrote none of the messages
+// that show, or the panel keeps no mutes.
+export function muteOf({ message, replies }: DiscussionThreadItem): boolean | undefined {
+    return message.isMuted || [message, ...replies].some(({ isOwn }) => isOwn) ? message.isMuted : undefined;
 }
 
 // Oldest first, an incoming message replacing the one with its ID, as an edit or a delete changes it.

@@ -254,9 +254,9 @@ async fn modals_of<U: Send + Sync + 'static>(
 /// Why a form of filters, which no record keeps, can't serve what `field` chooses from.
 pub(crate) fn unserved_choice(field: &Field) -> Option<&'static str> {
     if field.is_unique() {
-        Some("a `unique` rule needs a table")
+        Some("a `unique` rule needs a table: remove it")
     } else if field.relationship().is_some_and(|options| options.model().is_none()) {
-        Some("its related model is unknown, so no resource can serve its options")
+        Some("its related model is unknown, so no resource can serve its options: list them with `options`")
     } else if selects([field]).any(|(_, options)| options.opens_modals()) {
         Some(
             "filters serve no option form and no table to choose from: drop `create_option_form`, `edit_option_form` \

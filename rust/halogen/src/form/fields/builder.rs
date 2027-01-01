@@ -108,6 +108,7 @@ impl<M, E> std::fmt::Debug for Builder<M, E> {
 impl<M, E: Blocks> Builder<M, E> {
     /// Fills `column`, a `Json<Vec<E>>` column, with blocks of the types that [`block`](Self::block)
     /// declares. It starts without any block.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,

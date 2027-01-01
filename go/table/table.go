@@ -275,7 +275,7 @@ func (t *Table) DefaultSortBy(levels ...*Sort) *Table {
 // Poll reloads the list's records every interval, of a second at least.
 func (t *Table) Poll(interval time.Duration) *Table {
 	if interval < time.Second {
-		t.problems = append(t.problems, fmt.Errorf("the table polls every %s, more often than once a second", interval))
+		t.problems = append(t.problems, fmt.Errorf("the table polls every %s, more often than once a second: choose a longer interval", interval))
 	}
 	t.poll = interval
 
@@ -703,7 +703,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	table.PageSizes = append([]int{defaultSize}, slices.DeleteFunc(slices.Clone(options), func(size int) bool { return size == defaultSize })...)
 	if t.withoutPagination {
 		if cursor {
-			problems = append(problems, errors.New("a table without pagination cannot use CursorPaginate"))
+			problems = append(problems, errors.New("a table without pagination cannot use CursorPaginate: keep one of the two"))
 		}
 		table.PageSizes = []int{maxSelectable}
 	}
@@ -832,7 +832,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	}
 	if t.defaultTab != "" {
 		if !slices.ContainsFunc(table.Tabs, func(tab bind.Tab) bool { return tab.Name == t.defaultTab }) {
-			problems = append(problems, fmt.Errorf("the table's DefaultTab names %s, which isn't one of its tabs", t.defaultTab))
+			problems = append(problems, fmt.Errorf("the table's DefaultTab names %s, which isn't one of its tabs: name one of them", t.defaultTab))
 		}
 		table.Schema.DefaultTab = new(t.defaultTab)
 	}

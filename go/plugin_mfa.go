@@ -71,7 +71,7 @@ func (p *panel) factorProblems() []error {
 	p.factors.ReaderLocale = readerLocale
 	var problems []error
 	if p.profile == nil {
-		problems = append(problems, fmt.Errorf("halogen: the %s panel needs a Profile where users manage multi-factor authentication", p.id))
+		problems = append(problems, fmt.Errorf("halogen: the %s panel needs a Profile where users manage multi-factor authentication: add Profile", p.id))
 	}
 	if err := p.factors.Check(); err != nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, err))

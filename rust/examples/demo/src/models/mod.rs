@@ -10,6 +10,7 @@ mod dashboard_layout;
 mod database_notification;
 mod delivery;
 mod discussion_message;
+mod discussion_mute;
 mod issue;
 mod meetup;
 mod oauth_authorization_code;
@@ -38,6 +39,7 @@ pub use dashboard_layout::DashboardLayout;
 pub use database_notification::DatabaseNotification;
 pub use delivery::{Delivery, DeliveryPolicy};
 pub use discussion_message::DiscussionMessage;
+pub use discussion_mute::DiscussionMute;
 pub use issue::{
     HeadingBlock, Issue, IssueFactory, IssuePolicy, IssueSection, IssueStatus, Leadable, SponsorBlock, StoryBlock,
 };

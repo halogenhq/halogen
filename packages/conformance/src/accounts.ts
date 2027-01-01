@@ -661,6 +661,18 @@ export function runAccounts({ mount }: AccountsOptions): void {
                 });
             });
 
+            it("turns the discussions' emails off at once", async () => {
+                await profile({ discussionMail: { enabled: true, url: '/admin/profile/discussion-mail' } });
+                const section = within(await get('group', 'Discussions'));
+                await click(section.getByRole('switch', { name: 'Email me about discussions', checked: true }));
+                expect(await sent()).toMatchObject({
+                    method: 'put',
+                    path: '/admin/profile/discussion-mail',
+                    data: { enabled: false },
+                });
+                await scene.audit();
+            });
+
             describe('and gives apps access', () => {
                 const confirmUrl = '/admin/confirm-password';
                 const newToken: AiAccessState['newToken'] = {

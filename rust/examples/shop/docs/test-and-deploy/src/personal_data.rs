@@ -21,3 +21,18 @@ pub mod set_periods {
         //#endregion production/personal-data/periods
     }
 }
+
+pub mod erase {
+    use laravel::prelude::*;
+
+    use crate::models::User;
+
+    //#region production/personal-data/forget-user
+    use halogen::accounts::forget_user;
+
+    pub async fn erase(user: User) -> laravel::Result<()> {
+        forget_user::<User>(user.id).await?;
+        user.delete().await
+    }
+    //#endregion production/personal-data/forget-user
+}

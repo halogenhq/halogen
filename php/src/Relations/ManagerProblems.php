@@ -69,7 +69,7 @@ final readonly class ManagerProblems
         $at = $registered->declaredClass();
         $relationship = $registered->manager->resolveRelationship($registered->owner);
         if ($relationship->model() !== $resource->model()) {
-            $this->check->problems[] = "{$at} names a relation of {$relationship->model()}, but the resource's model is {$resource->model()}.";
+            $this->check->problems[] = "{$at} names a relation of {$relationship->model()}, but the resource's model is {$resource->model()}. Take it from the method's argument.";
 
             return;
         }

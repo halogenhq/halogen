@@ -9,12 +9,14 @@ use crate::Tags;
 impl<M: HasTags + Send + Sync + 'static> Tags<M> {
     /// The field that writes these tags, under `name`, whose value is their names. It takes only the tags that exist,
     /// unless its [`new_tags_for`](TagsInput::new_tags_for) lets the user create others.
+    #[track_caller]
     pub fn input(self, name: &'static str) -> TagsInput<M> {
         TagsInput::related(name, self).without_new_tags()
     }
 
     /// A column of the names of these tags that each record carries, as badges in the reader's locale, read for a
     /// page's records at once, under `name`, which also gives its label.
+    #[track_caller]
     pub fn column(&self, name: &'static str) -> TextColumn<M, Vec<String>, Loaded> {
         let tags = self.clone();
         TextColumn::loaded(
@@ -29,6 +31,7 @@ impl<M: HasTags + Send + Sync + 'static> Tags<M> {
     }
 
     /// An entry of the names of these tags that the record carries, as badges in the reader's locale, under `name`.
+    #[track_caller]
     pub fn entry(&self, name: &'static str) -> TextEntry<M, Vec<String>, Loaded> {
         let tags = self.clone();
         TextEntry::loaded(

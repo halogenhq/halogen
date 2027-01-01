@@ -386,7 +386,7 @@ impl<U: 'static> ReplacedWrite<U> {
         let mismatch = |user: &str, panel_user: &str| {
             format!(
                 "the write that `{source}` makes in place of the model's takes a `{user}`, but the panel's user is a \
-                 `{panel_user}`"
+                 `{panel_user}`: take the panel's user"
             )
         };
         if action == TypeId::of::<EditAction>() {

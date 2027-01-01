@@ -15,6 +15,7 @@ import {
     mentionedKeys,
     mentionsAssistant,
     mergeMessages,
+    muteOf,
     newestSeen,
     readLastSeen,
     reloadMessages,
@@ -39,6 +40,15 @@ describe("a discussion's threads", () => {
 
     it('shows a reply whose message an older page holds as a thread of its own until that page loads', () => {
         expect(threads([message('01B', '01A'), message('01C')]).map((item) => item.message.id)).toEqual(['01B', '01C']);
+    });
+
+    it('is for the reader to mute once they wrote in it, or muted it, in a panel that keeps mutes', () => {
+        const own = { ...message('01B', '01A'), isOwn: true };
+        const other = message('01C', '01A');
+        expect(muteOf({ message: message('01A'), replies: [own] })).toBeUndefined();
+        expect(muteOf({ message: { ...message('01A'), isMuted: false }, replies: [other] })).toBeUndefined();
+        expect(muteOf({ message: { ...message('01A'), isMuted: false }, replies: [other, own] })).toBe(false);
+        expect(muteOf({ message: { ...message('01A'), isMuted: true }, replies: [] })).toBe(true);
     });
 
     it('merges a page of messages into those shown, an edited or deleted one replacing its old self', () => {

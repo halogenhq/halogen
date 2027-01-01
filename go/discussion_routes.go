@@ -65,6 +65,8 @@ func (p *panel) discussionRoutes(route *routing.Router, pages *resourcePages) {
 	route.Patch("/{record}/"+discussionSegment+"/{message}", in(p.editMessage)).Name("discussion.update")
 	route.Delete("/{record}/"+discussionSegment+"/{message}", in(p.deleteMessage)).Name("discussion.destroy")
 	route.Post("/{record}/"+discussionSegment+"/{message}/answer", in(p.askAgain)).Name("discussion.answer")
+	route.Post("/{record}/"+discussionSegment+"/{message}/mute", in(p.muteThread)).Name("discussion.mute")
+	route.Delete("/{record}/"+discussionSegment+"/{message}/mute", in(p.muteThread)).Name("discussion.unmute")
 }
 
 // A record's discussion shares its post and its mention picker with the routes of the nested resources' pages, and
@@ -116,6 +118,8 @@ func (p *panel) pageDiscussionRoutes(route *routing.Router, page *schemaPage) {
 	route.Get(path+"/mentions", in(p.mentionCandidates)).Name(name + "mentions")
 	route.Patch(path+"/{message}", in(p.editMessage)).Name(name + "update")
 	route.Delete(path+"/{message}", in(p.deleteMessage)).Name(name + "destroy")
+	route.Post(path+"/{message}/mute", in(p.muteThread)).Name(name + "mute")
+	route.Delete(path+"/{message}/mute", in(p.muteThread)).Name(name + "unmute")
 }
 
 func (p *panel) thread(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
@@ -142,6 +146,18 @@ func (p *panel) thread(r *web.Request, resolve func() (*discussionContext, error
 		return web.Fail(err)
 	}
 	reader := user.AuthIdentifier()
+	var muted []string
+	if p.discussions.mutes != nil {
+		var threads []string
+		for i := range page {
+			if page[i].parent == "" {
+				threads = append(threads, page[i].id)
+			}
+		}
+		if muted, err = p.discussions.mutes.Muted(r, reader, ref.Panel, threads); err != nil {
+			return web.Fail(err)
+		}
+	}
 	for _, stored := range slices.Backward(page) {
 		if !stored.isSeenBy(reader) {
 			continue
@@ -149,6 +165,9 @@ func (p *panel) thread(r *web.Request, resolve func() (*discussionContext, error
 		message, err := p.message(r, reader, discussed, stored)
 		if err != nil {
 			return web.Fail(err)
+		}
+		if p.discussions.mutes != nil && stored.parent == "" {
+			message.IsMuted = new(slices.Contains(muted, stored.id))
 		}
 		thread.Messages = append(thread.Messages, message)
 	}
@@ -262,6 +281,13 @@ func (p *panel) repliedParticipants(ctx context.Context, discussed *discussionCo
 	for i := range participants {
 		key := participants[i].AuthIdentifier()
 		if key == author || slices.ContainsFunc(notified, func(mention jsontext.Value) bool { return discussion.MentionText(mention) == key }) {
+			continue
+		}
+		muted, err := p.isMuted(ctx, key, thread)
+		if err != nil {
+			return nil, err
+		}
+		if muted {
 			continue
 		}
 		readable, err := p.mayRead(ctx, participants[i], discussed)
@@ -449,6 +475,13 @@ func (p *panel) posted(ctx context.Context, discussed *discussionContext, id, au
 	message, err := p.message(ctx, author, discussed, *stored)
 	if err != nil {
 		return schema.DiscussionPosted{}, err
+	}
+	if p.discussions.mutes != nil && stored.parent == "" {
+		muted, err := p.isMuted(ctx, author, stored.id)
+		if err != nil {
+			return schema.DiscussionPosted{}, err
+		}
+		message.IsMuted = &muted
 	}
 	unnotified := []schema.RecordKey{}
 	for _, key := range discussion.UnnotifiedMentions(mentioned, notified, author) {

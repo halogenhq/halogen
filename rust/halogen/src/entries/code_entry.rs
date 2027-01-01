@@ -31,6 +31,7 @@ impl<M> std::fmt::Debug for CodeEntry<M> {
 
 impl<M> CodeEntry<M> {
     /// An entry that shows `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C: ModelColumn<M>>(column: C) -> Self {
         Self {
             spec: CodeEntrySpec {

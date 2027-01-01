@@ -492,7 +492,7 @@ pub(crate) fn problems<U: 'static>(owner: &str, actions: &[&FormActionEntry]) ->
             .filter(|server| server.user != TypeId::of::<U>())
         {
             problems.push(format!(
-                "{owner}'s form action `{}` takes a `{}`, but the panel's user is a `{}`",
+                "{owner}'s form action `{}` takes a `{}`, but the panel's user is a `{}`: take the panel's user",
                 action.name(),
                 server.user_type,
                 type_name::<U>(),
@@ -694,7 +694,8 @@ mod tests {
         assert_eq!(
             problems::<String>("PostResource's form", &actions[..1]),
             [format!(
-                "PostResource's form's form action `clear` takes a `{}`, but the panel's user is a `{}`",
+                "PostResource's form's form action `clear` takes a `{}`, but the panel's user is a `{}`: take the \
+                 panel's user",
                 type_name::<Editor>(),
                 type_name::<String>(),
             )]

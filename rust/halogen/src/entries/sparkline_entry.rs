@@ -52,6 +52,7 @@ impl<M: Send + Sync + 'static, N: 'static> SparklineEntry<M, N, Trended> {
     /// as [`SparklineColumn::trend`](crate::table::SparklineColumn::trend) does. It counts the records
     /// that the related model's resource lets the user see, and draws nothing for a user who may not
     /// list them.
+    #[track_caller]
     pub fn trend<R, Q, D>(relation: R, date: D) -> Self
     where
         R: Fn(&M) -> Q + Send + Sync + 'static,
@@ -72,6 +73,7 @@ impl<M: 'static> SparklineEntry<M> {
     /// Draws the numbers that `load` reads for the record, under `name`, which also gives the default
     /// label, as [`TextEntry::loaded`](super::TextEntry::loaded) shows a value. One function serves this
     /// and [`SparklineColumn::loaded`](crate::table::SparklineColumn::loaded).
+    #[track_caller]
     pub fn loaded<K, F, L, Fut>(name: &'static str, key: F, load: L) -> Self
     where
         K: Serialize + DeserializeOwned + Eq + Hash + Clone + Send + Sync + 'static,

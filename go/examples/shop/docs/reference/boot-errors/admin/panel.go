@@ -1,5 +1,5 @@
 // Package admin is Shop's panel with two mistakes, whose report
-// docs/reference/error-messages.go.md quotes.
+// docs/reference/error-messages.md quotes.
 package admin
 
 import (

@@ -77,6 +77,7 @@ impl<M, V> std::fmt::Debug for CheckboxList<M, V> {
 
 impl<M, V: FormValue> CheckboxList<M, V> {
     /// A list of checkboxes that writes `column`, labelled from the column's name unless `label` sets another.
+    #[track_caller]
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,
@@ -120,6 +121,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         list
     }
 
+    #[track_caller]
     pub(super) fn for_relation(name: &'static str, options: RecordOptions) -> Self {
         let mut list = Self::with_field(Field::new(name, V::NULLABLE));
         list.spec.field.set_relationship(options);

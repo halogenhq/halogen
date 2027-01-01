@@ -21,6 +21,7 @@
                 "reference": "none",
                 "versions": {
                     "halogen/backup": "dev-main",
+                    "halogen/barcodes": "dev-main",
                     "halogen/documents": "dev-main",
                     "halogen/feature-flags": "dev-main",
                     "halogen/health": "dev-main",
@@ -30,6 +31,7 @@
                     "halogen/permissions": "dev-main",
                     "halogen/redirects": "dev-main",
                     "halogen/settings": "dev-main",
+                    "halogen/signature": "dev-main",
                     "halogen/tags": "dev-main",
                     "halogen/translatable": "dev-main"
                 }
@@ -40,6 +42,7 @@
         "php": "^8.4",
         "halogen/halogen": "dev-main",
         "halogen/backup": "dev-main",
+        "halogen/barcodes": "dev-main",
         "halogen/documents": "dev-main",
         "halogen/feature-flags": "dev-main",
         "halogen/health": "dev-main",
@@ -49,6 +52,7 @@
         "halogen/permissions": "dev-main",
         "halogen/redirects": "dev-main",
         "halogen/settings": "dev-main",
+        "halogen/signature": "dev-main",
         "halogen/tags": "dev-main",
         "halogen/translatable": "dev-main"
     },
@@ -66,6 +70,7 @@
     "autoload-dev": {
         "psr-4": {
             "Halogen\\Backup\\Tests\\": "backup/php/tests/",
+            "Halogen\\Barcodes\\Tests\\": "barcodes/php/tests/",
             "Halogen\\Documents\\Tests\\": "documents/php/tests/",
             "Halogen\\FeatureFlags\\Tests\\": "feature-flags/php/tests/",
             "Halogen\\Health\\Tests\\": "health/php/tests/",
@@ -75,6 +80,7 @@
             "Halogen\\Permissions\\Tests\\": "permissions/php/tests/",
             "Halogen\\Redirects\\Tests\\": "redirects/php/tests/",
             "Halogen\\Settings\\Tests\\": "settings/php/tests/",
+            "Halogen\\Signature\\Tests\\": "signature/php/tests/",
             "Halogen\\Tags\\Tests\\": "tags/php/tests/",
             "Halogen\\Translatable\\Tests\\": "translatable/php/tests/"
         }
