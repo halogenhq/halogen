@@ -76,7 +76,8 @@ func (s *Span) IsBackwards(start, end string) bool {
 // The span for a user who doesn't see the columns that out reports, and whether they see when a record starts.
 func (s Span) without(out func(name string) bool) (Span, bool) {
 	if s.End != "" && out(s.End) {
-		s.End = ""
+		// Without the end that it doesn't show, a move would leave it where it was.
+		s.End, s.Editable = "", nil
 	}
 
 	return s, !out(s.Start)

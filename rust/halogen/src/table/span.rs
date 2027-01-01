@@ -98,9 +98,12 @@ impl Span {
     /// The span without what the user of `table` may not see of it: none when that is when a record starts.
     pub(super) fn shown_in(self, table: &TableSpec) -> Option<Self> {
         let is_shown = |name: &&'static str| !table.is_withheld(name);
+        let end = self.end.filter(is_shown);
         is_shown(&self.start).then(|| Self {
-            end: self.end.filter(is_shown),
+            end,
             title: self.title.filter(is_shown),
+            // Without the end that it doesn't show, a move would leave it where it was.
+            without_moves: self.without_moves || end != self.end,
             ..self
         })
     }

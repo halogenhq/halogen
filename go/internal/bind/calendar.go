@@ -72,7 +72,7 @@ func ShownCalendar(declared *schema.Calendar, out func(name string) bool) *schem
 	}
 	shown := *declared
 	if shown.End != "" && out(shown.End) {
-		shown.End = ""
+		shown.End, shown.WithoutMoves = "", new(true)
 	}
 	if shown.Title != "" && out(shown.Title) {
 		shown.Title = ""

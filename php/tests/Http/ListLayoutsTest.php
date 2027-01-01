@@ -289,6 +289,19 @@ it('offers no layout by a column that the user may not see', function () {
     patchJson("/workshop/repairs/{$repair->id}/columns/code", ['value' => 'K-9'])->assertNotFound();
 });
 
+it('keeps the records in place for a user who may not see when they end', function () {
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title), TextColumn::make($repair->ends_at)->visibleFor('seeCode')])
+        ->calendar(Calendar::make($repair->due_at)->end($repair->ends_at))->planner(Planner::make($repair->due_at)->end($repair->ends_at)->relationship($repair->mechanic->name)));
+    $repair = repair(['due_at' => '2031-03-05 02:00:00', 'ends_at' => '2031-03-05 03:00:00']);
+    $move = fn () => patchJson("/workshop/repairs/{$repair->id}/columns/due_at", ['value' => '2031-03-05T02:30:00Z', 'end' => '2031-03-05T03:30:00Z']);
+
+    expect(data_get(bench(), 'resource.table.calendar'))->toEqual(['start' => 'due_at', 'withoutMoves' => true])
+        ->and(data_get(bench(), 'resource.table.planner'))->toEqual(['start' => 'due_at', 'row' => 'mechanic_id', 'withoutMoves' => true]);
+    $move()->assertNotFound();
+    switchTo(user('admin', 'admin@example.com'));
+    $move()->assertRedirect();
+});
+
 it('keeps a run on every match to the records of the layout', function () {
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->board(Board::enum($repair->stage)->only(Stage::Waiting)));
     repair(['stage' => Stage::Waiting]);

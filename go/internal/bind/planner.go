@@ -125,7 +125,7 @@ func ShownPlanner(declared *schema.Planner, out func(name string) bool) *schema.
 	}
 	shown := *declared
 	if shown.End != "" && out(shown.End) {
-		shown.End = ""
+		shown.End, shown.WithoutMoves = "", new(true)
 	}
 	if shown.Title != "" && out(shown.Title) {
 		shown.Title = ""

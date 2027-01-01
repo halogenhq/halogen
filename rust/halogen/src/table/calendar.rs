@@ -232,6 +232,17 @@ mod tests {
     }
 
     #[test]
+    fn a_calendar_that_hides_its_end_keeps_the_records_in_place() {
+        let mut table = table(Calendar::new(Post::PUBLISHED_AT).end(Post::CREATED_AT));
+        table.withheld.push("created_at");
+        assert_eq!(
+            serde_json::to_value(table.calendar_schema()).unwrap(),
+            json!({ "start": "published_at", "withoutMoves": true })
+        );
+        assert_eq!(table.shown_calendar().unwrap().span.written().count(), 0);
+    }
+
+    #[test]
     fn a_view_shows_the_days_around_its_date() {
         let day = date(2026, 12, 24);
         assert_eq!(
