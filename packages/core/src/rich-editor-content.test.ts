@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from '@tiptap/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { holds, imageSource, insertUpload, placeBlock, toContent, toValue } from './rich-editor-content';
+import { holds, imageSource, insertUpload, placeBlock, placeCursor, toContent, toValue } from './rich-editor-content';
 import { CustomBlock, editorExtensions, type EditorSettings } from './rich-editor-extensions';
 
 const settings: EditorSettings = {
@@ -90,6 +90,18 @@ describe('insertUpload', () => {
         expect(imageSource('token', undefined)).toBe('blob:a');
         expect(imageSource('token', { token: '/stored.png' })).toBe('/stored.png');
         expect(editor.state.selection.empty).toBe(true);
+    });
+});
+
+describe('placeCursor', () => {
+    it('goes where the files were let go, and stays where the editor has no text there', () => {
+        open('<p>One</p><p>Two</p>');
+        const place = vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos: 7, inside: 5 });
+        placeCursor(editor, new MouseEvent('drop') as DragEvent);
+        expect(editor.state.selection.from).toBe(7);
+        place.mockReturnValue(null);
+        placeCursor(editor, new MouseEvent('drop') as DragEvent);
+        expect(editor.state.selection.from).toBe(7);
     });
 });
 

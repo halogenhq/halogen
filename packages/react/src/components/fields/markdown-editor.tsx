@@ -5,13 +5,12 @@ import {
     type MarkdownEditorTool,
     type MessageKey,
     type UploadTarget,
-    formatKilobytes,
 } from '@halogenhq/core';
 import { renderMarkdown } from '@halogenhq/core/markdown';
-import { markdownEdit, type Edit } from '@halogenhq/core/markdown-edit';
+import { markdownEdit, placeCursor, type Edit } from '@halogenhq/core/markdown-edit';
 import { markdownImage, withImageSources } from '@halogenhq/core/rich-content';
-import { uploadError, uploadFile } from '@halogenhq/core/upload';
 import { matchesShortcut } from '@ui-sdk/core';
+import { createFileInputController } from '@ui-sdk/react/file-input';
 import {
     BoldIcon,
     CodeXmlIcon,
@@ -29,12 +28,13 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { AttachmentStatus } from '@/components/fields/attachment-status';
+import { AttachmentZone } from '@/components/fields/attachment-zone';
 import { EditorToolbar, ToolButton } from '@/components/fields/editor-toolbar';
+import { useAttachments } from '@/components/fields/use-attachments';
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
-import { usePanel } from '@/lib/panel-context';
 
 // As high as its row, so that the selected tab's bar lies on the row's rule.
 const TAB = 'h-full focus-visible:ring-inset group-data-horizontal/tabs:after:-bottom-px';
@@ -75,16 +75,12 @@ export function MarkdownEditorField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled, target, path, trackUpload } =
         props;
     const { name, label, required, placeholder, maxLength, minLength, readOnly, nullable } = component;
-    const panel = usePanel();
     const t = useTranslator();
-    const locale = useFormattingLocale();
     const text = value == null ? '' : String(value);
     const locked = disabled || !!readOnly;
     const [tab, setTab] = useState('write');
-    const [uploading, setUploading] = useState(0);
-    const [failure, setFailure] = useState<string>();
     const textarea = useRef<HTMLTextAreaElement>(null);
-    const picker = useRef<HTMLInputElement>(null);
+    const [picker] = useState(createFileInputController);
     const write = (next: string) => onChange(nullable && next === '' ? null : next);
 
     // As typing would.
@@ -103,7 +99,7 @@ export function MarkdownEditorField(props: Props) {
         const element = textarea.current;
         if (!element) return;
         if (tool === 'attachFiles') {
-            picker.current?.click();
+            picker.open();
             return;
         }
         element.focus();
@@ -114,38 +110,20 @@ export function MarkdownEditorField(props: Props) {
         edit(element, markdownEdit(element.value, element.selectionStart, element.selectionEnd, tool));
     };
 
-    const attach = async (files: FileList | null) => {
-        if (!target) return;
-        setFailure(undefined);
-        for (const file of Array.from(files ?? [])) {
-            const maxSize = component.fileAttachmentsMaxSize;
-            if (maxSize != null && file.size > maxSize * 1024) {
-                setFailure(t('forms.fields.file_upload.too_large', { size: formatKilobytes(maxSize, locale) }));
-                continue;
-            }
-            const end = trackUpload?.();
-            setUploading((count) => count + 1);
-            try {
-                const token = await uploadFile({ panelPath: panel.path, target, field: path ?? name, file });
-                previews.set(token, URL.createObjectURL(file));
-                const element = textarea.current;
-                if (element) {
-                    // The user may have moved on to another field while the image uploaded.
-                    const { activeElement: focused, body } = document;
-                    if (focused === body || element.closest('[data-slot=input-group]')?.contains(focused))
-                        element.focus();
-                    const at = element.selectionEnd;
-                    const insert = `${at > 0 && element.value[at - 1] !== '\n' ? '\n' : ''}${markdownImage(file.name, token)}\n`;
-                    edit(element, { from: at, to: at, insert, select: [at + insert.length, at + insert.length] });
-                }
-            } catch (failure) {
-                setFailure(uploadError(failure) ?? t('forms.fields.file_upload.failed'));
-            } finally {
-                setUploading((count) => count - 1);
-                end?.();
-            }
-        }
-    };
+    const { attach, refuse, uploading, failure } = useAttachments(
+        { target, field: path ?? name, maxSize: component.fileAttachmentsMaxSize, trackUpload },
+        (token, file) => {
+            previews.set(token, URL.createObjectURL(file));
+            const element = textarea.current;
+            if (!element) return;
+            // The user may have moved on to another field while the image uploaded.
+            const { activeElement: focused, body } = document;
+            if (focused === body || element.closest('[data-slot=input-group]')?.contains(focused)) element.focus();
+            const at = element.selectionEnd;
+            const insert = `${at > 0 && element.value[at - 1] !== '\n' ? '\n' : ''}${markdownImage(file.name, token)}\n`;
+            edit(element, { from: at, to: at, insert, select: [at + insert.length, at + insert.length] });
+        },
+    );
 
     const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
         const tool = component.toolbarButtons.flat().find((tool) => {
@@ -160,101 +138,90 @@ export function MarkdownEditorField(props: Props) {
 
     return (
         <>
-            <InputGroup className="h-auto">
-                <Tabs value={tab} onValueChange={(next) => next !== null && setTab(next)} className="w-full gap-0">
-                    <InputGroupAddon align="block-start" className="border-b py-0!">
-                        <TabsList variant="line" className="p-0 group-data-horizontal/tabs:h-12">
-                            <TabsTrigger value="write" className={TAB}>
-                                {t('forms.fields.editor.write')}
-                            </TabsTrigger>
-                            <TabsTrigger value="preview" className={TAB}>
-                                {t('forms.fields.editor.preview')}
-                            </TabsTrigger>
-                        </TabsList>
-                    </InputGroupAddon>
-                    <TabsContent value="write" keepMounted>
-                        {!locked && (
-                            <InputGroupAddon align="block-start" className="border-b">
-                                <EditorToolbar
-                                    groups={component.toolbarButtons}
-                                    label={t('forms.fields.editor.toolbar', { label })}
-                                    renderTool={(tool) => {
-                                        if (tool === 'attachFiles' && !target) return null;
-                                        const { icon: ToolIcon, label: toolLabel, keys } = tools[tool];
-                                        return (
-                                            <ToolButton
-                                                key={tool}
-                                                label={t(toolLabel)}
-                                                keys={keys}
-                                                onClick={() => run(tool)}
-                                            >
-                                                <ToolIcon aria-hidden="true" />
-                                            </ToolButton>
-                                        );
-                                    }}
-                                />
-                            </InputGroupAddon>
-                        )}
-                        <InputGroupTextarea
-                            ref={textarea}
-                            id={id}
-                            name={name}
-                            required={required}
-                            disabled={disabled}
-                            readOnly={readOnly ?? undefined}
-                            placeholder={placeholder ?? undefined}
-                            maxLength={maxLength ?? undefined}
-                            minLength={minLength ?? undefined}
-                            value={text}
-                            onChange={(event) => write(event.target.value)}
-                            onKeyDown={onKeyDown}
-                            onBlur={onBlur}
-                            aria-invalid={!!error}
-                            aria-describedby={ariaDescribedBy}
-                            spellCheck
-                            className="block min-h-(--editor-min-height) w-full resize-y font-mono"
+            <AttachmentZone
+                id={id}
+                types={component.fileAttachmentsAcceptedFileTypes}
+                disabled={locked || !target || !component.toolbarButtons.flat().includes('attachFiles')}
+                controller={picker}
+                onFiles={(files, dropped) => {
+                    if (textarea.current && dropped) placeCursor(textarea.current, dropped);
+                    void attach(files);
+                }}
+                onRefuse={refuse}
+            >
+                <InputGroup className="h-auto group-data-dragging/attachments:bg-muted">
+                    <Tabs value={tab} onValueChange={(next) => next !== null && setTab(next)} className="w-full gap-0">
+                        <InputGroupAddon align="block-start" className="border-b py-0!">
+                            <TabsList variant="line" className="p-0 group-data-horizontal/tabs:h-12">
+                                <TabsTrigger value="write" className={TAB}>
+                                    {t('forms.fields.editor.write')}
+                                </TabsTrigger>
+                                <TabsTrigger value="preview" className={TAB}>
+                                    {t('forms.fields.editor.preview')}
+                                </TabsTrigger>
+                            </TabsList>
+                        </InputGroupAddon>
+                        <TabsContent value="write" keepMounted>
+                            {!locked && (
+                                <InputGroupAddon align="block-start" className="border-b">
+                                    <EditorToolbar
+                                        groups={component.toolbarButtons}
+                                        label={t('forms.fields.editor.toolbar', { label })}
+                                        renderTool={(tool) => {
+                                            if (tool === 'attachFiles' && !target) return null;
+                                            const { icon: ToolIcon, label: toolLabel, keys } = tools[tool];
+                                            return (
+                                                <ToolButton
+                                                    key={tool}
+                                                    label={t(toolLabel)}
+                                                    keys={keys}
+                                                    onClick={() => run(tool)}
+                                                >
+                                                    <ToolIcon aria-hidden="true" />
+                                                </ToolButton>
+                                            );
+                                        }}
+                                    />
+                                </InputGroupAddon>
+                            )}
+                            <InputGroupTextarea
+                                ref={textarea}
+                                id={id}
+                                name={name}
+                                required={required}
+                                disabled={disabled}
+                                readOnly={readOnly ?? undefined}
+                                placeholder={placeholder ?? undefined}
+                                maxLength={maxLength ?? undefined}
+                                minLength={minLength ?? undefined}
+                                value={text}
+                                onChange={(event) => write(event.target.value)}
+                                onKeyDown={onKeyDown}
+                                onBlur={onBlur}
+                                aria-invalid={!!error}
+                                aria-describedby={ariaDescribedBy}
+                                spellCheck
+                                className="block min-h-(--editor-min-height) w-full resize-y font-mono"
+                                style={{
+                                    minHeight: component.minHeight ?? undefined,
+                                    maxHeight: component.maxHeight ?? undefined,
+                                }}
+                            />
+                        </TabsContent>
+                        <TabsContent
+                            value="preview"
+                            className="min-h-(--editor-min-height) overflow-y-auto px-2.5 py-2"
                             style={{
                                 minHeight: component.minHeight ?? undefined,
                                 maxHeight: component.maxHeight ?? undefined,
                             }}
-                        />
-                    </TabsContent>
-                    <TabsContent
-                        value="preview"
-                        className="min-h-(--editor-min-height) overflow-y-auto px-2.5 py-2"
-                        style={{
-                            minHeight: component.minHeight ?? undefined,
-                            maxHeight: component.maxHeight ?? undefined,
-                        }}
-                    >
-                        {tab === 'preview' && <Preview markdown={text} />}
-                    </TabsContent>
-                </Tabs>
-            </InputGroup>
-            {target && (
-                <input
-                    ref={picker}
-                    type="file"
-                    hidden
-                    tabIndex={-1}
-                    multiple
-                    accept={component.fileAttachmentsAcceptedFileTypes?.join(',') || 'image/*'}
-                    onChange={(event) => {
-                        void attach(event.target.files);
-                        event.target.value = '';
-                    }}
-                />
-            )}
-            {uploading > 0 && (
-                <p role="status" className="text-sm text-muted-foreground">
-                    {t('forms.fields.editor.uploading')}
-                </p>
-            )}
-            {failure && (
-                <p role="alert" className="text-sm text-destructive">
-                    {failure}
-                </p>
-            )}
+                        >
+                            {tab === 'preview' && <Preview markdown={text} />}
+                        </TabsContent>
+                    </Tabs>
+                </InputGroup>
+            </AttachmentZone>
+            <AttachmentStatus uploading={uploading} failure={failure} />
         </>
     );
 }

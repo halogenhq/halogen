@@ -7,11 +7,13 @@ const TAB = 'h-full focus-visible:ring-inset group-data-horizontal/tabs:after:-b
 
 <script setup lang="ts">
 import { type MarkdownEditor, type MarkdownEditorTool, type UploadTarget } from '@halogenhq/core';
-import { markdownEdit, type Edit } from '@halogenhq/core/markdown-edit';
+import { markdownEdit, placeCursor, type Edit } from '@halogenhq/core/markdown-edit';
 import { markdownImage } from '@halogenhq/core/rich-content';
 import { matchesShortcut } from '@ui-sdk/core';
+import { createFileInputController } from '@ui-sdk/vue/file-input';
 import { computed, ref, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import AttachmentStatus from '@/components/fields/attachment-status.vue';
+import AttachmentZone from '@/components/fields/attachment-zone.vue';
 import EditorToolbar from '@/components/fields/editor-toolbar.vue';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import ToolButton from '@/components/fields/tool-button.vue';
@@ -39,10 +41,10 @@ const text = computed(() => (value == null ? '' : String(value)));
 const locked = computed(() => disabled || !!component.readOnly);
 const tab = ref('write');
 const box = useTemplateRef<ComponentPublicInstance>('box');
-const picker = useTemplateRef('picker');
+const picker = createFileInputController();
 const textarea = () => elementOf(box.value) as HTMLTextAreaElement | null;
 const write = (next: string) => emit('change', component.nullable && next === '' ? null : next);
-const { attach, uploading, failure } = useAttachments(
+const { attach, refuse, uploading, failure } = useAttachments(
     () => ({ target, field: path ?? component.name, maxSize: component.fileAttachmentsMaxSize, trackUpload }),
     insertImage,
 );
@@ -66,7 +68,7 @@ function edit(element: HTMLTextAreaElement, { from, to, insert, select }: Edit) 
 function run(tool: MarkdownEditorTool) {
     const element = textarea();
     if (!element) return;
-    if (tool === 'attachFiles') return picker.value?.click();
+    if (tool === 'attachFiles') return void picker.open();
     element.focus();
     if (tool === 'undo' || tool === 'redo') return void document.execCommand?.(tool);
     edit(element, markdownEdit(element.value, element.selectionStart, element.selectionEnd, tool));
@@ -95,75 +97,82 @@ function onKeydown(event: KeyboardEvent) {
     run(pressed);
 }
 
-function pick(event: Event) {
-    const input = event.target as HTMLInputElement;
-    void attach([...(input.files ?? [])]);
-    input.value = '';
+function take(files: File[], dropped?: DragEvent) {
+    const element = textarea();
+    if (element && dropped) placeCursor(element, dropped);
+    void attach(files);
 }
 </script>
 
 <template>
-    <InputGroup class="h-auto">
-        <Tabs :value="tab" class="w-full gap-0" @value-change="(next: string | null) => next !== null && (tab = next)">
-            <InputGroupAddon align="block-start" class="border-b py-0!">
-                <TabsList variant="line" class="p-0 group-data-horizontal/tabs:h-12">
-                    <TabsTrigger value="write" :class="TAB">{{ t('forms.fields.editor.write') }}</TabsTrigger>
-                    <TabsTrigger value="preview" :class="TAB">{{ t('forms.fields.editor.preview') }}</TabsTrigger>
-                </TabsList>
-            </InputGroupAddon>
-            <TabsContent value="write" keep-mounted>
-                <InputGroupAddon v-if="!locked" align="block-start" class="border-b">
-                    <EditorToolbar
-                        :groups="component.toolbarButtons"
-                        :label="t('forms.fields.editor.toolbar', { label: component.label })"
-                    >
-                        <template #tool="{ tool }">
-                            <ToolButton
-                                v-if="tool !== 'attachFiles' || target"
-                                :label="t(TOOLS[tool].label)"
-                                :keys="TOOLS[tool].keys"
-                                @run="run(tool)"
-                            >
-                                <component :is="TOOLS[tool].icon" aria-hidden="true" />
-                            </ToolButton>
-                        </template>
-                    </EditorToolbar>
+    <AttachmentZone
+        :id="id"
+        :types="component.fileAttachmentsAcceptedFileTypes"
+        :disabled="locked || !target || !component.toolbarButtons.flat().includes('attachFiles')"
+        :controller="picker"
+        @files="take"
+        @refuse="refuse"
+    >
+        <InputGroup class="h-auto group-data-dragging/attachments:bg-muted">
+            <Tabs
+                :value="tab"
+                class="w-full gap-0"
+                @value-change="(next: string | null) => next !== null && (tab = next)"
+            >
+                <InputGroupAddon align="block-start" class="border-b py-0!">
+                    <TabsList variant="line" class="p-0 group-data-horizontal/tabs:h-12">
+                        <TabsTrigger value="write" :class="TAB">{{ t('forms.fields.editor.write') }}</TabsTrigger>
+                        <TabsTrigger value="preview" :class="TAB">{{ t('forms.fields.editor.preview') }}</TabsTrigger>
+                    </TabsList>
                 </InputGroupAddon>
-                <InputGroupTextarea
-                    :id="id"
-                    ref="box"
-                    :name="component.name"
-                    :required="component.required"
-                    :disabled="disabled"
-                    :readonly="component.readOnly ?? undefined"
-                    :placeholder="component.placeholder ?? undefined"
-                    :maxlength="component.maxLength ?? undefined"
-                    :minlength="component.minLength ?? undefined"
-                    :model-value="text"
-                    :aria-invalid="!!error"
-                    :aria-describedby="ariaDescribedBy"
-                    spellcheck="true"
-                    class="block min-h-(--editor-min-height) w-full resize-y font-mono"
+                <TabsContent value="write" keep-mounted>
+                    <InputGroupAddon v-if="!locked" align="block-start" class="border-b">
+                        <EditorToolbar
+                            :groups="component.toolbarButtons"
+                            :label="t('forms.fields.editor.toolbar', { label: component.label })"
+                        >
+                            <template #tool="{ tool }">
+                                <ToolButton
+                                    v-if="tool !== 'attachFiles' || target"
+                                    :label="t(TOOLS[tool].label)"
+                                    :keys="TOOLS[tool].keys"
+                                    @run="run(tool)"
+                                >
+                                    <component :is="TOOLS[tool].icon" aria-hidden="true" />
+                                </ToolButton>
+                            </template>
+                        </EditorToolbar>
+                    </InputGroupAddon>
+                    <InputGroupTextarea
+                        :id="id"
+                        ref="box"
+                        :name="component.name"
+                        :required="component.required"
+                        :disabled="disabled"
+                        :readonly="component.readOnly ?? undefined"
+                        :placeholder="component.placeholder ?? undefined"
+                        :maxlength="component.maxLength ?? undefined"
+                        :minlength="component.minLength ?? undefined"
+                        :model-value="text"
+                        :aria-invalid="!!error"
+                        :aria-describedby="ariaDescribedBy"
+                        spellcheck="true"
+                        class="block min-h-(--editor-min-height) w-full resize-y font-mono"
+                        :style="size"
+                        @update:model-value="(next: string | number | undefined) => write(String(next ?? ''))"
+                        @keydown="onKeydown"
+                        @blur="emit('blur')"
+                    />
+                </TabsContent>
+                <TabsContent
+                    value="preview"
+                    class="min-h-(--editor-min-height) overflow-y-auto px-2.5 py-2"
                     :style="size"
-                    @update:model-value="(next: string | number | undefined) => write(String(next ?? ''))"
-                    @keydown="onKeydown"
-                    @blur="emit('blur')"
-                />
-            </TabsContent>
-            <TabsContent value="preview" class="min-h-(--editor-min-height) overflow-y-auto px-2.5 py-2" :style="size">
-                <MarkdownPreview v-if="tab === 'preview'" :markdown="text" :previews="previews" />
-            </TabsContent>
-        </Tabs>
-    </InputGroup>
-    <input
-        v-if="target"
-        ref="picker"
-        type="file"
-        hidden
-        tabindex="-1"
-        multiple
-        :accept="component.fileAttachmentsAcceptedFileTypes?.join(',') || 'image/*'"
-        @change="pick"
-    />
+                >
+                    <MarkdownPreview v-if="tab === 'preview'" :markdown="text" :previews="previews" />
+                </TabsContent>
+            </Tabs>
+        </InputGroup>
+    </AttachmentZone>
     <AttachmentStatus :uploading="uploading" :failure="failure" />
 </template>

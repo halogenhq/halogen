@@ -1,6 +1,7 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { createDocument, type AnyExtension, type Editor, type JSONContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Selection } from '@tiptap/pm/state';
 import type { Broadcasting } from './contract.gen';
 import { isObject } from './json';
 
@@ -74,6 +75,17 @@ export function insertUpload(editor: Editor, token: string, file: File): void {
 function leaveImage(editor: Editor) {
     const { doc, selection } = editor.state;
     if (doc.resolve(selection.to).nodeAfter?.isTextblock) editor.commands.setTextSelection(selection.to + 1);
+}
+
+// Puts the cursor where `dropped` let its files go, as a browser does with text, for `insertUpload` to put them there.
+export function placeCursor(editor: Editor, dropped: DragEvent): void {
+    const { view } = editor;
+    // The drop zone keeps the `drop` from the editor, whose line at the pointer would stay.
+    view.dom.dispatchEvent(new Event('dragleave'));
+    const place = view.posAtCoords({ left: dropped.clientX, top: dropped.clientY });
+    // A file let go over the toolbar goes where the cursor is.
+    if (place) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(place.pos))));
+    view.focus();
 }
 
 // In place of the block at `pos`, or after the selection, so that a block that the user selected stays.

@@ -9,6 +9,14 @@ export type Edit = { from: number; to: number; insert: string; select: [number, 
 // Undo and redo run the textarea's own, and attaching opens a picker.
 type MarkdownTool = Exclude<MarkdownEditorTool, 'undo' | 'redo' | 'attachFiles'>;
 
+// Puts the cursor of `element` where `dropped` let its files go, as a browser does with text, or leaves it in place in a
+// browser that doesn't say where that is.
+export function placeCursor(element: HTMLTextAreaElement, { clientX, clientY }: DragEvent): void {
+    const caret = document.caretPositionFromPoint?.(clientX, clientY);
+    if (caret?.offsetNode === element) element.setSelectionRange(caret.offset, caret.offset);
+    element.focus();
+}
+
 // A mark wraps the selection, or unwraps it when it is wrapped already; a block prefixes or unprefixes each line it
 // covers; a code block fences the lines; a table goes in on lines of its own.
 export function markdownEdit(text: string, start: number, end: number, tool: MarkdownTool): Edit {

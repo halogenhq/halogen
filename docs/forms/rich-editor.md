@@ -151,7 +151,7 @@ You can't allow a protocol that may run code or hold a file, such as `javascript
 
 ## Adding images
 
-Your team may add images with the `AttachFiles` button. By default, the editor takes PNG, JPEG, GIF and WebP images of up to 12 MB.
+Your team may add an image with the `AttachFiles` button, paste it into the text or drop it where it goes. By default, the editor takes PNG, JPEG, GIF and WebP images of up to 12 MB. If you leave the button out of the toolbar, the editor takes no images.
 
 You may choose the types using :rust[`file_attachments_accepted_file_types`]:go[`FileAttachmentsAcceptedFileTypes`]:php[`fileAttachmentsAcceptedFileTypes`] and the largest size using :rust[`file_attachments_max_size`]:go[`FileAttachmentsMaxSize`]:php[`fileAttachmentsMaxSize`]. The size is a number of kilobytes, each of 1,024 bytes:
 

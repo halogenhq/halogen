@@ -9,6 +9,7 @@ export {
     imageSource,
     insertUpload,
     placeBlock,
+    placeCursor,
     toContent,
     toValue,
     type Collaborating,

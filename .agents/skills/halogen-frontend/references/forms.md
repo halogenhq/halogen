@@ -105,7 +105,7 @@ A resource's form offers itself to the assistant while it shows (`useFormOffer` 
 - **An editor or a host's field** writes the token itself. The store's `trackUpload` holds the save until the returned function ends the upload.
 - `createUploadQueue` limits the uploads that run at once.
 - `prepareImage` turns, crops and scales an image in the browser before it is sent. The server checks the type and the dimensions again.
-- The field uses UI SDK's File Input for dropping, pasting and picking. The image editor loads when it opens.
+- The field uses UI SDK's File Input for dropping, pasting and picking, and so do the editors through `fields/attachment-zone.*`. The image editor loads when it opens.
 
 ## Rich content
 

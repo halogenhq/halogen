@@ -26,7 +26,6 @@ export function useAttachments(options: () => Attachments, insert: (token: strin
     async function attach(files: File[]) {
         const { target, field, maxSize, trackUpload } = options();
         if (!target) return;
-        failure.value = undefined;
         for (const file of files) {
             if (maxSize != null && file.size > maxSize * 1024) {
                 const size = formatKilobytes(maxSize, locale.value);
@@ -46,5 +45,10 @@ export function useAttachments(options: () => Attachments, insert: (token: strin
         }
     }
 
-    return { attach, uploading, failure };
+    // Says that the editor doesn't take `file`, or without one, drops what it said.
+    function refuse(file?: File) {
+        failure.value = file && t('forms.fields.file_upload.wrong_type', { label: file.name });
+    }
+
+    return { attach, refuse, uploading, failure };
 }
