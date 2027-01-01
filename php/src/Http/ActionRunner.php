@@ -84,7 +84,7 @@ final readonly class ActionRunner
             : $handler->handle($record, $input), $action->name, null, $undo,
             fn (array $changes, array $reported): object => new ActionRan($this->panel->id, ManagedResource::classOf($resource), $record, $action->name, Auth::id(), $changes, $reported));
 
-        return $this->onLocked($resource, $action, $found, $run, $action->isVersioned() ? $version : null);
+        return $this->onLocked($resource, $action, $found, $run, $version);
     }
 
     /**
@@ -364,7 +364,7 @@ final readonly class ActionRunner
         }
         $title = $this->access->allows($run->resource, 'view', $record) ? $this->values->title($run->resource, $record) : null;
         $seen = $run->versions[$key] ?? null;
-        if ($run->action->isVersioned() && RecordVersion::isStale($run->resource, $record, $seen)) {
+        if (RecordVersion::isStale($run->resource, $record, $seen)) {
             throw new Skip(Catalog::current()->message('bulk_actions.changed_since_selected'));
         }
         if (! $run->action->isVisible($record) || $run->action->isDisabled($record)) {

@@ -87,6 +87,17 @@ it('refuses a save from what the record no longer holds, and one that gives it t
     expect($course->refresh()->title)->toBe('First');
 });
 
+it('has no version where the record\'s resource checks none, and ignores one', function () {
+    CourseResource::$checksVersions = false;
+    $course = course(academy());
+    $record = data_get(wire(propsOf(get("/academy/forge/courses/{$course->id}/invite"), 'PagesShowProps')), 'record');
+    expect(array_key_exists('title', (array) $record))->toBeTrue()->and(array_key_exists('$version', (array) $record))->toBeFalse();
+    foreach (['First' => '', 'Second' => '"another"'] as $title => $version) {
+        teach("courses/{$course->id}/invite", ['title' => $title], 'patch', $version);
+        expect($course->refresh()->title)->toBe($title);
+    }
+});
+
 it('checks a unique value against every other record', function () {
     $forge = academy();
     $course = course($forge, attributes: ['invite_code' => 'crab']);

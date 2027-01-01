@@ -151,9 +151,7 @@ func TestASaveKeepsCreatesChangesReordersAndDeletesTheSlots(t *testing.T) {
 func TestANewSlotTakesTheTitleOfOneThatTheSameSaveDeletes(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	if err := dbschema.Alter(ctx, "agenda_items", func(table *dbschema.Blueprint) { table.Unique("meetup_id", "title") }); err != nil {
-		t.Fatal(err)
-	}
+	tests.Alter(t, ctx, "agenda_items", func(table *dbschema.Blueprint) { table.Unique("meetup_id", "title") })
 	saved, keys := programme(t, ctx, "Rust Hanoi", "Doors open", "Talks")
 
 	tests.As(t, client, models.RoleEditor).WithoutRedirects().

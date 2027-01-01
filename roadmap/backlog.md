@@ -15,7 +15,6 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 | Feature | Why | Size | Phase |
 |---|---|---|---|
 | Sort by a related total with the framework's own filtered aggregate, in Rust | A list on SQLite sorts slowly by a sum, an average, a maximum or a minimum of a related resource with soft deletes, once it has thousands of records. Laravel Rust orders by a filtered count alone, and [rust#1536](https://github.com/laravel/rust-framework/issues/1536), which asked for the others, closed as not planned. If they come, Halogen's own subquery in `RelationFact::total` goes. The Forge would use it for what each writer was paid | S | |
-| Firefox in the night's report | A fault that shows in Firefox alone reaches its users, as the cut values of a select column did ([#1393](https://github.com/halogenhq/halogen/pull/1393)), since the support policy has Firefox tried by hand. Running `reflow.spec.ts` and `joined-controls.spec.ts` against The Forge, beside WebKit and outside the check that a release waits for, would find it. To decide: whether the night takes the time | S | |
 
 ## Refused
 

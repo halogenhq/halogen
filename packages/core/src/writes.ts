@@ -353,7 +353,6 @@ export function failed(page: Page): boolean {
 }
 
 // Names the version of the record at a write's URL, or none for a resource that checks no versions.
-/** @internal */
 export function ifMatch(version: RecordVersion | undefined): Record<string, string> {
     return version === undefined ? {} : { 'If-Match': version };
 }

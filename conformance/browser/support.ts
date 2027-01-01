@@ -20,17 +20,19 @@ import { translated, words } from './forge';
 
 export { expect };
 
-// What a page reports as it fails a load: a fetch's or an import's failure, or a fetch that WebKit blames on access
-// control. The panel itself reports no part whose import ends with the page that the user leaves.
+// What a page reports as it fails a load: a fetch's or an import's failure, a fetch that WebKit blames on access control,
+// or Firefox's of a font. The panel itself reports no part whose import ends with the page that the user leaves.
 const FAILED_LOAD =
-    /^HttpNetworkError: Network error|Importing a module script failed|^TypeError: Load failed|due to access control checks/;
+    /^HttpNetworkError: Network error|Importing a module script failed|error loading dynamically imported module|^TypeError: Load failed|due to access control checks|downloadable font: download failed/;
+/** How WebKit and Firefox name a request that the page's end cancels. */
+const CANCELLED = ['Load request cancelled', 'NS_BINDING_ABORTED'];
 
 /**
  * The console errors, uncaught exceptions and Vite dev server requests of every context a test opens. The test
- * fails on any of them, apart from those it allows as the ones it causes. WebKit cancels the loads of a page that a
- * test leaves while it still loads, and reports each as the page's error, which Chromium doesn't; a failed load of a
- * page whose next document is on its way or arrived within a second, or that follows a cancelled one on its page within
- * a second, is that, and not the panel's.
+ * fails on any of them, apart from those it allows as the ones it causes. WebKit and Firefox cancel the loads of a page
+ * that a test leaves while it still loads, and report each as the page's error, which Chromium doesn't; a failed load of
+ * a page whose next document is on its way or arrived within a second, or that follows a cancelled one on its page
+ * within a second, is that, and not the panel's.
  */
 class BrowserErrors {
     readonly messages: string[] = [];
@@ -48,7 +50,7 @@ class BrowserErrors {
                 page && (this.leaving.has(page) || Date.now() - (this.cancelled.get(page) ?? -Infinity) < 1_000);
             if (!(left && FAILED_LOAD.test(message))) this.messages.push(message);
         };
-        if (context.browser()?.browserType().name() === 'webkit') {
+        if (context.browser()?.browserType().name() !== 'chromium') {
             const watchPage = (page: Page) => {
                 page.on('request', (request) => {
                     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) this.leaving.add(page);
@@ -57,7 +59,7 @@ class BrowserErrors {
                     if (frame === page.mainFrame() && this.leaving.delete(page)) this.cancelled.set(page, Date.now());
                 });
                 page.on('requestfailed', (request) => {
-                    if (request.failure()?.errorText === 'Load request cancelled') this.cancelled.set(page, Date.now());
+                    if (CANCELLED.includes(request.failure()?.errorText ?? '')) this.cancelled.set(page, Date.now());
                 });
             };
             context.pages().forEach(watchPage);

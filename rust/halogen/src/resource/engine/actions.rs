@@ -309,11 +309,11 @@ async fn run_on_related(
         if dissociates {
             refuse_locked(engine, &record).await?;
         }
+        if run.requires_version() || version.is_compared() {
+            let current = engine.edit_form().version_beside(&record, version).await?;
+            run.check_version(version, current.as_ref()).await?;
+        }
         if deletes {
-            if version.is_compared() {
-                let current = engine.edit_form().version_beside(&record, version).await?;
-                run.check_version(version, current.as_ref()).await?;
-            }
             let writer = run.writer();
             let title = title_of(engine, &record)?;
             let mut hooks = engine.delete(record, run.delete_write())?;

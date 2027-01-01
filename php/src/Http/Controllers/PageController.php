@@ -122,7 +122,7 @@ final readonly class PageController
         // Read before the data, so that a save in between shows as a conflict and never as this version.
         $version = $isSubmitted && ! $page instanceof OfRecord ? $page->version() : null;
         $mounted = $page->mount();
-        if ($isSubmitted && $page instanceof OfRecord) {
+        if ($isSubmitted && $page instanceof OfRecord && PageForm::isChecked($this->resource)) {
             $version = PageForm::versionOf($mounted);
         }
         $operation = match (true) {
@@ -152,7 +152,7 @@ final readonly class PageController
             subheading: $page->subheading() ?? Absent::Property,
             submit: $isSubmitted ?: Absent::Property,
             submitDenial: $answer !== null && $answer->denied() ? ActionStates::reason($answer) ?? Words::text('This action is unauthorized.') : Absent::Property,
-            submitLabel: $isSubmitted && $page instanceof FormPage ? $page->submitLabel() ?? Absent::Property : Absent::Property,
+            submitLabel: $isSubmitted ? $page->submitLabel() ?? Absent::Property : Absent::Property,
         );
         unset($header['headerActions']);
         $drawn = $states->iconNodes;

@@ -684,7 +684,7 @@ func (pg *resourcePages) delete(r *web.Request, trace trace, action *bind.Action
 	if err != nil {
 		return web.Fail(err)
 	}
-	version, err := pg.versionToDelete(r, record)
+	version, err := pg.namedVersion(r, action, record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -803,13 +803,13 @@ func (pg *resourcePages) takesVersion(action *bind.Action) bool {
 	return requiresVersion(action) && pg.resource.checksVersion()
 }
 
-// versionToRun returns the version at which the request runs action on record, for an action that requires one. One that
-// the record has left is refused before the modal's input is read, and compared again on the locked record.
+// versionToRun returns the version at which the request runs action on record. One that the record has left is refused
+// before the modal's input is read, and compared again on the locked record.
 func (pg *resourcePages) versionToRun(r *web.Request, action *bind.Action, record any) (string, error) {
-	if !pg.takesVersion(action) || precognitionOf(r) != nil {
+	if precognitionOf(r) != nil {
 		return "", nil
 	}
-	version, err := pg.resource.expected(r.Header.Get("If-Match"), record)
+	version, err := pg.namedVersion(r, action, record)
 	if err != nil || version == "" {
 		return "", err
 	}
@@ -817,11 +817,11 @@ func (pg *resourcePages) versionToRun(r *web.Request, action *bind.Action, recor
 	return version, pg.sameRun(r, action, record, version)
 }
 
-// versionToDelete returns the version at which the request deletes record: a list, which shows no version of the whole
-// form, names none.
-func (pg *resourcePages) versionToDelete(r *web.Request, record any) (string, error) {
+// namedVersion returns the version that the request names for a run of action on record: "" for any, which an action that
+// requires no version may leave out.
+func (pg *resourcePages) namedVersion(r *web.Request, action *bind.Action, record any) (string, error) {
 	named := r.Header.Get("If-Match")
-	if named == "" {
+	if strings.TrimSpace(named) == "" && !requiresVersion(action) {
 		return "", nil
 	}
 

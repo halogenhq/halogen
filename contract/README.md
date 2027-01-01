@@ -275,9 +275,9 @@ A page shows a version as `$version` in `record`, in `recordVersions` by key, an
 
 - **The reader's rights come first.** A request that may not write gets its `401`, `403` or `404`, whatever version it names. The `428` comes next, then the comparison, then the validation.
 - **The comparison reads the record again under the write's lock,** and the policy answers again for what it read.
-- **Every form save needs a version,** and so do a cell's write, a board's or a calendar's move and a restore. An action needs one when it `requiresVersion`, so a notification's `runUrl` and the undo of a run never name such an action. A tree's move needs one when it changes the parent, and reads none otherwise.
+- **Every form save needs a version,** and so do a cell's write, a board's or a calendar's move and a restore. A page with a form of its own that shows none takes a save without one. An action needs one when it `requiresVersion`, so a notification's `runUrl` and the undo of a run never name such an action, and another compares one that it receives. A tree's move needs one when it changes the parent, and reads none otherwise.
 - **A bulk run that requires versions needs `versions`.** A record that they leave out is skipped, as one that changed since is.
-- **A Delete checks the version that it receives** and runs without one. The Edit page gives it one in the action's state.
+- **The Edit page gives its Delete a version** in the action's state. A list's Delete has none.
 - **A validation alone needs none.** Precognition, a form's state and a field's own requests read no version, and neither does a `GET`. A browser repeats the header on the `GET` that a redirect leads to, which answers as it would without it.
 - **A resource that checks no versions shows none,** and ignores one that it receives.
 
