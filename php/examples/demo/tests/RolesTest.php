@@ -26,6 +26,7 @@ function roleNamed(string $name): SpatieRole
 /** @return list<string> The roles that the member holds in the title. */
 function rolesIn(User $member, Publication $title): array
 {
+    /** @var list<string> */
     return app(CurrentTenant::class)->run('admin', $title, fn () => $member->unsetRelation('roles')->getRoleNames()->sort()->values()->all());
 }
 

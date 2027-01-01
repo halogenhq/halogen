@@ -52,6 +52,7 @@ final readonly class ScriptGateway implements StepTextGateway
 
     public function generateStreamStep(string $invocationId, TextProvider $provider, string $model, ?string $instructions, array $messages, array $tools, ?array $schema, ?TextGenerationOptions $options, ?int $timeout, StepContext $stepContext): Generator
     {
+        /** @var list<Message> $messages */
         [$text, $calls] = $tools === [] ? [$this->discuss((string) array_last($messages)?->content), []] : $this->answer($messages);
         $words = $text === '' ? [] : explode(' ', $text);
         $half = intdiv(count($words) + 1, 2);

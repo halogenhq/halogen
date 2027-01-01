@@ -77,7 +77,7 @@ it('names the post that kept each link, whose title the application reads', func
     Redirect::query()->create(['from_path' => '/rss', 'to_path' => '/feed']);
     $page = get('/admin/forge/website/redirects')->assertOk();
 
-    expect(collect($page->inertiaProps('resource.table.columns'))->last())->toMatchArray(['name' => 'post', 'label' => 'Bài viết', 'placeholder' => 'Do biên tập viên thêm', 'toggledHiddenByDefault' => true]);
+    expect(collect((array) $page->inertiaProps('resource.table.columns'))->last())->toMatchArray(['name' => 'post', 'label' => 'Bài viết', 'placeholder' => 'Do biên tập viên thêm', 'toggledHiddenByDefault' => true]);
     $states = lazyStates('/admin/forge/website/redirects');
     expect(data_get($states, "{$kept->id}.post"))->toBe($post->title)
         ->and(array_filter(data_get($states, '*.post')))->toHaveCount(1);

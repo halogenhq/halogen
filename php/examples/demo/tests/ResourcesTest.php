@@ -269,7 +269,7 @@ it('lists when an issue goes out on Hanoi time, and the meetups in the zone of t
         $page = json_decode((string) json_encode(get("/admin/forge/{$slug}")->assertOk()->viewData('page')), true);
         $columns = data_get($page, 'props.resource.table.columns');
         expect(data_get($page, 'props.panel.timezone'))->toBe($zone)
-            ->and(data_get(collect($columns)->firstWhere('name', $column), 'timezone'))->toBe($own);
+            ->and(data_get(collect(is_array($columns) ? $columns : [])->firstWhere('name', $column), 'timezone'))->toBe($own);
     }
 })->with([[Role::Editor, 'Asia/Ho_Chi_Minh'], [Role::Viewer, 'Europe/Berlin']]);
 
@@ -373,7 +373,7 @@ it('tells whoever saves a live post that the readers see it', function () {
 });
 
 it("peeks at a comment's post in its own magazine alone, for those who may view it", function () {
-    $peeks = fn (): Collection => collect(get('/admin/forge/comments?tab=all')->assertOk()->inertiaProps('records.data'))->pluck('$cells.post__title.peek')->filter();
+    $peeks = fn (): Collection => collect((array) get('/admin/forge/comments?tab=all')->assertOk()->inertiaProps('records.data'))->pluck('$cells.post__title.peek')->filter();
     actingAs(persona(Role::Admin));
     $url = $peeks()->first();
     expect(parse_url($url, PHP_URL_PATH))->toMatch('#^/admin/forge/posts/\d+/peek$#');

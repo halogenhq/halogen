@@ -102,6 +102,7 @@ function actionsOf(ActionSampleResource $resource, bool $isOfSelection = false):
 /** @return array{actions?: list<mixed>, resource: array{table: array{recordActions: list<mixed>, toolbarActions: list<mixed>}}} */
 function actionScene(string $id): array
 {
+    /** @var array{actions?: list<mixed>, resource: array{table: array{recordActions: list<mixed>, toolbarActions: list<mixed>}}} */
     return decoded(json_decode((string) file_get_contents(scene($id))));
 }
 

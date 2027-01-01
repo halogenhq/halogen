@@ -19,6 +19,7 @@ final class StudioPhotos
      */
     public static function of(Collection $products): array
     {
+        /** @var array<int, list<array{name: string, url: string|null}>> $photos */
         $photos = Http::post('https://api.studio.example/photos', ['products' => $products->modelKeys()])->throw()->json();
 
         return array_map(fn (array $of): array => array_map(fn (array $photo): NamedImage => new NamedImage($photo['name'], $photo['url']), $of), $photos);

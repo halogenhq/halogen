@@ -32,6 +32,7 @@ it('shows what the preview shows', function (Resource $resource, string $id) {
     $infolist = $resource->resolveInfolist();
     expect($infolist)->toBeInstanceOf(Infolist::class);
 
+    /** @var Infolist $infolist */
     expect(decoded(app(RecordEntries::class)->infolist($resource, $infolist, $record)->infolist))->toEqual(data_get($scene, 'resource.infolist', $scene['infolist'] ?? null));
 })->with([
     [fn (): Resource => new Infolists\OrderResource, 'infolists/entry-basics/13'],

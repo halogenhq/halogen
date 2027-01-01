@@ -70,6 +70,7 @@ function hooksOf(Role $role): array
 {
     ServesPanel::signIn($role);
 
+    /** @var list<array<array-key, mixed>> */
     return decoded(get('/admin')->assertOk()->inertiaProps('panel.renderHooks') ?? []);
 }
 

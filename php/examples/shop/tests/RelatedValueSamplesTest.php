@@ -44,6 +44,7 @@ function tagged(string $products = ProductResource::class, Role $role = Role::Ad
 /** @return list<string> */
 function slugs(Product $product): array
 {
+    /** @var list<string> */
     return $product->tags()->orderBy('slug')->pluck('slug')->all();
 }
 

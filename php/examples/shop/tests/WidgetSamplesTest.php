@@ -346,7 +346,7 @@ it('lists the records of the table', function (string $widget, string $column, a
     /** @var class-string<Widget<NoFilters>> $widget */
     $data = decoded(serveDashboards($this, [Placed\EmptyDashboard::class], [$widget])->widgetData($widget));
 
-    expect(collect(data_get($data, 'records.data'))->pluck($column)->unique()->all())->toBe($values);
+    expect(collect((array) data_get($data, 'records.data'))->pluck($column)->unique()->all())->toBe($values);
 })->with([
     [Widgets\OrdersToPack::class, 'status', ['processing']],
     [Tables\PendingOrders::class, 'status', ['pending']],
