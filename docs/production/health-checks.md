@@ -149,7 +149,7 @@ You may add the indexes in a migration:
 
 ::include[../../php/examples/shop/database/migrations/2026_12_10_019000_index_the_order_lookups.php#test-and-deploy/doctor/4]{meta='title="database/migrations/2026_12_10_019000_index_the_order_lookups.php"'}
 
-A table grows on any day, so this is advice only: `--strict` still succeeds. The page on [large tables](performance.md#large-tables) shows each fix.
+A table grows on any day, so this is advice only: `--strict` still succeeds. The page on [large tables](performance.md#large-tables) shows each fix, and how to add an index [while people work](performance.md#adding-an-index-while-people-work).
 
 ### Settings
 
