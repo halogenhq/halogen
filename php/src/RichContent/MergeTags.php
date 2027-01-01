@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Halogen\RichContent;
 
 use Closure;
+use RuntimeException;
 
 /** The merge tags of plain text, which a text input writes as `{{ name }}`. */
 final class MergeTags
 {
-    // As conformance/vectors/merge-tags.json has it.
-    private const string TAG = '/\{\{ *([^{}]*[^{} ]) *\}\}/';
+    // As conformance/vectors/merge-tags.json has it. It never backtracks, which PCRE gives up on in a long text.
+    private const string TAG = '/\{\{ *+([^{} ]++(?: ++[^{} ]++)*+) *+\}\}/';
 
     /**
      * Gives each merge tag its value, which goes in as it is: nothing is escaped. `null` leaves the tag as it was written.
@@ -21,7 +22,7 @@ final class MergeTags
      */
     public static function fill(string $text, Closure $value): string
     {
-        return (string) preg_replace_callback(self::TAG, static fn (array $tag): string => $value($tag[1]) ?? $tag[0], $text);
+        return preg_replace_callback(self::TAG, static fn (array $tag): string => $value($tag[1]) ?? $tag[0], $text) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**

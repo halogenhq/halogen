@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\RichContent\ContentDocument;
 use Halogen\RichContent\ContentHtml;
 use Halogen\RichContent\ContentRules;
+use Halogen\RichContent\MergeTags;
 use Halogen\RichContent\RichContentExtension;
 use Halogen\RichContent\RichContentRenderer;
 use Halogen\RichContent\TextColor;
@@ -178,6 +179,12 @@ it('puts the trusted HTML of a merge tag in as it is', function () {
     $tag = fn (string $name): string => "<span data-type=\"mergeTag\" data-id=\"{$name}\">x</span>";
     expect($renderer->toHtml("<p>{$tag('items')}, {$tag('first_name')}, {$tag('other')}</p>")->toHtml())
         ->toBe('<p><strong data-sum="2">2 &times; Hat</strong>, &lt;b&gt;Ann&lt;/b&gt;, {{ other }}</p>');
+});
+
+it('fills the merge tags of a text with long runs of spaces', function () {
+    $spaces = str_repeat(' ', 2_000_000);
+    expect(MergeTags::fill("Hi {{ first_name }} {{{$spaces}}}", fn (): string => 'Ann'))->toBe("Hi Ann {{{$spaces}}}")
+        ->and(MergeTags::firstUnknown("{{ a{$spaces}b {{ old }}", []))->toBe('old');
 });
 
 it('gives an attached image without a URL the one of its file', function () {
