@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust and Go, the edit page of a record that a store keeps follows what others save and shows who else has it open.
+time: 2027-01-02T00:50:00+07:00

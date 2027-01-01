@@ -99,6 +99,17 @@ final class AdminPolicy
         return $user->role->canEdit();
     }
 
+    /** The editors see who has what. The editor-in-chief changes it. */
+    public function viewFeatureFlags(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
+    public function manageFeatureFlags(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
     /** The community team, who keep the subscribers, word the emails they get. */
     public function wordsEmails(User $user): bool
     {

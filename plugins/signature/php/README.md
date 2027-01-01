@@ -112,6 +112,8 @@ public function clearSignature(User $user, Delivery $delivery): bool
 }
 ```
 
+If you give abilities to roles with [Halogen Permissions](https://halogenhq.dev/plugins/permissions), this one is listed with your policy's others. The role and the policy both have to allow the user.
+
 To keep a signed record as it is, add a column such as `delivered_at`, set it when somebody signs, and refuse the edit in your policy's `update`.
 
 ### Sign in an action

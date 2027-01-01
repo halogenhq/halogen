@@ -5,16 +5,19 @@ import { expect, staff, test } from './support';
 
 test.use({ storageState: staff('editor') });
 
-test('an editor pastes a running order into the agenda', async ({ page }) => {
+test('an editor pastes a running order into the agenda', async ({ page, errors }) => {
     await page.goto('/admin/forge/meetups/create');
     const titles = page.getByRole('textbox', { name: /^Tiêu đề/ });
     const order = () => titles.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+    // The meetup's own title is the first, once the form is drawn.
+    await expect(titles.first()).toBeVisible();
     const before = await order();
 
     await page.getByRole('button', { name: 'Dán chương trình', exact: true }).click();
     const modal = page.getByRole('dialog', { name: 'Dán chương trình' });
     const lines = modal.getByRole('textbox', { name: 'Chương trình' });
     const add = modal.getByRole('button', { name: 'Thêm các tiết mục', exact: true });
+    errors.allow(/status of 422/);
     await lines.fill('18:30 Doors open\nThen the awards');
     await add.click();
     await expect(page.getByText('Bắt đầu mỗi dòng bằng giờ, ví dụ 18:30 Đón khách')).toBeVisible();

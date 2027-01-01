@@ -6,6 +6,7 @@ namespace App\Admin;
 
 use App\Admin\Actions\AddSpeakers;
 use App\Admin\Actions\AddSpeakersToSelected;
+use App\Admin\Actions\HandBackRoom;
 use App\Admin\Actions\Lineup;
 use App\Admin\Actions\PasteAgenda;
 use App\Admin\Actions\TestStream;
@@ -240,6 +241,12 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                         Hidden::make($meetup->slide_names),
                         self::photos()->maxFiles(12)->reorderable()->imageEditor()->existingMedia()->input($meetup->input('photos'))->label(__('Photos'))->columnSpanFull(),
                     ]),
+                    // The caretaker signs on the meetup's page. Here an editor clears a signature given by mistake.
+                    Section::make(__('Room return'))
+                        ->description(__("The venue's caretaker signs once the evening is over"))
+                        ->hiddenOn(Operation::Create)
+                        ->visibleWhen(field($meetup->online)->isTrue()->not())
+                        ->schema([RoomReturn::signature()->field($meetup->input('room_return'))]),
                 ]),
                 Group::make()->withoutGrow()->schema([
                     Section::make(__('Seats and price'))->columns(['default' => 2])->schema([
@@ -328,6 +335,8 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             TextEntry::make($meetup->hashtags)->badge()->placeholder(__('No hashtags')),
             TextEntry::make($meetup->keywords)->separator(',')->badge()->color(Color::Gray)->placeholder(__('No keywords')),
             self::photos()->entry('photos')->label(__('Photos'))->square()->wrap()->columnSpanFull(),
+            // Who took the room back, should the venue ask later what state it was in.
+            RoomReturn::signature()->entry()->visibleUsing(fn (Meetup $meetup): bool => $meetup->hasUsedItsRoom())->columnSpanFull(),
             // An organiser checks each deck, by its speaker's own name for it, before the event page links to it.
             FileEntry::make($meetup->slides)->disk('public')->fileNames($meetup->slide_names)->placeholder(__('No slides'))->columnSpanFull(),
             // The guest speakers in the order that they take the stage.
@@ -462,6 +471,11 @@ final class MeetupResource extends Resource implements HasNavigationBadge
         $venues = Venue::query()->whereNotNull('latitude')->whereNotNull('longitude')->get()->filter(fn (Venue $venue): bool => abs((float) $venue->latitude - $near->latitude) <= $north
             && abs((float) $venue->longitude - $near->longitude) <= $east);
         $query->whereIn('venue_id', $venues->modelKeys());
+    }
+
+    public function viewHeaderActions(Columns $meetup): array
+    {
+        return [HandBackRoom::class];
     }
 
     public function recordSubNavigation(): array

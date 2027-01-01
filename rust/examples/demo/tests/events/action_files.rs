@@ -155,6 +155,10 @@ impl halogen::ResourceHooks for NightResource {
 
 #[halogen::relation_manager(relationship = Venue::meetups, user = User, foreign_key = Meetup::venue_id)]
 impl halogen::RelationManagerHooks for NightsRelationManager {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form
+    }
+
     fn table(table: Table<Meetup>) -> Table<Meetup> {
         table.columns((TextColumn::new(Meetup::title),))
     }

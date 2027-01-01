@@ -10,6 +10,7 @@ use Halogen\Ai\AccessToken;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Laravel\Pennant\Feature;
 
 final class StaffSeeder extends Seeder
 {
@@ -37,6 +38,8 @@ final class StaffSeeder extends Seeder
             User::query()->create(['email_verified_at' => $joined, ...$member, 'password' => $password, 'created_at' => $joined]);
         }
         $this->forgetToken($this->member('contributor@example.com'));
+        // The editor-in-chief opened the preview links to one writer so far.
+        Feature::for($this->member('author@example.com'))->activate('shared_previews');
     }
 
     /**

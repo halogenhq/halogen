@@ -23,7 +23,7 @@ final class SharePreview extends Action
 {
     public function ability(): string
     {
-        return 'update';
+        return 'sharePreview';
     }
 
     public function definition(Definition $action): Definition

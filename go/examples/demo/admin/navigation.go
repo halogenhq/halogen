@@ -30,8 +30,8 @@ var Website = halogen.NewCluster("Website").NavigationIcon(schema.IconGlobe).Nav
 // request, under one item of the Administration desk and a sub-navigation, at
 // /admin/{title}/operations: the Operations plugin's queues, failed and
 // finished jobs, batches, workflows' runs, the schedule's tasks and the
-// editors' own, and the Webhooks plugin's partners, deliveries and received
-// calls.
+// editors' own, the Feature flags plugin's page, and the Webhooks plugin's
+// partners, deliveries and received calls.
 var Operations = halogen.NewCluster("Operations").NavigationIcon(schema.IconServerCog).NavigationGroup(deskAdministration)
 
 // Each role works at one or two desks, and most at the first ones, so Administration starts collapsed.

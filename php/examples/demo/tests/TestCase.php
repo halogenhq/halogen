@@ -76,7 +76,7 @@ abstract class TestCase extends BaseTestCase
         // The seed runs once and writes files, so they outlive a test, in a directory for each process of a parallel run.
         $root = storage_path('framework/testing/forge'.ParallelTesting::token());
         foreach (['local', 'public'] as $disk) {
-            Storage::set($disk, Storage::createLocalDriver(['root' => "{$root}/{$disk}"]));
+            Storage::set($disk, Storage::createLocalDriver(['root' => "{$root}/{$disk}", 'serve' => $disk === 'local']));
         }
         Storage::disk('local')->deleteDirectory(Uploads::DIRECTORY);
     }

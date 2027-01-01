@@ -43,6 +43,7 @@ Start with **Posts**, then the dashboard and the meetups' calendar.
 | `write` | The writers' portal and its sign-up |
 | `renderers` | What `FORGE_RENDERER` picks |
 | `models`, `policies` | The records, and what each role may do |
+| `features` | The feature flags that the editor-in-chief opens to the staff by steps |
 | `stores` | Media, a record store over the articles' images |
 | `routes`, `handlers`, `events` | The website: its home page, its login, the email verification, a post, its preview and its readers' comments |
 | `services` | The application's own configuration, the address of the partners' feed |

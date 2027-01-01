@@ -15,6 +15,7 @@ use App\Policies\TopicPolicy;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Pennant\Feature;
 use Spatie\Health\Checks\Checks\CacheCheck;
 use Spatie\Health\Checks\Checks\DatabaseCheck;
 use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
@@ -50,12 +51,16 @@ final class AppServiceProvider extends ServiceProvider
         Gate::define('viewOperations', [AdminPolicy::class, 'viewOperations']);
         Gate::define('viewWebhooks', [AdminPolicy::class, 'keepsTheWebhooks']);
         Gate::define('manageWebhooks', [AdminPolicy::class, 'keepsTheWebhooks']);
+        Gate::define('viewFeatureFlags', [AdminPolicy::class, 'viewFeatureFlags']);
+        Gate::define('manageFeatureFlags', [AdminPolicy::class, 'manageFeatureFlags']);
         Gate::define('viewEmailTexts', [AdminPolicy::class, 'wordsEmails']);
         Gate::define('manageEmailTexts', [AdminPolicy::class, 'wordsEmails']);
         Gate::define('viewRedirects', [AdminPolicy::class, 'viewRedirects']);
         Gate::define('manageRedirects', [AdminPolicy::class, 'manageRedirects']);
         Gate::policy(Tag::class, TopicPolicy::class);
         Gate::policy(Media::class, PhotoPolicy::class);
+        // Who may make a link that shows a draft to anyone: the editors, and the writers once the editor-in-chief trusts them with it.
+        Feature::define('shared_previews', fn (User $user): bool => $user->role->canEdit());
         // What an issue needs to go out: the database, the cache that holds the sessions, and room for the covers.
         Health::checks([DatabaseCheck::new(), CacheCheck::new(), UsedDiskSpaceCheck::new()]);
     }
