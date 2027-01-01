@@ -1,0 +1,3 @@
+kind: Added
+body: "`ImportColumn::belongs_to_many` links several related records, such as a post's tags, by the titles in one cell."
+time: 2027-01-01T07:12:00.000000+07:00

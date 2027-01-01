@@ -15,6 +15,7 @@ func productsImport(p *models.Product) *imports.Importer {
 	return imports.New(
 		imports.NewColumn(&p.Name).RequiredMapping(),
 		imports.NewColumn(&p.Category.Name).Label("Category").Fallback("Uncategorized"),
+		imports.NewBelongsToManyColumn(&p.Tags, func(t *models.Tag) *string { return &t.Name }),
 	)
 }
 
@@ -66,4 +67,14 @@ func boundedImport(c *models.Customer) *imports.Importer {
 		ChunkSize(50).
 		FileDisk("imports")
 	//#endregion resources/importing/limits
+}
+
+func polishImport(c *models.Customer) *imports.Importer {
+	//#region resources/importing/encoding
+	return imports.New(
+		imports.NewColumn(&c.Name).RequiredMapping(),
+		imports.NewColumn(&c.Email).RequiredMapping(),
+	).
+		CSVEncoding("windows-1250")
+	//#endregion resources/importing/encoding
 }

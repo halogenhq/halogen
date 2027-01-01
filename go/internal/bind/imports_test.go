@@ -88,13 +88,16 @@ func TestAnImportColumnReadsACellAsItsFieldsValue(t *testing.T) {
 		{ImportColumn{Type: reflect.TypeFor[string]()}, "null", `"null"`, true},
 		{ImportColumn{Type: reflect.TypeFor[*reader]()}, `"Heroes"`, `"\"Heroes\""`, true},
 		{ImportColumn{Type: reflect.TypeFor[string]()}, `"a\nb"`, `"\"a\\nb\""`, true},
-		{ImportColumn{Type: reflect.TypeFor[[]*reader]()}, `null, "x"`, `["null","\"x\""]`, true},
+		{ImportColumn{Type: reflect.TypeFor[[]*reader]()}, `null, """x"""`, `["null","\"x\""]`, true},
 		{ImportColumn{Type: reflect.TypeFor[*string]()}, "  ", `null`, true},
 		{ImportColumn{Type: reflect.TypeFor[*string](), IgnoreBlank: true}, "", `null`, false},
 		{ImportColumn{Type: reflect.TypeFor[db.JSON[[]string]]()}, "weekly, events,", `["weekly","events"]`, true},
 		{ImportColumn{Type: reflect.TypeFor[[]int](), Separator: new(";")}, "1; 2", `[1,2]`, true},
 		{ImportColumn{Type: reflect.TypeFor[string](), Cast: func(text string) string { return text + "!" }}, "hi", `"hi!"`, true},
 		{ImportColumn{Type: reflect.TypeFor[*int64](), Related: &RelatedTitle{}}, "Rust", `"Rust"`, true},
+		{ImportColumn{Related: &RelatedTitle{Several: true}}, `Rust, "Tea, coffee"`, `["Rust","Tea, coffee"]`, true},
+		{ImportColumn{Related: &RelatedTitle{Several: true}}, " ", `[]`, true},
+		{ImportColumn{Related: &RelatedTitle{Several: true}, IgnoreBlank: true}, "", `[]`, false},
 		{ImportColumn{Type: reflect.TypeFor[*bool]()}, "Yes", `true`, true},
 	} {
 		value, writes, err := test.column.Value(test.cell, schema.Component{}, time.UTC)

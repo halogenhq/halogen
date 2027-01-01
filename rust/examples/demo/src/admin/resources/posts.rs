@@ -895,6 +895,12 @@ impl halogen::ResourceHooks for PostResource {
                     .guess(["Category"])
                     .fallback("News")
                     .example("Rust"),
+                ImportColumn::belongs_to_many(Post::tags, Tag::name)
+                    .label("Tags")
+                    .guess(["Tags"])
+                    .separator(";")
+                    .ignore_blank_state()
+                    .example("async; traits"),
                 ImportColumn::new(Post::expires_on)
                     .label("Licence ends")
                     .guess(["Licence ends"])

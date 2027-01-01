@@ -48,7 +48,7 @@ final class RecordsSelect extends Field implements ChoosesRecords
 
     public function link(): Link
     {
-        return new Link(self::NAME, []);
+        return new Link(self::NAME, $this->maxItemsForProcessing);
     }
 
     public function validationRules(): array

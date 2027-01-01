@@ -583,6 +583,7 @@ class PostResource extends Resource
             ImportColumn::make($post->excerpt)->example('What changes for libraries'),
             // A partner's section that the magazine lacks files the article under News.
             ImportColumn::relationship($post->category->name)->label(__('Category'))->guess('Category')->fallback('News')->example('Rust'),
+            ImportColumn::belongsToMany($post->tags->name)->label(__('Tags'))->guess('Tags')->separator(';')->ignoreBlankState()->example('async; traits'),
             ImportColumn::make($post->expires_on)
                 ->label(__('Licence ends'))
                 ->guess('Licence ends')

@@ -619,7 +619,7 @@ final class Declarations
 
                 public function import(Columns $post): Importer
                 {
-                    return Importer::make([ImportColumn::make($post->title)->requiredMapping(), ImportColumn::make($post->excerpt)->label('Summary')])->maxRows(1000);
+                    return Importer::make([ImportColumn::make($post->title)->requiredMapping(), ImportColumn::make($post->excerpt)->label('Summary')])->csvEncoding('windows-1258')->maxRows(1000);
                 }
 
                 public function export(Columns $post): Exporter

@@ -5,7 +5,7 @@ use laravel::model::{
     BelongsTo, BelongsToMany, Changes, Draft, Faker, HasMany, Hooks, IntoCreate, MorphMany, create, factory, model,
 };
 use laravel::str::Str;
-use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
+use laravel::time::{Dates, Timestamp, ToSpan, civil};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{Category, Comment, Issue, Publication, Role, Tag, User};
@@ -173,18 +173,12 @@ impl Post {
             && self.expires_on.is_none_or(|last| last >= now.date())
     }
 
-    /// The posts published since the quarter began, in UTC.
-    pub fn was_published_this_quarter() -> Condition {
-        let today = today();
-        let quarter = today
-            .first_of_month()
-            .minus(((today.month() - 1) % 3).months())
-            .at(0, 0, 0, 0)
-            .in_tz("UTC")
-            .expect("UTC has every midnight");
+    /// The posts that readers got in the last 90 days.
+    pub fn was_published_recently() -> Condition {
+        let now = laravel::now();
         Post::published.eq(true)
-            & Post::published_at.ge(quarter.timestamp())
-            & Post::published_at.le(laravel::now().timestamp())
+            & Post::published_at.ge(now.minus(90.days()).timestamp())
+            & Post::published_at.le(now.timestamp())
     }
 }
 

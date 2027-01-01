@@ -10,6 +10,7 @@ use Halogen\Http\ResourceAccess;
 use Halogen\I18n\Translations;
 use Halogen\Resource;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /** @internal */
 final readonly class Imports
@@ -57,7 +58,7 @@ final readonly class Imports
         });
     }
 
-    /** The column of the record that it writes, or null for a relation whose key another table holds. */
+    /** The form's field that it writes, or null for a relation that its constructor doesn't take. */
     public static function name(ImportColumn $column): ?string
     {
         $source = $column->column;
@@ -66,6 +67,9 @@ final readonly class Imports
         }
         $relation = (new ($source->model()))->{$source->relation()}();
 
-        return $relation instanceof BelongsTo ? $relation->getForeignKeyName() : null;
+        return match (true) {
+            $column->isSeveral => $relation instanceof BelongsToMany ? $source->relation() : null,
+            default => $relation instanceof BelongsTo ? $relation->getForeignKeyName() : null,
+        };
     }
 }

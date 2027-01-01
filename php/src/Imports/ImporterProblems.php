@@ -35,7 +35,9 @@ final readonly class ImporterProblems
                 continue;
             }
             if ($source instanceof RelatedColumn && Imports::name($column) === null) {
-                $this->check->problems[] = "{$at}: [{$name}] relates through {$source->relation()}(), whose key another table holds. Import a BelongsTo.";
+                $this->check->problems[] = $column->isSeveral
+                    ? "{$at}: [{$name}] relates through {$source->relation()}(), and ImportColumn::belongsToMany() takes a BelongsToMany."
+                    : "{$at}: [{$name}] relates through {$source->relation()}(), and ImportColumn::relationship() takes a BelongsTo. A BelongsToMany has ImportColumn::belongsToMany().";
 
                 continue;
             }
@@ -47,6 +49,8 @@ final readonly class ImporterProblems
                 $this->check->problems[] = "{$at}: [{$name}] is a field of files, which no cell holds.";
             } elseif ($field->related !== null && ! $field->related instanceof ImportsValue) {
                 $this->check->problems[] = "{$at}: [{$name}] keeps its value in a table of its own, and ".$field->related::class.' reads none from a cell: implement ImportsValue.';
+            } elseif ($column->isSeveral && ! ($field instanceof ChoosesRecords && $field->link() !== null)) {
+                $this->check->problems[] = "{$at}: [{$name}] links records by their titles, and the form's field links none. Make it a Select::belongsToMany().";
             } elseif ($source instanceof RelatedColumn && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null)) {
                 $this->check->problems[] = "{$at}: [{$name}] finds a record by its title, and the form's field offers none. Make it a Select::relationship().";
             }
@@ -59,6 +63,12 @@ final readonly class ImporterProblems
         }
         if ($names === []) {
             $this->check->problems[] = "{$at} has no columns.";
+        }
+        $encoding = $importer->csvEncoding;
+        if ($encoding !== null && ! CsvEncoding::isKnown($encoding)) {
+            $this->check->problems[] = "{$at}: csvEncoding() takes a legacy encoding of the WHATWG Encoding Standard by its name, such as `windows-1250` or `shift_jis`, and not [{$encoding}].";
+        } elseif ($encoding !== null && (! extension_loaded('iconv') || CsvEncoding::decode($encoding, 'a') === null)) {
+            $this->check->problems[] = "{$at}: this PHP's iconv can't read [{$encoding}], which csvEncoding() names.";
         }
         $resolve = $importer->resolve?->name();
         if ($resolve !== null && ! in_array($resolve, $names, true)) {
