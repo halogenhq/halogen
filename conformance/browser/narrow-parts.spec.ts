@@ -344,7 +344,7 @@ test("a table's toolbar goes with its table, before it reaches the page's header
 });
 
 // The parts of a page whose code comes after it, each in its place from the start.
-for (const { name, url, parts, stays } of [
+for (const { name, url, parts, stays, viewport = PHONE } of [
     {
         name: "a list's filters",
         url: '/admin/forge/subscribers',
@@ -356,6 +356,8 @@ for (const { name, url, parts, stays } of [
         url: '/admin/forge/comments',
         parts: /data-table-group-row/,
         stays: (page: Page) => records(page.getByRole('table', { name: 'Comments', exact: true })).last(),
+        // A phone has cards, whose groups come with them.
+        viewport: { width: 1440, height: 844 },
     },
     {
         name: "a page's discussion",
@@ -375,7 +377,7 @@ for (const { name, url, parts, stays } of [
     },
 ]) {
     test(`${name} takes its room before its code has loaded`, async ({ page }) => {
-        await page.setViewportSize(PHONE);
+        await page.setViewportSize(viewport);
         const release = await hold(page, parts);
         await page.goto(url);
         const part = stays(page);

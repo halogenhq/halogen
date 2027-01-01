@@ -91,12 +91,15 @@ export function runAccounts({ mount }: AccountsOptions): void {
 
             it('says that the server gave the login no answer', async () => {
                 await login();
+                // The notification speaks the language of the visit that showed the page.
+                const page = scenePage({ toasts: [] });
+                document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page } }));
                 const visit = { url: new URL('/admin/login', location.href), method: 'post', prefetch: false };
                 document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit } }));
                 const error = new HttpNetworkError('Network error', visit.url.href);
                 document.dispatchEvent(new CustomEvent('inertia:networkError', { detail: { error } }));
                 document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit } }));
-                await find({ text: /^The server didn't answer\./ });
+                await find({ text: "The server didn't answer. Check whether it was saved before you try again." });
             });
 
             it('shows the other ways to log in alone where there is no password, or says that it has none', async () => {
