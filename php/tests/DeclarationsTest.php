@@ -782,7 +782,7 @@ it('lists what keeps an action from its place or from a run', function () {
                     TextInput::make($input->token)->unique()->confirmed(),
                     TextInput::make($input->fee)->visibleFor('viewFee'),
                 ])->accessSelectedRecords(Desk\AssignInput::class, fn (Columns $input): Column => $input->token)),
-                Desk\Export::using(fn (Definition $action): Definition => $action->atomic()->queued()),
+                Desk\Export::using(fn (Definition $action): Definition => $action->atomic()->queued()->withoutDatabaseTransactions()),
                 Desk\Publish::using(fn (Definition $action): Definition => $action->name('recall')->undoable()->queued()),
                 Faults\Publish::using(fn (Definition $action): Definition => $action->name('wrong')),
                 Desk\Publish::using(fn (Definition $action): Definition => $action->name('Publish now')),
@@ -797,7 +797,7 @@ it('lists what keeps an action from its place or from a run', function () {
         public function indexHeaderActions(): array
         {
             return [
-                Desk\SyncFeed::using(fn (Definition $action): Definition => $action->visibleUsing(fn (Post $post): bool => true)->requiresVersion()->withoutOverlapping()),
+                Desk\SyncFeed::using(fn (Definition $action): Definition => $action->visibleUsing(fn (Post $post): bool => true)->requiresVersion()->withoutOverlapping()->withoutDatabaseTransactions()),
                 UrlAction::make('Mine')->url('/mine')->visibleFor('update'),
                 UrlAction::make('Theirs')->url('/theirs')->visibleFor('nope'),
             ];
@@ -817,6 +817,7 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() recordActions: [assign]: TextInput [token] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
         'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one. Drop its record, or ask for another ability.',
         "table() recordActions: [export] can't be atomic(): it runs once.",
+        'table() recordActions: [export] is atomic(), so it runs in a transaction: remove its withoutDatabaseTransactions().',
         "table() recordActions: [recall] runs on the queue, after the request: it can't take an upload, change its row at once or be undoable().",
         'table() recordActions: [wrong] has the footer action [assign], which needs to implement FooterAction.',
         'table() recordActions: [wrong] [titel] has no parameter of the constructor of PublishInput.',
@@ -830,6 +831,7 @@ it('lists what keeps an action from its place or from a run', function () {
         "table() toolbarActions: [guide] can't run there: it runs on no selection, so place it on the rows or in a page's header.",
         'indexHeaderActions(): [sync-feed] runs on no record, and its closure takes one.',
         'indexHeaderActions(): [sync-feed] has a timeout() or withoutOverlapping(), which a run on the queue alone has: call queued().',
+        'indexHeaderActions(): [sync-feed] runs in no transaction already: remove its withoutDatabaseTransactions().',
         'indexHeaderActions(): [sync-feed] has requiresVersion(), and runs on no record.',
         'indexHeaderActions(): [mine] runs on no record, and PostPolicy::update() takes one. Drop its record, or ask for another ability.',
         'indexHeaderActions(): [theirs] asks for the ability [nope], which PostPolicy lacks. Add the method.',
@@ -911,7 +913,7 @@ it('lists what keeps an action from a form, and a form from a modal', function (
     expect(array_map(fn (string $problem): string => (string) preg_replace('/^.*?::/', '', $problem), $problems))->toBe([
         'form(): the section [Review] saves itself from its header: move SaveSectionAction to its footer.',
         'form(): the callout [Fees] has no fields to save: remove SaveSectionAction.',
-        "form(): [praise] runs on the form as the user fills it in, with a confirmation at most: keep its modal's schema() and closures, its version, download, revealed values, undo, footer, key bindings, count and row patch out of its definition.",
+        "form(): [praise] runs on the form as the user fills it in: keep slideOver(), its modal's closures, its version, download, revealed values, undo, footer, key bindings, count and row patch out of its definition.",
         "form(): [delete] can't run there: it runs on one record, so place it on the rows, or in the header of a record's page.",
         'form(): two actions are [praise]. Give one a name() of its own.',
         'table() recordActions: [plan]: two fields write [link] on one page. Keep one, or hide one there.',
@@ -920,6 +922,37 @@ it('lists what keeps an action from a form, and a form from a modal', function (
         "table() recordActions: [plan]: only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.",
         'table() recordActions: [plan]: the conditions that hide or disable [title] and [link] read these fields themselves, so the form never settles which of them it submits. Remove one of the conditions.',
     ]);
+});
+
+it("lists what keeps the modal of a form's action from working in the browser alone", function () {
+    $talks = new /** @extends resource<Talk> */ class extends Resource
+    {
+        protected string $model = Talk::class;
+
+        public function form(Columns $talk): Form
+        {
+            return Form::make([
+                Section::make('Review')->headerActions([
+                    Desk\QuoteFee::using(fn (Definition $action): Definition => $action->slideOver()->schema(Desk\QuoteFeeInput::class, fn (Columns $input): array => [
+                        TextInput::make($input->hours)->integer()->required()->afterStateUpdated(fn (): null => null),
+                    ])),
+                    Agenda\InviteSpeakers::class,
+                ]),
+            ]);
+        }
+
+        public function table(Columns $talk): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $problems = array_map(fn (string $problem): string => (string) preg_replace('/^.*?::/', '', $problem), problems(fn (Declarations $declarations) => $declarations->check([$talks])));
+
+    $browserAlone = 'runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, as an editor with attachments does, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation(). Ask for such a value on the form itself.';
+
+    expect($problems)
+        ->toContain('form(): [quote-fee] runs on the form as the user fills it in: keep slideOver(), its modal\'s closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.')
+        ->toContain("form(): [quote-fee] {$browserAlone}", "form(): [invite-speakers] {$browserAlone}");
 });
 
 it('refuses an action of a page that a simple resource lacks', function () {

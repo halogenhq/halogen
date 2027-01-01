@@ -11,6 +11,14 @@ use Halogen\Files\TakesUploads;
 use Halogen\Form\Field;
 use Halogen\Form\Form;
 use Halogen\Form\FormTree;
+use Halogen\Form\IconPicker;
+use Halogen\Form\ItemForm;
+use Halogen\Form\Layout;
+use Halogen\Form\ListField;
+use Halogen\Form\OptionSettings;
+use Halogen\Form\Select;
+use Halogen\Form\Step;
+use Halogen\Form\TagsInput;
 use Halogen\Http\BulkOutcome;
 use Halogen\Http\Catalog;
 use Halogen\Http\UndoLog;
@@ -34,7 +42,7 @@ final readonly class BoundAction
 
     /**
      * @param  Definition<Model, Input>|BuiltinAction|UrlAction  $definition
-     * @param  Action<Model, Input>|BulkAction<Model, Input>|BulkCollectionAction<Model, Input>|ResourceAction<Model, Input>|FormAction<Model>|null  $handler
+     * @param  Action<Model, Input>|BulkAction<Model, Input>|BulkCollectionAction<Model, Input>|ResourceAction<Model, Input>|FormAction<Model, Input>|null  $handler
      * @param  Form|null  $form  The modal's.
      * @param  list<self>  $footers
      * @param  self|null  $parent  The action whose modal offers this one.
@@ -122,6 +130,14 @@ final readonly class BoundAction
         return $this->own()?->isUndoable || $this->definition instanceof DeleteBulkAction ? new UndoLog : null;
     }
 
+    /** Whether a run is in no transaction, and locks no record: it calls a service, or a file streams once the transaction would be over. */
+    public function leavesTransactions(): bool
+    {
+        $own = $this->own();
+
+        return $own !== null && ($own->isDownload || $own->leavesTransactions);
+    }
+
     public function isBuiltin(string $name): bool
     {
         return $this->definition instanceof BuiltinAction && $this->name === $name;
@@ -184,13 +200,18 @@ final readonly class BoundAction
             'runs on the queue, after the request: it can\'t take an upload, change its row at once or be undoable().' => $own !== null && $own->isQueued
                 && ($own->isUndoable || $own->optimistic !== null || $own->optimisticOf !== null || array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof TakesUploads && $field->takesFiles())),
             'can\'t be atomic(): it runs once.' => $own?->isAtomic && ! $this->handler instanceof BulkAction,
+            'is atomic(), so it runs in a transaction: remove its withoutDatabaseTransactions().' => $own?->isAtomic && $own->leavesTransactions,
+            'runs in no transaction already: remove its withoutDatabaseTransactions().' => $own?->leavesTransactions && ! $this->isOnRecords(),
             'is undoable(), which takes the change of a record back: it runs on none, or answers with a file.' => $own?->isUndoable && ($isRecordless || $own->isDownload),
             'has requiresVersion(), and runs on no record.' => $isRecordless && $this->isVersioned(),
             'reads its modal from one record, and runs on none, or on many.' => $this->kind !== ActionKind::Record
                 && ($own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null || $this->footers !== []),
             'reads the ticked rows with accessSelectedRecords(), which a record\'s action alone can.' => $own?->selected !== null && $this->kind !== ActionKind::Record,
-            'runs on the form as the user fills it in, with a confirmation at most: keep its modal\'s schema() and closures, its version, download, revealed values, undo, footer, key bindings, count and row patch out of its definition.' => $this->kind === ActionKind::Form
+            'runs on the form as the user fills it in: keep slideOver(), its modal\'s closures, its version, download, revealed values, undo, footer, key bindings, count and row patch out of its definition.' => $this->kind === ActionKind::Form
                 && $own !== null && ! $own->isOfForm(),
+            'runs on the form, and its modal works in the browser alone: none of its fields searches its options, uploads files, as an editor with attachments does, has an afterStateUpdated() or asks a policy, and none of its steps has an afterValidation(). Ask for such a value on the form itself.' => $this->kind === ActionKind::Form
+                && (array_any(iterator_to_array(FormTree::declared($this->fields)), self::asksServer(...))
+                    || array_any($this->form?->layouts() ?? [], self::layoutAsksServer(...))),
             'patches each row by its record with optimisticUsing(), which a bulk action can\'t: call optimistic().' => $this->kind !== ActionKind::Record && $own?->optimisticOf !== null,
         ];
         $messages = array_keys(array_filter($problems));
@@ -207,6 +228,23 @@ final readonly class BoundAction
         }
 
         return $messages;
+    }
+
+    /** Whether the field asks the panel or a policy for something while the user fills it in. */
+    private static function asksServer(Field $field): bool
+    {
+        return $field->afterStateUpdated !== null || $field->abilities !== [] || $field->editableAbility !== null
+            || $field instanceof TakesUploads && $field->takesFiles()
+            || $field instanceof Select && $field->findsOptions()
+            || $field instanceof IconPicker
+            || $field instanceof TagsInput && $field->newTagsAbility !== null
+            || OptionSettings::of($field) !== []
+            || $field instanceof ListField && array_any($field->itemForms(), fn (ItemForm $item): bool => array_any($item->form->layouts(), self::layoutAsksServer(...)));
+    }
+
+    private static function layoutAsksServer(Layout $layout): bool
+    {
+        return $layout->shown->abilities !== [] || $layout instanceof Step && $layout->afterValidation !== null;
     }
 
     /** The badge that an action on no record reads once its page shows. */

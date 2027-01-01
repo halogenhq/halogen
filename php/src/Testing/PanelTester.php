@@ -142,11 +142,12 @@ final readonly class PanelTester
      * @param  class-string<PanelPage>  $page
      * @param  class-string<HasDefinition<*, *>>|string  $action
      * @param  array<string, mixed>  $state  The form's.
+     * @param  array<string, mixed>  $input  What the user enters in its modal.
      * @return TestResponse<Response>
      */
-    public function callPageFormAction(string $page, string $action, array $state = []): TestResponse
+    public function callPageFormAction(string $page, string $action, array $state = [], array $input = []): TestResponse
     {
-        return $this->post("{$this->pathOf($page)}/form-actions/".WireNames::action($action), ['state' => (object) $state]);
+        return $this->post("{$this->pathOf($page)}/form-actions/".WireNames::action($action), ['state' => (object) $state, 'input' => (object) $input]);
     }
 
     /** @param class-string<PanelPage> $page */

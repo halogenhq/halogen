@@ -270,6 +270,17 @@ export function runEditors({ mount }: EditorsOptions): void {
                 expect(await form.written()).toBeNull();
             });
 
+            it('counts the characters of the text, and not its markup', async () => {
+                await form.field(
+                    { ...body, maxLength: 10, belowContent: [{ type: 'characterCount' }] },
+                    '<p>Salt <strong>&amp;</strong> ice</p>',
+                );
+                await editor();
+                await find({ text: '10 / 10' });
+                await form.set({ title: '<p>Salt</p><p>and ice 🧊</p>' });
+                await find({ text: '13 / 10' });
+            });
+
             it('takes nothing and has no toolbar when read-only or disabled', async () => {
                 const look = async (field: object) => {
                     await form.field({ ...body, ...field }, '<p>Hello</p>');

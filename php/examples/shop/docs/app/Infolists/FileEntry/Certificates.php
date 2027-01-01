@@ -20,7 +20,7 @@ final class Certificates
     {
         $files = [];
         foreach ($products as $product) {
-            foreach (array_values(Storage::disk('local')->files("certificates/{$product->id}")) as $place => $path) {
+            foreach (Storage::disk('local')->files("certificates/{$product->id}") as $place => $path) {
                 $files[$product->id][] = new EntryFile($path, 'Certificate '.($place + 1).'.pdf');
             }
         }

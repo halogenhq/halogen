@@ -121,7 +121,7 @@ An action may make a file. The answer then sends the browser to a signed link th
 
 The notification of an action on the queue opens its file with `POST queued-runs/files?file={token}` under the panel's path, which returns with the same `file`. The address is the `runUrl` of the notification's button.
 
-The first three endpoints have two more under them, for the form in the modal. `POST form-state` works out the form after a change, and `GET fields/{field}/options` finds options for a select. `form-actions` has neither, because its action uses the form of the page.
+The first three endpoints have two more under them, for the form in the modal. `POST form-state` works out the form after a change, and `GET fields/{field}/options` finds options for a select. `form-actions` has neither. It takes the values of the page's form in `state` and those of its modal in `input`.
 
 ### Imports and exports
 

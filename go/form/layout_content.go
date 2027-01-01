@@ -125,12 +125,12 @@ func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 	words := actionWords{}
 	maps.Copy(words, controlWords)
 	maps.Copy(words, footerWords)
-	props := map[string]func(ctx context.Context) any{}
+	props := map[string]func(ctx context.Context) (any, error){}
 	if len(controlActions) > 0 {
-		props["controlActions"] = func(ctx context.Context) any { return words.in(ctx, controlActions) }
+		props["controlActions"] = func(ctx context.Context) (any, error) { return words.in(ctx, controlActions) }
 	}
 	if len(footerActions) > 0 {
-		props["footerActions"] = func(ctx context.Context) any { return words.in(ctx, footerActions) }
+		props["footerActions"] = func(ctx context.Context) (any, error) { return words.in(ctx, footerActions) }
 	}
 	words.mark(&component, outer, props)
 

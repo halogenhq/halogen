@@ -1,15 +1,17 @@
+use laravel::validation::ValidationError;
 use laravel::view::Html;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::sanitize::{DEFAULT_RULES, attachment_ids, detach, sanitize, text_of};
+use super::sanitize::{DEFAULT_RULES, attachment_ids, detach, sanitize, text_length, text_of};
 use super::*;
 use crate::action::Input;
 use crate::form::Form;
-use crate::form::FormComponentSpec;
+use crate::form::{FormComponentSpec, Operation};
 use crate::i18n::Label;
 use crate::i18n::tests::localized as application;
 use crate::model_column::fixtures::Post;
+use crate::ready::ready;
 use crate::rich_content::CustomBlock;
 use crate::rich_content::tests::Quote;
 
@@ -609,4 +611,65 @@ fn a_custom_blocks_label_reads_in_the_requests_locale(_app: laravel::Application
         schema(editor())["customBlocks"],
         json!([{ "id": "agenda", "label": "Lịch" }, { "id": "quote", "label": "Quote" }])
     );
+}
+
+#[test]
+fn the_length_of_content_is_that_of_its_text() {
+    let vectors: Value = serde_json::from_str(include_str!(
+        "../../../../../../conformance/vectors/rich-text-lengths.json"
+    ))
+    .unwrap();
+    let rules = Rules {
+        mentions: true,
+        every_merge_tag: true,
+        ..Rules::default()
+    };
+    for case in vectors["cases"].as_array().unwrap() {
+        let length = |format, content: &Value| text_length(&sanitize(format, &rules, true, content.clone())) as u64;
+        let (name, expected) = (&case["name"], case["length"].as_u64().unwrap());
+        assert_eq!(length(ContentFormat::Html, &case["html"]), expected, "{name} in HTML");
+        if let Some(document) = case.get("document") {
+            assert_eq!(length(ContentFormat::Json, document), expected, "{name} in JSON");
+        }
+    }
+}
+
+#[test]
+fn a_length_limit_refuses_the_text_and_not_the_markup() {
+    let form = Form::<Post>::new().components((RichEditor::new(Post::BODY).min_length(3).max_length(5),));
+    let errors = |body: &str| {
+        let input = serde_json::Map::from_iter([("body".to_owned(), json!(body))]);
+        let rules = form
+            .spec
+            .rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
+        match ready(rules.validate(&input)) {
+            Ok(_) => Vec::new(),
+            Err(ValidationError::Invalid(invalid)) => invalid.errors().values().flatten().cloned().collect(),
+            Err(error) => panic!("validation failed to run: {error:?}"),
+        }
+    };
+    let none: Vec<String> = Vec::new();
+    assert_eq!(errors("<p><strong>Hello</strong><script>ignored()</script></p>"), none);
+    assert_eq!(errors("<p></p>"), none, "an empty editor has nothing to measure");
+    assert_eq!(
+        errors("<p>Hello!</p>"),
+        ["The body field must not be greater than 5 characters."]
+    );
+    assert_eq!(errors("<p>Hi</p>"), ["The body field must be at least 3 characters."]);
+
+    let field = form.fields().next().unwrap();
+    let described = field.json_schema().to_value();
+    assert_eq!(
+        described["description"],
+        json!(
+            "Between 3 and 5 characters of text, without the markup. Images can't be attached here: attach them in the \
+             panel."
+        )
+    );
+    assert!(
+        described.get("maxLength").is_none(),
+        "the markup makes the value longer"
+    );
+    let sent = schema(RichEditor::new(Post::BODY).min_length(3).max_length(5));
+    assert_eq!((&sent["minLength"], &sent["maxLength"]), (&json!(3), &json!(5)));
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"os"
 	"strings"
 	"testing"
 )
@@ -105,6 +106,36 @@ func TestHTMLKeepsTheNodesTheRulesDeclare(t *testing.T) {
 	plain := `<p><span data-type="mention" data-id="1" data-label="Ann">@Ann</span><span data-type="mergeTag" data-id="first_name">x</span></p><div data-type="customBlock" data-id="meetup-card" data-config="{}"></div>`
 	if got, want := SanitizeHTML(plain, &Rules{}), `<p><span>@Ann</span><span>x</span></p>`; got != want {
 		t.Errorf("undeclared nodes\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestTheLengthOfContentIsThatOfItsText(t *testing.T) {
+	file, err := os.ReadFile("../../../conformance/vectors/rich-text-lengths.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vector struct {
+		Cases []struct {
+			Name     string         `json:"name"`
+			HTML     string         `json:"html"`
+			Document map[string]any `json:"document"`
+			Length   int            `json:"length"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(file, &vector); err != nil {
+		t.Fatal(err)
+	}
+	rules := &Rules{Mentions: true, MergeTags: []string{"first_name"}}
+	for _, test := range vector.Cases {
+		if got := HTMLLength(SanitizeHTML(test.HTML, rules)); got != test.Length {
+			t.Errorf("%s has %d characters in HTML, not %d", test.Name, got, test.Length)
+		}
+		if test.Document == nil {
+			continue
+		}
+		if got := DocumentLength(SanitizeDocument(test.Document, rules)); got != test.Length {
+			t.Errorf("%s has %d characters in JSON, not %d", test.Name, got, test.Length)
+		}
 	}
 }
 

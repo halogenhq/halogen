@@ -1312,7 +1312,10 @@ fn rich_editor_tools() -> Vec<Built> {
                 .floating_toolbars([(RichEditorNode::Table, &[TableAddRowAfter, TableDeleteRow][..])])
                 .without_sticky_toolbar()
                 .min_height("16rem")
-                .max_height("40rem"),))
+                .max_height("40rem")
+                .min_length(10)
+                .max_length(300)
+                .below_content(Slot::character_count()),))
             .to_schema(),
     )]
 }
@@ -1581,6 +1584,7 @@ macro_rules! form_action {
 
         impl FormAction<Post> for $name {
             type User = Editor;
+            type Input = ();
 
             fn definition($definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
                 $build
@@ -1590,7 +1594,7 @@ macro_rules! form_action {
                 Ok(Access::allow())
             }
 
-            async fn handle(_: &mut FormState<Post>, _: &Editor) -> laravel::Result<ActionResult> {
+            async fn handle(_: &mut FormState<Post>, _: &Editor, _: ()) -> laravel::Result<ActionResult> {
                 Ok(ActionResult::none())
             }
         }

@@ -8,15 +8,15 @@ import (
 	"go.laravel.com/db"
 )
 
-func TestAFullTextQueryRequiresEachTermAsAPhrase(t *testing.T) {
-	search := []string{"rust release", "notes", `say "hi"`, `""`}
-	if got, want := Postgres(search), `"rust release" "notes" "say hi"`; got != want {
+func TestAFullTextQueryRequiresTheStartOfEachWordAndEachPhrase(t *testing.T) {
+	search := []string{"rust release", "phở", `say "hi"`, `""`, `o'clock\`}
+	if got, want := Postgres(search), `'rust release' & 'phở':* & 'say hi' & 'o''clock\\'`; got != want {
 		t.Errorf("Postgres = %s, want %s", got, want)
 	}
-	if got, want := FTS5([]string{"title", "content"}, search), `{title content} : ("rust release" "notes" "say hi")`; got != want {
+	if got, want := FTS5([]string{"title", "content"}, search), `{title content} : ("rust release" "phở" * "say hi" "o'clock\")`; got != want {
 		t.Errorf("FTS5 = %s, want %s", got, want)
 	}
-	if got, unindexed := MySQL(search); got != `+"rust release" +"notes" +"say hi"` || len(unindexed) > 0 {
+	if got, unindexed := MySQL(search); got != `+"rust release" +phở* +"say hi" +"o'clock\"` || len(unindexed) > 0 {
 		t.Errorf("MySQL = %s and %q", got, unindexed)
 	}
 }
@@ -27,9 +27,9 @@ func TestMySQLLooksForTheTermsThatItsIndexLeavesOutInTheText(t *testing.T) {
 		query     string
 		unindexed []string
 	}{
-		{[]string{"The", "Phở", "release"}, `+"Phở" +"release"`, nil},
-		{[]string{"go", "release"}, `+"release"`, []string{"go"}},
-		{[]string{"rust", "1.92"}, `+"rust"`, []string{"1.92"}},
+		{[]string{"The", "Phở", "release"}, "+Phở* +release*", nil},
+		{[]string{"go", "release"}, "+release*", []string{"go"}},
+		{[]string{"rust", "1.92"}, "+rust*", []string{"1.92"}},
 		{[]string{"in practice", "node.js"}, `+"in practice" +"node.js"`, nil},
 		{[]string{"c++"}, "", []string{"c++"}},
 		{[]string{"1.92"}, "", []string{"1.92"}},
@@ -54,28 +54,26 @@ func TestFTS5MatchesNothingWithoutAColumnOrAWord(t *testing.T) {
 }
 
 func TestAScoreReadsTheColumnsOfTheIndex(t *testing.T) {
-	columns := []string{"posts.title", "posts.content"}
-	for _, c := range []struct {
-		dialect  db.Dialect
-		language string
-		want     string
-	}{
-		{db.Postgres, "", `ts_rank(to_tsvector('english', coalesce("posts"."title", '')) || to_tsvector('english', coalesce("posts"."content", '')), websearch_to_tsquery('english', ?))`},
-		{db.Postgres, "simple", `ts_rank(to_tsvector('simple', coalesce("posts"."title", '')) || to_tsvector('simple', coalesce("posts"."content", '')), websearch_to_tsquery('simple', ?))`},
-		{db.MySQL, "", "match (`posts`.`title`, `posts`.`content`) against (? in boolean mode)"},
-	} {
-		if got := Score(c.dialect, columns, c.language); got != c.want {
-			t.Errorf("%s, %q: %s, not %s", c.dialect, c.language, got, c.want)
-		}
+	const want = "match (`posts`.`title`, `posts`.`content`) against (? in boolean mode)"
+	if got := Score(db.MySQL, []string{"posts.title", "posts.content"}); got != want {
+		t.Errorf("the score is %s, not %s", got, want)
 	}
 }
 
-func TestAStoredVectorMatchesAndScoresWithoutParsingTheText(t *testing.T) {
-	const query = `websearch_to_tsquery(cast(cast(? as text) as regconfig), ?)`
-	if got, want := VectorMatch(db.Postgres, "posts"), `"posts"."search_vector" @@ `+query; got != want {
+func TestAVectorIsTheOneThatAMigrationIndexes(t *testing.T) {
+	columns := []string{"posts.title", "posts.content"}
+	for language, want := range map[string]string{
+		"":       `to_tsvector('english', coalesce("posts"."title", '')) || to_tsvector('english', coalesce("posts"."content", ''))`,
+		"simple": `to_tsvector('simple', coalesce("posts"."title", '')) || to_tsvector('simple', coalesce("posts"."content", ''))`,
+	} {
+		if got := Vector(db.Postgres, columns, language); got != want {
+			t.Errorf("the vector is %s, not %s", got, want)
+		}
+	}
+	if got, want := VectorMatch("v", ""), `(v) @@ to_tsquery('english', ?)`; got != want {
 		t.Errorf("the match is %s, not %s", got, want)
 	}
-	if got, want := VectorScore(db.Postgres, "posts"), `ts_rank("posts"."search_vector", `+query+`)`; got != want {
+	if got, want := VectorScore("v", "it's"), `ts_rank(v, to_tsquery('it''s', ?))`; got != want {
 		t.Errorf("the score is %s, not %s", got, want)
 	}
 }

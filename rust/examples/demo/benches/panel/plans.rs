@@ -431,13 +431,13 @@ fn expected(engine: &str, name: &str, rows: u64, indexes: Option<&Indexes>) -> O
     match (engine, name, indexes) {
         ("postgres", "posts: search" | "posts: search for pho", Some(indexes)) => Some(Expected {
             reads: Reads::Page("posts"),
-            holds: "websearch_to_tsquery",
+            holds: "to_tsquery",
             shows: vec![scan(&indexes.full_text)],
             lacks: vec!["Seq Scan on posts"],
         }),
         ("postgres", "posts: search an author", Some(indexes)) => Some(Expected {
             reads: Reads::Keys("posts"),
-            holds: "websearch_to_tsquery",
+            holds: "to_tsquery",
             shows: vec![scan(&indexes.full_text)],
             lacks: vec!["BitmapOr"],
         }),

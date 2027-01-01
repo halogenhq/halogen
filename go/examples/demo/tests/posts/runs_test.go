@@ -137,7 +137,7 @@ func (waiveFee) Authorize(context.Context, *models.User, *models.Post) error {
 	return nil
 }
 
-func (waiveFee) Handle(_ context.Context, state *form.State, p *models.Post, _ *models.User) (*action.Result, error) {
+func (waiveFee) Handle(_ context.Context, state *form.State, p *models.Post, _ *models.User, _ struct{}) (*action.Result, error) {
 	state.Set(&p.Fee, new(int64(0)))
 
 	return action.None(), nil

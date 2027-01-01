@@ -108,7 +108,8 @@ describe('the policy of the pages', function () {
             'moving' => ['driver' => 'read-through', 'primary' => ['driver' => 'scoped', 'disk' => 'drafts', 'prefix' => 'forge'], 'fallback' => 'local'],
         ]]);
         $built = [];
-        Storage::extend('s3', /** @param array{bucket: string, secret: string, url?: string} $config */ function (Application $app, array $config) use (&$built): FilesystemAdapter {
+        Storage::extend('s3', function (Application $app, array $config) use (&$built): FilesystemAdapter {
+            /** @var array{bucket: string, secret: string, url?: string} $config */
             $built[] = $config['secret'];
             $files = new LocalFilesystemAdapter(storage_path('app'));
             $disk = new FilesystemAdapter(new Filesystem($files, Arr::only($config, 'url')), $files, $config);

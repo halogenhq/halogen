@@ -127,7 +127,7 @@ final class TextsTest extends TestCase
 
         $this->save('photos', $this->kept($boat), ['existing' => $boat->uuid, 'name' => 'Again', 'properties' => ['credit' => 'Minh']])->assertValid();
         $this->assertSame([['alt' => 'A red boat', 'credit' => 'Minh', 'focus' => 'left'], ['alt' => 'A red boat', 'credit' => 'Lan', 'focus' => 'left']], [
-            $this->album->refresh()->getMedia('photos')[1]?->custom_properties, $boat->refresh()->custom_properties,
+            $this->album->refresh()->getMedia('photos')[1]->custom_properties, $boat->refresh()->custom_properties,
         ]);
     }
 
@@ -145,7 +145,7 @@ final class TextsTest extends TestCase
         $boat = $this->stored('photos', ['alt' => 'A red boat']);
         $mcp = $this->panel('admin')->mcp(app(AccessTokens::class)->create('admin', Member::named('Ada'), 'A script', Grant::make(...AiScope::cases()))->plainText);
         $key = ['resource' => 'albums', 'key' => (string) $this->album->id];
-        $read = $mcp->tool('get-record', $key)->assertJsonPath('result.structuredContent.attributes.photos.0.properties.alt', 'A red boat');
+        $read = $mcp->tool('get-record', $key)->assertJsonPath('result.structuredContent.attributes.photo_wall.0.name', 'A red boat');
         $mcp->tool('update-record', [...$key, 'values' => ['photos' => [$this->kept($boat, ['properties' => ['credit' => 'Lan']])]], 'version' => $read->json('result.structuredContent.version')])->assertJsonPath('result.isError', false);
         $this->assertSame(['alt' => 'A red boat', 'credit' => 'Lan'], $boat->refresh()->custom_properties);
     }
@@ -174,6 +174,6 @@ final class TextsTest extends TestCase
 
     private function token(string $field): string
     {
-        return (string) $this->post("/admin/uploads?resource=albums&field={$field}", ['file' => UploadedFile::fake()->image('boat.png', 40, 30)], ['Accept' => 'application/json'])->assertOk()->json('token');
+        return (string) $this->post("/admin/uploads?resource=albums&field={$field}&record={$this->album->id}", ['file' => UploadedFile::fake()->image('boat.png', 40, 30)], ['Accept' => 'application/json'])->assertOk()->json('token');
     }
 }

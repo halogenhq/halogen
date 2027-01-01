@@ -31,10 +31,11 @@ mod size;
 use std::any::Any;
 use std::sync::{Arc, OnceLock};
 
+use halogen::csp::Directive;
 use halogen::custom::{BoxFuture, CustomPage, PageHandler};
 use halogen::{
-    AnyPanel, AssetModule, CustomElements, Directive, HoldsValue, HookRegistration, IntoAbility, ModelColumn,
-    ModelResource, Panel, PanelId, PanelUser, Plugin, RenderHook,
+    AnyPanel, AssetModule, CustomElements, HoldsValue, HookRegistration, IntoAbility, ModelColumn, ModelResource,
+    Panel, PanelId, PanelUser, Plugin, RenderHook,
 };
 use laravel::auth::{Ability, Access};
 use laravel::container::Registrar;

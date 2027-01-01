@@ -810,7 +810,7 @@ func (PublishNow) Authorize(ctx context.Context, user *models.User, _ *models.Po
 }
 
 // Handle sets the form's Published and its date.
-func (PublishNow) Handle(ctx context.Context, state *form.State, p *models.Post, _ *models.User) (*action.Result, error) {
+func (PublishNow) Handle(ctx context.Context, state *form.State, p *models.Post, _ *models.User, _ struct{}) (*action.Result, error) {
 	state.Set(&p.Published, true)
 	state.Set(&p.PublishedAt, new(date.Now(ctx).UTC()))
 

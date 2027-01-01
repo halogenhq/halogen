@@ -42,17 +42,17 @@ enum BarcodeFormat: string
         };
         if ($digits !== null) {
             return match (true) {
-                preg_match("/^[0-9]{{$digits}}$/D", $code) !== 1 => __('The :attribute field must be :count digits.', ['count' => $digits]),
-                $this === self::UpcE && $code[0] > '1' => __('The :attribute field must start with 0 or 1.'),
-                ! self::isChecked($this === self::UpcE ? self::expanded($code) : $code) => __('The check digit of the :attribute field is wrong. Compare each digit with the code.'),
+                preg_match("/^[0-9]{{$digits}}$/D", $code) !== 1 => trans()->string('The :attribute field must be :count digits.', ['count' => $digits]),
+                $this === self::UpcE && $code[0] > '1' => trans()->string('The :attribute field must start with 0 or 1.'),
+                ! self::isChecked($this === self::UpcE ? self::expanded($code) : $code) => trans()->string('The check digit of the :attribute field is wrong. Compare each digit with the code.'),
                 default => null,
             };
         }
 
         return match (true) {
-            $this === self::Code128 && preg_match('/^[\x20-\x7e]+$/D', $code) !== 1 => __('The :attribute field may hold only letters without accents, digits and signs.'),
-            $this === self::Code39 && preg_match('~^[0-9A-Z \-.$/+%]+$~D', $code) !== 1 => __('The :attribute field may hold only capital letters, digits, spaces and the signs - . $ / + %.'),
-            $this === self::QrCode && strlen($code) > 2331, $this === self::DataMatrix && strlen($code) > 1554 => __('The :attribute field is too long for its code.'),
+            $this === self::Code128 && preg_match('/^[\x20-\x7e]+$/D', $code) !== 1 => trans()->string('The :attribute field may hold only letters without accents, digits and signs.'),
+            $this === self::Code39 && preg_match('~^[0-9A-Z \-.$/+%]+$~D', $code) !== 1 => trans()->string('The :attribute field may hold only capital letters, digits, spaces and the signs - . $ / + %.'),
+            $this === self::QrCode && strlen($code) > 2331, $this === self::DataMatrix && strlen($code) > 1554 => trans()->string('The :attribute field is too long for its code.'),
             default => null,
         };
     }

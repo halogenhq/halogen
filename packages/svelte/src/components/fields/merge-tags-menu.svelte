@@ -15,7 +15,8 @@
     // without a tag, the menu gives it to its button.
     let { inputId, tags }: { inputId: string; tags: MergeTag[] } = $props();
     const t = useTranslator();
-    let button: HTMLElement | null = null;
+    let button = $state.raw<HTMLElement | null>(null);
+    const group = $derived(button?.closest<HTMLElement>('[data-slot=input-group]'));
     let inserted: HTMLInputElement | null = null;
 
     function hold(element: HTMLElement) {
@@ -38,7 +39,12 @@
             </InputGroupButton>
         {/snippet}
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" class="w-auto min-w-48" finalFocus={() => inserted ?? button}>
+    <DropdownMenuContent
+        anchor={group ?? undefined}
+        align="end"
+        class="w-auto min-w-48"
+        finalFocus={() => inserted ?? button}
+    >
         <DropdownMenuGroup>
             {#each tags as tag (tag.name)}
                 <DropdownMenuItem onSelect={() => insert(tag)}>{tag.label}</DropdownMenuItem>

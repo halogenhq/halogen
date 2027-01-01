@@ -35,6 +35,7 @@ type Definition[M, I any] struct {
 	modal[*Definition[M, I]]
 
 	name                 string
+	abilityOwner         string
 	past                 string
 	pastKey              *i18n.Label
 	requiresConfirmation bool
@@ -89,6 +90,16 @@ func newDefinition[M, I any]() *Definition[M, I] {
 // kebab-case word such as "publish-now".
 func (d *Definition[M, I]) Name(name string) *Definition[M, I] {
 	d.name = name
+
+	return d
+}
+
+// AbilityOwner names the action's own Authorize for the panel's grants,
+// ExportOrders::authorize for "ExportOrders", in place of its type's name. An
+// action of a generic type needs one where each instance decides for itself,
+// since every instance has the type's name.
+func (d *Definition[M, I]) AbilityOwner(owner string) *Definition[M, I] {
+	d.abilityOwner = owner
 
 	return d
 }
@@ -298,13 +309,13 @@ func (d *Definition[M, I]) FillFunc(fill func(ctx context.Context, record *M) (I
 	return d
 }
 
-// A form action runs on the form's state as the page shows it, with its trigger and a confirmation at most.
+// A form action runs on the form's state, and its modal works in the browser alone.
 func (d *Definition[M, I]) formActionProblem() string {
 	switch {
 	case d.undoable:
 		return "cannot be undone because it runs on form state"
-	case d.schema != nil || d.fill != nil || d.requiresVersion:
-		return "has no modal of its own: it runs on the form's state, with a confirmation at most, so remove its Schema, FillFunc and RequiresVersion"
+	case d.fill != nil || d.requiresVersion || d.slideOver:
+		return "runs on the form's state: its modal is a dialog that starts from its fields' defaults, so remove its FillFunc, RequiresVersion and SlideOver"
 	case len(d.keyBindings) > 0:
 		return "has no key bindings: only a page's and a table's actions have"
 	case d.withoutTransactions:
@@ -401,10 +412,16 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		Atomic:              d.atomic,
 		WithoutTransactions: d.withoutTransactions,
 		Undoable:            d.undoable,
+		AbilityOwner:        d.abilityOwner,
 	}
 	var problems []error
 	if d.reveals && (d.queued || d.downloads) {
 		problems = append(problems, fmt.Errorf("the %s action Reveals values, which only the page that ran it shows: remove its Reveals, or its Queued, Downloads and Openable", name))
+	}
+	if d.abilityOwner != "" {
+		if _, err := names.Ability(d.abilityOwner, "authorize"); err != nil {
+			problems = append(problems, fmt.Errorf("the %s action's AbilityOwner %q names nothing: %w: give it an ASCII letter, then ASCII letters, digits and underscores", name, d.abilityOwner, err))
+		}
 	}
 	if d.atomic && d.withoutTransactions {
 		problems = append(problems, fmt.Errorf("the %s action is Atomic, so it runs in a transaction: remove its WithoutDatabaseTransactions", name))

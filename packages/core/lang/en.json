@@ -1238,6 +1238,7 @@
     "table.selection.count": ":count selected",
     "table.selection.none": "Select records first",
     "table.selection.rows_only": "Only the selected rows",
+    "table.selection.over_limit": "At most :count records at a time",
     "table.selection.delete": "Delete",
     "table.selection.restore": "Restore",
     "table.selection.force_delete": "Delete permanently",
