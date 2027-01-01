@@ -101,8 +101,13 @@ async fn follow(path: &str, proposed: Option<&Rule>, settings: &Settings) -> lar
         if !paths::is_allowed(&address, &settings.external_origins) {
             return Ok(first.unwrap_or(Lead::Broken));
         }
+        let next = paths::path_of(&address);
+        // A section may lead to a page inside itself, whose own redirect changes nothing.
+        if let Some(first) = first.take_if(|_| next == path) {
+            return Ok(first);
+        }
         passed.insert(path);
-        path = paths::path_of(&address);
+        path = next;
         let leaves_the_website = !address.starts_with('/');
         if first.is_none() {
             first = Some(Lead::To {

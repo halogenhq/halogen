@@ -8,7 +8,7 @@ use Halogen\PanelInfo;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * What the plugin's setters say of the website. Every panel shares it, and the first that has the plugin says it.
+ * What the plugin's setters say of the website, which every panel that has the plugin shares.
  *
  * @internal
  */
@@ -22,6 +22,9 @@ final class Website
 
     public private(set) bool $hasMissingPages = false;
 
+    /** @var list<class-string<Model&HasLink>> */
+    private array $owners = [];
+
     private bool $isOpen = false;
 
     /** @var list<array{string|null, string}> The hosts and paths whose own 404s are no missing pages of the website. */
@@ -31,17 +34,20 @@ final class Website
      * @param  list<string>  $externalOrigins
      * @param  list<string>  $ignoredPaths
      * @param  list<class-string<Model&HasLink>>  $owners
+     * @return bool Whether no other panel said otherwise.
      */
-    public function open(array $externalOrigins, array $ignoredPaths, bool $hasMissingPages, array $owners): void
+    public function open(array $externalOrigins, array $ignoredPaths, bool $hasMissingPages, array $owners): bool
     {
         if ($this->isOpen) {
-            return;
+            return [$this->externalOrigins, $this->ignoredPaths, $this->hasMissingPages, $this->owners] === [$externalOrigins, $ignoredPaths, $hasMissingPages, $owners];
         }
-        [$this->externalOrigins, $this->ignoredPaths, $this->hasMissingPages, $this->isOpen] = [$externalOrigins, $ignoredPaths, $hasMissingPages, true];
+        [$this->externalOrigins, $this->ignoredPaths, $this->hasMissingPages, $this->owners, $this->isOpen] = [$externalOrigins, $ignoredPaths, $hasMissingPages, $owners, true];
         foreach ($owners as $owner) {
             $owner::updated(Renames::keep(...));
             $owner::deleted(Renames::forget(...));
         }
+
+        return true;
     }
 
     public function addPanel(PanelInfo $panel): void

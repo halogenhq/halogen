@@ -59,6 +59,12 @@ final class SetupTest extends TestCase
         $this->boot('across', Redirects::make()->acrossTenants()->externalOrigins(['shop.example']));
     }
 
+    public function test_two_panels_share_the_settings(): void
+    {
+        $this->expectExceptionObject(new LogicException('another panel adds the plugin with other settings'));
+        $this->boot('across', Redirects::make()->acrossTenants()->missingPages());
+    }
+
     private function boot(string $id, Redirects $plugin): void
     {
         $panel = Panel::make($id)->renderer(React::class)->accessFor('open-admin')->tenant(Publication::class)->resources([PostResource::class])->plugins([$plugin]);

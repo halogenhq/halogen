@@ -1,4 +1,5 @@
 use laravel::auth::Access;
+use laravel::db;
 use laravel::lang;
 use laravel::model::{Faker, IntoCreate, Model, create, factory, model, update};
 use laravel::time::Timestamp;
@@ -108,7 +109,13 @@ impl MissingPage {
     /// Forgets the pages that a redirect from `from` answers.
     pub(crate) async fn forget(from: &str) -> laravel::Result<()> {
         let answered = match paths::section_of(from) {
-            Some(section) => Self::path.eq(section) | Self::path.starts_with(format!("{section}/")),
+            Some(section) => {
+                let under = format!("{section}/");
+                let length = i32::try_from(under.chars().count())?;
+                let path = Self::path;
+                // `starts_with` ignores case on SQLite, as `like` does there.
+                path.eq(section) | db::raw!("substr({path}, 1, {length}) = {under}")
+            }
             None => Self::path.eq(from),
         };
         Self::query().filter(answered).delete().await?;

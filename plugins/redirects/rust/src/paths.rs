@@ -20,20 +20,30 @@ const UNSAFE_IN_PATH: &AsciiSet = &CONTROLS
     .add(b'{')
     .add(b'}');
 
-/// The path of `link`, decoded, without its scheme and host, its query string and fragment, or a
-/// trailing slash: `https://example.com/b%C3%A0i/?utm_source=x` is `/bài`.
-pub fn path_of(link: &str) -> String {
+/// `link` from its path on, without its scheme and host: `https://example.com/about/?tab=team` is `/about/?tab=team`.
+pub(crate) fn relative(link: &str) -> String {
     let link = link.trim();
     let after_host = match link.split_once("://") {
         Some((_, rest)) if !link.starts_with('/') => rest.find('/').map_or("/", |slash| &rest[slash..]),
         _ => link,
     };
-    let path = after_host.split(['?', '#']).next().unwrap_or_default();
-    let path = path.trim_end_matches('/');
-    let path = match path.strip_prefix('/') {
-        Some(_) => path.to_owned(),
-        None => format!("/{path}"),
-    };
+    if after_host.starts_with('/') {
+        after_host.to_owned()
+    } else {
+        format!("/{after_host}")
+    }
+}
+
+/// The path of `link`, decoded, without its scheme and host, its query string and fragment, or a
+/// trailing slash: `https://example.com/b%C3%A0i/?utm_source=x` is `/bài`.
+pub fn path_of(link: &str) -> String {
+    let link = relative(link);
+    let path = link.split(['?', '#']).next().unwrap_or_default();
+    let path = match path.trim_end_matches('/') {
+        "" => "/",
+        path => path,
+    }
+    .to_owned();
     // No database keeps a path that decodes to anything but text.
     match percent_decode_str(&path).decode_utf8() {
         Ok(decoded) if !decoded.contains(|c: char| c.is_ascii_control()) => decoded.into_owned(),
@@ -167,6 +177,21 @@ mod tests {
             ("/blog/*", "/blog/*"),
         ] {
             assert_eq!(path_of(link), path, "{link:?}");
+        }
+    }
+
+    #[test]
+    fn a_link_of_the_website_loses_its_scheme_and_host() {
+        for (link, address) in [
+            (
+                "https://theforge.example/b%C3%A0i/?tab=team#top",
+                "/b%C3%A0i/?tab=team#top",
+            ),
+            ("https://theforge.example", "/"),
+            ("/posts/a-headline/", "/posts/a-headline/"),
+            ("posts/a-headline", "/posts/a-headline"),
+        ] {
+            assert_eq!(relative(link), address, "{link:?}");
         }
     }
 

@@ -59,6 +59,11 @@ final class MissingPagesTest extends TestCase
         $this->assertDatabaseMissing('halogen_missing_pages', ['path' => '/rare']);
         $this->assertDatabaseHas('halogen_missing_pages', ['path' => '/linked']);
         $this->assertDatabaseHas('halogen_missing_pages', ['path' => '/nowhere']);
+
+        MissingPage::query()->update(['ignored_at' => now()]);
+        $this->get('/one-too-many')->assertNotFound();
+        $this->assertDatabaseCount('halogen_missing_pages', 10_000);
+        $this->assertDatabaseMissing('halogen_missing_pages', ['path' => '/one-too-many']);
     }
 
     public function test_a_missing_page_is_answered_or_ignored(): void
@@ -93,12 +98,12 @@ final class MissingPagesTest extends TestCase
 
     public function test_a_section_answers_the_missing_pages_under_it(): void
     {
-        foreach (['/blog/rust', '/blog', '/blogger'] as $path) {
+        foreach (['/blog/rust', '/blog', '/blogger', '/Blog/rust'] as $path) {
             $this->missingPage($path);
         }
         $this->redirects()->store(['from_path' => '/blog/*', 'to_path' => '/news', 'status' => 'permanent'])->assertSaved();
 
-        $this->assertMissingPages('/blogger');
+        $this->assertMissingPages('/blogger', '/Blog/rust');
     }
 
     public function test_the_prune_forgets_what_nobody_asked_for_in_a_month(): void

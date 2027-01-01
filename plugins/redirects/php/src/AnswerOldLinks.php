@@ -51,7 +51,7 @@ final readonly class AnswerOldLinks
             return null;
         }
         // Without Eloquent, which would date the row: its `updated_at` is the version of a form that an editor has open.
-        Redirect::query()->toBase()->where('id', $lead->redirect->id)->increment('hits', 1, ['last_hit_at' => now()]);
+        rescue(fn () => Redirect::query()->toBase()->where('id', $lead->redirect->id)->increment('hits', 1, ['last_hit_at' => now()]));
 
         // A browser that kept a 301 would never see the address take its page back.
         return new RedirectResponse(Address::location($lead->address, $request->server->getString('QUERY_STRING')), $lead->redirect->status->code(), ['Cache-Control' => 'no-cache']);

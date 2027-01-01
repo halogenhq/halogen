@@ -31,6 +31,11 @@ final class Post extends Model implements HasLink
 
     public function link(string $value): ?string
     {
-        return str_starts_with($value, 'draft') ? null : "/posts/{$value}";
+        return match (true) {
+            str_starts_with($value, 'draft-') => null,
+            // As a route's own URL is.
+            str_starts_with($value, 'full-') => "https://website.example/posts/{$value}/",
+            default => "/posts/{$value}",
+        };
     }
 }

@@ -16,13 +16,22 @@ final class Address
     /** How many characters of an address the tables hold. */
     public const int LONGEST = 512;
 
+    /** From its path on, without its scheme and host: `https://example.com/about/?tab=team` is `/about/?tab=team`. */
+    public static function relative(string $link): string
+    {
+        $link = trim($link);
+        if (str_starts_with($link, '/')) {
+            return $link;
+        }
+
+        return '/'.(str_contains($link, '://') ? explode('/', Str::after($link, '://'), 2)[1] ?? '' : $link);
+    }
+
     /** Without its scheme and host, its query string and a trailing slash, decoded: `https://example.com/b%C3%A0i/?utm=x` is `/bài`. */
     public static function pathOf(string $link): string
     {
-        $link = trim($link);
-        $path = ! str_starts_with($link, '/') && str_contains($link, '://') ? '/'.Str::after(Str::after($link, '://').'/', '/') : $link;
-        $path = rtrim((string) preg_replace('/[?#].*$/s', '', $path), '/');
-        $path = str_starts_with($path, '/') ? $path : "/{$path}";
+        $path = rtrim((string) preg_replace('/[?#].*$/s', '', self::relative($link)), '/');
+        $path = $path === '' ? '/' : $path;
         $decoded = rawurldecode($path);
 
         // No database keeps a path that decodes to anything but text.

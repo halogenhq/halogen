@@ -38,8 +38,7 @@ final readonly class MissedVisits
 
             return;
         }
-        if (self::allows('halogen-redirects:pages', 10)) {
-            self::makeRoom();
+        if (self::allows('halogen-redirects:pages', 10) && self::hasRoom()) {
             MissingPage::query()->insertOrIgnore(['path' => $path, 'hits' => 1, 'linked_from' => $link, 'has_own_link' => $isOwn, 'first_seen_at' => now(), 'last_seen_at' => now()]);
         }
     }
@@ -61,11 +60,10 @@ final readonly class MissedVisits
         return $address === $root || str_starts_with($address, "{$root}/") ? [Address::pathOf($address), true] : [$address, false];
     }
 
-    /** Deletes the page that was asked for least once the table is full: one that the website doesn't link to first, and never an ignored one. */
-    private static function makeRoom(): void
+    /** A full table loses the page that was asked for least: one that the website doesn't link to first, and never an ignored one. */
+    private static function hasRoom(): bool
     {
-        if (MissingPage::query()->count() >= self::MOST_PAGES) {
-            MissingPage::query()->whereNull('ignored_at')->orderBy('has_own_link')->orderBy('hits')->orderBy('last_seen_at')->first()?->delete();
-        }
+        return MissingPage::query()->count() < self::MOST_PAGES
+            || MissingPage::query()->whereNull('ignored_at')->orderBy('has_own_link')->orderBy('hits')->orderBy('last_seen_at')->first()?->delete() === true;
     }
 }

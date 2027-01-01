@@ -64,6 +64,11 @@ final readonly class Leads
             if (! Address::isAllowed($address, $this->website->externalOrigins)) {
                 return $first->address === null ? new Lead(isBroken: true) : $first;
             }
+            $next = Address::pathOf($address);
+            // A section may lead to a page inside itself, whose own redirect changes nothing.
+            if ($first->address !== null && $next === $path) {
+                return $first;
+            }
             if ($first->address === null) {
                 $first = new Lead($redirect, $address);
             }
@@ -71,7 +76,7 @@ final readonly class Leads
                 return $first;
             }
             $passed[$path] = true;
-            $path = Address::pathOf($address);
+            $path = $next;
             if (isset($passed[$path])) {
                 break;
             }

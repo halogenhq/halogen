@@ -26,9 +26,10 @@ final class Renames
         if ($old === null || $link === null) {
             return;
         }
-        [$from, $to] = [Address::pathOf($old), Address::pathOf($link)];
-        if ($from !== $to && Address::fits($from)) {
-            DB::transaction(fn () => self::lead($record, $from, $to, $link));
+        [$old, $link] = [Address::relative($old), Address::relative($link)];
+        $from = Address::pathOf($old);
+        if ($from !== Address::pathOf($link) && Address::fits($from)) {
+            DB::transaction(fn () => self::lead($record, $from, $old, $link));
         }
     }
 
@@ -44,12 +45,14 @@ final class Renames
      * The addresses that led to the old one lead straight to the record too, and its page leads nowhere else. A redirect of the
      * old address that somebody added stays as they set it.
      */
-    private static function lead(Model $record, string $from, string $to, string $link): void
+    private static function lead(Model $record, string $from, string $old, string $link): void
     {
-        Redirect::query()->where('from_path', $to)
-            ->where(fn (Builder $redirects) => $redirects->whereNotNull('owner_type')->orWhere('to_path', $from))
+        // An earlier rename wrote the link as the model spells it, and somebody by hand perhaps the path.
+        $toOld = [$from, $old];
+        Redirect::query()->where('from_path', Address::pathOf($link))
+            ->where(fn (Builder $redirects) => $redirects->whereNotNull('owner_type')->orWhereIn('to_path', $toOld))
             ->delete();
-        Redirect::query()->where('to_path', $from)->update(['to_path' => $link]);
+        Redirect::query()->whereIn('to_path', $toOld)->update(['to_path' => $link]);
         $kept = Redirect::query()->where('from_path', $from)->first() ?? new Redirect(['from_path' => $from]);
         if ($kept->exists && $kept->owner_type === null) {
             return;

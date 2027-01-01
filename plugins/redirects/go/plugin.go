@@ -25,8 +25,10 @@ package redirects
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
+	"reflect"
 	"strings"
 	"time"
 
@@ -59,9 +61,10 @@ type User interface {
 	CanManageRedirects() bool
 }
 
-// What the plugin's setters say, which the first panel that has the plugin
-// registers once for the application.
+// What the plugin's setters say of the website, which every panel that has the
+// plugin shares.
 type settings struct {
+	owners          []string
 	externalOrigins []string
 	missingPages    bool
 	ignoredPaths    []string
@@ -88,6 +91,7 @@ func New[U User]() *Plugin[U] {
 // The plugin hears each write that fires the model's events, in the panel or
 // anywhere else. A bulk update of a query fires none.
 func (p *Plugin[U]) Owner[M HasLink]() *Plugin[U] {
+	p.settings.owners = append(p.settings.owners, model.MorphName[M]())
 	p.listeners = append(p.listeners, laravel.ListenAtDispatch(keepOldLink[M]), laravel.ListenAtDispatch(forgetOldLinks[M]))
 
 	return p
@@ -154,11 +158,12 @@ func (*Plugin[U]) Schema() int { return 1 }
 // Install adds the plugin's tables, translations, listeners and middleware,
 // once for the application.
 func (p *Plugin[U]) Install(app *laravel.Registrar) error {
-	app.Services(&p.settings)
+	shared := laravel.Builder[settings](app)
+	*shared = p.settings
 	app.Migrations(migrations...)
 	app.Translations(translations)
 	app.Listeners(p.listeners...)
-	app.Middleware(func(m *laravel.Middleware) { m.Global.Append(&AnswerOldLinks{settings: &p.settings}) })
+	app.Middleware(func(m *laravel.Middleware) { m.Global.Append(&AnswerOldLinks{settings: shared}) })
 
 	return nil
 }
@@ -185,8 +190,9 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 		})
 }
 
-// Boot refuses an origin that isn't one, and a panel whose tenants would
-// share the redirects unless the application says so.
+// Boot refuses an origin that isn't one, a panel whose tenants would share
+// the redirects unless the application says so, and settings that differ from
+// another panel's.
 func (p *Plugin[U]) Boot(app *laravel.Registrar, panel halogen.PanelInfo) error {
 	for _, origin := range p.settings.externalOrigins {
 		if !isOrigin(origin) {
@@ -195,6 +201,9 @@ func (p *Plugin[U]) Boot(app *laravel.Registrar, panel halogen.PanelInfo) error 
 	}
 	if panel.HasTenancy() && !p.acrossTenants {
 		return fmt.Errorf("the panel %s has tenants, and the redirects are one list for all of them: add the plugin with AcrossTenants where whoever sees the page may see every tenant's, or leave it off this panel", panel.ID)
+	}
+	if !reflect.DeepEqual(*laravel.Builder[settings](app), p.settings) {
+		return errors.New("another panel adds the plugin with other settings, and the website has one list of redirects: give both the same Owner, ExternalOrigins, MissingPages and IgnoredPaths")
 	}
 	own := ownPanel{domain: panel.Domain, path: strings.TrimRight(panel.Path, "/")}
 	// A panel at the root of the website's own host shares every path with the website.

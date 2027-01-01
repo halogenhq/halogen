@@ -133,7 +133,7 @@ func keepMissing(ctx context.Context, path string, from link) error {
 	if allowed, err := allows(ctx, "halogen-redirects:pages", 10); err != nil || !allowed {
 		return err
 	}
-	if err := makeRoom(ctx); err != nil {
+	if room, err := hasRoom(ctx); err != nil || !room {
 		return err
 	}
 	var linkedFrom any
@@ -160,22 +160,23 @@ func allows(ctx context.Context, key string, perMinute int) (bool, error) {
 	return err == nil, err
 }
 
-// Deletes the page that was asked for least once the table is full: one that
-// the website doesn't link to first, and never an ignored one.
-func makeRoom(ctx context.Context) error {
+// Whether the table takes another page. A full one loses the page that was
+// asked for least: one that the website doesn't link to first, and never an
+// ignored one.
+func hasRoom(ctx context.Context) (bool, error) {
 	count, err := model.Query[MissingPage]().Count(ctx)
 	if err != nil || count < mostPages {
-		return err
+		return err == nil, err
 	}
 	least, err := model.Query[MissingPage]().WhereNull("ignored_at").
 		OrderBy("has_own_link").OrderBy("hits").OrderBy("last_seen_at").First(ctx)
+	if db.IsNotFound(err) {
+		return false, nil
+	}
 	if err != nil {
-		if db.IsNotFound(err) {
-			return nil
-		}
-		return err
+		return false, err
 	}
 	_, err = model.Query[MissingPage]().WhereEq("id", least.ID).Delete(ctx)
 
-	return err
+	return err == nil, err
 }

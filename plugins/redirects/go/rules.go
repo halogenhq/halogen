@@ -47,6 +47,12 @@ func (s *settings) follow(ctx context.Context, path string, proposed *Redirect) 
 			}
 			return first, nil
 		}
+		next := PathOf(address)
+		// A section may lead to a page inside itself, whose own redirect
+		// changes nothing.
+		if first.address != "" && next == path {
+			return first, nil
+		}
 		if first.address == "" {
 			first = lead{redirect: redirect.ID, address: address, status: redirect.Status}
 		}
@@ -54,7 +60,7 @@ func (s *settings) follow(ctx context.Context, path string, proposed *Redirect) 
 			return first, nil
 		}
 		passed[path] = true
-		if path = PathOf(address); passed[path] {
+		if path = next; passed[path] {
 			return lead{broken: true}, nil
 		}
 	}

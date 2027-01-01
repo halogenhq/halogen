@@ -5,7 +5,7 @@ use laravel::http::{
 use laravel::rate_limit::{self, Limit};
 
 use crate::rules::{self, Lead};
-use crate::{MissingPage, Settings, paths};
+use crate::{MissingPage, Panels, Settings, paths};
 
 /// How many missing pages the table holds.
 const MOST_PAGES: u64 = 10_000;
@@ -50,10 +50,10 @@ impl Asked {
     }
 
     async fn answer(&self) -> laravel::Result<Option<Response>> {
-        let settings = Settings::current().await;
-        if settings.panels.has(&self.host, &self.path) {
+        if laravel::resolve::<Panels>().await?.has(&self.host, &self.path) {
             return Ok(None);
         }
+        let settings = Settings::current().await;
         match rules::lead(&self.path, &settings).await? {
             Lead::To {
                 redirect,
@@ -107,7 +107,9 @@ impl Asked {
         {
             return Ok(());
         }
-        make_room().await?;
+        if !has_room().await? {
+            return Ok(());
+        }
         db::table("halogen_missing_pages")
             .insert_or_ignore(values! {
                 path: self.path.as_str(),
@@ -163,11 +165,11 @@ async fn count_visit(id: i64) -> laravel::Result<()> {
     Ok(())
 }
 
-/// Deletes the page that was asked for least once the table is full: one that the website doesn't link to first, and
-/// never an ignored one.
-async fn make_room() -> laravel::Result<()> {
+/// Whether the table takes another page. A full one loses the page that was asked for least: one that the website
+/// doesn't link to first, and never an ignored one.
+async fn has_room() -> laravel::Result<bool> {
     if MissingPage::query().count().await? < MOST_PAGES {
-        return Ok(());
+        return Ok(true);
     }
     let least = MissingPage::query()
         .filter(MissingPage::ignored_at.is_null())
@@ -176,8 +178,9 @@ async fn make_room() -> laravel::Result<()> {
         .order_by(MissingPage::last_seen_at.asc())
         .value(MissingPage::id)
         .await?;
-    if let Some(id) = least {
-        MissingPage::query().filter(MissingPage::id.eq(id)).delete().await?;
-    }
-    Ok(())
+    let Some(id) = least else {
+        return Ok(false);
+    };
+    MissingPage::query().filter(MissingPage::id.eq(id)).delete().await?;
+    Ok(true)
 }

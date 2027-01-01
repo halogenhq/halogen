@@ -10,24 +10,32 @@ import (
 // How many characters of an address the tables hold.
 const longest = 512
 
+// link from its path on, without its scheme and host:
+// https://example.com/about/?tab=team is /about/?tab=team.
+func relative(link string) string {
+	link = strings.TrimSpace(link)
+	if strings.HasPrefix(link, "/") {
+		return link
+	}
+	if _, rest, ok := strings.Cut(link, "://"); ok {
+		_, path, _ := strings.Cut(rest, "/")
+
+		return "/" + path
+	}
+
+	return "/" + link
+}
+
 // PathOf returns the path of link, decoded, without its scheme and host, its
 // query string and fragment, or a trailing slash:
 // https://example.com/b%C3%A0i/?utm_source=x is /bài.
 func PathOf(link string) string {
-	link = strings.TrimSpace(link)
-	path := link
-	if _, rest, ok := strings.Cut(link, "://"); ok && !strings.HasPrefix(link, "/") {
-		path = "/"
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			path = rest[slash:]
-		}
-	}
+	path := relative(link)
 	if end := strings.IndexAny(path, "?#"); end >= 0 {
 		path = path[:end]
 	}
-	path = strings.TrimRight(path, "/")
-	if !strings.HasPrefix(path, "/") {
-		path = "/" + path
+	if path = strings.TrimRight(path, "/"); path == "" {
+		path = "/"
 	}
 	// No database keeps a path that decodes to anything but text.
 	if decoded, err := url.PathUnescape(path); err == nil && utf8.ValidString(decoded) && !hasControl(decoded) {

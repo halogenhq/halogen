@@ -143,7 +143,9 @@ final class Redirects implements Plugin
             }
         }
         $website = app(Website::class);
-        $website->open($this->externalOrigins, $this->ignoredPaths, $this->hasMissingPages, $this->owners);
+        if (! $website->open($this->externalOrigins, $this->ignoredPaths, $this->hasMissingPages, $this->owners)) {
+            throw new LogicException("The [redirects] plugin of the [{$panel->id}] panel: another panel adds the plugin with other settings, and the website has one list of redirects. Give both the same owner(), externalOrigins(), missingPages() and ignoredPaths().");
+        }
         $website->addPanel($panel);
     }
 }

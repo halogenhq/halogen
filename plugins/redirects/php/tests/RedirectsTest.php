@@ -9,7 +9,9 @@ use Halogen\Redirects\CheckLink;
 use Halogen\Redirects\Redirect;
 use Halogen\Redirects\RedirectStatus;
 use Halogen\Schema\Status;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 
 final class RedirectsTest extends TestCase
 {
@@ -38,6 +40,15 @@ final class RedirectsTest extends TestCase
         $post->update(['slug' => 'first']);
         $this->assertRedirects(['/posts/second' => '/posts/first', '/posts/third' => '/posts/first']);
         $this->assertSame(['/posts/second', '/posts/third'], Redirect::of($post)->pluck('from_path')->all());
+    }
+
+    public function test_a_whole_url_of_a_page_counts_from_its_path_on(): void
+    {
+        $post = Post::at('full-first');
+        $post->update(['slug' => 'full-second']);
+        $post->update(['slug' => 'full-third']);
+
+        $this->assertRedirects(['/posts/full-first' => '/posts/full-third/', '/posts/full-second' => '/posts/full-third/']);
     }
 
     public function test_a_save_that_keeps_the_address_and_a_draft_keep_nothing(): void
@@ -105,6 +116,31 @@ final class RedirectsTest extends TestCase
             $this->get("http://localhost{$from}")->assertStatus(301)->assertHeader('Location', $to);
         }
         $this->get('/blogger')->assertNotFound();
+    }
+
+    public function test_a_section_may_lead_to_a_page_inside_itself(): void
+    {
+        foreach (['/blog/*' => '/blog', '/events/*' => '/events/archive'] as $from => $to) {
+            $this->redirects()->store(['from_path' => $from, 'to_path' => $to, 'status' => 'permanent'])->assertSaved();
+        }
+
+        $this->get('/blog/2026/rust')->assertStatus(301)->assertHeader('Location', '/blog');
+        $this->get('/events/may')->assertStatus(301)->assertHeader('Location', '/events/archive');
+        // The website has no page there, so nothing ends the circle.
+        $this->get('/blog')->assertNotFound();
+    }
+
+    public function test_a_visit_that_cant_be_counted_is_answered(): void
+    {
+        $redirect = $this->redirect('/old', '/new');
+        DB::beforeExecuting(function (string $query): void {
+            if (str_starts_with($query, 'update')) {
+                throw new RuntimeException('The database is read-only.');
+            }
+        });
+
+        $this->get('/old')->assertStatus(301)->assertHeader('Location', '/new');
+        $this->assertSame(0, $redirect->refresh()->hits);
     }
 
     public function test_a_circle_and_the_panels_own_addresses_stay_missing(): void

@@ -22,8 +22,9 @@ type HasLink interface {
 	// LinkColumn returns the column that the address follows, such as slug.
 	LinkColumn() string
 	// Link returns the path of the record's page while that column holds
-	// value, such as /blog/rust-in-2026. It is empty for a record without a
-	// page, such as a draft, which keeps no old address.
+	// value, such as /blog/rust-in-2026. A whole URL counts from its path on.
+	// It is empty for a record without a page, such as a draft, which keeps
+	// no old address.
 	Link(ctx context.Context, value string) (string, error)
 }
 
@@ -42,13 +43,14 @@ func keepOldLink[M HasLink](ctx context.Context, event model.Updated[M]) error {
 	if err != nil || link == "" {
 		return err
 	}
+	old, link = relative(old), relative(link)
 	from := PathOf(old)
 	if from == PathOf(link) || !fits(from) {
 		return nil
 	}
 	kind, key := ownerOf(event.Model)
 
-	return keep(ctx, Redirect{OwnerType: &kind, OwnerID: &key, FromPath: from, ToPath: link, Status: StatusPermanent})
+	return keep(ctx, old, Redirect{OwnerType: &kind, OwnerID: &key, FromPath: from, ToPath: link, Status: StatusPermanent})
 }
 
 // Forgets the old addresses of a deleted record, which lead to a page that
@@ -73,17 +75,19 @@ func textOf(value any) string {
 	return ""
 }
 
-// Writes kept. The addresses that led to its old one lead straight to the
-// record too, and the record's page leads nowhere else. A redirect of the old
-// address that somebody added stays as they set it.
-func keep(ctx context.Context, kept Redirect) error {
+// Writes kept, whose old address the model spells old. The addresses that led
+// there lead straight to the record too, and the record's page leads nowhere
+// else. A redirect of the old address that somebody added stays as they set
+// it.
+func keep(ctx context.Context, old string, kept Redirect) error {
 	if _, err := model.Query[Redirect]().WhereEq("from_path", PathOf(kept.ToPath)).
 		WhereGroup(func(q *model.Builder[Redirect]) *model.Builder[Redirect] {
-			return q.WhereNotNull("owner_type").OrWhereEq("to_path", kept.FromPath)
+			return q.WhereNotNull("owner_type").OrWhereEq("to_path", kept.FromPath).OrWhereEq("to_path", old)
 		}).Delete(ctx); err != nil {
 		return err
 	}
-	if _, err := model.Query[Redirect]().WhereEq("to_path", kept.FromPath).Update(ctx, db.Values{"to_path": kept.ToPath}); err != nil {
+	// An earlier rename wrote the link as the model spells it, and somebody by hand perhaps the path.
+	if _, err := model.Query[Redirect]().WhereIn("to_path", []string{kept.FromPath, old}).Update(ctx, db.Values{"to_path": kept.ToPath}); err != nil {
 		return err
 	}
 

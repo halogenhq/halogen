@@ -21,8 +21,8 @@ interface HasLink
     public function linkColumn(): string;
 
     /**
-     * The path of the record's page while the column holds `$value`, such as `/blog/rust-in-2026`. Null for a record without
-     * a page, such as a draft, which keeps no old address.
+     * The path of the record's page while the column holds `$value`, such as `/blog/rust-in-2026`. A whole URL counts from its
+     * path on. Null for a record without a page, such as a draft, which keeps no old address.
      */
     public function link(string $value): ?string;
 }

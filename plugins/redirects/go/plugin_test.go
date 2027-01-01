@@ -72,8 +72,12 @@ type post struct {
 func (post) LinkColumn() string { return "slug" }
 
 func (post) Link(_ context.Context, slug string) (string, error) {
-	if strings.HasPrefix(slug, "draft") {
+	if strings.HasPrefix(slug, "draft-") {
 		return "", nil
+	}
+	// As a route's own URL may be.
+	if strings.HasPrefix(slug, "full-") {
+		return "https://website.example/posts/" + slug + "/", nil
 	}
 
 	return "/posts/" + slug, nil
@@ -185,10 +189,11 @@ func assertRedirects(t *testing.T, client *laraveltest.Client, want ...string) {
 
 func assertMissing(t *testing.T, client *laraveltest.Client, want ...string) {
 	t.Helper()
-	paths, err := model.Query[redirects.MissingPage]().OrderBy("path").Pluck[string](client.Context(), "path")
+	paths, err := model.Query[redirects.MissingPage]().Pluck[string](client.Context(), "path")
 	if err != nil {
 		t.Fatal(err)
 	}
+	slices.Sort(paths)
 	if !slices.Equal(paths, want) {
 		t.Errorf("the missing pages are %q, want %q", paths, want)
 	}
@@ -219,6 +224,14 @@ func TestEveryOldAddressLeadsStraightToTheLatest(t *testing.T) {
 	if kept, err := redirects.Of(client.Context(), &p); err != nil || len(kept) != 2 {
 		t.Errorf("the post keeps %v: %v", kept, err)
 	}
+}
+
+func TestAWholeURLOfAPageCountsFromItsPathOn(t *testing.T) {
+	client := newApp(t, plugin())
+	p := newPost(t, client, "full-first")
+	rename(t, client, &p, "full-second")
+	rename(t, client, &p, "full-third")
+	assertRedirects(t, client, "/posts/full-first > /posts/full-third/", "/posts/full-second > /posts/full-third/")
 }
 
 func TestASaveThatKeepsTheAddressAndADraftKeepNothing(t *testing.T) {
@@ -292,6 +305,18 @@ func TestASectionMovesWithWhatIsUnderIt(t *testing.T) {
 		visitor.Get(path).AssertStatus(301).AssertHeader("Location", location)
 	}
 	visitor.Get("/blogger").AssertNotFound()
+}
+
+func TestASectionMayLeadToAPageInsideItself(t *testing.T) {
+	client := newApp(t, plugin())
+	for from, to := range map[string]string{"/blog/*": "/blog", "/events/*": "/events/archive"} {
+		client.ActingAs(editor).WithoutRedirects().PostJSON("/admin/redirects", map[string]any{"from_path": from, "to_path": to, "status": "permanent"}).AssertFound()
+	}
+	visitor := client.WithoutRedirects()
+	visitor.Get("/blog/2026/rust").AssertStatus(301).AssertHeader("Location", "/blog")
+	visitor.Get("/events/may").AssertStatus(301).AssertHeader("Location", "/events/archive")
+	// The website has no page there, so nothing ends the circle.
+	visitor.Get("/blog").AssertNotFound()
 }
 
 func TestACircleAndThePanelsOwnAddressesStayMissing(t *testing.T) {
@@ -409,6 +434,34 @@ func TestAMinuteKeepsTenMissingPages(t *testing.T) {
 	client.AssertDatabaseCount("halogen_missing_pages", 11)
 }
 
+func TestAFullTableLosesThePageThatWasAskedForLeast(t *testing.T) {
+	client := newApp(t, plugin())
+	pages := make([]db.Values, 10_000)
+	for i := range pages {
+		pages[i] = db.Values{"path": fmt.Sprintf("/wanted-%d", i), "hits": 2, "has_own_link": false, "first_seen_at": client.Now(), "last_seen_at": client.Now()}
+	}
+	pages[0]["path"], pages[0]["hits"], pages[0]["has_own_link"] = "/linked", 1, true
+	pages[1]["path"], pages[1]["hits"] = "/rare", 1
+	for some := range slices.Chunk(pages, 500) {
+		if err := db.Table("halogen_missing_pages").Insert(client.Context(), some...); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	client.Get("/nowhere").AssertNotFound()
+	client.AssertDatabaseCount("halogen_missing_pages", 10_000).
+		AssertDatabaseMissing("halogen_missing_pages", db.Values{"path": "/rare"}).
+		AssertDatabaseHas("halogen_missing_pages", db.Values{"path": "/linked"}).
+		AssertDatabaseHas("halogen_missing_pages", db.Values{"path": "/nowhere"})
+
+	if _, err := model.Query[redirects.MissingPage]().Update(client.Context(), db.Values{"ignored_at": client.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	client.Get("/one-too-many").AssertNotFound()
+	client.AssertDatabaseCount("halogen_missing_pages", 10_000).
+		AssertDatabaseMissing("halogen_missing_pages", db.Values{"path": "/one-too-many"})
+}
+
 func TestAMissingPageIsAnsweredOrIgnored(t *testing.T) {
 	client := newApp(t, plugin())
 	wanted, scanned := missingPage(t, client, "/wanted"), missingPage(t, client, "/scanned")
@@ -444,11 +497,11 @@ func TestTheSelectedMissingPagesLeadToOneAddress(t *testing.T) {
 
 func TestASectionAnswersTheMissingPagesUnderIt(t *testing.T) {
 	client := newApp(t, plugin())
-	for _, path := range []string{"/blog/rust", "/blog", "/blogger"} {
+	for _, path := range []string{"/blog/rust", "/blog", "/blogger", "/Blog/rust"} {
 		missingPage(t, client, path)
 	}
 	client.ActingAs(editor).WithoutRedirects().PostJSON("/admin/redirects", map[string]any{"from_path": "/blog/*", "to_path": "/news", "status": "permanent"}).AssertFound()
-	assertMissing(t, client, "/blogger")
+	assertMissing(t, client, "/Blog/rust", "/blogger")
 }
 
 func TestThePruneForgetsWhatNobodyAskedForInAMonth(t *testing.T) {
@@ -482,6 +535,25 @@ func TestASharedListAndAnotherWebsiteTakeAWord(t *testing.T) {
 	}
 	if err := start(redirects.New[user]().AcrossTenants().ExternalOrigins("https://shop.example")); err != nil {
 		t.Errorf("the panel doesn't start: %v", err)
+	}
+}
+
+func TestTwoPanelsShareTheSettings(t *testing.T) {
+	start := func(plugin *redirects.Plugin[user]) error {
+		editors := halogen.NewPanel("editors", everyone[user]).Renderer(react.New()).Resources(posts()).Plugins(plugin)
+		app := options(panel(redirects.New[user]().Owner[post]()), editors)
+		app.Env = config.NewEnv(map[string]string{"DATABASE_URL": "sqlite::memory:"})
+		_, err := laravel.New(app)
+
+		return err
+	}
+	for name, plugin := range map[string]*redirects.Plugin[user]{"owners": redirects.New[user](), "missing pages": redirects.New[user]().Owner[post]().MissingPages()} {
+		if err := start(plugin); err == nil || !strings.Contains(err.Error(), "another panel adds the plugin with other settings") {
+			t.Errorf("with other %s, the application starts with %v", name, err)
+		}
+	}
+	if err := start(redirects.New[user]().Owner[post]().NavigationGroup("Website")); err != nil {
+		t.Errorf("the application doesn't start: %v", err)
 	}
 }
 

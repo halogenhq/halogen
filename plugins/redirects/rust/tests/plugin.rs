@@ -9,7 +9,7 @@ use halogen::i18n::Label;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_plugin_conforms, plugin_app};
-use halogen::{Cluster, Panel, Status, any_user};
+use halogen::{AnyPanel, Cluster, HasTenants, Panel, Plugin, Status, Tenant, any_user};
 use halogen_react::React;
 use halogen_redirects::{
     AddRedirect, AddRedirectInput, AddRedirects, CheckLink, CheckLinkInput, CheckUser, HasLink, IgnorePage,
@@ -18,6 +18,7 @@ use halogen_redirects::{
 };
 use laravel::Application;
 use laravel::auth::Authenticatable;
+use laravel::db::{self, values};
 use laravel::hash::PasswordHash;
 use laravel::model::{Column, create, model, update};
 use laravel::testing::prelude::*;
@@ -110,7 +111,12 @@ impl HasLink for Post {
     const COLUMN: Column<Self, String> = Self::slug;
 
     async fn link(&self, slug: &str) -> laravel::Result<Option<String>> {
-        Ok((!slug.starts_with("draft")).then(|| format!("/posts/{slug}")))
+        Ok(match slug.split('-').next() {
+            Some("draft") => None,
+            // As a route's own URL may be.
+            Some("full") => Some(format!("https://website.example/posts/{slug}/")),
+            _ => Some(format!("/posts/{slug}")),
+        })
     }
 }
 
@@ -269,6 +275,21 @@ async fn every_old_address_leads_straight_to_the_latest(app: Application) -> lar
 }
 
 #[laravel::test(app = create)]
+async fn a_whole_url_of_a_page_counts_from_its_path_on(_app: Application) -> laravel::Result<()> {
+    let mut post = post("full-first").await?;
+    rename(&mut post, "full-second").await?;
+    rename(&mut post, "full-third").await?;
+    assert_eq!(
+        redirects().await?,
+        [
+            leads("/posts/full-first", "/posts/full-third/"),
+            leads("/posts/full-second", "/posts/full-third/")
+        ]
+    );
+    Ok(())
+}
+
+#[laravel::test(app = create)]
 async fn a_save_that_keeps_the_address_and_a_draft_keep_nothing(_app: Application) -> laravel::Result<()> {
     let mut kept = post("kept").await?;
     update!(kept { title: "Another title" }).await?;
@@ -349,6 +370,29 @@ async fn a_section_moves_with_what_is_under_it(app: Application) -> laravel::Res
             .assert_header("location", location);
     }
     app.get("/blogger").await.assert_not_found();
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_section_may_lead_to_a_page_inside_itself(app: Application) -> laravel::Result<()> {
+    for (from, to) in [("/blog/*", "/blog"), ("/events/*", "/events/archive")] {
+        app.post("/admin/redirects")
+            .json(json!({ "from_path": from, "to_path": to, "status": "permanent" }))
+            .acting_as(&editor())
+            .await;
+    }
+    assert_eq!(
+        redirects().await?,
+        [leads("/blog/*", "/blog"), leads("/events/*", "/events/archive")]
+    );
+    for (path, location) in [("/blog/2026/rust", "/blog"), ("/events/may", "/events/archive")] {
+        app.get(path)
+            .await
+            .assert_status(301)
+            .assert_header("location", location);
+    }
+    // The website has no page there, so nothing ends the circle.
+    app.get("/blog").await.assert_not_found();
     Ok(())
 }
 
@@ -557,6 +601,37 @@ async fn a_minute_keeps_ten_missing_pages(app: Application) -> laravel::Result<(
 }
 
 #[laravel::test(app = create)]
+async fn a_full_table_loses_the_page_that_was_asked_for_least(app: Application) -> laravel::Result<()> {
+    let now = laravel::now().timestamp();
+    let page = |path: String, hits: i64, is_linked: bool| {
+        values! { path: path, hits: hits, has_own_link: is_linked, first_seen_at: now, last_seen_at: now }
+    };
+    let mut pages = vec![page("/linked".to_owned(), 1, true), page("/rare".to_owned(), 1, false)];
+    pages.extend((3..=10_000).map(|number| page(format!("/wanted-{number}"), 2, false)));
+    for some in pages.chunks(500) {
+        db::table("halogen_missing_pages").insert(some.to_vec()).await?;
+    }
+
+    app.get("/nowhere").await.assert_not_found();
+    app.assert_database_count("halogen_missing_pages", 10_000).await;
+    app.assert_database_missing("halogen_missing_pages", json!({ "path": "/rare" }))
+        .await;
+    for path in ["/linked", "/nowhere"] {
+        app.assert_database_has("halogen_missing_pages", json!({ "path": path }))
+            .await;
+    }
+
+    db::table("halogen_missing_pages")
+        .update(values! { ignored_at: now })
+        .await?;
+    app.get("/one-too-many").await.assert_not_found();
+    app.assert_database_count("halogen_missing_pages", 10_000).await;
+    app.assert_database_missing("halogen_missing_pages", json!({ "path": "/one-too-many" }))
+        .await;
+    Ok(())
+}
+
+#[laravel::test(app = create)]
 async fn a_missing_page_is_answered_or_ignored(app: Application) -> laravel::Result<()> {
     let wanted = create!(MissingPage::factory() { path: "/wanted" }).await?;
     let scanned = create!(MissingPage::factory() { path: "/scanned" }).await?;
@@ -618,7 +693,7 @@ async fn the_selected_missing_pages_lead_to_one_address(app: Application) -> lar
 
 #[laravel::test(app = create)]
 async fn a_section_answers_the_missing_pages_under_it(app: Application) -> laravel::Result<()> {
-    for path in ["/blog/rust", "/blog", "/blogger"] {
+    for path in ["/blog/rust", "/blog", "/blogger", "/Blog/rust"] {
         create!(MissingPage::factory() { path }).await?;
     }
     app.halogen::<Staff>()
@@ -630,7 +705,9 @@ async fn a_section_answers_the_missing_pages_under_it(app: Application) -> larav
         )
         .acting_as(&editor())
         .await;
-    assert_eq!(MissingPage::query().pluck(MissingPage::path).await?, ["/blogger"]);
+    let mut left = MissingPage::query().pluck(MissingPage::path).await?;
+    left.sort();
+    assert_eq!(left, ["/Blog/rust", "/blogger"]);
     Ok(())
 }
 
@@ -645,4 +722,55 @@ async fn the_prune_forgets_what_nobody_asked_for_in_a_month(app: Application) ->
     left.sort();
     assert_eq!(left, ["/fresh", "/ignored"]);
     Ok(())
+}
+
+/// A publication of a panel's tenants, which would share the redirects.
+#[model]
+pub struct Publication {
+    pub id: i64,
+    pub name: String,
+}
+
+impl Tenant for Publication {
+    fn name(&self) -> String {
+        self.name.clone()
+    }
+}
+
+impl HasTenants<Publication> for Staff {
+    async fn tenants(&self) -> laravel::Result<Vec<Publication>> {
+        Ok(Vec::new())
+    }
+
+    async fn can_access_tenant(&self, _publication: &Publication) -> laravel::Result<bool> {
+        Ok(false)
+    }
+}
+
+#[laravel::test(app = by_default)]
+async fn a_shared_list_another_website_and_other_settings_take_a_word(_app: Application) {
+    let panel = Panel::new(any_user::<Staff>).tenant::<Publication>();
+    let panel: &AnyPanel<Staff> = &panel;
+    let boot = |plugin: Redirects| async move { <Redirects as Plugin<Staff>>::boot(&plugin, panel, &()).await };
+    for (plugin, problem) in [
+        (Redirects::default(), "`Redirects::default().across_tenants()`"),
+        (
+            Redirects::default().across_tenants().external_origins(["shop.example"]),
+            "its `external_origins` names `shop.example`",
+        ),
+        (
+            Redirects::default().across_tenants().missing_pages(),
+            "another panel adds the plugin with other settings",
+        ),
+        (
+            Redirects::default().across_tenants().owner::<Post>(),
+            "another panel adds the plugin with other settings",
+        ),
+    ] {
+        let error = boot(plugin).await.expect_err(problem);
+        assert!(error.to_string().contains(problem), "{error}");
+    }
+    boot(Redirects::default().across_tenants())
+        .await
+        .expect("the panel starts");
 }
