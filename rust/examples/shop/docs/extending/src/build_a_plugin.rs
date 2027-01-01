@@ -498,6 +498,24 @@ pub mod pruning {
     //#endregion extending/build-a-plugin/on-prune
 }
 
+pub mod writing {
+    //#region extending/build-a-plugin/write-records
+    use serde_json::{Map, json};
+
+    use crate::models::User;
+
+    /// Archives a product that its supplier stopped making.
+    pub async fn archive(user: &User, key: &str) -> laravel::Result<()> {
+        let panel = halogen::panel::<User>().await?;
+        let products = panel.records(user, "products").await?;
+        let product = products.read(key).await?;
+        let values = Map::from_iter([("status".to_owned(), json!("archived"))]);
+        products.update(key, product.version, values).await?;
+        Ok(())
+    }
+    //#endregion extending/build-a-plugin/write-records
+}
+
 pub mod calling {
     //#region extending/build-a-plugin/typed-address
     use halogen::public_network;

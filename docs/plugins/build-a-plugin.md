@@ -324,6 +324,22 @@ If your plugin shows records of a resource that it didn't write, don't query the
 `UserRecords::of` takes the class of a resource and a user. It follows the policy of the resource, and only returns records of the open tenant.
 :::
 
+### Changing records as the user
+
+To change a record for the user, read it first and pass its version to :rust[`update`]:go[`Update`]:php[`update`]:
+
+::include[../../rust/examples/shop/docs/extending/src/build_a_plugin.rs#extending/build-a-plugin/write-records]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+
+::include[../../go/examples/shop/docs/extending/build-a-plugin/writing/stock_alerts.go#extending/build-a-plugin/write-records]{meta='title="admin/plugins/stock_alerts.go"'}
+
+::include[../../php/examples/shop/docs/app/Plugins/Writing/ArchiveProduct.php#extending/build-a-plugin/write-records]{meta='title="app/Admin/ArchiveProduct.php"'}
+
+This does what a save on the edit page does. The policy decides, the form's rules check the values, the [hooks](../resources/lifecycle-hooks.md) run and the [activity log](../resources/activity-log.md) names the user. Give only the fields that you change, by their names in the form. The others stay as they are.
+
+If somebody saved the record after you read it, the update is refused:rust[ with `ResourceError::Stale`]:go[ with a `*halogen.StaleRecordError`]:php[ with a `ConflictHttpException`]. Without a version, it replaces what they wrote.
+
+:rust[`create` and `delete`]:go[`Create` and `Delete`]:php[`create` and `delete`] work the same way, and :rust[`run`]:go[`Run`]:php[`run`] runs one of the resource's actions. To find out whether a call would be allowed without changing anything, use :rust[`check_create`, `check_update`, `check_delete` or `check_run`]:go[`CheckCreate`, `CheckUpdate`, `CheckDelete` or `CheckRun`]:php[`checkCreate`, `checkUpdate`, `checkDelete` or `checkRun`]. Show your button only if the answer is yes. These calls can't upload a file, and can't run an action that asks for a password.
+
 ## Adding settings
 
 Some settings belong to the application and not to one panel, such as the number of units at which stock is low. Read those from the environment:
@@ -787,7 +803,7 @@ These help you write one:
 | Lists | `resources_with` | `ResourcesFunc` | `resourcesUsing` | Add columns, filters and actions to other resources. |
 | Configured resource | `configured_resource`, `with_configuration` | `Placement` | The plugin in its constructor | Add a resource with a setting. |
 | Panel | `AnyPanel` | `Info` | `PanelInfo`, in `onBoot` | Read what the panel has. |
-| Records | `AnyPanel::records` | `Records` | `UserRecords::of` | Read records as the user, with the resource's policy. |
+| Records | `AnyPanel::records` | `Records` | `UserRecords::of` | Read and change records as the user, with the resource's policy. |
 | Typed address | `public_network` | `publicnetwork` | `PublicNetwork` | Call an address that a user typed, on the public internet alone. |
 | Current plugin | `halogen::plugin`, `halogen::plugin_now` | `halogen.PluginOf` | A parameter of its class | Read the settings of the open panel. |
 | Current panel | `halogen::panel` | `CurrentPanel` | `CurrentPanel::id`, `CurrentPanel::is` | Know which panel is open. |
