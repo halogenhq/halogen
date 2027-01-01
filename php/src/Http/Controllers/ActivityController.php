@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\ActivityLog\ActivityExport;
 use Halogen\ActivityLog\ActivityListing;
 use Halogen\Http\Answers;
 use Halogen\PanelDefinition;
+use Halogen\Schema\Absent;
 use Halogen\Schema\PageComponent;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,6 +25,9 @@ final readonly class ActivityController
         abort_if($ability === null, 404);
         $this->answers->inspect($ability)->authorize();
 
-        return Inertia::render(PageComponent::ActivityIndex->value, $listing->props($request));
+        $export = $this->panel->activityLog->exportAbility;
+        $exports = $export !== null && $this->answers->inspect($export)->allowed();
+
+        return Inertia::render(PageComponent::ActivityIndex->value, $listing->props($request, $exports ? ActivityExport::toSchema() : Absent::Property));
     }
 }

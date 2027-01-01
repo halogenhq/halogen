@@ -107,7 +107,7 @@ Then turn it on for the panel using the :rust[`activity_log`]:go[`ActivityLog`]:
 
 ::include[../../php/examples/shop/docs/app/ActivityLog/Snippets.php#resources/activity-log/2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The other two methods are optional. One adds [a page with every entry](#adding-the-activity-page), and the other [deletes old entries](#deleting-old-entries). :rust[Call them after `activity_log`.]:go[Call them after `ActivityLog`.]:php[`activityLogPageFor` takes the name of an ability, which you [define as a gate](../users/authorization.md).]
+The other two methods are optional. One adds [a page with every entry](#adding-the-activity-page), which you may also let people [export](#exporting-the-entries). The other [deletes old entries](#deleting-old-entries). :rust[Call them after `activity_log`.]:go[Call them after `ActivityLog`.]:php[`activityLogPageFor` takes the name of an ability, which you [define as a gate](../users/authorization.md).]
 
 Several panels may share one table. Each panel only shows its own entries.:rust[ If the table or its `record_title` column is missing, `laravel halogen:doctor` tells you.]:go[ If the table or its `record_title` column is missing, `laravel halogen:doctor` tells you.]:php[ To keep the entries elsewhere, such as in another database, extend the `ActivityLogEntry` model and pass your class to `activityLog`.]
 
@@ -292,6 +292,24 @@ If the panel has [tenants](../users/tenancy.md), the page belongs to one of them
 
 If a resource uses a [custom data source](custom-data-sources.md), the source must be able to [tell a deleted record from a private one](custom-data-sources.md#telling-a-deleted-record-from-a-private-one). Otherwise, the page leaves those entries out.
 
+### Exporting the entries
+
+By default, nobody can export the page. To add an **Export** button, pass an ability to :rust[`activity_log_export`]:go[`ActivityLogExport`]:php[`activityLogExportFor`]:
+
+::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/export]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/resources/activity-log/exports/panel.go#resources/activity-log/export]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/ActivityLog/Snippets.php#resources/activity-log/export]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+The button appears for a user whom both this ability and the page's allow. They choose the columns, then download a CSV file of the entries that the page shows them with its search and filters, from every page of the list.
+
+The file has a row for each field that an entry changed, with its value before and after. An entry without changes has one row. A secret value says only that it changed. The time of an entry is in the reader's time zone.
+
+A person may export ten times a minute, and the file must be ready within five minutes. For a long log, filter it by date first.
+
+Each export is an entry of the log too, with **Activity** as its resource.
+
 ### Linking to one person's entries
 
 You may link to the page with a filter for one person using :rust[`ActivityUrl`]:go[`ActivityURL`]:php[`ActivityLog::url`]. This example gives each admin a link to their own changes:
@@ -356,6 +374,7 @@ These methods keep the log and decide who reads it.
 |---|---|---|---|---|
 | Log | `activity_log`, `ActivityLogStore` | `ActivityLog`, `activitylog.New` | `activityLog`, `ActivityLogEntry` | Record events and show timelines. |
 | Page | `activity_log_page` | `ActivityLogPage` | `activityLogPageFor` | Add a page with every entry. |
+| Export | `activity_log_export` | `ActivityLogExport` | `activityLogExportFor` | Let people export the page. |
 | Age | `activity_log_retention` | `ActivityLogRetention` | `activityLogRetention` | Set how long entries are kept. |
 | Off | `without_activity_log` | `WithoutActivityLog` | `hasActivityLog` | Leave out a resource or a page. |
 | Permission | `view_activity` | `ViewActivity` | `viewActivity` | Decide who reads a record's history. |

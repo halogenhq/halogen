@@ -285,6 +285,7 @@ These methods let your team share views, write together and see who did what:
 | [Saved views](../tables/tabs-and-saved-views.md#setting-up-the-store) | `saved_views` | `SavedViews` | `savedViews` | Keep the filters and columns of a list. |
 | [Activity log](../resources/activity-log.md#setting-up-the-log) | `activity_log` | `ActivityLog` | `activityLog` | Record each change. |
 | [Activity page](../resources/activity-log.md#adding-the-activity-page) | `activity_log_page` | `ActivityLogPage` | `activityLogPageFor` | Show every change on one page. |
+| [Activity export](../resources/activity-log.md#exporting-the-entries) | `activity_log_export` | `ActivityLogExport` | `activityLogExportFor` | Let people export that page. |
 | [Old entries](../resources/activity-log.md#deleting-old-entries) | `activity_log_retention` | `ActivityLogRetention` | `activityLogRetention` | Delete entries after a time. |
 | [Discussions](../panels/collaboration.md#set-up-discussions) | `discussions` | `Discussions` | `discussions` | Let your team comment on records. |
 | [Emails](../panels/collaboration.md#sending-an-email-too) | `discussion_mail` | `DiscussionMail` | `discussionMail` | Email those who are mentioned. |

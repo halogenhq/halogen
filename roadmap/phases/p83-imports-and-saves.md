@@ -24,5 +24,5 @@ It comes from a study of the faults that people report to other admin panels, ea
 | T83.13 | **Fields keep what they don't show:** the time behind a day in PHP, a number cell with text that can't be read, and a key and value field that holds numbers. | 0.10.1 | done |
 | T83.14 | **"Isn't" keeps the records without a value** in the query builder. | 0.11.0 | done |
 | T83.15 | **Go 1.27.5,** whose time zones pass the end of a leap year. | 0.10.1 | done |
-| T83.16 | **The Activity page exports what it shows,** to those who may. | 0.11.0 | todo |
+| T83.16 | **The Activity page exports what it shows,** to those who may. | 0.11.0 | done |
 | T83.17 | **Smaller ones:** `nofollow`, copying without HTTPS, Ctrl+B on other keyboards, the count of a selection, typing after a quick save, and a search with a broken character. | 0.11.0 | done |

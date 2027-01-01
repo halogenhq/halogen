@@ -251,10 +251,12 @@ final class HttpCase
         return $response;
     }
 
-    // A stream runs as it is sent. Symfony adds a charset to its type, which has no other.
+    // A stream runs as it is sent. Symfony adds a charset to the type of events, which has no other.
     private static function read(Response $response): Response
     {
-        if (! $response instanceof StreamedResponse || ! str_starts_with((string) $response->headers->get('Content-Type'), 'text/event-stream')) {
+        $type = (string) $response->headers->get('Content-Type');
+        $isOfEvents = str_starts_with($type, 'text/event-stream');
+        if (! $response instanceof StreamedResponse || ! $isOfEvents && ! str_starts_with($type, 'text/csv')) {
             return $response;
         }
         $body = '';
@@ -270,7 +272,7 @@ final class HttpCase
         }
         $read = new Response($body, $response->getStatusCode());
         $read->headers = clone $response->headers;
-        $read->headers->set('Content-Type', 'text/event-stream');
+        $read->headers->set('Content-Type', $isOfEvents ? 'text/event-stream' : $type);
 
         return $read;
     }

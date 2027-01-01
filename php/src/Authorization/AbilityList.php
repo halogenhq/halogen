@@ -93,6 +93,7 @@ final class AbilityList
     {
         $this->add($this->panel->access, []);
         $this->add($this->panel->activityLog?->ability, []);
+        $this->add($this->panel->activityLog?->exportAbility, []);
         $user = (string) $this->panel->userModel();
         $this->add($this->panel->accounts->deletionAbility, is_a($user, Model::class, true) ? $user : []);
         /** @var list<NavigationItem|MenuItem|HookComponent> $items */

@@ -31,6 +31,11 @@ impl AdminPolicy {
         matches!(user.role, Role::Admin | Role::Viewer)
     }
 
+    /// The log as a file leaves the newsroom, which the editor-in-chief alone decides.
+    pub fn export_activity(user: &User) -> bool {
+        user.role == Role::Admin
+    }
+
     /// The house style, which writers and their editors follow.
     pub fn view_style_guide(user: &User) -> bool {
         matches!(user.role, Role::Editor | Role::Author | Role::Contributor)

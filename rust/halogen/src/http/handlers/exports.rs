@@ -22,9 +22,9 @@ use crate::tenancy::{self, Segments};
 use crate::{Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
 
-const START_LIMIT: Limit = Limit::per_minute(10);
+pub(super) const START_LIMIT: Limit = Limit::per_minute(10);
 
-const STREAM_LIFETIME_MINUTES: i64 = 5;
+pub(super) const STREAM_LIFETIME_MINUTES: i64 = 5;
 
 // Of two clicks on Export at once, or this many seconds apart, the first alone queues the list.
 const START_LOCK_SECONDS: i64 = 10;

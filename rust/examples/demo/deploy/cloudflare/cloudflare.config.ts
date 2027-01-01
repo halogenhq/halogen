@@ -8,7 +8,7 @@ const forge = defineContainer({
 	name: "halogen-demo",
 	schedulingPolicy: "durable-object",
 	images: {
-		base: { dockerfile: "./container/Dockerfile" },
+		base: { dockerfile: "./container/Dockerfile", buildContext: "../../../../.." },
 	},
 });
 

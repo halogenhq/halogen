@@ -127,6 +127,11 @@ final readonly class LogSecurityEvents
     /** @param array<string, int|string> $details */
     private function transfer(PanelDefinition $panel, LoggedEvent $logged, ExportDownloaded|ImportStarted|ImportEnded $event, array $details, int|string|null $tenant = null): void
     {
+        if ($event->resource === ActivityResource::class) {
+            $this->recorder->security($panel, $logged, $event->actor, $details, ActivityResource::SLUG);
+
+            return;
+        }
         $resource = PanelResources::build($panel, $this->app)[$event->resource] ?? null;
         if ($resource?->hasActivityLog() === true) {
             $this->recorder->security($panel, $logged, $event->actor, $details, $resource->declaredPath(), $tenant === null ? null : (string) $tenant);
