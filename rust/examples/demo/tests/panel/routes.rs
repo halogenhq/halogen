@@ -257,30 +257,32 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .map(String::as_str)
         .filter(|specifier| specifier.starts_with('/') || specifier.starts_with("http"))
         .collect();
-    assert!(
-        mapped.iter().all(|url| {
-            [
-                "barcodes-panel",
-                "email-texts-panel",
-                "maps-panel",
-                "media-library-panel",
-            ]
-            .iter()
-            .any(|module| url.starts_with(&format!("http://localhost/vendor/{module}/")))
-        }),
-        "{mapped:?}"
-    );
     let modules = [
+        "barcodes-panel/barcodes-camera",
         "barcodes-panel/barcodes-image",
+        "barcodes-panel/barcodes-input",
+        "barcodes-panel/barcodes-labels",
+        "barcodes-panel/barcodes-scan",
+        "barcodes-panel/camera",
+        "barcodes-panel/draw",
+        "barcodes-panel/icons",
+        "barcodes-panel/reader",
+        "barcodes-panel/words",
         "email-texts-panel/email-texts-preview",
         "maps-panel/maps-entry",
         "maps-panel/maps-picker",
         "maps-panel/place-map",
         "media-library-panel/crop-editor",
+        "media-library-panel/details-editor",
         "media-library-panel/existing-files",
+        "media-library-panel/media-texts",
         "media-library-panel/media-upload",
+        "media-library-panel/parts",
+        "media-library-panel/repeat",
+        "media-library-panel/words",
     ]
     .map(|name| format!("http://localhost/vendor/{name}.js"));
+    assert_eq!(mapped, modules.iter().map(String::as_str).collect());
     for url in &modules {
         let hashed = imports[url].as_str().expect("a URL");
         assert!(hashed.starts_with(&format!("{url}?id=")), "{hashed}");
