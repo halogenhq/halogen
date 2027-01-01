@@ -39,18 +39,18 @@ php artisan halogen:lang es
 ```
 :::
 
-It adds all of Halogen's messages to a file in your `lang` directory. The key is the English text, as in every language file of Laravel, and a message that nobody has translated is empty:
+It adds all of Halogen's messages to a file in your `lang` directory. The key is the English text, as in every language file of Laravel. Spanish comes filled in, because the community has translated it. In a language that nobody has translated, each message is empty:
 
 :::rust
 ```json {title="lang/es.json"}
 {
     ":count records": {
-        "one": ":count registro",
+        "one": "1 registro",
         "many": ":count de registros",
         "other": ":count registros"
     },
     "Cancel": "Cancelar",
-    "Save": ""
+    "Save": "Guardar"
 }
 ```
 :::
@@ -59,12 +59,12 @@ It adds all of Halogen's messages to a file in your `lang` directory. The key is
 ```json {title="lang/es.json"}
 {
     ":count records": {
-        "one": ":count registro",
+        "one": "1 registro",
         "many": ":count de registros",
         "other": ":count registros"
     },
     "Cancel": "Cancelar",
-    "Save": ""
+    "Save": "Guardar"
 }
 ```
 :::
@@ -72,15 +72,15 @@ It adds all of Halogen's messages to a file in your `lang` directory. The key is
 :::php
 ```json {title="lang/es.json"}
 {
-    "1 record": ":count registro",
+    "1 record": "1 registro",
     ":count records": ":count registros",
     "Cancel": "Cancelar",
-    "Save": ""
+    "Save": "Guardar"
 }
 ```
 :::
 
-Fill in the empty ones, by hand or with a coding agent. Leave words that start with a colon, such as `:count`, as they are, because Halogen replaces them with a value. Then name the language with :rust[`locale`]:go[`Locale`]:php[`locale`], as you do for Vietnamese.
+Fill in the empty messages, by hand or with a coding agent. Leave words that start with a colon, such as `:count`, as they are, because Halogen replaces them with a value. Then name the language with :rust[`locale`]:go[`Locale`]:php[`locale`], as you do for Vietnamese.
 
 The file is yours. The command never changes a translation that it finds there, so you may run it again after an upgrade to add the messages that Halogen gained.
 
