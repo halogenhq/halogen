@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/notificationtest"
+	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 
 	"halogenhq.dev/halogen"
@@ -22,19 +23,19 @@ func TestTheQueueArchivesTheProducts(t *testing.T) {
 	admin := client.Create(factories.User)
 	product := client.Create(factories.Product)
 	browser := client.ActingAs(&admin).From("/admin/products").Client
-	queue, notifications := queuetest.New(client), notificationtest.New(client)
+	fake, notifications := queuetest.New(client), notificationtest.New(client)
 
 	halogentest.CallBulkAction(browser, "/admin/products", "archive-selected", []any{product.Slug}, nil).
 		AssertProp("queuedRuns.0.label", "Archive")
-	halogentest.AssertActionQueued(t, queue, "products", "archive-selected")
-	halogentest.AssertBulkBatch(t, queue, 1)
+	halogentest.AssertActionQueued(t, fake, "products", "archive-selected")
+	halogentest.AssertBulkBatch(t, fake, 1)
 
-	batch := halogentest.QueuedRun(t, queue, "products")
+	batch := halogentest.QueuedRun(t, fake, "products")
 	for _, job := range batch.Jobs {
-		client.Attempt(job).AssertSucceeded()
+		client.Attempt(job.(queue.Job)).AssertSucceeded()
 	}
 	halogentest.RunBatchFinally(t, client.Context(), batch, false)
-	client.Attempt(halogentest.QueuedRunFinish(t, queue, "products")).AssertSucceeded()
+	client.Attempt(halogentest.QueuedRunFinish(t, fake, "products")).AssertSucceeded()
 
 	if status := client.Find[models.Product](product.ID).Status; status != models.ProductStatusArchived {
 		t.Errorf("the product is %s", status)

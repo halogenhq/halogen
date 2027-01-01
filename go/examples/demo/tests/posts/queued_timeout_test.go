@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
+	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 
 	"halogenhq.dev/halogen"
@@ -79,18 +80,18 @@ func TestAQueuedAtomicRunPastItsTimeoutPublishesNothing(t *testing.T) {
 	if _, err := model.Query[models.Post]().WhereIn("id", keys).Update(ctx, db.Values{"published": false}); err != nil {
 		t.Fatal(err)
 	}
-	queue := queuetest.New(client)
+	fake := queuetest.New(client)
 	notifications := notificationtest.New(client)
 	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 
 	halogentest.CallBulkAction(editor, "/desk/forge/posts", "publish-unhurried", []any{keys[0], keys[1]}, nil).AssertFound()
-	halogentest.AssertBulkBatch(t, queue, 1)
-	batch := halogentest.QueuedRun(t, queue, "posts")
+	halogentest.AssertBulkBatch(t, fake, 1)
+	batch := halogentest.QueuedRun(t, fake, "posts")
 	for _, job := range batch.Jobs {
-		client.Attempt(job).AssertFailed()
+		client.Attempt(job.(queue.Job)).AssertFailed()
 	}
 	halogentest.RunBatchFinally(t, ctx, batch, false)
-	client.Attempt(halogentest.QueuedRunFinish(t, queue, "posts")).AssertSucceeded()
+	client.Attempt(halogentest.QueuedRunFinish(t, fake, "posts")).AssertSucceeded()
 
 	for _, key := range keys {
 		if client.Find[models.Post](key).Published {
@@ -129,15 +130,15 @@ func TestAQueuedRunPastItsTimeoutTellsWhichPostsItPublished(t *testing.T) {
 	if _, err := model.Query[models.Post]().WhereIn("id", []int64{5, 6, 7}).Update(ctx, db.Values{"published": false}); err != nil {
 		t.Fatal(err)
 	}
-	queue := queuetest.New(client)
+	fake := queuetest.New(client)
 	notifications := notificationtest.New(client)
 	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 
 	halogentest.CallBulkAction(editor, "/desk/forge/posts", "publish-each", []any{5, 6, 7}, nil).AssertFound()
-	batch := halogentest.QueuedRun(t, queue, "posts")
-	client.Attempt(batch.Jobs[0]).AssertFailed()
+	batch := halogentest.QueuedRun(t, fake, "posts")
+	client.Attempt(batch.Jobs[0].(queue.Job)).AssertFailed()
 	halogentest.RunBatchFinally(t, ctx, batch, false)
-	client.Attempt(halogentest.QueuedRunFinish(t, queue, "posts")).AssertSucceeded()
+	client.Attempt(halogentest.QueuedRunFinish(t, fake, "posts")).AssertSucceeded()
 
 	if !client.Find[models.Post](5).Published || client.Find[models.Post](6).Published || client.Find[models.Post](7).Published {
 		t.Errorf("the run published %t, %t and %t", client.Find[models.Post](5).Published, client.Find[models.Post](6).Published, client.Find[models.Post](7).Published)
@@ -156,20 +157,20 @@ func TestAKilledRunTellsWhichPostsItPublished(t *testing.T) {
 	if _, err := model.Query[models.Post]().WhereIn("id", []int64{5, 6, 7}).Update(ctx, db.Values{"published": false}); err != nil {
 		t.Fatal(err)
 	}
-	queue := queuetest.New(client)
+	fake := queuetest.New(client)
 	notifications := notificationtest.New(client)
 	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 
 	halogentest.CallBulkAction(editor, "/desk/forge/posts", "publish-until-killed", []any{5, 6, 7}, nil).AssertFound()
-	batch := halogentest.QueuedRun(t, queue, "posts")
+	batch := halogentest.QueuedRun(t, fake, "posts")
 	ended := make(chan struct{})
 	go func() {
 		defer close(ended)
-		client.Attempt(batch.Jobs[0])
+		client.Attempt(batch.Jobs[0].(queue.Job))
 	}()
 	<-ended
 	halogentest.RunBatchFinally(t, ctx, batch, false)
-	client.Attempt(halogentest.QueuedRunFinish(t, queue, "posts")).AssertSucceeded()
+	client.Attempt(halogentest.QueuedRunFinish(t, fake, "posts")).AssertSucceeded()
 
 	if !client.Find[models.Post](5).Published || client.Find[models.Post](6).Published || client.Find[models.Post](7).Published {
 		t.Errorf("the run published %t, %t and %t", client.Find[models.Post](5).Published, client.Find[models.Post](6).Published, client.Find[models.Post](7).Published)

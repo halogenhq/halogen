@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
+	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
 
@@ -74,7 +75,7 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 	client.Attempt(halogentest.QueuedExportPlan(t, fake, "subscribers")).AssertSucceeded()
 	batch := halogentest.AssertExportQueued(t, fake, "subscribers", 1)
 	for _, job := range batch.Jobs {
-		client.Attempt(job).AssertSucceeded()
+		client.Attempt(job.(queue.Job)).AssertSucceeded()
 	}
 	halogentest.RunBatchThen(t, ctx, batch)
 	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()
@@ -166,7 +167,7 @@ func TestTheWorkbookOfManyReadersHoldsTheRowsOfTheirStreamedFile(t *testing.T) {
 	halogentest.Export(admin, list, choice).AssertRedirect(list + "?" + choice.Query)
 	client.Attempt(halogentest.QueuedExportPlan(t, fake, "subscribers")).AssertSucceeded()
 	batch := halogentest.AssertExportQueued(t, fake, "subscribers", 1)
-	client.Attempt(batch.Jobs[0]).AssertSucceeded()
+	client.Attempt(batch.Jobs[0].(queue.Job)).AssertSucceeded()
 	halogentest.RunBatchThen(t, ctx, batch)
 	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()
 	for path, err := range client.Disk("local").AllFiles(ctx, "halogen-files") {
@@ -262,7 +263,7 @@ func TestAReaderWhoLeavesTheListWhileTheExportRunsIsLeftOutOfIt(t *testing.T) {
 	if err := model.Update(ctx, &readers[1], db.Values{"email": "elsewhere@reader.example"}); err != nil {
 		t.Fatal(err)
 	}
-	client.Attempt(batch.Jobs[0]).AssertSucceeded()
+	client.Attempt(batch.Jobs[0].(queue.Job)).AssertSucceeded()
 	var parts []string
 	for path, err := range client.Disk("local").AllFiles(ctx, "halogen-files") {
 		if err != nil {
@@ -321,7 +322,7 @@ func TestAModeratorMovedToTheEditorsDeskWhileTheExportRunsIsToldItFailed(t *test
 	if err := model.Save(ctx, &member); err != nil {
 		t.Fatal(err)
 	}
-	client.Attempt(batch.Jobs[0]).AssertFailed()
+	client.Attempt(batch.Jobs[0].(queue.Job)).AssertFailed()
 	halogentest.RunBatchCatch(t, ctx, batch, nil)
 	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()
 
@@ -355,7 +356,7 @@ func TestAnExportOutlivesTheTriesThatFailAndTellsItsUserOnce(t *testing.T) {
 	fake.AssertBatchCount(1)
 	batch := halogentest.AssertExportQueued(t, fake, "subscribers", 1)
 
-	without := func(suffix string, job any) {
+	without := func(suffix string, job queue.Job) {
 		t.Helper()
 		path, content := storedFile(t, ctx, files, suffix)
 		if err := files.Delete(ctx, path); err != nil {
@@ -369,7 +370,7 @@ func TestAnExportOutlivesTheTriesThatFailAndTellsItsUserOnce(t *testing.T) {
 		}
 		client.Attempt(job, queuetest.Number(2)).AssertSucceeded()
 	}
-	without(".keys", batch.Jobs[0])
+	without(".keys", batch.Jobs[0].(queue.Job))
 	halogentest.RunBatchThen(t, ctx, batch)
 	finish := halogentest.QueuedExportFinish(t, fake, "subscribers")
 	without(".part", finish)
@@ -464,7 +465,7 @@ func TestAWorkbookExpiresAndLeavesThePrivateDiskAfterTwoDays(t *testing.T) {
 	client.Attempt(halogentest.QueuedExportPlan(t, fake, "subscribers")).AssertSucceeded()
 	batch := halogentest.AssertExportQueued(t, fake, "subscribers", 1)
 	for _, job := range batch.Jobs {
-		client.Attempt(job).AssertSucceeded()
+		client.Attempt(job.(queue.Job)).AssertSucceeded()
 	}
 	halogentest.RunBatchThen(t, ctx, batch)
 	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()

@@ -395,7 +395,7 @@ func finish(t *testing.T, client *laraveltest.Client, fake *queuetest.Fake) {
 	t.Helper()
 	batch := halogentest.QueuedRun(t, fake, "backups")
 	for _, job := range batch.Jobs {
-		client.Attempt(job).AssertSucceeded()
+		client.Attempt(job.(queue.Job)).AssertSucceeded()
 	}
 	halogentest.RunBatchFinally(t, client.Context(), batch, false)
 	client.Attempt(halogentest.QueuedRunFinish(t, fake, "backups")).AssertSucceeded()

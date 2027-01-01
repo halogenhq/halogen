@@ -6,6 +6,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 
 	"halogenhq.dev/halogen"
@@ -68,14 +69,14 @@ func TestAnActionReceivesTheSameInputAtOnceAndFromTheQueue(t *testing.T) {
 				Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 				RecordActions(action.NewRecordAction(file{&received}), action.NewRecordAction(fileLater{file{&received}}))))
 	}))
-	queue := queuetest.New(client)
+	fake := queuetest.New(client)
 	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	input := map[string]any{"city": "  Ha Noi ", "note": ""}
 
 	halogentest.CallAction(editor, "/desk/forge/posts/5", "file", input).AssertFound()
 	halogentest.CallAction(editor, "/desk/forge/posts/5", "file-later", input).AssertFound()
-	for _, job := range halogentest.QueuedRun(t, queue, "posts").Jobs {
-		client.Attempt(job).AssertSucceeded()
+	for _, job := range halogentest.QueuedRun(t, fake, "posts").Jobs {
+		client.Attempt(job.(queue.Job)).AssertSucceeded()
 	}
 
 	if len(received) != 2 {

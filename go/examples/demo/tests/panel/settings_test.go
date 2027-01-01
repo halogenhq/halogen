@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
+	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
@@ -201,7 +202,7 @@ func TestTheSearchIndexIsRebuiltOnTheQueueForTheTitlesPosts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	queue := queuetest.New(client)
+	fake := queuetest.New(client)
 	notifications := notificationtest.New(client)
 	editor := tests.As(t, client, models.RoleEditor).From("/admin/forge/website/settings")
 	rebuild := func() *webtest.Response {
@@ -212,16 +213,16 @@ func TestTheSearchIndexIsRebuiltOnTheQueueForTheTitlesPosts(t *testing.T) {
 		AssertRedirect("/admin/forge/website/settings").
 		AssertProp("queuedRuns.0.label", "Xây dựng lại chỉ mục tìm kiếm")
 	halogentest.AssertNotified(t, rebuild(), schema.StatusWarning, "Xây dựng lại chỉ mục tìm kiếm đang chạy rồi")
-	if batches := queue.Batches(); len(batches) != 1 || batches[0].Queue != "search" {
+	if batches := fake.Batches(); len(batches) != 1 || batches[0].Queue != "search" {
 		t.Fatalf("the rebuilds queued %d batches", len(batches))
 	}
 
-	batch := halogentest.QueuedRun(t, queue, "website/settings")
+	batch := halogentest.QueuedRun(t, fake, "website/settings")
 	for _, job := range batch.Jobs {
-		client.Attempt(job).AssertSucceeded()
+		client.Attempt(job.(queue.Job)).AssertSucceeded()
 	}
 	halogentest.RunBatchFinally(t, ctx, batch, false)
-	client.Attempt(halogentest.QueuedRunFinish(t, queue, "website/settings")).AssertSucceeded()
+	client.Attempt(halogentest.QueuedRunFinish(t, fake, "website/settings")).AssertSucceeded()
 	for _, post := range []models.Post{posts[0], posts[len(posts)-1]} {
 		halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", post.ID, func(e halogen.StoredActivity[models.User]) bool {
 			return e.Event == "reindexed" && e.Tenant == fmt.Sprint(forge.ID)

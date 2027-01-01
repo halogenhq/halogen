@@ -127,7 +127,7 @@ func actionBatches(fake *queuetest.Fake) []string {
 // action of the resource whose slug is slug, or of the page whose path is
 // slug, went, a relation manager's on its records included, which fake recorded once RunBatchFinally ran the
 // run's callback, and which client.Attempt runs.
-func QueuedRunFinish(t testing.TB, fake *queuetest.Fake, slug string) any {
+func QueuedRunFinish(t testing.TB, fake *queuetest.Fake, slug string) queue.Job {
 	t.Helper()
 
 	return queuedTransfer(t, fake, "halogen.actions.queued.finish:", slug, "no run of an action of %s was finished: run its batch's callback with RunBatchFinally")
@@ -176,7 +176,7 @@ func RunBatchFinally(t testing.TB, ctx context.Context, batch queue.Batched, can
 //	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
 //	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
 //	for _, job := range batch.Jobs {
-//		client.Attempt(job).AssertSucceeded()
+//		client.Attempt(job.(queue.Job)).AssertSucceeded()
 //	}
 //	halogentest.RunBatchFinally(t, client.Context(), batch, false)
 //	run.Advance().AssertCompleted()
