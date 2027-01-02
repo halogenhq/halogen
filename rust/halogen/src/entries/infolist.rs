@@ -1409,6 +1409,10 @@ mod tests {
         let infolist = Infolist::new().components((
             Callout::new("Empty").hidden_when(field(Body).filled()),
             Section::new("Notes").schema((Text::new("Written").visible_when(field(Body).filled()),)),
+            Callout::new("Long")
+                .visible_with(|note: &Note| note.body.len() > 5)
+                .hidden_when(field(Body).eq("Hidden")),
+            Callout::new("Private").visible_for(|_: &Reader| false),
         ));
         let shown = |body| {
             let note = Note { body };
@@ -1429,6 +1433,8 @@ mod tests {
             section["children"],
             json!([{ "component": "Text", "content": "Written" }])
         );
+        assert_eq!(shown("Hello there")[1]["heading"], json!("Long"));
+        assert_eq!(shown("Hidden").len(), 1, "both conditions must hold");
         assert!(infolist.spec.problems().is_empty());
         assert_eq!(
             infolist.spec.page_problems("the row expansion"),

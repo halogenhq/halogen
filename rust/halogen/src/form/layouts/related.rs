@@ -317,6 +317,40 @@ mod tests {
     }
 
     #[test]
+    fn a_disabled_layout_writes_no_record() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            group().disabled_when(field(Post::TITLE).filled()),
+        ));
+        let schema = serde_json::to_value(form.to_schema()).unwrap();
+        let group = &schema["components"][1];
+        assert_eq!(
+            group["relationship"]["disabledWhen"],
+            json!({ "op": "filled", "field": "title" })
+        );
+        assert!(
+            group["children"][0].get("disabledWhen").is_none(),
+            "the record's fields read its own values"
+        );
+        let sent = |title: &str, votes: i32| json!({ "title": title, "comments": { "votes": votes } });
+        assert_eq!(
+            validated(&form, Operation::Create, sent("A", 99)).unwrap(),
+            json!({ "title": "A" })
+        );
+        assert_eq!(validated(&form, Operation::Create, sent("", 1)).unwrap(), sent("", 1));
+    }
+
+    #[test]
+    fn a_layout_locks_its_record_for_the_users_that_its_ability_denies() {
+        let form = Form::<Post>::new().components((group().editable_for(|admin: &bool| *admin),));
+        let admin = ready(form.spec.access(&true)).unwrap();
+        assert!(!admin.is_locked("comments"));
+        let access = ready(form.spec.access(&false)).unwrap();
+        let schema = serde_json::to_value(form.spec.to_schema_for(&access)).unwrap();
+        assert_eq!(schema["components"][0]["children"][0]["readOnly"], json!(true));
+    }
+
+    #[test]
     fn a_record_that_the_user_may_not_write_is_read_only_or_left_out() {
         let form = Form::<Post>::new().components((TextInput::new(Post::TITLE), group()));
         let shown = |access: &FieldAccess| {

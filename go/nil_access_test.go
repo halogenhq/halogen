@@ -39,7 +39,7 @@ func TestAnAbilityThatIsNilStopsTheBoot(t *testing.T) {
 	posts := panels.NewResource[post]().Policy(open[post]()).
 		Form(func(p *post) *form.Form {
 			return form.New(
-				form.NewSection("Text").VisibleFor(unset),
+				form.NewSection("Text").VisibleFor(unset).EditableFor(unset),
 				form.NewTextInput(&p.Title).VisibleFor(unset).EditableFor(unset),
 				form.NewTabs().Tab(form.NewTab("Notes").VisibleFor(unset)),
 			)
@@ -73,6 +73,7 @@ func TestAnAbilityThatIsNilStopsTheBoot(t *testing.T) {
 		"the title field's VisibleFor"+refused,
 		"the title field's EditableFor"+refused,
 		`"Text" section's VisibleFor`+refused,
+		`"Text" section's EditableFor`+refused,
 		`"Notes" tab's VisibleFor`+refused,
 		"the title entry's VisibleFor"+refused,
 		"the title column's VisibleFor"+refused,

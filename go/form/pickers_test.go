@@ -110,6 +110,47 @@ func TestADateRangeIsLabelledFromItsStartUnlessLabelSaysOtherwise(t *testing.T) 
 	}
 }
 
+func TestADateRangeTakesTheConditionsAndAbilitiesOfAField(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt).
+			VisibleOn(schema.OperationEdit).
+			RequiredWhen(form.Field(&i.LaunchAt).Filled()).
+			DisabledWhen(form.Field(&i.StartsAt).Filled()).
+			VisibleFor(everyone).
+			EditableFor(nobody))
+	})
+	rangePicker := component(t, bound, 0)
+	if !reflect.DeepEqual(rangePicker["hiddenOn"], []any{"create", "view"}) {
+		t.Errorf("the range is hidden on %v", rangePicker["hiddenOn"])
+	}
+	for i, input := range bound.Inputs {
+		child, _ := rangePicker["children"].([]any)[i].(map[string]any)
+		if child["requiredWhen"] == nil || child["disabledWhen"] == nil {
+			t.Errorf("the %s end is %v", input.Field.Column, child)
+		}
+		if input.Writes(schema.OperationCreate) || !input.Writes(schema.OperationEdit) {
+			t.Errorf("the %s end is written on the create page, or not on the edit page", input.Field.Column)
+		}
+		if input.Conditions.RequiredWhen == nil || input.Conditions.DisabledWhen == nil || input.VisibleFor == nil || input.EditableFor == nil {
+			t.Errorf("the server doesn't ask what the %s end is by: %+v", input.Field.Column, input)
+		}
+	}
+	gated := slices.ContainsFunc(bound.Adjustments, func(adjustment bind.Adjustment) bool {
+		return adjustment.VisibleFor != nil && slices.Equal(adjustment.Path, []int{0})
+	})
+	if !gated {
+		t.Error("a denied user sees an empty range")
+	}
+	disabled := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt).Disabled())
+	})
+	for _, input := range disabled.Inputs {
+		if input.Writes(schema.OperationEdit) {
+			t.Errorf("the disabled %s end is written", input.Field.Column)
+		}
+	}
+}
+
 func TestEachEndOfADateRangeTakesALabelOfItsOwn(t *testing.T) {
 	labelled := func(build func(i *issue) *form.Form) []string {
 		t.Helper()

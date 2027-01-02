@@ -707,6 +707,21 @@ mod tests {
     }
 
     #[test]
+    fn a_create_page_starts_with_the_blocks_of_the_user() {
+        let form = Form::<Post>::new().components((content().default_with(async |height: &i64| {
+            Ok(vec![ContentBlock::Spacer(Spacer {
+                height: *height,
+                image: None,
+            })])
+        }),));
+        let access = ready(form.spec.access(&4_i64)).unwrap();
+        assert_eq!(
+            access.default_of("content"),
+            Some(&json!([{ "type": "spacer", "data": { "height": 4, "image": null } }]))
+        );
+    }
+
+    #[test]
     fn each_block_type_and_the_list_options_reach_the_schema() {
         let builder = content()
             .min_items(1)

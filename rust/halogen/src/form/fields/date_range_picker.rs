@@ -467,8 +467,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::form::Form;
+    use crate::form::{Form, field};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
 
     fn errors(form: &Form<Post>, input: Value) -> Vec<String> {
         let Value::Object(input) = input else { unreachable!() };
@@ -507,6 +508,48 @@ mod tests {
         assert_eq!(range.spec.fields().len(), 2);
         let labelled = DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT).label("Run");
         assert_eq!(schema(&labelled)["label"], json!("Run"));
+    }
+
+    #[test]
+    fn a_ranges_conditions_reach_both_ends() {
+        let range = DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT)
+            .visible_on(Operation::Edit)
+            .required_when(field(Post::TITLE).filled())
+            .disabled_when(field(Post::PUBLISHED).is_true());
+        let picked = schema(&range);
+        assert_eq!(picked["hiddenOn"], json!(["create", "view"]));
+        for end in picked["children"].as_array().unwrap() {
+            assert_eq!(end["hiddenOn"], json!(["create", "view"]));
+            assert_eq!(end["requiredWhen"], json!({ "op": "filled", "field": "title" }));
+            assert_eq!(end["disabledWhen"], json!({ "op": "isTrue", "field": "published" }));
+        }
+        let disabled = schema(&DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT).disabled());
+        assert_eq!(disabled["children"][0]["disabled"], json!(true));
+        assert_eq!(disabled["children"][1]["disabled"], json!(true));
+    }
+
+    #[test]
+    fn a_range_is_seen_and_changed_by_the_users_that_its_abilities_allow() {
+        let range = || DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT);
+        let form = Form::<Post>::new().components((range().visible_for(|admin: &bool| *admin),));
+        let access = ready(form.spec.access(&false)).unwrap();
+        assert!(access.is_hidden("published_at") && access.is_hidden("created_at"));
+        assert_eq!(
+            serde_json::to_value(form.spec.to_schema_for(&access)).unwrap()["components"],
+            json!([])
+        );
+        let form = Form::<Post>::new().components((range().editable_for(|admin: &bool| *admin),));
+        let access = ready(form.spec.access(&false)).unwrap();
+        assert!(access.is_read_only("published_at") && access.is_read_only("created_at"));
+    }
+
+    #[test]
+    fn a_range_ends_before_a_date() {
+        let range = DateRangePicker::new(Post::PUBLISHED_AT, Post::PUBLISHED_UNTIL);
+        let form = Form::<Post>::new().components((range.before_date(Date::Today),));
+        let run = |end: &str| json!({ "published_at": "2001-12-06T10:00:00Z", "published_until": end });
+        assert_eq!(errors(&form, run("2001-12-09T10:00:00Z")), Vec::<String>::new());
+        assert_eq!(errors(&form, run("2999-12-10T10:00:00Z")).len(), 1);
     }
 
     #[test]

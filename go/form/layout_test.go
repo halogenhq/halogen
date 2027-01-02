@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/langtest"
@@ -219,6 +221,115 @@ func TestALayoutForAPolicyLeavesItselfAndItsFieldsToThoseItAllows(t *testing.T) 
 	}
 	if strings.Contains(string(data), "-adjust") || strings.Contains(string(data), "visibleTo") {
 		t.Errorf("the form's schema is %s", data)
+	}
+}
+
+func TestALayoutLocksItsFieldsAsTheirOwnLockDoes(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewToggle(&s.Published),
+			form.NewSection("Publishing").
+				EditableFor(nobody).
+				DisabledWhen(form.Field(&s.Published).IsTrue()).
+				Schema(
+					form.NewGroup().Schema(form.NewTextInput(&s.Title)),
+					form.NewTextInput(&s.Status).EditableFor(everyone).DisabledWhen(form.Field(&s.Words).GT(0)),
+				),
+			form.NewTabs().Tab(form.NewTab("Words").EditableFor(everyone).Schema(form.NewTextInput(&s.Words))),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	published := map[string]any{"op": "isTrue", "field": "published"}
+	section := component(t, bound, 1)
+	if _, ok := section["disabledWhen"]; ok {
+		t.Error("the section itself is disabled, which writes nothing")
+	}
+	children, _ := section["children"].([]any)
+	group, _ := children[0].(map[string]any)
+	title, _ := group["children"].([]any)[0].(map[string]any)
+	if !reflect.DeepEqual(title["disabledWhen"], published) {
+		t.Errorf("the title is disabled when %v", title["disabledWhen"])
+	}
+	status, _ := children[1].(map[string]any)
+	words := map[string]any{"op": "gt", "field": "words", "than": map[string]any{"value": 0.0}}
+	if want := map[string]any{"op": "or", "exprs": []any{words, published}}; !reflect.DeepEqual(status["disabledWhen"], want) {
+		t.Errorf("the status is disabled when %v", status["disabledWhen"])
+	}
+	for i, disabled := range []bool{false, true, true, false} {
+		if (bound.Inputs[i].Conditions.DisabledWhen != nil) != disabled {
+			t.Errorf("the server disables the %s field: %v", bound.Inputs[i].Field.Column, !disabled)
+		}
+	}
+
+	access, err := bind.ResolveAccess(auth.WithUser(t.Context(), &author{}), bound.Inputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for column, locked := range map[string]bool{"published": false, "title": true, "status": true, "words": false} {
+		if access.IsLocked(column) != locked || access.IsHidden(column) {
+			t.Errorf("the %s field is locked: %v, and hidden: %v", column, !locked, access.IsHidden(column))
+		}
+	}
+}
+
+func TestALayoutOverARelatedRecordLocksItWhole(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewToggle(&s.Published),
+			form.NewGroup().
+				EditableFor(nobody).
+				DisabledWhen(form.Field(&s.Published).IsTrue()).
+				Relationship(&s.Author, func(a *author) []form.Component { return []form.Component{form.NewTextInput(&a.Name)} }),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	relationship, _ := component(t, bound, 1)["relationship"].(map[string]any)
+	if want := map[string]any{"op": "isTrue", "field": "published"}; !reflect.DeepEqual(relationship["disabledWhen"], want) {
+		t.Errorf("the relationship is %v", relationship)
+	}
+	if bound.Inputs[1].Conditions.DisabledWhen == nil {
+		t.Error("the server writes the author of a published story")
+	}
+	access, err := bind.ResolveAccess(auth.WithUser(t.Context(), &author{}), bound.Inputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown, err := json.Marshal(access.Form(bound.Schema).Components[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(shown), `"readOnly":true`) {
+		t.Errorf("the author's fields show as %s", shown)
+	}
+}
+
+func TestContentShowsToTheUsersThatItsAbilityAllows(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewTextInput(&s.Title),
+			form.NewCallout("Ask a lead first").VisibleFor(everyone),
+			form.NewText("How to price").VisibleFor(everyone),
+			form.NewEmptyState("No reviews").VisibleFor(everyone),
+			form.NewIcon("info").VisibleFor(everyone),
+			form.NewImage("/map.png", "The map").VisibleFor(everyone),
+			form.NewUnorderedList("One", "Two").VisibleFor(everyone),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gated := 0
+	for _, adjustment := range bound.Adjustments {
+		if adjustment.VisibleFor != nil {
+			gated++
+		}
+	}
+	if gated != 6 {
+		t.Errorf("%d of the 6 components are for a policy", gated)
 	}
 }
 

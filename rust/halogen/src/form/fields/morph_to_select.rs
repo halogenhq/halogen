@@ -699,6 +699,15 @@ mod tests {
             serde_json::to_value(lead().label("Opens with").spec.to_schema()).unwrap()["label"],
             "Opens with"
         );
+        let noted = lead()
+            .hint("Articles alone")
+            .helper_text(Text::markdown("See **the archive**."));
+        let noted = serde_json::to_value(noted.spec.to_schema()).unwrap();
+        assert_eq!(
+            (&noted["hint"], &noted["helperTextHtml"]),
+            (&json!("Articles alone"), &json!("See <strong>the archive</strong>."))
+        );
+        assert!(noted.get("helperText").is_none() && noted["children"][1].get("hint").is_none());
     }
 
     #[test]

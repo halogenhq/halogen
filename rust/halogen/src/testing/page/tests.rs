@@ -276,6 +276,26 @@ fn an_edit_page_starts_from_the_record() {
 }
 
 #[test]
+fn a_related_record_is_disabled_by_its_layout() {
+    let form = form(json!([
+        { "component": "Toggle", "name": "published", "default": false },
+        {
+            "component": "Group",
+            "relationship": { "name": "user", "key": "id", "label": "Author", "disabledWhen": { "op": "isTrue", "field": "published" } },
+            "children": [{ "component": "TextInput", "name": "name" }],
+        },
+    ]));
+    let author = || FieldPath::relationship(Post::user, Author::NAME);
+    posts(page_of("Halogen/Resources/Create", json!({ "resource": form }))).assert_form_field_enabled(author());
+    let record = json!({ "id": 1, "published": true, "user": { "id": 4, "name": "Ann" } });
+    posts(page_of(
+        "Halogen/Resources/Edit",
+        json!({ "resource": form, "record": record }),
+    ))
+    .assert_form_field_disabled(author());
+}
+
+#[test]
 fn values_start_as_the_browsers_form_store_gives_them() {
     let form = form(json!([
         { "component": "TextInput", "name": "title" },
