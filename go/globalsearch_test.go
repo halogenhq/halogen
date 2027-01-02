@@ -81,7 +81,7 @@ func TestASearchThatPanicsFailsItsRequestAlone(t *testing.T) {
 
 func TestAPaletteThatWaitsANegativeTimeStopsTheBoot(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone).GlobalSearchDebounce(-time.Second))
-	if want := "halogen: the admin panel: GlobalSearchDebounce cannot be negative"; !strings.Contains(message, want) {
+	if want := "halogen: the admin panel: GlobalSearchDebounce is under zero: give it a delay such as 300*time.Millisecond"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

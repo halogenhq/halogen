@@ -190,10 +190,24 @@ func problems(findings []Finding) int {
 // IsReady reports whether the panel can serve: no finding of its own or of
 // its resources is a blocker.
 func (r Report) IsReady() bool {
-	blocks := func(finding Finding) bool { return finding.IsBlocker }
+	return len(r.Blockers()) == 0
+}
 
-	return !slices.ContainsFunc(r.Findings, blocks) &&
-		!slices.ContainsFunc(r.Resources, func(resource Resource) bool { return slices.ContainsFunc(resource.Findings, blocks) })
+// Blockers returns the findings that keep the panel from serving, its own
+// before its resources'.
+func (r Report) Blockers() []string {
+	findings := slices.Clone(r.Findings)
+	for _, resource := range r.Resources {
+		findings = append(findings, resource.Findings...)
+	}
+	var blockers []string
+	for _, finding := range findings {
+		if finding.IsBlocker {
+			blockers = append(blockers, finding.Text)
+		}
+	}
+
+	return blockers
 }
 
 // Resource is what halogen:doctor found of a resource.

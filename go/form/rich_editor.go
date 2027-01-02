@@ -368,7 +368,8 @@ func (e *RichEditor) ResizableImages() *RichEditor {
 // users who may edit the record write together, each seeing the others'
 // carets, as the panel's CollaborationDrafts keeps it. The document syncs as
 // a draft that reaches the record only through a save, and an image that
-// one of them attaches is any of them's to save.
+// one of them attaches is any of them's to save. The panel fails to boot
+// without Broadcasting, which carries the edits between the browsers.
 func (e *RichEditor) Collaborative() *RichEditor {
 	e.collaborative = true
 

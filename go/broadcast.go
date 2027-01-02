@@ -565,6 +565,17 @@ func (p *panel) widgetListeners(ctx context.Context, widget bind.Widget) ([]live
 
 func (p *panel) liveChannelProblems(resource *resource, owner string) []error {
 	var problems []error
+	if !p.withoutUI && !p.broadcasting.enabled {
+		list := resource.resolved.list
+		for _, follows := range []struct {
+			isSet  bool
+			setter string
+		}{{list.Schema.Live != nil, "AutoRefresh"}, {len(list.LiveEvents) > 0, "LiveOnChannel"}} {
+			if follows.isSet {
+				problems = append(problems, fmt.Errorf("halogen: %s's list has %s, which follows the panel's broadcasts: add Broadcasting to the panel", owner, follows.setter))
+			}
+		}
+	}
 	for _, followed := range resource.liveEvents() {
 		if problem := liveChannelProblem(followed.Channel, p.tenancy != nil); problem != "" {
 			problems = append(problems, fmt.Errorf("halogen: %s's list follows the channel `%s`, %s", owner, followed.Channel, problem))

@@ -87,8 +87,8 @@ func (p *Panel[U]) CollaborationDrafts(drafts CollaborationDraftStore) *Panel[U]
 // before the prune deletes it, 30 days unless set.
 func (p *Panel[U]) CollaborationDraftRetention(retention time.Duration) *Panel[U] {
 	p.engine.checks.sets("CollaborationDraftRetention")
-	if p.engine.collaboration.drafts == nil || retention <= 0 {
-		p.engine.checks.problem(errors.New("CollaborationDraftRetention needs CollaborationDrafts and a positive duration"))
+	if retention <= 0 {
+		p.engine.checks.problem(errors.New("CollaborationDraftRetention takes a duration above zero, such as 7*24*time.Hour"))
 	}
 	p.engine.collaboration.retention = retention
 
@@ -96,8 +96,12 @@ func (p *Panel[U]) CollaborationDraftRetention(retention time.Duration) *Panel[U
 }
 
 func (p *panel) collaborationProblems(booted map[*resource]bool) []error {
-	if p.collaboration.drafts != nil {
-		return nil
+	var lacks []string
+	if p.collaboration.drafts == nil {
+		lacks = append(lacks, "and the panel keeps no drafts: add CollaborationDrafts to the panel")
+	}
+	if !p.withoutUI && !p.broadcasting.enabled {
+		lacks = append(lacks, "which its editors share over a broadcast: add Broadcasting to the panel")
 	}
 	var problems []error
 	for _, resource := range p.resources {
@@ -105,7 +109,9 @@ func (p *panel) collaborationProblems(booted map[*resource]bool) []error {
 			continue
 		}
 		for _, field := range resource.collaborativeFields() {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s editor is collaborative, and the panel keeps no drafts: add CollaborationDrafts to the panel", p.id, resource.Labels().Slug, field))
+			for _, lack := range lacks {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s editor is collaborative, %s", p.id, resource.Labels().Slug, field, lack))
+			}
 		}
 	}
 

@@ -294,8 +294,8 @@ func (t *Table) PollingToggle() *Table {
 
 // AutoRefresh refreshes the list at once when its records change in another
 // browser, rather than offering a "N updated, Refresh" pill, as a
-// moderation queue does whose moderators work it together. It takes effect
-// in a panel that broadcasts its writes.
+// moderation queue does whose moderators work it together. The panel fails to
+// boot without Broadcasting.
 func (t *Table) AutoRefresh() *Table {
 	t.autoRefresh = true
 
@@ -309,7 +309,8 @@ func (t *Table) AutoRefresh() *Table {
 // as it takes its records' writes in the panel, behind the refresh pill
 // unless it refreshes at once (AutoRefresh), and so do the resource's
 // navigation badge and the widgets that follow its records. It listens under
-// broadcast.EventName's name for E, in a panel that broadcasts.
+// broadcast.EventName's name for E. The panel fails to boot without
+// Broadcasting.
 //
 // In a panel with tenants, the channel's {tenant} segment is the list's
 // tenant's, as the panel's URLs name it, so that a tenant's lists hear their

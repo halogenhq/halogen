@@ -99,7 +99,7 @@ type relationManagerStub struct {
 func newRelationManager(models map[string]modelStruct, owner, relation string, panel resources) (*relationManagerStub, error) {
 	model, ok := models[owner]
 	if !ok {
-		return nil, fmt.Errorf("the models package declares no %s struct", owner)
+		return nil, fmt.Errorf("the models package declares no %s struct: write it in `models`, or check the name's spelling", owner)
 	}
 	i := slices.IndexFunc(model.fields, func(field modelField) bool { return field.name == relation })
 	if i < 0 {
@@ -111,7 +111,7 @@ func newRelationManager(models map[string]modelStruct, owner, relation string, p
 	}
 	related, ok := models[field.goType]
 	if !ok {
-		return nil, fmt.Errorf("the models package declares no %s struct, which %s.%s relates to", field.goType, owner, relation)
+		return nil, fmt.Errorf("the models package declares no %s struct, which %s.%s relates to: write it in `models`, or check the name's spelling", field.goType, owner, relation)
 	}
 	manager := &relationManagerStub{
 		function: owner + relation,

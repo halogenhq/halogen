@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"reflect"
 	"slices"
@@ -41,8 +42,15 @@ func (r *resource) bootTrash(probe *bind.Probe) []error {
 		} else {
 			r.trash.column, r.trash.index = field.Column, field.Index
 		}
-		if r.policy.restore == nil || r.policy.forceDelete == nil {
-			problems = append(problems, errors.New("SoftDeletes needs both Restore and ForceDelete on its policy"))
+		var missing []string
+		if r.policy.restore == nil {
+			missing = append(missing, "Restore")
+		}
+		if r.policy.forceDelete == nil {
+			missing = append(missing, "ForceDelete")
+		}
+		if len(missing) > 0 {
+			problems = append(problems, fmt.Errorf("SoftDeletes needs Restore and ForceDelete on its policy, which lacks %s: add what is missing", andList(missing)))
 		}
 	}
 	for _, filter := range r.resolved.list.Schema.Filters {

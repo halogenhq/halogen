@@ -481,6 +481,7 @@ func (p *panel) problems() []error {
 	problems = append(problems, p.uiProblems()...)
 	problems = append(problems, p.tenancyProblems()...)
 	problems = append(problems, p.setterProblems()...)
+	problems = append(problems, p.settingProblems()...)
 	problems = append(problems, p.layoutProblems()...)
 	navigationAt := len(problems)
 	problems = append(problems, p.renderHookProblems()...)
