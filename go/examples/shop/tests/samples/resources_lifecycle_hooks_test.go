@@ -16,6 +16,7 @@ import (
 	"shop/admin"
 	"shop/database/factories"
 	hooks "shop/docs/resources/lifecycle-hooks/admin"
+	featured "shop/docs/resources/lifecycle-hooks/featured"
 	filled "shop/docs/resources/lifecycle-hooks/filled"
 	"shop/models"
 	"shop/policies"
@@ -44,6 +45,27 @@ func TestTheHooksKeepACustomerAndDateAShipment(t *testing.T) {
 	halogentest.ResourceAt("/admin/orders").SubmittedFrom(t, page).Update(t, browser.From(edit), pending.Number, input).AssertValid()
 	if shipped := client.Find[models.Order](pending.ID); shipped.ShippedAt == nil {
 		t.Error("a shipment without a time isn't dated")
+	}
+}
+
+func TestOneProductAloneIsFeatured(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
+			Resources(admin.Orders(), admin.Customers(), admin.OrderItems(), featured.WithOneFeatured(admin.Products()), admin.Categories(), admin.Tags())
+		options.Packages = []laravel.Package{panel}
+	}))
+	manager := client.Create(factories.User)
+	old := client.Create(factories.Product, func(p *models.Product) { p.Featured = true })
+	next := client.Create(factories.Product)
+
+	edit := "/admin/products/" + next.Slug + "/edit"
+	browser := client.ActingAs(&manager).Client.WithoutRedirects()
+	page := browser.From(edit).Get(edit).AssertOK()
+	input := halogentest.ReadFormPage(t, page).Submitted()
+	input["featured"] = true
+	halogentest.ResourceAt("/admin/products").SubmittedFrom(t, page).Update(t, browser.From(edit), next.Slug, input).AssertValid()
+	if !client.Find[models.Product](next.ID).Featured || client.Find[models.Product](old.ID).Featured {
+		t.Error("the product featured last isn't the only one")
 	}
 }
 
