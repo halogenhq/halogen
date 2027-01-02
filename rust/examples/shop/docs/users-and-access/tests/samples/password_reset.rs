@@ -32,7 +32,16 @@ mod password_command {
     use laravel::hash;
     use laravel::testing::prelude::*;
 
-    #[laravel::test]
+    // The app finds the commands of its own crate by itself, and this one is the sample's.
+    fn with_the_command() -> Application {
+        app::testing::configure(app::configure())
+            .with_commands(|commands, _| {
+                commands.discover(env!("CARGO_CRATE_NAME"));
+            })
+            .create()
+    }
+
+    #[laravel::test(app = with_the_command)]
     async fn a_password_is_set_from_the_server(app: Application) -> laravel::Result<()> {
         let sam = User::factory().staff().create().await?;
         app.command_args(["user:password", sam.email.as_str()])
