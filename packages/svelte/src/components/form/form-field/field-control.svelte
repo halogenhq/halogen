@@ -1,14 +1,12 @@
 <script module lang="ts">
     import type { Component } from 'svelte';
     import CheckboxField from '@/components/fields/checkbox.svelte';
-    import CheckboxListField from '@/components/fields/checkbox-list.svelte';
-    import RadioField from '@/components/fields/radio.svelte';
     import TextInputField from '@/components/fields/text-input.svelte';
     import TextareaField from '@/components/fields/textarea.svelte';
     import { ToggleField } from '@/components/fields/toggle';
-    import ToggleButtonsField from '@/components/fields/toggle-buttons.svelte';
     import { chunks } from '@/components/form/form-chunks';
     import { lazyPart } from '@/lib/lazy';
+    import ChoiceControl from './choice-control.svelte';
     import type { BuiltinControl } from './context';
     import FileUploadControl from './file-upload-control.svelte';
     import SelectControl from './select-control.svelte';
@@ -25,9 +23,9 @@
         TreeSelect: lazyPart(chunks.TreeSelect, 'TreeSelectField'),
         DateTimePicker: lazyPart(chunks.DateTimePicker, 'DateTimePickerField'),
         TimePicker: lazyPart(chunks.TimePicker, 'TimePickerField'),
-        CheckboxList: CheckboxListField,
-        Radio: RadioField,
-        ToggleButtons: ToggleButtonsField,
+        CheckboxList: ChoiceControl,
+        Radio: ChoiceControl,
+        ToggleButtons: ChoiceControl,
         TagsInput: lazyPart(chunks.TagsInput, 'TagsInputField'),
         KeyValue: lazyPart(chunks.KeyValue, 'KeyValueField'),
         ColorPicker: lazyPart(chunks.ColorPicker, 'ColorPickerField'),
@@ -74,13 +72,14 @@
             case 'Select':
                 return { patched: field.patch?.options, path, optionLabel, context };
             case 'FileUpload':
+            case 'CheckboxList':
+            case 'Radio':
+            case 'ToggleButtons':
                 return { path, context };
             case 'TreeSelect': {
                 const label = optionLabels[component.name];
                 return { optionsUrl, optionLabel: typeof label === 'string' ? label : undefined, recordKey };
             }
-            case 'CheckboxList':
-                return { optionsUrl, recordKey };
             case 'IconPicker':
             case 'TagsInput':
                 return { optionsUrl, path, recordKey };

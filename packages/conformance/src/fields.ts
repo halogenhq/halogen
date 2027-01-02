@@ -740,6 +740,98 @@ export function runFields({ mount }: FieldsOptions): void {
             });
         });
 
+        describe.each([
+            { component: 'Radio', role: 'radio', several: false },
+            { component: 'ToggleButtons', role: 'button', several: false },
+            { component: 'CheckboxList', role: 'checkbox', several: true },
+            { component: 'ToggleButtons', role: 'button', several: true },
+        ])("of another field's options, as $component with several: $several", ({ component, role, several }) => {
+            const cities: Record<string, object[]> = {
+                '1': [
+                    { value: '10', label: 'Paris' },
+                    { value: '11', label: 'Lyon' },
+                ],
+                '2': [{ value: '20', label: 'Berlin' }],
+            };
+            const country = { component: 'TextInput', name: 'country', label: 'Country', required: false };
+            const city = {
+                component,
+                name: 'title',
+                label: 'Title',
+                required: false,
+                nullable: !several,
+                optionsFrom: 'country',
+                ...(several && component === 'ToggleButtons' && { multiple: true }),
+            };
+            const held = (value: string) => (several ? [value] : value);
+            const option = (name: string) => screen.queryByRole(role, { name });
+            const isOn = (name: string) => {
+                const control = option(name);
+                return (control?.getAttribute('aria-checked') ?? control?.getAttribute('aria-pressed')) === 'true';
+            };
+            const isOff = (name: string) => option(name)?.getAttribute('aria-disabled') === 'true';
+            const move = async (to: string) => type(await labelled('Country'), to);
+            const show = (record?: Record<string, string | string[]>) => form.show([country, city], { record });
+
+            it('asks for that field, then shows every option of its value, and drops a choice that another lacks', async () => {
+                form.answers(({ params }) => cities[params?.parent as string] ?? []);
+                await show();
+                await find({ text: 'Choose Country first' });
+                expect(form.requests).toEqual([]);
+                await form.audit();
+                await move('1');
+                await waitFor(() => expect(option('Lyon')).not.toBeNull());
+                expect(screen.queryByText('Choose Country first')).toBeNull();
+                await click(await get(role, 'Lyon'));
+                expect(await form.written()).toEqual(held('11'));
+                await form.audit();
+                await move('2');
+                await waitFor(() => expect(option('Berlin')).not.toBeNull());
+                expect(option('Lyon')).toBeNull();
+                expect(await form.written()).toEqual(several ? [] : null);
+                expect(form.requests.map(({ url, params }) => [url, params?.parent])).toEqual([
+                    ['/admin/posts/fields/title/options', '1'],
+                    ['/admin/posts/fields/title/options', '2'],
+                ]);
+                await move('3');
+                await find({ text: 'No options found' });
+                expect(option('Berlin')).toBeNull();
+            });
+
+            it('keeps the choice that the record holds, and says so when the options fail to load', async () => {
+                form.answers(({ params }) =>
+                    params?.parent === '2' ? Promise.reject(new Error('offline')) : cities[params?.parent as string],
+                );
+                await show({ country: '1', title: held('10') });
+                await waitFor(() => expect(isOn('Paris')).toBe(true));
+                expect(isOn('Lyon')).toBe(false);
+                await move('2');
+                const failed = "Couldn't load the options. Try again.";
+                await waitFor(() => expect(screen.getAllByRole('alert').map(said)).toContain(failed));
+                expect(option('Paris')).toBeNull();
+                expect(await form.written()).toEqual(held('10'));
+            });
+
+            it('shows the choice by its label on the page of a record, and lets nobody change it', async () => {
+                form.answers(({ params }) => cities[params?.parent as string] ?? []);
+                await form.show([country, city], { page: 'view', record: { country: '1', title: held('10') } });
+                await waitFor(() => expect(isOn('Paris')).toBe(true));
+                expect([isOff('Paris'), isOff('Lyon')]).toEqual([true, true]);
+            });
+
+            it.runIf(several)(
+                'leaves out a choice that the options lack once the user changes the others',
+                async () => {
+                    form.answers(({ params }) => cities[params?.parent as string] ?? []);
+                    await show({ country: '1', title: ['gone', '10'] });
+                    await waitFor(() => expect(isOn('Paris')).toBe(true));
+                    expect(await form.written()).toEqual(['gone', '10']);
+                    await click(await get(role, 'Lyon'));
+                    expect(await form.written()).toEqual(['10', '11']);
+                },
+            );
+        });
+
         describe('of tags', () => {
             const tags = { component: 'TagsInput' };
             const input = () => get<HTMLInputElement>('combobox', 'Title');

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import en from '../lang/en.json';
+import { registerCatalog } from './catalog';
 import {
     findOptions,
     nestOptions,
@@ -12,7 +14,10 @@ import {
     listData,
     offeredValue,
     optionOf,
+    optionsNotice,
+    parentKeys,
 } from './choices';
+import { translator } from './i18n';
 
 describe('a tree of options', () => {
     const categories = [
@@ -128,6 +133,29 @@ describe('a select', () => {
             null,
             null,
         ]);
+    });
+
+    it("takes one field's value, or the list of several's once each has one", () => {
+        expect([parentKeys('country', 3), parentKeys('country', ''), parentKeys(undefined, undefined)]).toEqual([
+            '3',
+            null,
+            null,
+        ]);
+        expect([parentKeys(['country', 'city'], [3, 'a']), parentKeys(['country', 'city'], [3, null])]).toEqual([
+            ['3', 'a'],
+            null,
+        ]);
+    });
+
+    it('says why there are no options to show', () => {
+        registerCatalog('/admin/lang/en.js', en);
+        const t = translator({ panel: { locale: 'en', catalogUrl: '/admin/lang/en.js' } });
+        const found = { options: [], loaded: true, failed: false };
+        expect(optionsNotice({ ...found, loaded: false }, t)).toBeNull();
+        expect(optionsNotice({ ...found, options }, t)).toBeNull();
+        expect(optionsNotice(found, t)).toEqual({ text: 'No options found' });
+        expect(optionsNotice({ ...found, loaded: false }, t, 'Country')).toEqual({ text: 'Choose Country first' });
+        expect(optionsNotice({ ...found, failed: true }, t)).toMatchObject({ role: 'alert' });
     });
 
     it('is locked while it is disabled or read-only, and knows its affixes', () => {
