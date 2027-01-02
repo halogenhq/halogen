@@ -14,7 +14,7 @@ final class PaletteProblems
     public static function of(PanelDefinition $panel, Container $container): array
     {
         $settings = $panel->globalSearch;
-        $problems = $settings->isDisabled && $settings->providers !== [] ? ['globalSearchProviders() search in a panel that is withoutGlobalSearch().'] : [];
+        $problems = $settings->isDisabled && $settings->providers !== [] ? ['globalSearchProviders() search in a panel that is withoutGlobalSearch(): drop one of the two.'] : [];
         $ids = [];
         foreach ($settings->providers as $class) {
             /** @var GlobalSearchProvider $provider */

@@ -77,6 +77,34 @@ trait AssertsTable
         return $this;
     }
 
+    /** @param Column<*, mixed>|RelatedColumn<*, mixed>|string $column */
+    public function assertCellEnabled(Column|RelatedColumn|string $column, Model|int|string $record): self
+    {
+        Assert::assertFalse($this->cell($column, $record)['disabled'] ?? false, $this->told('should let the user edit the cell ['.WireNames::column($column).'] of the record '.WireNames::key($record)));
+
+        return $this;
+    }
+
+    /** @param Column<*, mixed>|RelatedColumn<*, mixed>|string $column */
+    public function assertCellDisabled(Column|RelatedColumn|string $column, Model|int|string $record): self
+    {
+        Assert::assertTrue($this->cell($column, $record)['disabled'] ?? false, $this->told('should disable the cell ['.WireNames::column($column).'] of the record '.WireNames::key($record)));
+
+        return $this;
+    }
+
+    /**
+     * What the cell shows for its value, as a select over related records does.
+     *
+     * @param  Column<*, mixed>|RelatedColumn<*, mixed>|string  $column
+     */
+    public function assertCellLabel(Column|RelatedColumn|string $column, string $label, Model|int|string $record): self
+    {
+        Assert::assertSame($label, $this->cell($column, $record)['label'] ?? null, $this->told('should show another label in the cell ['.WireNames::column($column).'] of the record '.WireNames::key($record)));
+
+        return $this;
+    }
+
     public function assertRecordAllowed(RecordAbility $ability, Model|int|string $record): self
     {
         return $this->assertHolds('ability', $ability->value, $this->allowed('can', $record));
@@ -96,7 +124,7 @@ trait AssertsTable
     /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
     public function assertRecordActionHidden(UrlAction|string $action, Model|int|string $record): self
     {
-        return $this->assertLacks('action', WireNames::action($action), array_keys($this->recordActions($record)));
+        return $this->assertLacks('action', $this->declared($action), array_keys($this->recordActions($record)));
     }
 
     /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
@@ -136,7 +164,7 @@ trait AssertsTable
     /** @param class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
     public function assertBulkActionHidden(string $action): self
     {
-        return $this->assertLacks('bulk action', WireNames::action($action), $this->names('resource.table.toolbarActions'));
+        return $this->assertLacks('bulk action', $this->declared($action), $this->names('resource.table.toolbarActions'));
     }
 
     /** @param class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
@@ -148,7 +176,7 @@ trait AssertsTable
     /** @param class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
     public function assertBulkActionNotAllowed(string $action, Model|int|string $record): self
     {
-        return $this->assertLacks('bulk action', WireNames::action($action), $this->allowed('bulkActions', $record));
+        return $this->assertLacks('bulk action', $this->declared($action), $this->allowed('bulkActions', $record));
     }
 
     /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
@@ -160,7 +188,7 @@ trait AssertsTable
     /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
     public function assertHeaderActionHidden(UrlAction|string $action): self
     {
-        return $this->assertLacks('header action', WireNames::action($action), $this->headerActions());
+        return $this->assertLacks('header action', $this->declared($action), $this->headerActions());
     }
 
     /** @return list<string> The route keys of the records, in their order. */
@@ -186,6 +214,19 @@ trait AssertsTable
         $this->assertCanSeeTableRecords($record);
 
         return array_combine($this->recordKeys(), $this->records())[WireNames::key($record)];
+    }
+
+    /**
+     * @param  Column<*, mixed>|RelatedColumn<*, mixed>|string  $column
+     * @return array<mixed>
+     */
+    private function cell(Column|RelatedColumn|string $column, Model|int|string $record): array
+    {
+        $this->assertTableColumnExists($column);
+        $cells = $this->record($record)['$cells'] ?? [];
+        $cell = is_array($cells) ? $cells[WireNames::column($column)] ?? [] : [];
+
+        return is_array($cell) ? $cell : [];
     }
 
     /** @return array<string, array<mixed>> */
@@ -273,6 +314,14 @@ trait AssertsTable
         Assert::assertNotContains($name, $names, $this->told("should not have the {$kind} [{$name}]"));
 
         return $this;
+    }
+
+    /** The name of an action that the page may hide, which fails for one that no panel declares. */
+    private function declared(UrlAction|string $action): string
+    {
+        $slug = Arr::get($this->table(), 'resource.slug');
+
+        return DeclaredActions::named($action, is_string($slug) ? $slug : null);
     }
 
     private function told(string $problem): string

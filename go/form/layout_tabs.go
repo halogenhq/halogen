@@ -19,7 +19,7 @@ import (
 // tab's key, the slug of its label, in the tab query string, and marks each
 // tab whose fields have errors.
 type Tabs struct {
-	layout[*Tabs]
+	fieldLayout[*Tabs]
 
 	tabs             []*Tab
 	activeTab        int
@@ -126,7 +126,7 @@ func (t *Tabs) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 // Tab is one tab of [Tabs], which lays its components out in its own
 // columns, or else in the form's.
 type Tab struct {
-	pane[*Tab]
+	fieldPane[*Tab]
 
 	label      string
 	icon       schema.Icon

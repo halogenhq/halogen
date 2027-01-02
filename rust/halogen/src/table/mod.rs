@@ -51,9 +51,9 @@ pub use filter::{
     Constraint, Filter, FilterValue, FiltersFormPart, FiltersGrid, FiltersSection, IntoFiltersFormParts,
     MAX_FILTER_VALUES,
 };
-pub(crate) use filter::{FiltersForm, filter, filter_modifiers, filters_form_problems, read_filter_key};
+pub(crate) use filter::{FiltersForm, filter, filter_modifiers, filters_form_problems, read_filter_key, shown_parts};
 pub use filters::custom::{HostFilter, Indicator};
-pub use filters::date_filter::DateFilter;
+pub use filters::date_filter::{ChosenPeriod, DateFilter};
 pub use filters::query_builder::{
     BooleanConstraint, BuilderConstraint, DateConstraint, DateOperator, IntoConstraints, MAX_DEPTH, MAX_RULES,
     NumberConstraint, NumberOperator, QueryBuilder, RelationshipConstraint, SelectConstraint, TextConstraint,

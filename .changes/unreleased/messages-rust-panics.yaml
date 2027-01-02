@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A Rust panic in an action, a widget or a relation manager names your line instead of Halogen''s.'
+time: 2027-01-02T13:22:00.000000+07:00

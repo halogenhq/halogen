@@ -211,6 +211,20 @@ Days start and end in the user's time zone. To set it for the panel, use :rust[`
 A `civil::DateTime` column has no time zone, so its own times are used.
 :::
 
+### Filtering by a date elsewhere [#datefilterquery]
+
+If a related record holds the date, give the filter a name using :rust[`DateFilter::query`]:go[`table.NewQueryDateFilter`]:php[`DateFilter::query`]. Then write the query in the :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] method, which receives the period that the user chose. This one finds the orders of the customers who joined in that period:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/date_filter.rs#tables/filters/date-filter-customer-since]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/date-filter/admin/orders.go#tables/filters/date-filter-customer-since]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/date-filter-customer-since]{meta='title="app/Admin/QueryResource.php"'}
+
+The period's :rust[`filter`]:go[`Filter`]:php[`filter`] method compares a column the same way that a date filter of that column does. Both ends are included, and the days are those of the user's time zone.
+
+To write the comparison yourself, such as for bookings that overlap the period, read its two ends using :rust[`first` and `last`]:go[`First` and `Last`]:php[`first` and `last`]. An end that the user left open is :rust[`None`]:go[`nil`]:php[`null`].
+
 ## Query filter [#query-filter]
 
 A query filter is a checkbox for a condition you write. Give it a name and a function that narrows the query:
@@ -340,6 +354,22 @@ If two filters use the same column, they need different names in the URL. You ma
 ::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/name]{meta='title="admin/orders.go"'}
 
 ::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/name]{meta='title="app/Admin/OrderResource.php"'}
+
+## Showing a filter to some users [#visible-for]
+
+If only some users need a filter, pass a policy ability to :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`]. The ability receives the user without a record. Here, only the admins who see what a product costs may look for the ones without a cost:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/mod.rs#tables/filters/visible-for]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/visible-for]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/visible-for]{meta='title="app/Admin/ProductResource.php"'}
+
+Halogen checks the ability on every request. For a user who doesn't pass, the list has no such filter. A link or a saved view that sets it changes nothing, its default doesn't apply, and the API and MCP refuse it. A filter on a [column that the user can't see](columns.md#restricting-access-to-a-column) disappears without this method.
+
+:::warning
+This tidies the list, and the same records stay within reach without the filter. To keep records from a user, use the [policy and the query](../users/authorization.md).
+:::
 
 ## Keeping a filter in view
 
@@ -476,6 +506,7 @@ These methods go on a filter:
 |---|---|---|---|---|
 | Label | `label` | `Label` | `label` | Change the filter's name. |
 | URL name | `name` | `Name` | `name` | Tell two filters on one column apart. |
+| Some users | `visible_for` | `VisibleFor` | `visibleFor` | Show the filter only to the users who pass an ability. |
 | In view | `always_visible` | `AlwaysVisible` | `alwaysVisible` | Keep the filter in view and move others under **Add filter**. |
 | Beside the search | `promoted` | `Promoted` | `promoted` | Give the filter a button of its own. |
 | Default | `default` | `Default` | `default` | Turn the filter on when the table opens. |
@@ -491,6 +522,8 @@ These methods go on a filter:
 | Answers | `true_label`, `false_label` | `TrueLabel`, `FalseLabel` | `trueLabel`, `falseLabel` | Rename **Yes** and **No** in a ternary filter. |
 | Your own question | `TernaryFilter::query` | `NewQueryTernaryFilter` | `TernaryFilter::query` | Ask a yes or no question with a query you write. |
 | Time | `time` | `Time` | `time` | Add hours and minutes to a date filter. |
+| Your own dates | `DateFilter::query` | `NewQueryDateFilter` | `DateFilter::query` | Filter by a date in a query you write. |
+| Chosen period | `filter`, `first`, `last` | `Filter`, `First`, `Last` | `filter`, `first`, `last` | Compare a column with the period, or read its ends. |
 | Ranges | `DateRange` | `schema.DateRange` | `DateRange` | Name the range that a date filter opens on. |
 | Query | `scope`, `query_with` | `Scope`, `QueryFunc` | `queryUsing` | Write the query, or narrow the related records on offer. |
 | Switch | `toggle` | `Toggle` | `toggle` | Show a switch in place of a checkbox. |

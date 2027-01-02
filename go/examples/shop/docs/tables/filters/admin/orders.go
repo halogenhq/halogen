@@ -6,6 +6,7 @@ import (
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
+	"shop/policies"
 )
 
 //#region tables/filters/promoted
@@ -45,3 +46,14 @@ func ShippedTwice(o *models.Order) *table.Table {
 }
 
 //#endregion tables/filters/name
+
+//#region tables/filters/visible-for
+
+// CostFilter lets an admin find the products whose cost is missing.
+func CostFilter(p *models.Product) *table.TernaryFilter {
+	return table.NewTernaryFilter(&p.Cost).
+		Label("Has a cost").
+		VisibleFor(policies.ViewProductCost)
+}
+
+//#endregion tables/filters/visible-for

@@ -203,6 +203,31 @@ func TestAMorphToSelectTypesLabelFromACatalogReadsInEachRequest(t *testing.T) {
 	}
 }
 
+func TestAMorphToSelectsNotesReadInEachRequest(t *testing.T) {
+	bound, err := bindBulletin(func(b *bulletin) form.Component {
+		return form.NewMorphToSelect(&b.Lead, form.NewMorphToSelectType(func(c *clip) *string { return &c.Title })).
+			Hint("Stream").
+			HelperText(form.Markdown("**Stream**"))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes := func(components []schema.Component) [2]string {
+		return [2]string{string(components[0].Props["hint"]), string(components[0].Props["helperTextHtml"])}
+	}
+	if got := notes(bound.Schema.Components); got != [2]string{`"Stream"`, `"<strong>Stream</strong>"`} {
+		t.Errorf("the notes at boot are %s", got)
+	}
+	words := langtest.Words{"Stream": "Phát trực tiếp", "**Stream**": "**Phát trực tiếp**"}
+	adjusted, err := bind.Adjust(words.In(t, "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := notes(adjusted.Components); got != [2]string{`"Phát trực tiếp"`, `"<strong>Phát trực tiếp</strong>"`} {
+		t.Errorf("the notes in vi are %s", got)
+	}
+}
+
 func TestAMorphToSelectIsRequiredUnlessItsColumnsTakeNull(t *testing.T) {
 	probe, b := bind.NewProbe[banner]()
 	bound, err := form.New(form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType(func(c *clip) *string { return &c.Title }))).BindForm(probe)

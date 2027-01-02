@@ -145,7 +145,7 @@ func (m *makeResourceCommand) make(ctx context.Context, c *console.Console, base
 	}
 	model, ok := models[modelName]
 	if !ok {
-		return fmt.Errorf("the models package declares no %s struct", modelName)
+		return fmt.Errorf("the models package declares no %s struct: write it in `models`, or check the name's spelling", modelName)
 	}
 	if title, ok := recordTitle(models, modelName, m.recordTitleAttribute); ok {
 		data["Title"] = fmt.Sprintf("func(p *models.%s) *%s { return &p.%s }", modelName, title.goType, title.name)

@@ -77,6 +77,7 @@ final readonly class PanelChecks
             ...AccountProblems::of($panel),
             ...ProgramProblems::of($panel, $resources, $this->managers, $actions),
             ...AssistantProblems::of($panel, $resources, $actions),
+            ...SettingProblems::of($panel),
             ...PaletteProblems::of($panel, $this->container),
             ...$this->catalogs->problems($panel),
             ...NavigationProblems::of($panel, $resources),

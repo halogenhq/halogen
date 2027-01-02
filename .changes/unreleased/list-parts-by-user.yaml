@@ -1,0 +1,3 @@
+kind: Added
+body: A filter, a tab and a lens show only to the users whom an ability allows, with `visible_for` in Rust, `VisibleFor` in Go and `visibleFor` in PHP.
+time: 2027-01-02T14:05:00+07:00

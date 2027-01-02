@@ -21,7 +21,7 @@ import (
 // it is Collapsible. It lays its components out in its own columns, or else
 // in the form's.
 type Section struct {
-	layout[*Section]
+	fieldLayout[*Section]
 
 	heading          string
 	description      string
@@ -333,7 +333,7 @@ func (s *Section) bindFooter(probe *bind.Probe) ([]schema.SectionFooterAction, a
 // Fieldset is a labelled group of components in a border, laid out in its
 // own columns: two, unless it sets others.
 type Fieldset struct {
-	layout[*Fieldset]
+	fieldLayout[*Fieldset]
 
 	label         string
 	texts         textKeys

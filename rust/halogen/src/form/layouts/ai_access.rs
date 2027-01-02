@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
-use super::content;
-use crate::schema::{self, ColumnSpan, Responsive, Visibility};
+use super::{Shown, content};
+use crate::schema::{self, ColumnSpan, Responsive};
 
 /// The user's AI access among a page's components, as the profile places it: the personal access
 /// tokens with which AI clients act as them, with New token and Revoke, and the AI clients that they
@@ -24,7 +24,7 @@ struct AiAccessSpec {
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
-    visibility: Visibility,
+    shown: Shown,
 }
 
 impl<M> std::fmt::Debug for AiAccess<M> {
@@ -41,7 +41,7 @@ impl<M> AiAccess<M> {
                 column_span: Responsive::default(),
                 column_start: Responsive::default(),
                 column_order: Responsive::default(),
-                visibility: Visibility::default(),
+                shown: Shown::default(),
             },
             model: PhantomData,
         }
@@ -54,7 +54,7 @@ impl AiAccessSpec {
             column_span: self.column_span,
             column_start: self.column_start,
             column_order: self.column_order,
-            visibility: self.visibility.clone(),
+            visibility: self.shown.visibility.clone(),
         }
     }
 }

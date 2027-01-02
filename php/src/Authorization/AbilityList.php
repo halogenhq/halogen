@@ -49,6 +49,9 @@ final class AbilityList
     /** @var list<PanelAbility> */
     private array $listed = [];
 
+    /** @var array<string, list<string>> */
+    private array $actionNames = [];
+
     /** @var array{AbilitySubject, string|null, string} */
     private array $under;
 
@@ -81,12 +84,21 @@ final class AbilityList
         }
         foreach ($this->resources as $resource) {
             if ($resource instanceof PageResource && $resource->parentResource() === null && ! $resource->isPanelsOwn()) {
-                $this->under = [AbilitySubject::Page, $resource->declaredPath(), $resource->page->title()];
+                $this->under = [AbilitySubject::Page, $resource->declaredPath(), $resource->label()];
                 $this->ofPage($resource);
             }
         }
 
         return $this->listed;
+    }
+
+    /** @return array<string, list<string>> The names of every action that the panel declares, by the slug of what declares it. */
+    public function actionNames(): array
+    {
+        $this->actionNames = [];
+        $this->all();
+
+        return $this->actionNames;
     }
 
     private function ofPanel(): void
@@ -148,6 +160,7 @@ final class AbilityList
         $this->ofWidgets(WidgetProps::placed([...$resource->headerWidgets(), ...$resource->footerWidgets()]), $model);
         foreach ($this->resources as $lens) {
             if ($lens->lens() !== null && $lens::class === $resource::class) {
+                $this->add($lens->lens()->ability, $model);
                 $this->ofTable($lens);
             }
         }
@@ -209,10 +222,11 @@ final class AbilityList
     /** @param \Halogen\Resource<Model> $resource */
     private function ofTable(Resource $resource): void
     {
-        foreach ($resource->resolveTable()->columns as $column) {
-            $this->add($column->ability, self::subject($resource));
+        $table = $resource->resolveTable();
+        foreach ([...$table->columns, ...$table->filters, ...$table->tabs] as $part) {
+            $this->add($part->ability, self::subject($resource));
         }
-        foreach ($resource->resolveTable()->filters as $filter) {
+        foreach ($table->filters as $filter) {
             if ($filter instanceof FormFilter) {
                 $this->ofForm($resource, $filter->form(), self::subject($resource));
             }
@@ -229,7 +243,7 @@ final class AbilityList
     private function ofForm(Resource $resource, Form $form, string|array $subject): void
     {
         foreach ($form->layouts() as $layout) {
-            $this->addAll($layout->shown->abilities, $subject);
+            $this->addAll($layout->shown->allAbilities(), $subject);
             $this->ofActions($this->actions->inLayout($resource, $layout->actions())->all(), $subject);
         }
         foreach ($form->saveButtons as $button) {
@@ -247,7 +261,7 @@ final class AbilityList
     private function ofFields(Resource $resource, array $fields, string|array $subject): void
     {
         foreach ($fields as $field) {
-            $this->addAll([...$field->abilitiesToSee(), ...array_filter([$field->editableAbility])], $subject);
+            $this->addAll([...$field->abilitiesToSee(), ...$field->abilitiesToEdit()], $subject);
             foreach ($field->related?->abilities() ?? [] as [$ability, $model]) {
                 $this->add($ability, $model);
             }
@@ -306,6 +320,7 @@ final class AbilityList
     private function ofActions(iterable $actions, string|array $subject): void
     {
         foreach ($actions as $action) {
+            $this->actionNames[$this->under[1] ?? ''][] = $action->name;
             match (true) {
                 $action->handler instanceof PageAction => $this->add($action->handler->ability(), $action->handler->abilityModel() ?? []),
                 $action->handler !== null => $this->add($action->handler->ability(), $subject),

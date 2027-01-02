@@ -5,7 +5,7 @@ use super::*;
 use crate::action::InputField;
 use crate::form::OUTER;
 use crate::schema::{Color, Status};
-use crate::testing::EntryName;
+use crate::testing::{EntryName, FieldPath};
 
 struct Post;
 
@@ -176,6 +176,33 @@ fn a_missing_record_names_the_records_there_are() {
         .assert_can_see_table_records([1, 2]);
 }
 
+fn cells() -> AssertableHalogenPage<Posts> {
+    posts(page(json!({
+        "resource": resource("id"),
+        "records": { "data": [{ "id": 1, "$cells": { "name": { "label": "Ann" } } }, { "id": 2, "$cells": { "name": { "disabled": true } } }] },
+    })))
+}
+
+#[test]
+fn a_cell_is_read_by_its_record_and_column() {
+    cells()
+        .assert_cell_enabled(1, Post::NAME)
+        .assert_cell_disabled(2, Post::NAME)
+        .assert_cell_label(1, Post::NAME, "Ann");
+}
+
+#[test]
+#[should_panic(expected = "expected the `name` cell of the record `2` to be editable, but it is read-only")]
+fn a_disabled_cell_is_not_editable() {
+    cells().assert_cell_enabled(2, Post::NAME);
+}
+
+#[test]
+#[should_panic(expected = "expected the table to have the column `title`, but it has [\"name\"]")]
+fn a_cell_of_no_column_is_not_editable() {
+    cells().assert_cell_enabled(1, Post::TITLE);
+}
+
 #[test]
 #[should_panic(expected = "expected the table to have 2 records, but it has 3")]
 fn a_wrong_count_names_the_total() {
@@ -246,6 +273,26 @@ fn an_edit_page_starts_from_the_record() {
         .assert_form_field_enabled(Post::TEAM)
         // A disabled switch submits nothing, so the picker it shows is hidden.
         .assert_form_field_hidden(Post::PUBLISHED_AT);
+}
+
+#[test]
+fn a_related_record_is_disabled_by_its_layout() {
+    let form = form(json!([
+        { "component": "Toggle", "name": "published", "default": false },
+        {
+            "component": "Group",
+            "relationship": { "name": "user", "key": "id", "label": "Author", "disabledWhen": { "op": "isTrue", "field": "published" } },
+            "children": [{ "component": "TextInput", "name": "name" }],
+        },
+    ]));
+    let author = || FieldPath::related(Post::user, Author::NAME);
+    posts(page_of("Halogen/Resources/Create", json!({ "resource": form }))).assert_form_field_enabled(author());
+    let record = json!({ "id": 1, "published": true, "user": { "id": 4, "name": "Ann" } });
+    posts(page_of(
+        "Halogen/Resources/Edit",
+        json!({ "resource": form, "record": record }),
+    ))
+    .assert_form_field_disabled(author());
 }
 
 #[test]

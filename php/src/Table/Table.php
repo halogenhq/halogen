@@ -17,6 +17,7 @@ use Halogen\Action\HasDefinition;
 use Halogen\Action\Item;
 use Halogen\Action\ResourceAction;
 use Halogen\Action\ViewAction;
+use Halogen\DeclarationCheck;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
@@ -38,6 +39,7 @@ use Halogen\Schema\SearchMode;
 use Halogen\Schema\TableDensity;
 use Halogen\Schema\Width;
 use Halogen\Support\Responsive;
+use Halogen\Widgets\ListUrl;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Builder;
@@ -1039,7 +1041,7 @@ final class Table
      *
      * @template TModel of Model
      *
-     * @param  Closure(TModel): (string|null)  $url
+     * @param  Closure(TModel): (string|ListUrl<*>|null)  $url
      */
     public function recordUrlUsing(Closure $url): self
     {
@@ -1275,6 +1277,7 @@ final class Table
     public function problems(): array
     {
         $tabs = array_map(fn (Tab $tab): string => $tab->name, $this->tabs);
+        $twins = array_diff(DeclarationCheck::twice($tabs), ['']);
         $sizes = $this->offeredSizes() ?: [0];
         [$smallest, $largest] = [min($sizes), max($sizes)];
         $groups = array_map(fn (Group $group): string => $group->name(), $this->groups);
@@ -1301,7 +1304,7 @@ final class Table
             'reorderable() shows every record on one page. Drop the pages by cursor.' => $this->position !== null && $this->pagination !== Pagination::None,
             'reorderable() orders the whole list, and only() keeps some of it off the board. Drop only().' => $this->position !== null && ($this->board->leavesOut ?? false),
             'reorderable() orders the whole list, and a group has an order of its own. Drop the groups.' => $this->position !== null && $this->groups !== [],
-            "maxDepth() [{$this->maxDepth}] leaves no level." => $this->maxDepth !== null && $this->maxDepth < 1,
+            "maxDepth() takes one level or more, not {$this->maxDepth}." => $this->maxDepth !== null && $this->maxDepth < 1,
             "tree() needs a BelongsTo of the model to itself, which [{$this->parent?->name()}] isn't." => $this->parent !== null && $this->nesting() === null,
             'tree() shows every record on one page. Drop the pages by cursor.' => $this->parent !== null && $this->pagination !== Pagination::None,
             'tree() shows every record under its parent, and a tab shows some of them. Drop the tabs.' => $this->parent !== null && $this->tabs !== [],
@@ -1318,10 +1321,10 @@ final class Table
             'a full-text search orders its records by relevance, which no cursor follows. Drop the mode, or the pages by cursor.' => $this->searchMode === SearchMode::FullText && $this->pagination->isByCursor(),
             'a search by an engine or by searchUsing() has no column to withhold: name those that it reads with searchable().' => ($this->searchEngine !== null || $this->searchedUsing !== null) && $this->searchable === [] && array_all($this->columns, fn (Column $column): bool => ! $column->isSearchable || ! $column->isInListSearch),
             ...$this->clientSideProblems(),
-            'two groups are of one column.' => count(array_unique($groups)) < count($groups),
+            'two groups are of ['.implode('] and of [', DeclarationCheck::twice($groups)).']: keep one.' => count(array_unique($groups)) < count($groups),
             "defaultGroup() [{$this->defaultGroup}] is none of the groups()." => $this->defaultGroup !== null && ! in_array($this->defaultGroup, $groups, true),
-            'two tabs have one name.' => count(array_unique($tabs)) < count($tabs),
-            'a tab has no name.' => in_array('', $tabs, true),
+            'two tabs are named ['.implode('], and two [', $twins).']: give each its own.' => $twins !== [],
+            'a tab has no name: give Tab::make() one.' => in_array('', $tabs, true),
             "defaultTab() [{$this->defaultTab}] is none of the tabs." => $this->defaultTab !== null && ! in_array($this->defaultTab, $tabs, true),
         ]));
     }

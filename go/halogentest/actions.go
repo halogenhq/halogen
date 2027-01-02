@@ -94,9 +94,10 @@ func CallBulkAction(browser *webtest.Client, resource, name string, keys []any, 
 // on the page's record. A list's rows have ReadList's.
 func AssertRecordActionVisible(t testing.TB, page *webtest.Response, name string) schema.RecordActionState {
 	t.Helper()
-	state, ok := pageActionStates(t, page)[name]
+	states := pageActionStates(t, page)
+	state, ok := states[name]
 	if !ok {
-		t.Fatalf("the page doesn't show the %s action on its record", name)
+		t.Fatalf("the page doesn't show the %s action on its record: it shows %v", name, stateNames(states))
 	}
 
 	return state
@@ -109,6 +110,7 @@ func AssertRecordActionHidden(t testing.TB, page *webtest.Response, name string)
 	if _, ok := pageActionStates(t, page)[name]; ok {
 		t.Fatalf("the page shows the %s action on its record", name)
 	}
+	assertDeclared(t, page.Request, readCheckedPage(t, page).Props, name)
 }
 
 // AssertRecordActionDisabled fails t unless page, an edit or View page,

@@ -391,7 +391,7 @@ it('names the extension that a search needs and the database lacks', function ()
     $elsewhere = $lacking();
     DB::statement('drop extension unaccent');
     $missing = $lacking();
-    $isReady = app(Checkup::class)->isReady(app(Panels::class)->get('workshop'));
+    $blockers = app(Checkup::class)->blockers(app(Panels::class)->get('workshop'));
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()->withoutSearchFolding()]));
     $exact = $lacking();
     DB::rollBack();
@@ -400,7 +400,7 @@ it('names the extension that a search needs and the database lacks', function ()
         ->and($missing)->toHaveCount(1)
         ->and($missing[0]->text)->toStartWith("The search of the [repairs] list needs PostgreSQL's `unaccent` extension")
         ->and($missing[0]->isBlocker)->toBeFalse()
-        ->and($isReady)->toBeTrue()
+        ->and($blockers)->toBe([])
         ->and($exact)->toBe([]);
 })->skip(fn (): bool => DB::getDriverName() !== 'pgsql', 'Only PostgreSQL has the extension.');
 

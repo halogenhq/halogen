@@ -42,6 +42,7 @@ use Halogen\Http\PanelGuard;
 use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
+use Halogen\Http\RecordValues;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\Reload;
 use Halogen\Http\ResourceAccess;
@@ -55,9 +56,11 @@ use Halogen\Notification;
 use Halogen\Page;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\AccountDeletionState;
 use Halogen\Schema\ActionItem;
+use Halogen\Schema\ActionRecord;
 use Halogen\Schema\AiAccessState;
 use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\Dashboard as DashboardSchema;
@@ -73,6 +76,7 @@ use Halogen\Schema\RecordActionState;
 use Halogen\Schema\Status;
 use Halogen\Schema\Widget as WidgetSchema;
 use Halogen\Support\Dispatch;
+use Halogen\Support\RecordKey;
 use Halogen\Support\Responsive;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Widgets\Context;
@@ -105,6 +109,7 @@ final readonly class PageController
         private ActionSchema $actionSchema,
         private ActionStates $states,
         private SubNavigation $tabs,
+        private RecordValues $values,
         #[RouteParameter('resource')] string $resource,
     ) {
         $found = $resources->get($resource);
@@ -330,16 +335,27 @@ final readonly class PageController
         return new AccountDeletionState(url($this->resources->url($this->resource, 'index')), denial: $deletion->denial($user) ?? Absent::Property);
     }
 
-    /** @return array{headerActions: list<ActionItem>, actionStates: Map<RecordActionState>, actionBadges?: DeferProp} */
+    /** @param \Halogen\Resource<Model> $holder */
+    private function actionRecord(Resource $holder, Model $record): ActionRecord
+    {
+        $key = (string) RecordKey::of($record->getRouteKey());
+
+        return new ActionRecord($holder->path(), $key, $this->values->title($holder, $record) ?? $key, $holder->modelLabel());
+    }
+
+    /** @return array{headerActions: list<ActionItem>, actionStates: Map<RecordActionState>, actionRecord?: ActionRecord, actionBadges?: DeferProp} */
     private function header(): array
     {
         $header = $this->actions->ofHeader($this->resource, HeaderPage::Index);
-        $states = $this->states->of($this->resource, $header->all(), null);
+        [$holder, $record] = [$this->resource->parentResource(), $this->resource->parentRecord()];
+        $states = $this->states->of($holder ?? $this->resource, $header->all(), $record);
         $badges = $this->states->badges($header->all(), $states);
+        $shown = $this->actionSchema->header($holder ?? $this->resource, $header, $states);
 
         return [
-            'headerActions' => $this->actionSchema->header($this->resource, $header, $states),
+            'headerActions' => $shown,
             'actionStates' => $states,
+            ...($holder === null || $record === null || $shown === [] ? [] : ['actionRecord' => $this->actionRecord($holder, $record)]),
             ...($badges === null ? [] : ['actionBadges' => Inertia::defer($badges)]),
         ];
     }

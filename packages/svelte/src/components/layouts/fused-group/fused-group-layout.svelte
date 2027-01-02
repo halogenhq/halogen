@@ -1,10 +1,10 @@
 <script lang="ts">
     import type { FusedGroup } from '@halogenhq/core';
-    import { ENTRY_LABEL } from '@halogenhq/core/value-look';
+    import { describedBy, groupField } from '@halogenhq/core/form-control';
     import type { Snippet } from 'svelte';
     import { Placeholder } from '@/components/columns/placeholder';
-    import { FieldLegend, FieldSet } from '@/components/ui/field';
-    import { cn } from '@/lib/cn';
+    import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+    import { FieldSet } from '@/components/ui/field';
 
     // Each field reads its own error from its control, through `aria-describedby`, so the list of errors under the box
     // is for sighted users. Read-only, the group is one value, so a group without any shows one placeholder.
@@ -23,17 +23,18 @@
         blank?: boolean;
         children: Snippet;
     } = $props();
+    const id = $props.id();
+    const field = $derived(groupField(component, readOnly));
 </script>
 
-<!-- A fieldset's legend sits outside its flex gap, so the legend's own margin keeps the box a field's label gap below it,
-level with the inputs of the fields beside the group. -->
-<FieldSet class="min-w-0 gap-2">
-    <FieldLegend variant="label" class={cn('mb-2', readOnly && ENTRY_LABEL)}>{component.label}</FieldLegend>
+<FieldSet class="min-w-0 gap-2" aria-describedby={describedBy(field, id)}>
+    <FieldHeading component={field} {id} legendId={`${id}-legend`} />
     {#if readOnly && blank}
         <p class="text-sm"><Placeholder /></p>
     {:else}
         <div data-slot="fused-group" class="fused-group [&_[data-slot=field-error]]:sr-only">{@render children()}</div>
     {/if}
+    <FieldHelperText component={field} {id} />
     {#if errors.length > 0}
         <ul aria-hidden="true" class="flex flex-col gap-1 text-sm text-destructive">
             {#each errors as error, index (index)}<li>{error}</li>{/each}

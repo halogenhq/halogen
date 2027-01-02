@@ -40,6 +40,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use LogicException;
+use Stringable;
 
 /**
  * What the sidebar, a cluster's own navigation and the user menu show the user.
@@ -118,7 +119,7 @@ final readonly class PanelNavigation
             return [];
         }
         $entries = $this->inCluster($cluster);
-        $active = $this->resources->url($resource, 'index');
+        $active = $this->resources->url($resource instanceof PageResource ? $this->above($resource)[0] ?? $resource : $resource, 'index');
         $followed = array_filter($this->resources->all(), fn (Resource $member): bool => $member->cluster() === $cluster && LivePages::isCounted($member));
         $isBadged = array_any($entries, fn (NavigationEntry $entry): bool => $entry->badge !== null);
 
@@ -145,7 +146,7 @@ final readonly class PanelNavigation
     public function listProps(Resource $resource): array
     {
         $props = $this->clusterProps($resource);
-        if ($props !== [] || $resource->resolveLenses() === []) {
+        if ($props !== [] || $this->access->lenses($resource) === []) {
             return $props;
         }
         $active = $this->resources->url($resource, 'index');
@@ -167,7 +168,7 @@ final readonly class PanelNavigation
             $url = $this->resources->url($resource->through($lens), 'index');
 
             return new SubNavigationItem($lens->shownLabel(), $url, $lens->icon ?? Absent::Property, $url === $active ?: Absent::Property);
-        }, $resource->resolveLenses());
+        }, $this->access->lenses($resource));
     }
 
     /**
@@ -194,7 +195,25 @@ final readonly class PanelNavigation
         }
         $cluster = $resource->cluster();
 
-        return $cluster === null ? [] : [new Breadcrumb(($made = Cluster::of($cluster))->breadcrumb(), $this->resources->clusterUrl($made))];
+        return [
+            ...($cluster === null ? [] : [new Breadcrumb(($made = Cluster::of($cluster))->breadcrumb(), $this->resources->clusterUrl($made))]),
+            ...array_map(fn (PageResource $page): Breadcrumb => new Breadcrumb($page->page->title(), $this->resources->url($page, 'index')), $resource instanceof PageResource ? $this->above($resource) : []),
+        ];
+    }
+
+    /** @return list<PageResource> The pages before each value of the page's URL that the user may open. */
+    private function above(PageResource $resource): array
+    {
+        $above = [];
+        foreach ($resource->hasValues() ? $resource->address()->above() : [] as $path) {
+            $page = array_find($this->resources->pages(), fn (PageResource $page): bool => $page->declaredPath() === $path);
+            $page = $page?->hasValues() ? rescue(fn (): PageResource => $page->at(request()), report: false) : $page;
+            if ($page !== null && $this->access->allows($page, 'viewAny')) {
+                $above[] = $page;
+            }
+        }
+
+        return $above;
     }
 
     /**
@@ -461,7 +480,7 @@ final readonly class PanelNavigation
     private function members(): array
     {
         $resources = array_filter($this->resources->all(), fn (Resource $resource): bool => $resource->isPlaced());
-        $pages = array_diff_key($this->resources->pages(), array_flip(array_filter([$this->panel->accounts->profile, $this->panel->tenancy->registration, $this->panel->tenancy->profile])));
+        $pages = array_diff_key(array_filter($this->resources->pages(), fn (PageResource $page): bool => ! $page->hasValues()), array_flip(array_filter([$this->panel->accounts->profile, $this->panel->tenancy->registration, $this->panel->tenancy->profile])));
 
         return array_map(PageResource::declared(...), [...$resources, ...$pages]);
     }
@@ -470,6 +489,7 @@ final readonly class PanelNavigation
     {
         // A closure takes the user, whom a guest isn't.
         $url = $url instanceof Closure ? ($user === null ? null : $url($user)) : $url;
+        $url = $url instanceof Stringable ? (string) $url : $url;
         if ($url === null || $url === '') {
             return null;
         }

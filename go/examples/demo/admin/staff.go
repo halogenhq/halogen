@@ -400,7 +400,7 @@ func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.Us
 			}
 			return &schema.NavigationBadge{Label: strconv.Itoa(posts)}, nil
 		}).
-		VisibleFunc(func(owner *models.User) bool { return owner.Role.CanEdit() || owner.Role.IsWriter() }).
+		VisibleFunc(func(owner, _ *models.User) bool { return owner.Role.CanEdit() || owner.Role.IsWriter() }).
 		Form(func(p *models.Post) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Title).Required().MaxLength(255),

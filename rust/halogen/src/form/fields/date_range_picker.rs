@@ -7,9 +7,10 @@ use laravel::time::{Timestamp, Weekday, civil};
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 
 use super::date_time_picker::{BoundZone, Date, DateTimePicker, DateTimePickerSpec};
+use crate::form::field::FieldAbility;
 use crate::form::word;
 use crate::form::{
-    Expression, Field, FieldAccess, FormComponent, FormComponentSpec, FormValue, Operation, RuleKind, hide_within,
+    Expression, Field, FieldAccess, FormComponent, FormComponentSpec, FormValue, Lock, Operation, RuleKind,
 };
 use crate::i18n::Label;
 use crate::model_column::{DateTime, Marker, ModelColumn};
@@ -52,7 +53,6 @@ struct DateRangePickerSpec {
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
-    visibility: Visibility,
     start: DateTimePickerSpec,
     end: DateTimePickerSpec,
 }
@@ -102,7 +102,6 @@ where
             column_span: Responsive::default(),
             column_start: Responsive::default(),
             column_order: Responsive::default(),
-            visibility: Visibility::default(),
             start,
             end,
         };
@@ -163,6 +162,22 @@ impl<M, S, E> DateRangePicker<M, S, E> {
         both!(self, required())
     }
 
+    /// Requires both ends while `expression` holds, both in the browser and on the server.
+    pub fn required_when(self, expression: Expression<M>) -> Self {
+        both!(self, required_when(expression.clone()))
+    }
+
+    /// Shows the range disabled on every page, where it submits neither end and the server neither
+    /// validates nor writes them.
+    pub fn disabled(self) -> Self {
+        both!(self, disabled())
+    }
+
+    /// Disables the range while `expression` holds, so that it submits neither end.
+    pub fn disabled_when(self, expression: Expression<M>) -> Self {
+        both!(self, disabled_when(expression.clone()))
+    }
+
     /// Picks dates only, as [`DateTimePicker::without_time`] does for each end.
     pub fn without_time(self) -> Self {
         both!(self, without_time())
@@ -202,6 +217,12 @@ impl<M, S, E> DateRangePicker<M, S, E> {
     /// Requires a start after `date`, as [`DateTimePicker::after_date`] does.
     pub fn after_date(mut self, date: Date) -> Self {
         self.spec.start = DateTimePicker::<M, S>::from_spec(self.spec.start).after_date(date).spec;
+        self
+    }
+
+    /// Requires an end before `date`, as [`DateTimePicker::before_date`] does.
+    pub fn before_date(mut self, date: Date) -> Self {
+        self.spec.end = DateTimePicker::<M, E>::from_spec(self.spec.end).before_date(date).spec;
         self
     }
 
@@ -263,6 +284,32 @@ impl<M, S, E> DateRangePicker<M, S, E> {
         })
     }
 
+    /// Shows the range on `operation`'s page only, or with more calls, on their pages only.
+    pub fn visible_on(self, operation: Operation) -> Self {
+        both!(self, visible_on(operation))
+    }
+
+    /// Shows the range only to the users that `ability` allows, a `#[policy]` method without a record
+    /// such as `MeetupPolicy::plan`. For any other user, the pages leave it and both its values out,
+    /// and the server neither validates nor writes them.
+    pub fn visible_for<U, Mk>(self, ability: impl crate::IntoAbility<U, (), Mk>) -> Self
+    where
+        U: Send + Sync + 'static,
+    {
+        let ability = FieldAbility::new(ability);
+        self.each(|field| field.set_visible_to(ability.clone()))
+    }
+
+    /// Lets only the users that `ability` allows change the range, as
+    /// [`visible_for`](Self::visible_for) lets them see it. Any other user sees it read-only.
+    pub fn editable_for<U, Mk>(self, ability: impl crate::IntoAbility<U, (), Mk>) -> Self
+    where
+        U: Send + Sync + 'static,
+    {
+        let ability = FieldAbility::new(ability);
+        self.each(|field| field.set_editable_by(ability.clone()))
+    }
+
     /// Shows the range only while `expression` holds over the form's live values. A range it hides
     /// submits neither end.
     pub fn visible_when(self, expression: Expression<M>) -> Self {
@@ -280,9 +327,14 @@ impl<M, S, E> DateRangePicker<M, S, E> {
         })
     }
 
-    fn hide(mut self, layout: Visibility) -> Self {
-        self.spec.hide_with(&layout);
+    fn each(mut self, set: impl Fn(&mut Field)) -> Self {
+        set(&mut self.spec.start.field);
+        set(&mut self.spec.end.field);
         self
+    }
+
+    fn hide(self, layout: Visibility) -> Self {
+        self.each(|field| field.hide_with(&layout))
     }
 }
 
@@ -298,7 +350,7 @@ impl DateRangePickerSpec {
             column_span: self.column_span,
             column_start: self.column_start,
             column_order: self.column_order,
-            visibility: self.visibility.clone(),
+            visibility: self.start.field.visibility(),
             children: vec![start, end],
         }
     }
@@ -328,15 +380,13 @@ impl FormComponentSpec for DateRangePickerSpec {
     }
 
     fn hide_with(&mut self, layout: &Visibility) {
-        let visibility = &mut self.visibility;
-        hide_within(
-            &mut visibility.hidden_on,
-            &mut visibility.visible_when,
-            &mut visibility.hidden_when,
-            layout,
-        );
         self.start.field.hide_with(layout);
         self.end.field.hide_with(layout);
+    }
+
+    fn lock_with(&mut self, layout: &Lock) {
+        self.start.field.lock_with(layout);
+        self.end.field.lock_with(layout);
     }
 }
 
@@ -413,12 +463,14 @@ mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
+    use laravel::Application;
     use laravel::validation::ValidationError;
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::form::Form;
+    use crate::form::{Form, field};
     use crate::model_column::fixtures::Post;
+    use crate::ready::ready;
 
     fn errors(form: &Form<Post>, input: Value) -> Vec<String> {
         let Value::Object(input) = input else { unreachable!() };
@@ -457,6 +509,55 @@ mod tests {
         assert_eq!(range.spec.fields().len(), 2);
         let labelled = DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT).label("Run");
         assert_eq!(schema(&labelled)["label"], json!("Run"));
+    }
+
+    #[test]
+    fn a_ranges_conditions_reach_both_ends() {
+        let range = DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT)
+            .visible_on(Operation::Edit)
+            .required_when(field(Post::TITLE).filled())
+            .disabled_when(field(Post::PUBLISHED).is_true());
+        let picked = schema(&range);
+        assert_eq!(picked["hiddenOn"], json!(["create", "view"]));
+        for end in picked["children"].as_array().unwrap() {
+            assert_eq!(end["hiddenOn"], json!(["create", "view"]));
+            assert_eq!(end["requiredWhen"], json!({ "op": "filled", "field": "title" }));
+            assert_eq!(end["disabledWhen"], json!({ "op": "isTrue", "field": "published" }));
+        }
+        let disabled = schema(&DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT).disabled());
+        assert_eq!(disabled["children"][0]["disabled"], json!(true));
+        assert_eq!(disabled["children"][1]["disabled"], json!(true));
+    }
+
+    #[test]
+    fn a_range_is_seen_and_changed_by_the_users_that_its_abilities_allow() {
+        let range = || DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT);
+        let form = Form::<Post>::new().components((range().visible_for(|admin: &bool| *admin),));
+        let access = ready(form.spec.access(&false)).unwrap();
+        assert!(access.is_hidden("published_at") && access.is_hidden("created_at"));
+        assert_eq!(
+            serde_json::to_value(form.spec.to_schema_for(&access)).unwrap()["components"],
+            json!([])
+        );
+        let form = Form::<Post>::new().components((range().editable_for(|admin: &bool| *admin),));
+        let access = ready(form.spec.access(&false)).unwrap();
+        assert!(access.is_read_only("published_at") && access.is_read_only("created_at"));
+    }
+
+    fn application() -> Application {
+        Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    // `laravel::now()` needs the application.
+    #[laravel::test(app = application)]
+    async fn a_range_ends_before_a_date(_app: Application) {
+        let range = DateRangePicker::new(Post::PUBLISHED_AT, Post::PUBLISHED_UNTIL);
+        let form = Form::<Post>::new().components((range.before_date(Date::Today),));
+        let run = |end: &str| json!({ "published_at": "2001-12-06T10:00:00Z", "published_until": end });
+        assert_eq!(errors(&form, run("2001-12-09T10:00:00Z")), Vec::<String>::new());
+        assert_eq!(errors(&form, run("2999-12-10T10:00:00Z")).len(), 1);
     }
 
     #[test]

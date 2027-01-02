@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Halogen\Accounts\EmailAuthentication;
+use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\Declarations;
 use Halogen\Doctor\Checkup;
 use Halogen\Doctor\Finding;
@@ -24,6 +26,7 @@ use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Archive\BinderResource;
 use Halogen\Tests\Fixtures\Archive\Paper;
 use Halogen\Tests\Fixtures\Archive\PaperResource;
+use Halogen\Tests\Fixtures\Vault\ProfilePage;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Request;
@@ -355,6 +358,40 @@ it('tells the doctor of a history that is readable after a logout', function () 
 
     expect($told('vault'))->toBeTrue()->and($told('archive'))->toBeFalse();
 });
+
+it('names what a server of its own lacks', function (Closure $configure, array $fix, string $text) {
+    /** @var array<string, mixed> $fix */
+    config(['broadcasting.default' => 'log', 'mail.default' => 'log', 'filesystems.links' => [public_path('no-such-link') => config('filesystems.disks.public.root')]]);
+    vault($configure);
+    $told = fn (string $panel): bool => array_any(array_column(app(Checkup::class)->reports()['panels'], 'findings', 'id')[$panel], fn (Finding $finding): bool => $finding->text === $text);
+    expect($told('vault'))->toBeFalse();
+    app()->detectEnvironment(fn (): string => 'production');
+
+    expect($told('vault'))->toBeTrue();
+    config($fix);
+    expect($told('vault'))->toBeFalse();
+})->with([
+    'a Reverb server' => [
+        fn (Panel $panel) => $panel->broadcasting(),
+        ['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb' => ['driver' => 'reverb', 'key' => 'shop-key', 'options' => ['host' => 'localhost', 'port' => 8080]]],
+        '`broadcasting()` is on, and the default broadcast connection [log] names no Reverb server, so lists poll and no page gets a broadcast notification: set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` settings.',
+    ],
+    'a mailer for the codes' => [
+        fn (Panel $panel) => $panel->profile(ProfilePage::class)->multiFactorAuthentication(MultiFactorAuthentication::make()->email(EmailAuthentication::make())),
+        ['mail.default' => 'smtp'],
+        "The default mailer [log] sends nothing, so nobody gets the panel's emails: set `MAIL_MAILER` to one that delivers.",
+    ],
+    'a mailer for the change of an address' => [
+        fn (Panel $panel) => $panel->emailChangeVerification(),
+        ['mail.default' => 'smtp'],
+        "The default mailer [log] sends nothing, so nobody gets the panel's emails: set `MAIL_MAILER` to one that delivers.",
+    ],
+    'the link of its public files' => [
+        fn (Panel $panel) => $panel,
+        ['filesystems.links' => []],
+        'The files of the [public] disk have addresses under ['.'public/no-such-link], which isn\'t there, so their images are broken: run `php artisan storage:link`.',
+    ],
+]);
 
 it('logs who came and who was refused, and never a password', function () {
     $ada = user('editor');

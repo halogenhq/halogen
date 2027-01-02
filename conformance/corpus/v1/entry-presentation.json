@@ -341,6 +341,114 @@
                     "text": "Photography"
                 }
             ]
+        },
+        {
+            "name": "the color, the icon and the tooltip that the record gives an entry, in place of those by value",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2,
+                    "2xl": 3,
+                    "4xl": 4
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "name": "status",
+                        "label": "Status",
+                        "badge": true,
+                        "colors": [
+                            {
+                                "value": "draft",
+                                "color": "gray"
+                            }
+                        ]
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "fee",
+                        "label": "Fee",
+                        "tooltip": "Before tax"
+                    },
+                    {
+                        "component": "IconEntry",
+                        "name": "featured",
+                        "label": "Featured",
+                        "boolean": true
+                    }
+                ]
+            },
+            "record": {
+                "status": "draft",
+                "fee": 1200,
+                "featured": true,
+                "$entries": {
+                    "status": {
+                        "color": "danger",
+                        "icon": "clock",
+                        "tooltip": "Due yesterday"
+                    },
+                    "featured": {
+                        "color": "warning",
+                        "icon": "pin"
+                    }
+                }
+            },
+            "expect": [
+                {
+                    "role": "button",
+                    "name": "draft"
+                },
+                {
+                    "role": "button",
+                    "name": "1200"
+                },
+                {
+                    "text": "Yes"
+                }
+            ]
+        },
+        {
+            "name": "a divided amount and a short number",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2,
+                    "2xl": 3,
+                    "4xl": 4
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "name": "fee",
+                        "label": "Fee",
+                        "numeric": {
+                            "currency": "USD",
+                            "divideBy": 100
+                        }
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "reading_time",
+                        "label": "Reading time",
+                        "numeric": {
+                            "compact": true
+                        }
+                    }
+                ]
+            },
+            "record": {
+                "fee": 125050,
+                "reading_time": 12000
+            },
+            "expect": [
+                {
+                    "text": "$1,250.50"
+                },
+                {
+                    "text": "12K"
+                }
+            ]
         }
     ]
 }

@@ -151,7 +151,7 @@ func (u *UserRecords) actions(r *web.Request) ([]ExposedAction, error) {
 	pg := u.of.pages()
 	var exposed []ExposedAction
 	for _, target := range []runTarget{runsOnRecord, runsOnResource, runsOnRecords} {
-		for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader, placeIndexHeader, placeCreateHeader, placeToolbar} {
+		for _, place := range slices.Concat(placesOnRecord, []actionPlace{placeIndexHeader, placeCreateHeader, placeToolbar}) {
 			for _, placed := range bind.Actions(pg.placed(place)) {
 				name := placed.Schema.Name
 				action, err := u.of.action(name, target)

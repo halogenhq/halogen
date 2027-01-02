@@ -48,6 +48,18 @@ impl ComponentAbility {
         Self::visible("entry", name, ability)
     }
 
+    pub(crate) fn filter(name: &str, ability: PolicyAbility) -> Self {
+        Self::visible("filter", name, ability)
+    }
+
+    pub(crate) fn tab(name: &str, ability: PolicyAbility) -> Self {
+        Self::visible("tab", name, ability)
+    }
+
+    pub(crate) fn lens(name: &str, ability: PolicyAbility) -> Self {
+        Self::visible("lens", name, ability)
+    }
+
     fn visible(component: &'static str, name: &str, ability: PolicyAbility) -> Self {
         Self {
             component,

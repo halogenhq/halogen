@@ -344,12 +344,14 @@ impl<U> Default for ResourceAdditions<U> {
 
 impl<U: Send + Sync + 'static> ResourceAdditions<U> {
     /// Adds the action `A` to the list's header.
+    #[track_caller]
     pub fn add_header_action<A: PanelResourceAction<U>>(mut self) -> Self {
         self.actions.push(Arc::new(AddedAction::header::<A>()));
         self
     }
 
     /// Adds the action `A` to each row of the list.
+    #[track_caller]
     pub fn add_record_action<A: PanelRecordAction<U>>(mut self) -> Self {
         self.actions.push(Arc::new(AddedAction::record::<A>()));
         self
@@ -357,12 +359,14 @@ impl<U: Send + Sync + 'static> ResourceAdditions<U> {
 
     /// Adds the action `A` to the header of each record's edit and View pages, where the resource's
     /// policy decides it on the whole record, as it decides the resource's own header actions.
+    #[track_caller]
     pub fn add_record_header_action<A: PanelRecordAction<U>>(mut self) -> Self {
         self.actions.push(Arc::new(AddedAction::record_header::<A>()));
         self
     }
 
     /// Adds the bulk action `A` to the table's toolbar.
+    #[track_caller]
     pub fn add_bulk_action<A: PanelBulkAction<U>>(mut self) -> Self {
         self.actions.push(Arc::new(AddedAction::bulk::<A>()));
         self
@@ -489,7 +493,10 @@ fn additions_problems<U: Send + Sync + 'static>(
         &headers.create,
         &headers.edit,
         &headers.view,
-    ] {
+    ]
+    .into_iter()
+    .chain(headers.others.iter().map(|(_, actions)| actions))
+    {
         collect_names(items, &mut actions);
     }
     let mut problems = Vec::new();

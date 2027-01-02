@@ -16,7 +16,7 @@ const fee = {
 } as Column;
 
 describe('table summaries', () => {
-    it("are a text column's and an icon column's alone", () => {
+    it("are a text, an icon, a progress and an input column's alone", () => {
         const title = { ...base, component: 'TextColumn', name: 'title' } as Column;
         const icon = {
             ...base,
@@ -29,6 +29,45 @@ describe('table summaries', () => {
         expect(summarizers(title)).toEqual([]);
         expect(summarizers(icon)).toEqual([{ kind: 'count' }]);
         expect(summarizers(color)).toEqual([]);
+        for (const component of ['ProgressColumn', 'TextInputColumn'])
+            expect(summarizers({ ...icon, component } as Column)).toEqual([{ kind: 'count' }]);
+    });
+
+    it("write an input's numbers between its affixes, with every place of a decimal, and its text as it is", () => {
+        const input = (props: object) =>
+            ({
+                ...base,
+                component: 'TextInputColumn',
+                name: 'price',
+                summarizers: [{ kind: 'sum' }, { kind: 'range' }],
+                ...props,
+            }) as Column;
+        const between = (key: MessageKey, values?: Replacements) =>
+            key === 'table.summary.between' ? `${values?.min} to ${values?.max}` : key;
+        const texts = (column: Column, sum: number | string, [min, max]: (number | string)[]) =>
+            summaryTexts(column, { sum, range: { min, max } }, between, { locale: 'en' }).map((text) => text.value);
+        expect(texts(input({ inputMode: 'decimal', prefix: '$' }), '1234.50', ['4.50', '1230.00'])).toEqual([
+            '$1,234.50',
+            '$4.50 to $1,230.00',
+        ]);
+        expect(texts(input({ type: 'number', suffix: 'min' }), 1246, [6, 1240])).toEqual([
+            '1,246 min',
+            '6 min to 1,240 min',
+        ]);
+        expect(texts(input({}), 0, ['0012', '0090'])[1]).toBe('0012 to 0090');
+    });
+
+    it("write a bar's numbers as the bar does", () => {
+        const stock = {
+            ...base,
+            component: 'ProgressColumn',
+            name: 'stock',
+            maxValue: 100,
+            summarizers: [{ kind: 'sum' }],
+        } as Column;
+        const sum = (value: number | string) => summaryTexts(stock, { sum: value }, t, { locale: 'en' })[0].value;
+        expect(sum(1246)).toBe('1,246');
+        expect(sum('1246.50')).toBe('1,246.5');
     });
 
     it("count an icon column's records of each value, in its order", () => {

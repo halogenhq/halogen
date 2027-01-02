@@ -229,7 +229,7 @@ it('names a table that the database lacks', function () {
     Schema::drop(Drafts::TABLE);
     MigratedTables::$paths = [];
     BureauTestCase::assertPanelBoots('bureau');
-})->throws(ExpectationFailedException::class, 'halogen-collaboration-migrations');
+})->throws(ExpectationFailedException::class, 'halogen:install bureau --collaboration');
 
 it('neither waits for a save nor takes its toast', function () {
     [$publication] = bureau();

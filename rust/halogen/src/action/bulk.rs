@@ -789,6 +789,7 @@ impl<R: ModelResource> BulkActions<R> {
     ///
     /// When the resource has a bulk action of the same name, and when the action's modal can't be
     /// submitted, as [`Actions::add`](super::Actions::add) checks.
+    #[track_caller]
     pub fn add<A>(mut self) -> Self
     where
         A: BulkActionOf<R, Model = R::Model, User = R::User>,
@@ -804,6 +805,7 @@ impl<R: ModelResource> BulkActions<R> {
     /// # Panics
     ///
     /// As [`add`](Self::add) does.
+    #[track_caller]
     pub fn add_collection<A>(mut self) -> Self
     where
         A: BulkCollectionAction<Model = R::Model, User = R::User>,
@@ -818,6 +820,7 @@ impl<R: ModelResource> BulkActions<R> {
     /// # Panics
     ///
     /// As [`add`](Self::add) does.
+    #[track_caller]
     pub fn add_resource_action<A: ResourceAction<R>>(self) -> Self {
         self.add_record_less(RecordLessAction::resource::<A, R>())
     }
@@ -828,6 +831,7 @@ impl<R: ModelResource> BulkActions<R> {
     /// # Panics
     ///
     /// When the toolbar shows the export already.
+    #[track_caller]
     pub fn add_export(self) -> Self {
         self.add_export_with(|definition| definition)
     }
@@ -838,6 +842,7 @@ impl<R: ModelResource> BulkActions<R> {
     /// # Panics
     ///
     /// When the toolbar shows the export already.
+    #[track_caller]
     pub fn add_export_with(self, configure: impl FnOnce(ActionDefinition<()>) -> ActionDefinition<()>) -> Self {
         self.add_record_less(RecordLessAction::builtin_with(BuiltinActionName::Export, configure))
     }
@@ -848,6 +853,7 @@ impl<R: ModelResource> BulkActions<R> {
     /// # Panics
     ///
     /// When the toolbar shows the import already.
+    #[track_caller]
     pub fn add_import(self) -> Self {
         self.add_import_with(|definition| definition)
     }
@@ -858,10 +864,12 @@ impl<R: ModelResource> BulkActions<R> {
     /// # Panics
     ///
     /// When the toolbar shows the import already.
+    #[track_caller]
     pub fn add_import_with(self, configure: impl FnOnce(ActionDefinition<()>) -> ActionDefinition<()>) -> Self {
         self.add_record_less(RecordLessAction::builtin_with(BuiltinActionName::Import, configure))
     }
 
+    #[track_caller]
     fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {
         self.spec.add(None, BulkEntry::RecordLess(Box::new(action)));
         self
@@ -872,6 +880,7 @@ impl<R: ModelResource> BulkActions<R> {
     /// # Panics
     ///
     /// When the resource has a bulk action of the same name as one of the group's.
+    #[track_caller]
     pub fn group(mut self, group: BulkActionGroup<R>) -> Self {
         self.spec.add(None, BulkEntry::Group(Box::new(group.spec)));
         self
@@ -885,6 +894,7 @@ impl<R: ModelResource> BulkActions<R> {
     ///
     /// As [`add`](Self::add) does, when an action of the same name shows in `P` already, and when
     /// `actions` adds an action for another panel with a nested `in_panel`.
+    #[track_caller]
     pub fn in_panel<P: PanelId>(mut self, actions: impl FnOnce(Self) -> Self) -> Self {
         let panel = PanelKey::of::<P>();
         for (inner, entry) in actions(Self::new()).spec.entries {
@@ -908,6 +918,7 @@ impl<U: Send + Sync + 'static> BulkActionsSpec<U> {
         }
     }
 
+    #[track_caller]
     fn add(&mut self, panel: Option<PanelKey>, entry: BulkEntry<U>) {
         let kind = match entry {
             BulkEntry::RecordLess(_) => "action",
@@ -1128,6 +1139,7 @@ impl<R: ModelResource> BulkActionGroup<R> {
     /// # Panics
     ///
     /// As [`BulkActions::add`] does.
+    #[track_caller]
     pub fn add<A>(mut self) -> Self
     where
         A: BulkActionOf<R, Model = R::Model, User = R::User>,
@@ -1141,6 +1153,7 @@ impl<R: ModelResource> BulkActionGroup<R> {
     /// # Panics
     ///
     /// As [`BulkActions::add`] does.
+    #[track_caller]
     pub fn add_collection<A>(mut self) -> Self
     where
         A: BulkCollectionAction<Model = R::Model, User = R::User>,
@@ -1151,6 +1164,7 @@ impl<R: ModelResource> BulkActionGroup<R> {
 }
 
 impl<U: Send + Sync + 'static> BulkActionGroupSpec<U> {
+    #[track_caller]
     fn add(&mut self, action: BulkRecordAction<U>) {
         assert_new(
             "bulk action",
@@ -1224,6 +1238,7 @@ impl<U> std::fmt::Debug for BulkRecordAction<U> {
 }
 
 impl<U: Send + Sync + 'static> BulkRecordAction<U> {
+    #[track_caller]
     fn new<A: BulkActionOf<R, User = U>, R: 'static>() -> Self {
         assert_not_builtin(TypeId::of::<A>(), A::NAME);
         let definition = A::definition(ActionDefinition::new()).spec;
@@ -1241,6 +1256,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
         )
     }
 
+    #[track_caller]
     fn new_collection<A: BulkCollectionAction<User = U>>() -> Self {
         assert_not_builtin(TypeId::of::<A>(), A::NAME);
         let definition = A::definition(ActionDefinition::new()).spec;
@@ -1256,6 +1272,7 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
         }
     }
 
+    #[track_caller]
     fn defined(name: &str, source: &'static str, definition: ActionSpec, runner: Box<dyn BulkRunner<U>>) -> Self {
         check_modal(name, definition.form.as_ref());
         assert_no_uploads(name, definition.form.as_ref(), "bulk actions");

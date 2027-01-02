@@ -259,9 +259,12 @@ type Fieldset struct {
 
 // LayoutRelationship is the one related record that a layout of a form edits, of a has-one or a
 // belongs-to relationship. The form takes the layout as one field, named for the relationship, which
-// the layout's conditions hide or show whole. Its children are named within it, so an error of one
+// the layout's conditions hide, show or disable whole. Its children are named within it, so an error of one
 // is at `customer.email`.
 type LayoutRelationship struct {
+	// DisabledWhen disables the record's fields while the condition holds over the values of the form
+	// around it. The record then submits nothing.
+	DisabledWhen *Expr `json:"disabledWhen,omitzero"`
 	// Key is the name of the related record's key, such as `id`, under which the values of a record
 	// that exists hold it. A save writes no other record than the one that the values name. It is
 	// empty for a relation manager's join row, which the owner record and the related record name.
@@ -313,6 +316,16 @@ type FusedGroup struct {
 	// does, and the row keeps the widest of them at every size, since a fused control never steps
 	// down. Without them, each field takes a column of the row.
 	Columns *Responsive[int] `json:"columns,omitzero"`
+	// HelperText is the text shown under the box.
+	HelperText *string `json:"helperText,omitzero"`
+	// HelperTextHTML is the HTML shown under the box in place of `helperText`, which the server
+	// rendered from Markdown and sanitized.
+	HelperTextHTML *string `json:"helperTextHtml,omitzero"`
+	// Hint is a short note under the label.
+	Hint *string `json:"hint,omitzero"`
+	// HintHTML is the HTML under the label in place of `hint`, which the server rendered from Markdown
+	// and sanitized.
+	HintHTML *string `json:"hintHtml,omitzero"`
 	// Label is the label of the fused fields.
 	Label string `json:"label"`
 }

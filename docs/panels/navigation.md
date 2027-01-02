@@ -58,7 +58,7 @@ Each resource decides how its own item looks and where it goes. You may set thes
 - :rust[`navigation_group`]:go[`NavigationGroup`]:php[Its `group`] puts the item in a group.
 - :rust[`navigation_sort`]:go[`NavigationSort`]:php[Its `sort`] sets its place in the group. Lower numbers come first, and items without a number come last.
 
-:rust[A page has the same options.]:go[A page has the same options, except `NavigationActiveIcon` and `NavigationParentItem`. To set those, [replace the page's item](#changing-an-existing-item).]:php[A page has the same options.]
+A page has the same options.
 
 :::php
 If the icon, the group or the place depends on the user, the language or the request, return it from the method `navigationIcon`, `navigationGroup` or `navigationSort` instead. A method wins over the attribute.

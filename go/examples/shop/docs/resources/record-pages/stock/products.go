@@ -7,9 +7,11 @@ import (
 
 	"go.laravel.com/auth"
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/widgets"
 
 	"shop/models"
 	"shop/policies"
@@ -83,6 +85,20 @@ func SearchPage() *halogen.RecordPage[SearchText, models.Product, models.User] {
 		//#region resources/record-pages/heading
 		HeadingFunc(func(_ context.Context, _ *models.User, product *models.Product, _ *SearchText) string {
 			return product.Name + " on search engines"
-		})
-	//#endregion resources/record-pages/heading
+		}).
+		//#endregion resources/record-pages/heading
+		//#region resources/record-pages/header
+		HeaderActions(
+			action.NewEditAction(),
+			action.NewURLAction[models.Product]("Open in the store").
+				URLFunc(func(_ context.Context, product *models.Product) (string, error) {
+					return "https://shop.example.com/products/" + product.Slug, nil
+				}).
+				OpenURLInNewTab(),
+		).
+		SubheadingFunc(func(context.Context, *models.User, *models.Product, *SearchText) string {
+			return "What people read about the product before they open it."
+		}).
+		HeaderWidgets(widgets.New(UnitsSold{}))
+	//#endregion resources/record-pages/header
 }

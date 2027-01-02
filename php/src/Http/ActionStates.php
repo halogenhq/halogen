@@ -98,9 +98,9 @@ final readonly class ActionStates
         }
         $shown = $action->definition;
         if ($shown instanceof UrlAction) {
-            $url = $shown->url === null ? null : ($record === null ? ($shown->url)() : ($shown->url)($record));
+            $url = $shown->url === null ? null : SafeUrl::given($record === null ? ($shown->url)() : ($shown->url)($record));
 
-            return ! is_string($url) || $url === '' || ! SafeUrl::isSafe($url) ? null : new RecordActionState(url: $url);
+            return $url === null ? null : new RecordActionState(url: $url);
         }
         if ($action->isDisabled($record)) {
             return $this->styled($action, $record, ['disabled' => true]);
@@ -143,6 +143,8 @@ final readonly class ActionStates
             'color' => $own?->colorOf === null ? null : ($own->colorOf)($record),
             'icon' => $own?->iconOf === null ? null : ($own->iconOf)($record),
             'label' => $own?->labelOf === null ? null : ($own->labelOf)($record),
+            // A denial's message tells why the trigger is off.
+            'tooltip' => $state['tooltip'] ?? ($own?->tooltipOf === null ? null : ($own->tooltipOf)($record)),
         ], fn (mixed $value): bool => $value !== null)]);
     }
 }

@@ -7,7 +7,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceParts, ResourceSchema};
-use crate::action::ModalAccess;
+use crate::action::{ActionsSpec, ModalAccess};
 use crate::broadcast::LiveEvent;
 use crate::console::doctor::Inspection;
 use crate::entries::infolist::InfolistSpec;
@@ -44,14 +44,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         let parts = &self.parts;
         self.related_resource().is_some()
             || parts.toolbar_actions.has_builtin(action)
-            || [
-                &parts.index_actions,
-                &parts.create_actions,
-                &parts.edit_actions,
-                &parts.view_actions,
-            ]
-            .into_iter()
-            .any(|actions| actions.has_builtin(action))
+            || parts.action_lists().any(|actions| actions.has_builtin(action))
     }
 
     // A related record that goes to the trash is undone from its toast (D40), which the manager's own type can't tell.
@@ -686,6 +679,11 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             create: self.parts.create_actions.to_schema(),
             edit: self.parts.edit_actions.to_schema(),
             view: self.parts.view_actions.to_schema(),
+            others: self
+                .parts
+                .placed_lists()
+                .map(|(place, actions)| (place, actions.to_schema()))
+                .collect(),
         };
         self.add_to_page_headers(&mut headers);
         headers
@@ -693,12 +691,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
 
     fn offers_impersonation(&self) -> bool {
         let parts = &self.parts;
-        self.related_resource().is_none()
-            && crate::macro_support::offers_impersonation(&[
-                &parts.record_actions,
-                &parts.edit_actions,
-                &parts.view_actions,
-            ])
+        self.related_resource().is_none() && parts.lists_on_record().any(ActionsSpec::offers_impersonation)
     }
 
     fn relation_managers(&self) -> &[RelationManager<U>] {
@@ -748,13 +741,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         }
         Box::pin(async move {
             let parts = &self.parts;
-            let records = [
-                &parts.record_actions,
-                &parts.index_actions,
-                &parts.create_actions,
-                &parts.edit_actions,
-                &parts.view_actions,
-            ];
+            let records: Vec<_> = parts.action_lists().collect();
             let actions = ExposedActions {
                 records: &records,
                 toolbar: &parts.toolbar_actions,

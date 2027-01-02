@@ -3,12 +3,13 @@ use std::sync::Arc;
 
 use laravel::db::Json;
 use laravel::validation::{InvalidInput, Rule};
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::repeater::{ItemForm, ItemKind, Items, ItemsAre, MAX_ITEMS_FOR_PROCESSING, check_item_form};
 use crate::action::Input;
 use crate::form::with_attribute;
-use crate::form::{Field, FieldAccess, Form, FormSpec, FormValue, Operation, RuleKind, field};
+use crate::form::{DefaultWith, Field, FieldAccess, Form, FormSpec, FormValue, Operation, RuleKind, field};
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
@@ -179,6 +180,24 @@ impl<M, E: Blocks> Builder<M, E> {
             form: Arc::new(form),
         });
         self.spec.settle_items();
+        self
+    }
+
+    /// Sets the blocks that the create page starts with for the user who opens it, which `default`
+    /// gives, as in `default_with(async |_: &User| Ok(vec![ContentBlock::Paragraph(intro())]))`. A
+    /// create also writes them when the input leaves the field out. An error of `default` answers the
+    /// page.
+    pub fn default_with<U>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = Vec<E>> + Send + Sync + 'static,
+    ) -> Self
+    where
+        U: Send + Sync + 'static,
+        E: Serialize,
+    {
+        self.spec
+            .field
+            .set_default_with(default, |blocks| serde_json::to_value(blocks).ok());
         self
     }
 }
@@ -685,6 +704,21 @@ mod tests {
 
     fn heading(content: &str) -> Value {
         json!({ "type": "heading", "data": { "content": content, "level": "h3" } })
+    }
+
+    #[test]
+    fn a_create_page_starts_with_the_blocks_of_the_user() {
+        let form = Form::<Post>::new().components((content().default_with(async |height: &i64| {
+            Ok(vec![ContentBlock::Spacer(Spacer {
+                height: *height,
+                image: None,
+            })])
+        }),));
+        let access = ready(form.spec.access(&4_i64)).unwrap();
+        assert_eq!(
+            access.default_of("content"),
+            Some(&json!([{ "type": "spacer", "data": { "height": 4, "image": null } }]))
+        );
     }
 
     #[test]

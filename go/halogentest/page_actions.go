@@ -32,6 +32,7 @@ func AssertPageActionHidden(t testing.TB, response *webtest.Response, name strin
 	if _, ok := pageActionStates(t, response)[name]; ok {
 		t.Fatalf("expected the page's header to hide the %s action, but it shows it", name)
 	}
+	assertDeclared(t, response.Request, nil, name)
 }
 
 // AssertPageActionEnabled asserts that the header of a page shows the action

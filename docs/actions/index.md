@@ -127,6 +127,14 @@ You may add actions to the header of a [dashboard or page](../panels/custom-page
 
 The user needs access to both the page and the action.
 
+The header may also have a link, such as one to your store. :rust[Add a `PageUrlAction` with `add_url`:]:go[Use `action.NewPageURLAction`:]:php[Use a `UrlAction` with a fixed address:]
+
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/page-link]{meta='title="src/admin/dashboard.rs"'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/pagelink/dashboard.go#actions/placing-actions/page-link]{meta='title="admin/dashboard.go"'}
+
+::include[../../php/examples/shop/docs/app/Actions/PackingDashboard.php#actions/placing-actions/page-link]{meta='title="app/Admin/Dashboards/PackingDashboard.php"'}
+
 ### Adding an action to the user menu
 
 An action in the [user menu](../panels/navigation.md) runs for the person who is signed in. For example, you may let your team change their own name:
@@ -156,6 +164,8 @@ Each place on a resource has its own method. Calling one replaces the default li
 | Edit page | `edit_header_actions` | `EditHeaderActions` | `editHeaderActions` | **View** and **Delete**. **View** stays out if the record's [tabs](../resources/record-pages.md) lead there |
 | View page | `view_header_actions` | `ViewHeaderActions` | `viewHeaderActions` | **Edit**, unless the record's tabs lead there |
 | Dashboard or page | `header_actions` | `HeaderActions` | `headerActions` | Nothing |
+| [Page of a record](../resources/record-pages.md#adding-header-actions) | `header_actions` | `HeaderActions` | `headerActions` | Nothing |
+| [Relation manager](../resources/managing-relationships.md#acting-on-the-owner) | `header_actions` | `HeaderActions` | `headerActions` | **Create**, and the buttons to attach or associate |
 
 :::rust
 Use `add` for an action as you wrote it and `add_with` to change it in one place. The row and headers take `Actions`, the toolbar takes `BulkActions` and a page takes `PageActions`.
@@ -371,7 +381,7 @@ The shortcut works in a page's header and on the focused row of a list, but not 
 
 ## Hiding and disabling an action
 
-To show an action only when it makes sense, use :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`], as **Cancel order** does for open orders. To keep the button in view but stop anyone from pressing it, use :rust[`disabled_with`]:go[`DisabledFunc`]:php[`disabledUsing`]. Here an archived product can't receive stock, and the tooltip says why:
+To show an action only when it makes sense, use :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`], as **Cancel order** does for open orders. To keep the button in view but stop anyone from pressing it, use :rust[`disabled_with`]:go[`DisabledFunc`]:php[`disabledUsing`], and say why in the tooltip using :rust[`tooltip_with`]:go[`TooltipFunc`]:php[`tooltipUsing`]. Here an archived product can't receive stock:
 
 ::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-5]{meta='title="src/admin/actions/restock.rs"'}
 
@@ -379,7 +389,9 @@ To show an action only when it makes sense, use :rust[`visible_with`]:go[`Visibl
 
 ::include[../../php/examples/shop/docs/app/Actions/Denied/Restock.php#actions/modals/confirmation-5]{meta='title="app/Admin/Actions/Restock.php"'}
 
-The server checks both again when the action runs. :rust[An action without a record passes `&()` to these functions.]:go[An action without a record passes `*struct{}` to these functions.]:php[For an action without a record, these functions take no argument.]
+Where the tooltip's function returns :rust[`None`]:go[an empty text]:php[`null`], the button shows its fixed tooltip, or none if there isn't one.
+
+When the action runs, the server checks again that it's visible and enabled. :rust[An action without a record passes `&()` to these two functions.]:go[An action without a record passes `*struct{}` to these two functions.]:php[For an action without a record, these two functions take no argument.]
 
 ### Explaining who may run it
 
@@ -576,7 +588,7 @@ This table lists the methods on this page. An action also has methods for its [m
 | Icon position | `icon_position` | `IconPosition` | `iconPosition` | Put the icon before or after the label. |
 | Narrow lists | `labeled_from` | `LabeledFrom` | `labeledFrom` | Choose the width from which the label shows. |
 | Badge | `count_badge`, `count_badge_with` | `CountBadge`, `CountBadgeFunc` | `countBadge`, `countBadgeUsing` | Show a fixed badge, or load one after the page. |
-| Hint | `tooltip` | `Tooltip` | `tooltip` | Explain the button when someone points at it. |
+| Hint | `tooltip`, `tooltip_with` | `Tooltip`, `TooltipFunc` | `tooltip`, `tooltipUsing` | Explain the button when someone points at it. |
 | Shortcut | `key_bindings` | `KeyBindings` | `keyBindings` | Run the action from the keyboard. |
 | Visibility | `visible_with`, `disabled_with` | `VisibleFunc`, `DisabledFunc` | `visibleUsing`, `disabledUsing` | Hide or disable the action. |
 | Denials | `authorization_tooltip`, `authorization_notification`, `authorization_message` | `AuthorizationTooltip`, `AuthorizationNotification`, `AuthorizationMessage` | `authorizationTooltip`, `authorizationNotification`, `authorizationMessage` | Explain why the user may not run it. |
@@ -589,5 +601,6 @@ This table lists the methods on this page. An action also has methods for its [m
 | Menu | `dropdown_placement`, `max_height` | `DropdownPlacement`, `MaxHeight` | `dropdownPlacement`, `maxHeight` | Choose where a menu opens and how tall it is. |
 | Record link | `UrlAction`, `add_url`, `url_with` | `NewURLAction`, `URLFunc` | `UrlAction`, `urlUsing` | Open an address built from the record. |
 | List link | `ResourceUrlAction`, `add_resource_url` | `NewResourceURLAction` | `UrlAction`, `url` | Open an address from a list's header. |
+| Page link | `PageUrlAction`, `add_url` | `NewPageURLAction` | `UrlAction`, `url` | Open an address from the header of a page or a dashboard. |
 | Link options | `visible_for`, `open_url_in_new_tab` | `VisibleFor`, `OpenURLInNewTab` | `visibleFor`, `openUrlInNewTab` | Check a policy first or open another tab. |
 | Link beside a value | `suffix_url_action` | `SuffixURLAction` | `suffixAction` | Put a link at the end of an entry. |

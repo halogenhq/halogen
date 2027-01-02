@@ -282,7 +282,7 @@ A value may live in another service. For example, a carrier may provide the deli
 
 :rust[The first function returns the key of a record, which is the order's number here. The second function receives every key on the page. It returns a map from each key to its value.]:go[The first function returns the key of a record, which is the order's number here. The second function receives every key on the page. It returns a map from each key to its value.]:php[The function receives the records of the page. It returns an array of values by the ID of each record.] A record missing from the :rust[map]:go[map]:php[array] shows the placeholder.
 
-The column loads after the rows, so you don't need :rust[`lazy`]:go[`Lazy`]:php[`lazy`]. It can't be sorted or searched:rust[, and it stays empty in relation managers and table widgets]:go[, and it stays empty in relation managers and table widgets]. :php[In a relation manager or a table widget, it loads with the rows.]
+The column loads after the rows, so you don't need :rust[`lazy`]:go[`Lazy`]:php[`lazy`]. In a relation manager or a table widget, it loads with the rows. It can't be sorted or searched.
 
 ### Reusing a loader
 

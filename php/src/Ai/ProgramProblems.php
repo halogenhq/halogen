@@ -13,6 +13,7 @@ use Halogen\Ai\OAuth\Consent;
 use Halogen\Ai\OAuth\Identity;
 use Halogen\Ai\OAuth\Token;
 use Halogen\Api\ApiRoutes;
+use Halogen\Console\InstallCommand;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
 use Halogen\PanelDefinition;
@@ -90,7 +91,7 @@ final class ProgramProblems
         ];
 
         return array_values(array_map(
-            fn (string $table): string => "The database has no table [{$table}]: run `php artisan vendor:publish --tag=halogen-ai-migrations`, then `php artisan migrate`.",
+            fn (string $table): string => "The database has no table [{$table}]: ".InstallCommand::publishing($panel, 'ai'),
             array_filter($tables, fn (string $table): bool => ! Schema::hasTable($table)),
         ));
     }

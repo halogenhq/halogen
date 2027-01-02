@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In Go, `ActivityLogRetention`, `ActivityLogPage`, `ActivityLogExport` and `CollaborationDraftRetention` work before the setter that they go with.'
+time: 2027-01-02T13:21:00.000000+07:00

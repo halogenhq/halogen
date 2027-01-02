@@ -256,8 +256,8 @@ func (p *Panel[U]) ActivityLog(log ActivityLogStore[U]) *Panel[U] {
 // tenant, such as a login, whose user may not access it.
 func (p *Panel[U]) ActivityLogPage[A ~func() auth.Ability[U]](ability A) *Panel[U] {
 	p.engine.checks.sets("ActivityLogPage")
-	if p.engine.activity.log == nil || ability == nil {
-		p.engine.checks.problem(fmt.Errorf("ActivityLogPage needs ActivityLog and an access ability: add ActivityLog, and name who may open the page"))
+	if ability == nil {
+		p.engine.checks.problem(errors.New("ActivityLogPage got no ability: name who may open the page"))
 	}
 	p.engine.activity.page = users.NamedOf(ability)
 	return p
@@ -268,8 +268,8 @@ func (p *Panel[U]) ActivityLogPage[A ~func() auth.Ability[U]](ability A) *Panel[
 // ActivityLogExport(policies.ExportActivity). Nobody does without it.
 func (p *Panel[U]) ActivityLogExport[A ~func() auth.Ability[U]](ability A) *Panel[U] {
 	p.engine.checks.sets("ActivityLogExport")
-	if p.engine.activity.page == nil || ability == nil {
-		p.engine.checks.problem(fmt.Errorf("ActivityLogExport needs ActivityLogPage and an export ability: add ActivityLogPage, and name who may export"))
+	if ability == nil {
+		p.engine.checks.problem(errors.New("ActivityLogExport got no ability: name who may export"))
 	}
 	p.engine.activity.export = users.NamedOf(ability)
 	return p
@@ -278,8 +278,8 @@ func (p *Panel[U]) ActivityLogExport[A ~func() auth.Ability[U]](ability A) *Pane
 // ActivityLogRetention gives halogen:prune the age beyond which it removes entries.
 func (p *Panel[U]) ActivityLogRetention(age time.Duration) *Panel[U] {
 	p.engine.checks.sets("ActivityLogRetention")
-	if p.engine.activity.log == nil || age <= 0 {
-		p.engine.checks.problem(fmt.Errorf("ActivityLogRetention needs ActivityLog and a positive duration: add ActivityLog, and keep its entries for some time"))
+	if age <= 0 {
+		p.engine.checks.problem(errors.New("ActivityLogRetention takes a duration above zero, such as 365*24*time.Hour"))
 	}
 	p.engine.activity.retention = age
 	return p
@@ -308,7 +308,7 @@ func (p *panel) activityFindings(ctx context.Context) []doctor.Finding {
 		return []doctor.Finding{doctor.Blocker("Cannot read the activity log: " + err.Error())}
 	}
 	if !exists {
-		return []doctor.Finding{doctor.Blocker("The activity log has no table: run its migration.")}
+		return []doctor.Finding{doctor.Blocker("The database has no activity log table, which the panel records its writes in: run `halogen:install --activity-log` and migrate.")}
 	}
 	titled, err := p.activity.log.HasRecordTitle(ctx)
 	if err != nil {
@@ -321,7 +321,7 @@ func (p *panel) activityFindings(ctx context.Context) []doctor.Finding {
 }
 
 func (p *panel) pruneActivity(ctx context.Context) error {
-	if p.activity.retention == 0 {
+	if p.activity.log == nil || p.activity.retention == 0 {
 		return nil
 	}
 	_, err := p.activity.log.Prune(ctx, p.rowsPath(), date.Now(ctx).UTC().Add(-p.activity.retention))

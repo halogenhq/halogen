@@ -64,16 +64,20 @@ use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
 use Halogen\Form\TreeSelect;
 use Halogen\Form\Wizard;
+use Halogen\HookNames;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\SubNavigationPage;
+use Halogen\Notification;
 use Halogen\Panel;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\ColorColumn;
+use Halogen\Table\DateFilter;
 use Halogen\Table\Lens;
 use Halogen\Table\SelectColumn;
+use Halogen\Table\Tab as ListTab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\ToggleColumn;
@@ -206,6 +210,37 @@ it('lists the columns that the tables lack too', function () {
     ]);
 });
 
+it('asks the policy for the abilities of a filter, a tab and a lens, which run on no record', function () {
+    $audited = new /** @extends Halogen\Resource<User> */ class extends Resource
+    {
+        protected string $model = User::class;
+
+        public function form(Columns $user): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $user): Table
+        {
+            return Table::make([TextColumn::make($user->name)])
+                ->filters([DateFilter::make($user->created_at)->visibleFor('sing')])
+                ->tabs([ListTab::make('all')->visibleFor('update')]);
+        }
+
+        public function lenses(Columns $user): array
+        {
+            return [Lens::make('recent')->table(fn (): Table => Table::make([TextColumn::make($user->name)]))->visibleFor('sing')];
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$audited, $audited->through($audited->resolveLenses()[0])]));
+
+    expect(array_map(fn (string $problem): string => str_replace($audited::class, 'It', $problem), $problems))->toBe([
+        'It::table(): DateFilter [created_at] asks for the ability [sing], which UserPolicy lacks. Add the method.',
+        'It::table(): the tab [all] runs on no record, and UserPolicy::update() takes one. Drop its record, or ask for another ability.',
+        "It's recent lens asks for the ability [sing], which UserPolicy lacks. Add the method.",
+    ]);
+});
+
 describe('a related record on another connection', function () {
     beforeEach(fn () => config(['database.connections.embassy' => ['database' => '/srv/embassy.sqlite'] + config()->array('database.connections.sqlite')]));
 
@@ -258,8 +293,12 @@ it('lists what contradicts in a list', function () {
         'table(): ImageColumn [id] takes JSON, and the column holds a number. Take another column, or cast it in the model.',
         'table(): ImageColumn [id] has images with a text that are decorative() too. Keep one.',
         'table(): ImageColumn [id] has a size or a limit() under one.',
+        'table(): ImageColumn [id] links images that are decorative(), and a link needs a name: call alt() in its place.',
         'table(): ImageColumn [photos] loads images with URLs of their own, which no disk() holds: leave out disk(), visibility() and openable().',
+        'table(): ImageColumn [photos] has images that open over the page and link to a URL: drop openable() or urlUsing().',
         'table(): DateFilter [title] takes a date, and the column holds text. Take another column, or cast it in the model.',
+        'table(): DateFilter [joined] has no query to keep: call queryUsing().',
+        'table(): DateFilter [published_at] keeps a column, so its queryUsing() never runs. Make it with query().',
         'table(): QueryFilter [mine] has no query to keep: call queryUsing().',
         'table(): TernaryFilter [long] has no query to keep: call queryUsing().',
         'table(): TernaryFilter [featured] keeps a column, so its queryUsing() never runs. Make it with query().',
@@ -273,7 +312,7 @@ it('lists what contradicts in a list', function () {
         'table(): paginated() needs a size of one record at least.',
         'table(): a page of 5000 records is more than the 1000 that a selection takes. Lower it, or raise maxSelectableRecords().',
         'table(): poll() needs a second at least.',
-        'table(): two tabs have one name.',
+        'table(): two tabs are named [live]: give each its own.',
         'table(): defaultTab() [drafts] is none of the tabs.',
         'table(): searchable() [author.nickname]: the table [users] has no column [nickname].',
         'table(): searchable() [author.password] would tell what User hides. Name another column, or take it off `$hidden`.',
@@ -311,6 +350,57 @@ it('refuses a reorder hook of a list that keeps no order', function (array $reso
     yield 'of a list that keeps one, beside a lens that does not' => [[$ordered, $ordered->through($lens)], []];
     yield 'that a parent shares' => [[new class extends Faults\AuditedResource {}], []];
     yield 'none' => [[new Faults\ShelfResource], []];
+});
+
+it('refuses a hook under the name that Filament gives it, where nothing else can be meant', function () {
+    $named = new class extends Faults\ShelfResource
+    {
+        /**
+         * @param  array<string, mixed>  $data
+         * @return array<string, mixed>
+         */
+        protected function mutateFormDataBeforeCreate(array $data): array
+        {
+            return $data;
+        }
+    };
+    $helped = new class extends Faults\ShelfResource
+    {
+        public function mutateBeforeCreate(array $attributes): array
+        {
+            return $this->mutateFormDataBeforeCreate($attributes);
+        }
+
+        /**
+         * @param  array<string, mixed>  $data
+         * @return array<string, mixed>
+         */
+        public function mutateFormDataBeforeCreate(array $data): array
+        {
+            return $data;
+        }
+
+        public function afterTerm(Course $course): void {}
+
+        public function beforeMonday(): string
+        {
+            return 'Sunday';
+        }
+    };
+
+    expect(problems(fn (Declarations $declarations) => $declarations->check([$named])))->toBe([$named::class.'::mutateFormDataBeforeCreate() is no hook, so the panel never runs it. Name it mutateBeforeCreate(), or make a helper of yours private.'])
+        ->and(problems(fn (Declarations $declarations) => $declarations->check([$helped])))->toBe([])
+        ->and(HookNames::advice($helped, Course::class))->toBe([$helped::class.'::afterTerm() reads like a hook and is none, so the panel never runs it. The hooks are afterReorder(), afterCreate(), afterSave(), afterDelete(). One that your own code calls may stay.']);
+});
+
+it('asks for a null where a second blank text breaks a unique index', function () {
+    $told = fn (Closure $configure): bool => str_contains(implode(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\AskedResource($configure)]))), 'TextInput [phone] is unique and may be left blank: add `nullable()`, or a second blank value breaks its unique index.');
+
+    expect($told(fn (TextInput $phone): TextInput => $phone->unique()))->toBeTrue()
+        ->and($told(fn (TextInput $phone): TextInput => $phone->unique()->nullable()))->toBeFalse()
+        ->and($told(fn (TextInput $phone): TextInput => $phone->unique()->required()))->toBeFalse()
+        ->and($told(fn (TextInput $phone): TextInput => $phone->unique()->mutateDehydratedStateUsing(fn (?string $typed): ?string => $typed ?: null)))->toBeFalse()
+        ->and($told(fn (TextInput $phone): TextInput => $phone))->toBeFalse();
 });
 
 it('takes a column of a list where the text shows its values', function (TextColumn $column, bool $isTaken) {
@@ -678,7 +768,7 @@ it('reports options, bounds and standards that a field cannot keep', function ()
         "TimePicker [opens_at] has the time [7:00], which isn't one of day, such as `07:00`.",
         'TimePicker [opens_at] steps by 60 minutes: take from 1 to 59.',
         'DateTimePicker [party_at] picks a time that no time zone shifts: drop `timezone()` or `withoutTimezone()`.',
-        "TextInput [id] is a number, which `mergeTags()` can't fill.",
+        "TextInput [id] is a number, which `mergeTags()` can't fill: use a text column.",
         "TextInput [id] is a number, which `mask()` can't shape: use `moneyMask()`.",
         "TextInput [id] has the currency [XXX], which isn't an ISO 4217 code. Use its three letters, such as EUR.",
         'TextInput [id] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
@@ -881,7 +971,7 @@ it('lists what keeps an action from its place or from a run', function () {
         public function indexHeaderActions(): array
         {
             return [
-                Desk\SyncFeed::using(fn (Definition $action): Definition => $action->visibleUsing(fn (Post $post): bool => true)->requiresVersion()->withoutOverlapping()->withoutDatabaseTransactions()),
+                Desk\SyncFeed::using(fn (Definition $action): Definition => $action->visibleUsing(fn (Post $post): bool => true)->requiresVersion()->withoutOverlapping()->withoutDatabaseTransactions()->rateLimitedNotificationUsing(fn (): Notification => Notification::make('Wait'))),
                 UrlAction::make('Mine')->url('/mine')->visibleFor('update'),
                 UrlAction::make('Theirs')->url('/theirs')->visibleFor('nope'),
             ];
@@ -900,7 +990,7 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() recordActions: [assign]: TextInput [token] has a rule that reads [token_confirmation], and the form has no field of it. Add the field.',
         'table() recordActions: [assign]: TextInput [token] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
         'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one. Drop its record, or ask for another ability.',
-        "table() recordActions: [export] can't be atomic(): it runs once.",
+        "table() recordActions: [export] can't be atomic(), which writes every record of a bulk action or none, and this runs once: remove it.",
         'table() recordActions: [export] is atomic(), so it runs in a transaction: remove its withoutDatabaseTransactions().',
         "table() recordActions: [recall] runs on the queue, after the request: it can't take an upload, change its row at once or be undoable().",
         'table() recordActions: [wrong] has the footer action [assign], which needs to implement FooterAction.',
@@ -913,10 +1003,11 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() toolbarActions: [publish-selected] reads its modal from one record, and runs on none, or on many.',
         "table() toolbarActions: [publish-selected] patches each row by its record with optimisticUsing(), which a bulk action can't: call optimistic().",
         "table() toolbarActions: [guide] can't run there: it runs on no selection, so place it on the rows or in a page's header.",
-        'indexHeaderActions(): [sync-feed] runs on no record, and its closure takes one.',
+        'indexHeaderActions(): [sync-feed] runs on no record, and the closure of its visibleUsing(), disabledUsing(), badge or URL takes one. Drop the parameter.',
         'indexHeaderActions(): [sync-feed] has a timeout() or withoutOverlapping(), which a run on the queue alone has: call queued().',
+        'indexHeaderActions(): [sync-feed] has rateLimitedNotificationUsing() and no limit to go over: call rateLimit().',
         'indexHeaderActions(): [sync-feed] runs in no transaction already: remove its withoutDatabaseTransactions().',
-        'indexHeaderActions(): [sync-feed] has requiresVersion(), and runs on no record.',
+        'indexHeaderActions(): [sync-feed] has requiresVersion(), and runs on no record: remove it.',
         'indexHeaderActions(): [mine] runs on no record, and PostPolicy::update() takes one. Drop its record, or ask for another ability.',
         'indexHeaderActions(): [theirs] asks for the ability [nope], which PostPolicy lacks. Add the method.',
         "the list's [retitle] binds mod+k, which opens the command palette. Give it another key.",
@@ -1209,7 +1300,7 @@ it('reports what a layout over one related record cannot hold', function () {
         'Related record [hall]: TextInput [plan] asks for the ability [sing], which HallPolicy lacks. Add the method.',
         'Related record [hall]: Related record [band] edits the related record, and a field writes [band_id], which relates another. Keep one of the two.',
         'Related record [hall]: [name] is `distinct()` among the items of a list, and one record is none.',
-        'Related record [hall] may be hidden on the create page, and [hall_id] takes no null.',
+        'Related record [hall] may be hidden or locked on the create page, and [hall_id] takes no null.',
         "Related record [promoter]: a step runs afterValidation(), which only the form's own wizard does.",
         'Related record [promoter] edits the related record, and a field writes [promoter_id], which relates another. Keep one of the two.',
         'Related record [rider]: [gig_id] is the key that the relation sets. Remove the field.',
@@ -1227,6 +1318,7 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
             return Form::make([
                 TextEntry::relationship($post->author->name),
                 TextEntry::make($post->title)->suffixAction(Desk\Publish::class),
+                TextEntry::make($post->status)->iconUsing(fn (Post $post): Icon => Icon::Pin),
                 Section::make('Later')->lazy()->schema([TextEntry::make($post->status)->visibleUsing(fn (Post $post): bool => true)]),
             ]);
         }
@@ -1265,6 +1357,7 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
         'form() has visibleUsing() or lazy(), which read the record of an infolist. A form takes visibleWhen().',
         "form(): TextEntry [author__name] shows a relation, an aggregate or an action, which an infolist's entry alone does.",
         "form(): TextEntry [title] shows a relation, an aggregate or an action, which an infolist's entry alone does.",
+        "form(): TextEntry [status] has iconUsing(), which an infolist's entry alone takes. Name each value's icon with icons().",
         'infolist() holds a field, which only a form fills in. Show the value with an entry.',
         "infolist(): Section has actions that an infolist shows nowhere. A section's headerActions() alone show there.",
         'infolist(): TextEntry [title] has openUrlInNewTab() without a URL: call urlUsing().',

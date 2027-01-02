@@ -94,7 +94,7 @@ pub struct InfolistLayout<'a> {
     shown: &'a Shown,
     entries: Vec<&'static str>,
     header: Option<(&'a str, &'a [ShownAction])>,
-    // Whether its `visible_with` holds a `visible_when` or a `hidden_when`, and whether it shows form actions.
+    // Whether the record decides if it shows, which a place without one can't ask, and whether it shows form actions.
     pub(super) asks_record: bool,
     pub(super) has_form_actions: bool,
 }
@@ -235,7 +235,13 @@ impl PeekedInfolist<'_> {
         for (name, value) in values {
             match value {
                 Value::Object(mut beside)
-                    if [schema::RECORD_LOCALES, schema::MAX_VALUES, schema::CURRENCIES].contains(&name.as_str()) =>
+                    if [
+                        schema::RECORD_LOCALES,
+                        schema::MAX_VALUES,
+                        schema::CURRENCIES,
+                        schema::ENTRY_STATES,
+                    ]
+                    .contains(&name.as_str()) =>
                 {
                     beside.retain(|entry, _| self.entries.contains(entry.as_str()));
                     if let Some(kept) = states.values.get_mut(&name).and_then(Value::as_object_mut) {
@@ -369,6 +375,9 @@ fn named_icons<'v>(
     values: &'v Map<String, Value>,
     names: &mut Vec<&'v str>,
 ) {
+    let states = values.get(schema::ENTRY_STATES).and_then(Value::as_object);
+    let states = states.into_iter().flat_map(Map::values);
+    names.extend(states.filter_map(|state| state.get("icon")?.as_str()));
     for shown in entries_of(components) {
         let Some(value) = values.get(shown.entry.base().name()) else {
             continue;
@@ -593,8 +602,8 @@ impl InfolistSpec {
             });
         let conditions = self.all_layouts().any(|layout| layout.asks_record).then(|| {
             format!(
-                "{place} has a component with `visible_when` or `hidden_when`, which read the record of a View page: \
-                 show it in the resource's `infolist()`"
+                "{place} has a component with `visible_with`, `visible_when` or `hidden_when`, which read the record \
+                 of a View page: show it in the resource's `infolist()`"
             )
         });
         files.chain(conditions).collect()
@@ -1051,7 +1060,8 @@ impl InfolistSpec {
         self.all_entries().any(|shown| shown.entry.has_private_files())
     }
 
-    /// The drawings of the icons that `values`, a record's by entry name, name in the icon entries.
+    /// The drawings of the icons that `values`, a record's by entry name, name in the icon entries, and of those that the
+    /// entries have on the record.
     pub(crate) fn value_icons(&self, values: &Map<String, Value>) -> schema::IconNodes {
         let mut names = Vec::new();
         named_icons(&self.components, values, &mut names);
@@ -1216,6 +1226,7 @@ mod tests {
     use crate::model_column::ModelColumn;
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
+    use crate::schema::{Color, Icon};
 
     fn attributes() -> Map<String, Value> {
         let Value::Object(attributes) = json!({ "title": "Hello", "created_at": "2026-12-02T10:00:00Z", "views": 7 })
@@ -1334,6 +1345,35 @@ mod tests {
     }
 
     #[test]
+    fn a_record_gives_an_entry_its_color_its_icon_and_its_tooltip() {
+        let infolist = Infolist::new().components((
+            TextEntry::new(Post::TITLE)
+                .color_with(|_: &Post| Some(Color::Danger))
+                .icon_with(|_: &Post| Some(Icon::Pin))
+                .tooltip_with(|_: &Post| "Pinned".to_owned()),
+            TextEntry::new(Post::VIEWS).tooltip_with(|_: &Post| None::<String>),
+        ));
+        let states =
+            |access: &InfolistAccess| ready(infolist.spec.entry_states(&record(&Post), &attributes(), access)).unwrap();
+        let shown = states(&InfolistAccess::default());
+        assert_eq!(
+            shown.values[schema::ENTRY_STATES],
+            json!({ "title": { "color": "danger", "icon": "pin", "tooltip": "Pinned" } })
+        );
+        assert!(shown.icon_nodes.contains_key("pin"));
+
+        let mut values = shown.values.clone();
+        Unseen::hiding(&["title"]).leave_out_of(&mut values);
+        assert_eq!(values[schema::ENTRY_STATES], json!({}));
+
+        let access = InfolistAccess {
+            hidden: Unseen::hiding(&["title"]),
+            ..InfolistAccess::default()
+        };
+        assert!(!states(&access).values.contains_key(schema::ENTRY_STATES));
+    }
+
+    #[test]
     fn a_hidden_entry_leaves_the_schema_and_the_states_with_a_layout_it_empties() {
         let infolist = infolist();
         let access = InfolistAccess {
@@ -1409,6 +1449,10 @@ mod tests {
         let infolist = Infolist::new().components((
             Callout::new("Empty").hidden_when(field(Body).filled()),
             Section::new("Notes").schema((Text::new("Written").visible_when(field(Body).filled()),)),
+            Callout::new("Long")
+                .visible_with(|note: &Note| note.body.len() > 5)
+                .hidden_when(field(Body).eq("Hidden")),
+            Callout::new("Private").visible_for(|_: &Reader| false),
         ));
         let shown = |body| {
             let note = Note { body };
@@ -1429,12 +1473,14 @@ mod tests {
             section["children"],
             json!([{ "component": "Text", "content": "Written" }])
         );
+        assert_eq!(shown("Hello there")[1]["heading"], json!("Long"));
+        assert_eq!(shown("Hidden").len(), 1, "both conditions must hold");
         assert!(infolist.spec.problems().is_empty());
         assert_eq!(
             infolist.spec.page_problems("the row expansion"),
             [
-                "the row expansion has a component with `visible_when` or `hidden_when`, which read the record of a View \
-                 page: show it in the resource's `infolist()`"
+                "the row expansion has a component with `visible_with`, `visible_when` or `hidden_when`, which read the \
+                 record of a View page: show it in the resource's `infolist()`"
             ]
         );
     }

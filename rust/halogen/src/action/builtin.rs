@@ -621,6 +621,7 @@ unlink_actions! {
 
 // The renderer would show it as the built-in.
 // `replicates` tells the one built-in whose name an application's own action may take.
+#[track_caller]
 pub(super) fn assert_own_transaction(name: &str, definition: &ActionSpec, replicates: bool) {
     let is_builtin = replicates || BuiltinActionName::ALL.iter().any(|builtin| builtin.as_str() == name);
     assert!(
@@ -651,6 +652,7 @@ fn asks_the_policy(action: TypeId) -> bool {
     .contains(&action)
 }
 
+#[track_caller]
 pub(super) fn assert_not_builtin(action: TypeId, name: &str) {
     assert!(
         asks_the_policy(action) || BuiltinActionName::ALL.iter().all(|builtin| builtin.as_str() != name),

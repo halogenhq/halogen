@@ -641,7 +641,10 @@ func (e exposed) selectedKeys(r *web.Request, action *bind.Action, selected prog
 			asked.Set(name, *text)
 		}
 	}
-	list, asked := e.listFor(asked)
+	list, asked, err := e.listFor(r, asked)
+	if err != nil {
+		return nil, err
+	}
 	most := int(list.resource.declaration().schema.Table.MaxSelectableRecords)
 	if isQueued(action) {
 		most = maxQueuedRecords
@@ -768,7 +771,7 @@ func (p *panel) panelRun(name string) (panelRun, bool) {
 		return panelRun{panel: p, action: action}, true
 	}
 	for _, page := range p.pages {
-		if action, ok := findAction(page.boundHeader, name); ok && action.Kind == bind.ActionPage {
+		if action, ok := findPageAction(page.boundHeader, name); ok {
 			return panelRun{panel: p, action: action, page: page}, true
 		}
 	}

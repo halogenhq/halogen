@@ -28,10 +28,11 @@ final readonly class BindParent
         $route = $request->route();
         abort_unless($route instanceof Route, Response::HTTP_NOT_FOUND);
         Failure::keepsStatus($request);
-        [$class, $key] = [$route->parameter('resource'), $route->parameter('parent')];
-        abort_unless(is_string($class) && is_string($key), Response::HTTP_NOT_FOUND);
-        $route->setParameter('resource', $this->resources->bind($this->nested->under($this->resources->get($class), $key)));
+        [$class, $key, $above] = [$route->parameter('resource'), $route->parameter('parent'), $route->parameter('grandparent')];
+        abort_unless(is_string($class) && is_string($key) && ($above === null || is_string($above)), Response::HTTP_NOT_FOUND);
+        $route->setParameter('resource', $this->resources->bind($this->nested->under($this->resources->get($class), $key, $above)));
         // Laravel passes a route's parameters to a controller by their order.
+        $route->forgetParameter('grandparent');
         $route->forgetParameter('parent');
         // A test's next request, or a long-lived server's, may name another record on the same route.
         $route->flushController();

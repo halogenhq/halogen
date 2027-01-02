@@ -15,6 +15,26 @@ The links to a record's pages are its sub-navigation. You may add three kinds of
 
 ## Adding a page with a form [#add-a-record-page]
 
+This command writes a page of an order, with a form to save:
+
+:::rust
+```bash
+laravel make:halogen-page Shipping --record Order --form
+```
+:::
+
+:::go
+```bash
+laravel make:halogen-page Shipping --record Order
+```
+:::
+
+:::php
+```bash
+php artisan make:halogen-page Shipping --record=Order --form
+```
+:::
+
 A record page has a form of its own. Describe the data of the form with a :rust[struct]:go[struct]:php[class], since it often differs from the model. :rust[Then name the resource and the title in `#[halogen::page]` and implement `RecordPage`:]:go[Then name the resource and the title using `NewRecordPage`:]:php[Then name that class in `$data` and extend `RecordFormPage`:]
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/1]{meta='title="src/admin/pages/stock.rs" preview="The form of the Stock page, with a field for the number of units."'}
@@ -103,9 +123,25 @@ By default, the heading is the page's title. You may build one from the record a
 
 ::include[../../php/examples/shop/docs/app/RecordPages/Search/SearchPage.php#resources/record-pages/heading]{meta='title="app/Admin/SearchPage.php"'}
 
+### Adding header actions
+
+The header may have buttons and links for the record, a line below the heading and widgets above the form:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/header]{meta='title="src/admin/pages/search.rs"'}
+
+::include[../../go/examples/shop/docs/resources/record-pages/stock/products.go#resources/record-pages/header]{meta='title="admin/search.go"'}
+
+::include[../../php/examples/shop/docs/app/RecordPages/Header/SearchPage.php#resources/record-pages/header]{meta='title="app/Admin/SearchPage.php"'}
+
+::include[../../php/examples/shop/docs/app/RecordPages/Header/UnitsSold.php#resources/record-pages/header]{meta='title="app/Admin/Widgets/UnitsSold.php"'}
+
+These are the [actions](../actions/index.md) of the View page. Each one asks the product's policy, as it does there. The page's own ability only decides who may open the page, so **Edit** stays out for a user who can't update the product.
+
+The widgets receive the record, as [on the View page](../widgets/dashboards.md#showing-figures-for-one-record). To show some below the form, use :rust[`footer_widgets`]:go[`FooterWidgets`]:php[`footerWidgets`].
+
 ### Linking to the page
 
-To link to the page from an action or a notification, pass the record to the page's :rust[Pass the record to the page's `url`]:go[Pass the record to the page's `URL`]:php[Pass the record to the page's `url`]:
+To link to the page from an action or a notification, pass the record to the page's :rust[`url`]:go[`URL`]:php[`url`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/url]{meta='title="src/admin/links.rs"'}
 
@@ -202,5 +238,7 @@ These methods build a record's pages and arrange their links.
 | Related records' URL | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` | `relationUrl` | Link to a manager's page. |
 | Link | `navigation_label`, `navigation_icon` | `NavigationLabel`, `NavigationIcon` | `title`, `#[Navigation]`, `navigationIcon` | Change the link's text and icon. |
 | Heading | `heading` | `HeadingFunc` | `heading` | Write the heading from the record. |
+| Header | `header_actions`, `subheading` | `HeaderActions`, `SubheadingFunc` | `headerActions`, `subheading` | Add buttons, links and a line below the heading. |
+| Widgets | `header_widgets`, `footer_widgets` | `HeaderWidgets`, `FooterWidgets` | `headerWidgets`, `footerWidgets` | Show widgets above or below the form. |
 | Width | `max_content_width` | `MaxContentWidth` | `maxContentWidth` | Limit the width of the content. |
 | Button | `submit_label` | `SubmitLabel` | `submitLabel` | Change the text of the button. |

@@ -74,7 +74,7 @@ final readonly class ProgramFiles
         $places = $infolist === null
             ? self::ofFields($at->resource->resolveForm()->fields)
             : self::ofEntries(array_values(array_filter($infolist->entries, $at->tellsEntry(...))));
-        foreach (self::lists($at) as $list) {
+        foreach (self::lists($at, $at->resource->resolveLenses()) as $list) {
             array_push($places, ...array_map(fn (ImageColumn $column): string => $column->name(), self::images($list->resolveTable()->columns)));
         }
         $places = array_filter($places, fn (string $place): bool => ! in_array(explode('.', $place)[0], $at->access->withheld, true));
@@ -147,7 +147,7 @@ final readonly class ProgramFiles
     private function listed(Exposed $at, Model $record, string $place): ?HeldFile
     {
         [$name, $rest] = [...explode('.', $place, 2), ''];
-        foreach (self::lists($at) as $list) {
+        foreach (self::lists($at, $this->access->lenses($at->resource)) as $list) {
             $column = array_find(self::images($this->tables->of($list)->columns), fn (ImageColumn $column): bool => $column->name() === $name);
             $storage = $column?->storage();
             if ($column === null || $storage === null || ! $this->access->shows($list, $column, $record)) {
@@ -387,10 +387,13 @@ final readonly class ProgramFiles
         return is_iterable($value) || $value instanceof Arrayable ? array_keys($addresses) : array_key_first($addresses);
     }
 
-    /** @return list<\Halogen\Resource<Model>> The resource, and its table through each lens. */
-    private static function lists(Exposed $at): array
+    /**
+     * @param  list<Lens>  $lenses
+     * @return list<\Halogen\Resource<Model>> The resource, and its table through each lens.
+     */
+    private static function lists(Exposed $at, array $lenses): array
     {
-        return [$at->resource, ...array_map(fn (Lens $lens): Resource => $at->resource->through($lens), $at->resource->resolveLenses())];
+        return [$at->resource, ...array_map(fn (Lens $lens): Resource => $at->resource->through($lens), $lenses)];
     }
 
     /**

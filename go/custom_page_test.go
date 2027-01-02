@@ -221,6 +221,72 @@ func TestACustomPagesHeaderActionRunsAtThePage(t *testing.T) {
 	as(staffer{ID: 1}).PostJSON("/admin/tally/actions/archive", map[string]any{}).AssertNotFound()
 }
 
+func manual() *action.PageURLAction {
+	return action.NewPageURLAction("Manual").OpenURLInNewTab().
+		URLFunc(func(_ context.Context, u *staffer) (string, error) {
+			if u.ID == 3 {
+				return "javascript:alert(1)", nil
+			}
+			return "https://example.com/manual", nil
+		}).
+		VisibleFor(func() auth.Ability[staffer] {
+			return func(_ context.Context, u *staffer) error { return auth.Allow(u.ID != 2) }
+		})
+}
+
+func TestAPagesHeaderLinksAlone(t *testing.T) {
+	count := 4
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", staffersOnly).Renderer(renderer).
+		CustomPages(halogen.NewCustomPage(tallyPage{&count}).HeaderActions(manual(), action.NewActionGroup(action.NewPageAction(resetTally{&count}), manual().Label("More")))).
+		AssetModules(testModule(renderer).Pages("Tally"))
+	if err := panel.Check(); err == nil || !strings.Contains(err.Error(), "its header actions hold the manual action twice: show it once") {
+		t.Errorf("the boot error is %v", err)
+	}
+
+	panel = halogen.NewPanel("admin", staffersOnly).Renderer(renderer).
+		CustomPages(halogen.NewCustomPage(tallyPage{&count}).HeaderActions(manual(), action.NewPageAction(resetTally{&count}))).
+		Dashboards(halogen.For[staffer]().NewDashboard[struct{}]("reports").Title("Reports").HeaderActions(action.NewActionGroup(manual()))).
+		Pages(halogen.NewPage[greeting]("Greetings", staffersOnly).HeaderActions(manual())).
+		AssetModules(testModule(renderer).Pages("Tally"))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	as := func(id int64) *webtest.Client {
+		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: id}) })
+	}
+	link := map[string]any{"url": "https://example.com/manual"}
+
+	page := as(1).Get("/admin/tally").AssertOK().
+		AssertProp("headerActions.0.name", "manual").
+		AssertProp("headerActions.0.openUrlInNewTab", true).
+		AssertProp("actionStates", map[string]any{"manual": link, "reset-tally": map[string]any{}})
+	page.AssertPropMissing("headerActions.0.resourceAction")
+	as(1).Get("/admin/reports").AssertOK().AssertProp("dashboard.headerActions.0.group.0.name", "manual").AssertProp("actionStates.manual", link)
+	as(1).Get("/admin/greetings").AssertOK().AssertProp("page.headerActions.0.name", "manual").AssertProp("actionStates.manual", link)
+	for _, id := range []int64{2, 3} {
+		as(id).Get("/admin/tally").AssertOK().AssertProp("actionStates", map[string]any{"reset-tally": map[string]any{}})
+	}
+	for _, path := range []string{"tally", "reports", "greetings"} {
+		as(1).PostJSON("/admin/"+path+"/actions/manual", map[string]any{}).AssertNotFound()
+	}
+}
+
+func TestAURLActionKeepsToTheHeaderThatItIsDeclaredFor(t *testing.T) {
+	count := 0
+	link := func(context.Context, *staffer) (string, error) { return "/", nil }
+	for want, panel := range map[string]*halogen.Panel[staffer]{
+		"its header actions hold the pending action, whose URL isn't a page's: declare it with action.NewPageURLAction": halogen.NewPanel("admin", staffersOnly).
+			CustomPages(halogen.NewCustomPage(tallyPage{&count}).HeaderActions(action.NewResourceURLAction("Pending").URLFunc(link))),
+		"its list's header actions hold the manual action, which opens a URL from a page's header": halogen.NewPanel("admin", staffersOnly).
+			Resources(lister("articles", anyone).IndexHeaderActions(manual())),
+		"its record actions hold the manual action, which opens a URL from a page's header": halogen.NewPanel("admin", staffersOnly).
+			Resources(lister("articles", anyone).RecordActions(manual())),
+	} {
+		if err := panel.Check(); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot error %v doesn't say %q", err, want)
+		}
+	}
+}
+
 // The application has no database, so a download that opened the panel's transaction would fail.
 func TestACustomPagesDownloadRunsOnceAtItsLinkForItsUser(t *testing.T) {
 	count := 4

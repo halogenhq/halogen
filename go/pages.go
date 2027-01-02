@@ -96,7 +96,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 	}
 	page := pages.ResourcesIndex{
 		Resource:      pg.schemaProp(r),
-		ActionBadges:  actionBadges(slices.Concat(pg.placed(placeIndexHeader), pg.placed(placeToolbar)), headerStates),
+		ActionBadges:  actionBadges(r, slices.Concat(pg.placed(placeIndexHeader), pg.placed(placeToolbar)), headerStates),
 		ActionStates:  headerStates,
 		HeaderActions: headerActions,
 		HeaderWidgets: headerWidgets,
@@ -605,7 +605,7 @@ func (pg *resourcePages) create(r *web.Request) *web.Response {
 			fill, err := pg.resource.filledWith(r, fillOf(r.URL.Query()))
 			return schemaChanges{Crumbs: pg.crumbs(r), Form: form, Fill: fill}, err
 		}),
-		ActionBadges:        actionBadges(pg.placed(placeCreateHeader), actionStates),
+		ActionBadges:        actionBadges(r, pg.placed(placeCreateHeader), actionStates),
 		ActionStates:        actionStates,
 		FormActions:         formActions,
 		HeaderActions:       headerActions,
@@ -748,7 +748,7 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 		}),
 		FileDetails: pg.fileDetailsProp(attributes, viewer),
 	}
-	if page.ActionBadges, err = recordPageBadges(pg.placed(placeViewHeader), actionStates); err != nil {
+	if page.ActionBadges, err = recordPageBadges(r, pg.placed(placeViewHeader), actionStates); err != nil {
 		return web.Fail(err)
 	}
 	if page.Heading, err = pg.recordHeading(r, schema.OperationView, record); err != nil {
@@ -855,7 +855,7 @@ func (pg *resourcePages) edit(r *web.Request) *web.Response {
 		}),
 		FileDetails: pg.fileDetailsProp(attributes, viewer),
 	}
-	if page.ActionBadges, err = recordPageBadges(pg.placed(placeEditHeader), actionStates); err != nil {
+	if page.ActionBadges, err = recordPageBadges(r, pg.placed(placeEditHeader), actionStates); err != nil {
 		return web.Fail(err)
 	}
 	if page.SubNavigation, page.SubNavigationBadges, err = pg.pageSubNavigation(r, record, "edit"); err != nil {
@@ -1012,7 +1012,8 @@ func (pg *resourcePages) listSubNavigation(r *web.Request) ([]schema.SubNavigati
 	}
 	c := clusterOf(pg.resource)
 	if c == nil {
-		return pg.resource.listItems(r, pg.panel.base(r)), nil, nil
+		items, err := pg.resource.listItems(r, pg.panel.base(r))
+		return items, nil, err
 	}
 
 	return pg.panel.clusterProps(r, c, pg.resource.listPath())

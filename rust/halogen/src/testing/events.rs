@@ -119,7 +119,7 @@ fixtures! {
     RecordDeleted { resource, key, title, actor, origin, changes }
     FilesNotDeleted { resource, key, title, actor, origin, changes }
     ActionRan { resource, key, title, actor, origin, action, changes, action_changes }
-    BulkActionRan { resource, key, title, actor, origin, action, changes, action_changes }
+    BulkActionRan { resource, key, title, actor, origin, action, changes, action_changes, batch }
     ResourceActionRan { resource, actor, origin, action }
     PageActionRan { page, actor, origin, action }
     PanelActionRan { actor, origin, action }

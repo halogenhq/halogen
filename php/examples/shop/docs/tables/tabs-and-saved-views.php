@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Product;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 $order = new Columns(Order::class);
 $customer = new Columns(Customer::class);
+$product = new Columns(Product::class);
 
 // #region tables/saved-views/tabs-4
 $orders = Table::make([TextColumn::make($order->number), TextColumn::make($order->status)])
@@ -74,6 +76,13 @@ return [
             ->badgeCount()
             ->badgeColor(Color::Warning),
         // #endregion tables/saved-views/tabs-badge
+    ]),
+    'tables/saved-views/tabs-visible-for' => Table::make([TextColumn::make($product->name)])->tabs([
+        // #region tables/saved-views/tabs-visible-for
+        Tab::make('missing_cost')
+            ->filter($product->cost, null)
+            ->visibleFor('viewCost'),
+        // #endregion tables/saved-views/tabs-visible-for
     ]),
     'tables/saved-views/tabs-4' => $orders,
     'tables/saved-views/views' => $totals,

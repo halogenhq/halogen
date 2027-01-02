@@ -468,6 +468,13 @@ func (e exposed) listedFile(ctx context.Context, record any, place string) (*hel
 		if !ok {
 			continue
 		}
+		if list.lens != nil {
+			if allowed, err := list.lens.visibleFor.Allows(ctx); err != nil {
+				return nil, err
+			} else if !allowed {
+				continue
+			}
+		}
 		seen, err := list.tableFor(ctx)
 		if err != nil {
 			return nil, err

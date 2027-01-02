@@ -170,11 +170,48 @@ func (c *TextColumn) Summarize(summarizers ...Summarizer) *TextColumn {
 	return c
 }
 
+// Summarize shows the summaries of the column's values under it, as a
+// [TextColumn.Summarize] does, such as the Sum of a stock that each row's
+// input corrects. A write refreshes them.
+func (c *TextInputColumn) Summarize(summarizers ...Summarizer) *TextInputColumn {
+	for _, summarizer := range summarizers {
+		c.summaries = append(c.summaries, summarizer.summary())
+	}
+
+	return c
+}
+
+// Summarize shows the summaries of the column's numbers under it, as a
+// [TextColumn.Summarize] does. They are of the numbers alone, not of the
+// maximums that fill the bars.
+func (c *ProgressColumn) Summarize(summarizers ...Summarizer) *ProgressColumn {
+	for _, summarizer := range summarizers {
+		c.summaries = append(c.summaries, summarizer.summary())
+	}
+
+	return c
+}
+
 func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bind.Summary, error) {
-	if len(c.summaries) == 0 {
+	summarizers, summaries, err := bindSummaries(field, c.kind, c.summaries)
+	if c.cells.currency == nil {
+		return summarizers, summaries, err
+	}
+	problems := []error{err}
+	for _, s := range c.summaries {
+		if slices.Contains([]schema.SummaryKind{schema.SummaryKindSum, schema.SummaryKindAverage, schema.SummaryKindRange}, s.kind) {
+			problems = append(problems, fmt.Errorf("the %s column's MoneyFunc gives each record its own currency, and amounts of several currencies have no %s: drop the summary, or summarize a column that holds the amounts in one currency", field.Column, s.kind))
+		}
+	}
+
+	return summarizers, summaries, errors.Join(problems...)
+}
+
+func bindSummaries(field bind.Field, kind columnKind, declared []summary) ([]schema.Summarizer, []bind.Summary, error) {
+	if len(declared) == 0 {
 		return nil, nil, nil
 	}
-	if c.kind != kindField {
+	if kind != kindField {
 		return nil, nil, fmt.Errorf("the %s column summarizes values that aren't a column of the model: summarize a column's own values", field.Column)
 	}
 	held := field.Type
@@ -183,9 +220,9 @@ func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bin
 	}
 	var problems []error
 	seen := map[string]bool{}
-	summarizers := make([]schema.Summarizer, 0, len(c.summaries))
-	summaries := make([]bind.Summary, 0, len(c.summaries))
-	for _, s := range c.summaries {
+	summarizers := make([]schema.Summarizer, 0, len(declared))
+	summaries := make([]bind.Summary, 0, len(declared))
+	for _, s := range declared {
 		problems = append(problems, s.problem)
 		if s.icons {
 			problems = append(problems, fmt.Errorf("the %s column counts its icons, which only an IconColumn draws: drop Icons", field.Column))
@@ -195,9 +232,6 @@ func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bin
 			problems = append(problems, fmt.Errorf("the %s column summarizes its values with two %s summaries: keep one", field.Column, named))
 		}
 		seen[named] = true
-		if c.cells.currency != nil && slices.Contains([]schema.SummaryKind{schema.SummaryKindSum, schema.SummaryKindAverage, schema.SummaryKindRange}, s.kind) {
-			problems = append(problems, fmt.Errorf("the %s column's MoneyFunc gives each record its own currency, and amounts of several currencies have no %s: drop the summary, or summarize a column that holds the amounts in one currency", field.Column, s.kind))
-		}
 		number := isNumber(held)
 		switch s.kind {
 		case schema.SummaryKindCustom:

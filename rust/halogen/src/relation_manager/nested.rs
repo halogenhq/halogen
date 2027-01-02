@@ -215,7 +215,7 @@ impl<U: PanelUser> BoundRelation<U> for Nested<U> {
         Box::pin(async { Ok(None) })
     }
 
-    fn is_visible(&self) -> bool {
+    fn is_visible(&self, _user: &U) -> bool {
         true
     }
 

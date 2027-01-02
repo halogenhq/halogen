@@ -459,5 +459,5 @@ it('names what keeps the log from working', function () {
     expect($problems->migrated($panel->definition())[0])->toContain('has no column [record_title]');
     Schema::drop('halogen_activity_log');
     MigratedTables::$paths = [];
-    expect($problems->migrated($panel->definition())[0])->toContain('vendor:publish --tag=halogen-migrations');
+    expect($problems->migrated($panel->definition())[0])->toContain('run `php artisan halogen:install bare --activity-log`');
 });

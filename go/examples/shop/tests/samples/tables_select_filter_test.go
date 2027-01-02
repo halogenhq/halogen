@@ -3,6 +3,7 @@ package samples
 import (
 	"strings"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
@@ -16,6 +17,7 @@ import (
 	shop "shop/admin"
 	"shop/bootstrap"
 	"shop/database/factories"
+	datefilter "shop/docs/tables/filters/date-filter/admin"
 	price "shop/docs/tables/filters/query-filter/price"
 	related "shop/docs/tables/filters/query-filter/related"
 	selectfilter "shop/docs/tables/filters/select-filter/admin"
@@ -84,6 +86,23 @@ func TestAShelfOutsideTheChoicesKeepsNothing(t *testing.T) {
 	halogentest.ReadList(t, client.ActingAs(&staff).Get("/admin/products?filter[category]=1").AssertOK()).AssertCountTableRecords(0)
 	halogentest.ReadList(t, client.ActingAs(&staff).Get("/admin/products?filter[category]=5").AssertOK()).AssertCountTableRecords(3)
 	halogentest.ReadList(t, client.ActingAs(&staff).Get("/admin/categories?filter[parent]=__empty").AssertOK()).AssertCountTableRecords(4)
+}
+
+func TestADateFilterOfAQueryKeepsTheOrdersOfTheChosenPeriod(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		orders := shop.Orders().Table(func(o *models.Order) *table.Table {
+			return table.New(table.NewTextColumn(&o.Number)).Filters(datefilter.CustomerSinceFilter())
+		})
+		panel := shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).DatabaseNotifications(shop.Notifications)).
+			Resources(orders, shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
+		options.Packages = []laravel.Package{panel}
+	}))
+	staff := client.Create(factories.User.State(factories.Staff))
+	for _, joined := range []time.Time{time.Date(1999, 11, 3, 0, 0, 0, 0, time.UTC), time.Date(1999, 11, 4, 23, 59, 59, 0, time.UTC), time.Date(1999, 11, 5, 0, 0, 0, 0, time.UTC)} {
+		customer := client.Create(factories.Customer, func(c *models.Customer) { c.CreatedAt = joined })
+		client.Create(factories.Order, func(o *models.Order) { o.CustomerID = customer.ID })
+	}
+	halogentest.ReadList(t, client.ActingAs(&staff).Get("/admin/orders?filter[customer_since]=1999-11-03..1999-11-04").AssertOK()).AssertCountTableRecords(2)
 }
 
 func TestATitleIsAColumnOfTheRelatedModel(t *testing.T) {

@@ -103,6 +103,10 @@ func fieldAccess(ctx context.Context, inputs []Input) (Access, error) {
 			if err != nil {
 				return Access{}, err
 			}
+			// A layout shows its record's fields read-only one by one.
+			if input.Items.One && access.readOnly[column] {
+				items = items.LockAll(kind.Inputs)
+			}
 			if !items.isRestricted() {
 				continue
 			}
@@ -301,6 +305,14 @@ func (a Access) HideEntries(states schema.EntryStates) {
 	a.Hide(states.Values)
 	for column := range a.hidden {
 		delete(states.URLs, column)
+	}
+	var given map[string]jsontext.Value
+	if json.Unmarshal(states.Values[schema.EntryStatesKey], &given) != nil {
+		return
+	}
+	maps.DeleteFunc(given, func(entry string, _ jsontext.Value) bool { return a.hidden[entry] })
+	if encoded, err := json.Marshal(given, json.Deterministic(true)); err == nil {
+		states.Values[schema.EntryStatesKey] = encoded
 	}
 }
 

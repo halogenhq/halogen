@@ -83,13 +83,18 @@ func (r *resource) lazyStates(req *web.Request, query schema.TableQuery, keys []
 	return states, nil
 }
 
-// fillLazyColumns gives the rows of listing the values that a list's page asks for later.
-func (r *resource) fillLazyColumns(req *web.Request, listing recordList) error {
+func (r *resource) fillLoadedColumns(req *web.Request, listing recordList) error {
 	table, err := r.tableFor(req)
 	if err != nil {
 		return err
 	}
-	states, err := table.list.LazyStates(req, listing.Rows)
+
+	return fillLoadedColumns(req, table.list, listing)
+}
+
+// fillLoadedColumns gives the rows of listing the values that a list's page asks for later.
+func fillLoadedColumns(ctx context.Context, list *bind.Table, listing recordList) error {
+	states, err := list.LoadedStates(ctx, listing.Rows)
 	if err != nil {
 		return err
 	}

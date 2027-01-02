@@ -193,8 +193,12 @@ func TestTheContentSitsBesideThePublishingAside(t *testing.T) {
 	if publishing["collapsible"] != true {
 		t.Errorf("the Publishing section is %v", publishing)
 	}
-	if want := []any{"stage", "published", "published_at", "expires_on", "visibility", "comments_enabled", "featured"}; !slices.Equal(names(publishing), want) {
-		t.Errorf("the Publishing section holds %v", names(publishing))
+	// The two fields that take the right to publish are in a group of their own.
+	if want := []any{"stage", nil, "expires_on", "visibility", "comments_enabled", "featured"}; !slices.Equal(names(publishing), want) {
+		t.Fatalf("the Publishing section holds %v", names(publishing))
+	}
+	if publication := names(publishing["children"].([]any)[1].(map[string]any)); !slices.Equal(publication, []any{"published", "published_at"}) {
+		t.Errorf("the group of the publication holds %v", publication)
 	}
 	search := layout(t, page, "Section", "Công cụ tìm kiếm")
 	if search["collapsed"] != true || !slices.Equal(names(search), []any{"seo_title", "canonical_url"}) {

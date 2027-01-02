@@ -55,7 +55,8 @@ impl<U> PageOptions<U> {
         }
     }
 
-    /// The page's path segment in this panel, under its cluster's when it joins one.
+    /// The page's path segment in this panel, under its cluster's when it joins one. The parameters of a
+    /// custom page's slug keep their names.
     pub fn slug(mut self, slug: impl Into<String>) -> Self {
         self.slug = Some(slug.into());
         self
@@ -115,6 +116,10 @@ impl<U> PageOptions<U> {
     {
         self.badge = Some(Arc::new(badge));
         self
+    }
+
+    pub(crate) fn has_badge(&self) -> bool {
+        self.badge.is_some()
     }
 
     pub(crate) fn path(&self, slug: &str, cluster: Option<ClusterInfo>) -> String {

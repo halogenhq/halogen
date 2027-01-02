@@ -70,6 +70,7 @@ func (p *panel) check() error {
 	problems = append(problems, p.accountDeletionProblems()...)
 	problems = append(problems, p.accounts.Problems(p.tenancy != nil, p.loginField)...)
 	problems = append(problems, p.extensionProblems()...)
+	problems = append(problems, p.forgetterProblems()...)
 	problems = append(problems, p.globalSearchProblems()...)
 	for _, problem := range languages {
 		problems = append(problems, callsite.Within("halogen: the "+p.id+" panel", problem))

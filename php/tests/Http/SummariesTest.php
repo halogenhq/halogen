@@ -9,12 +9,14 @@ use Halogen\Table\Count;
 use Halogen\Table\CustomSummary;
 use Halogen\Table\Group;
 use Halogen\Table\IconColumn;
+use Halogen\Table\ProgressColumn;
 use Halogen\Table\Range;
 use Halogen\Table\Sum;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TextInputColumn;
 use Halogen\Tests\Fixtures\Workshop\Stage;
 use Halogen\Tests\WorkshopTestCase;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +35,17 @@ function footer(string $query = ''): mixed
 
     return get("/workshop/repairs?{$query}", $headers)->assertOk()->json('props.allSummaries');
 }
+
+it('sums up the numbers of inputs and bars', function () {
+    repairs(fn (Columns $repair): Table => Table::make([
+        TextInputColumn::make($repair->fee)->summarize(Sum::make()),
+        ProgressColumn::make($repair->minutes)->maxValue(60)->summarize(Average::make()),
+    ]));
+    repair(['fee' => '10.10', 'minutes' => 3]);
+    repair(['fee' => '0.05', 'minutes' => 4]);
+
+    expect(footer())->toEqual(['fee' => ['sum' => '10.15'], 'minutes' => ['average' => 3.5]]);
+});
 
 it('sums up what the list keeps, and its page beside it', function () {
     repairs(fn (Columns $repair): Table => Table::make([

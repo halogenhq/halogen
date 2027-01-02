@@ -16,6 +16,7 @@ use Halogen\Action\Item;
 use Halogen\Action\KeyBinding;
 use Halogen\Action\LinkAction;
 use Halogen\Action\Modal;
+use Halogen\Action\Page;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\TransferAction;
 use Halogen\Action\UrlAction;
@@ -154,6 +155,34 @@ final readonly class ActionSchema
         $offered = array_filter($actions->all(), fn (BoundAction $action): bool => $action->isVisible(null) && ! $action->isDisabled(null) && $this->access->answers($resource, $action, null)->allowed());
 
         return $this->items($resource, array_values($offered));
+    }
+
+    /**
+     * What a manager offers over its table, in the order that its header names.
+     *
+     * @param  Map<RecordActionState>  $states  Those of the owner's actions.
+     * @return list<ActionItem>
+     */
+    public function ofManager(ManagedResource $resource, Map $states): array
+    {
+        $owners = $this->actions->ofOwner($resource);
+        $drawn = [];
+        foreach ([...$this->offered($resource, $this->actions->ofHeader($resource, Page::Index)), ...$this->header($resource->holder, $owners, $states)] as $item) {
+            if ($item instanceof Action) {
+                $drawn[$item->name] = $item;
+            }
+        }
+        $named = array_map(fn (BoundAction $action): string => $action->name, $owners->all());
+        $header = [];
+        foreach ($resource->registered->headerActions() as $item) {
+            $name = $item instanceof BuiltinAction ? $item->builtin() : (string) array_shift($named);
+            if (isset($drawn[$name])) {
+                $header[$name] = $drawn[$name];
+            }
+        }
+
+        // Those that the header leaves unnamed, such as an import, come last.
+        return array_values([...$header, ...$drawn]);
     }
 
     /**

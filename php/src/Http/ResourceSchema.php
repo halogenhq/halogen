@@ -32,6 +32,7 @@ use Halogen\Schema\Infolist;
 use Halogen\Schema\Live;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
+use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordClick;
 use Halogen\Schema\RecordPeek;
 use Halogen\Schema\Resource as Schema;
@@ -67,13 +68,14 @@ final readonly class ResourceSchema
      * @param  list<Breadcrumb>  $breadcrumbs  The clusters that hold the resource.
      * @param  ViewedRecord|null  $viewed  What the resource's infolist shows of a record, with the drawings of its values' icons.
      * @param  Exporter|Absent|null  $exporter  In place of the resource's own.
+     * @param  Map<RecordActionState>|null  $owner  What the actions over a manager's table are for the user on its owner.
      */
-    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null, ?ViewedRecord $viewed = null, array $breadcrumbs = [], Exporter|Absent|null $exporter = null): Schema
+    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null, ?ViewedRecord $viewed = null, array $breadcrumbs = [], Exporter|Absent|null $exporter = null, ?Map $owner = null): Schema
     {
         $rows = $this->actionSchema->of($resource, $this->actions->ofRows($resource));
         $toolbar = $this->actionSchema->of($resource, $this->actions->ofToolbar($resource));
         // A page gets its header's actions apart from the table.
-        $header = $resource instanceof ManagedResource ? $this->actionSchema->offered($resource, $this->actions->ofHeader($resource, Page::Index)) : [];
+        $header = $resource instanceof ManagedResource ? $this->actionSchema->ofManager($resource, $owner ?? new Map) : [];
 
         $offered = $table->declared->emptyStateActions;
         $empty = $offered === [] ? [] : array_values(array_map(

@@ -188,9 +188,9 @@ You may show a count beside the title using :rust[`badge`]:go[`BadgeFunc`]:php[`
 
 Halogen doesn't apply the related resource's scope to this query. If the scope hides some orders from the user, add the same condition to the count. If the query fails, the tab shows no badge and Laravel reports the error.
 
-### Hiding a manager for some owners
+### Hiding a manager
 
-To show a manager for only some owners, return a boolean from :rust[`is_visible`]:go[`VisibleFunc`]:php[`isVisible`]. It receives the owner:
+To show a manager only for some owners or to some users, return a boolean from :rust[`is_visible`]:go[`VisibleFunc`]:php[`isVisible`]. :rust[It receives the owner and the user]:go[It receives the owner and the user]:php[It receives the owner, and `Auth::user()` is the user]. Here, only an admin still sees the orders of a deleted customer:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/visible]{meta='title="src/admin/relation_managers/orders.rs"'}
 
@@ -198,7 +198,7 @@ To show a manager for only some owners, return a boolean from :rust[`is_visible`
 
 ::include[../../php/examples/shop/docs/app/Relations/Tabs/CustomerOrders.php#resources/managing-relationships/visible]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
 
-A hidden manager also refuses requests sent to it directly.
+A hidden manager also refuses requests sent to it directly. The resource of its records stays open to the same user, so keep the records themselves with the [policy and the query](../users/authorization.md).
 
 ## Attaching existing records
 
@@ -387,6 +387,24 @@ Your list replaces the default buttons, so name each one you want to keep. This 
 
 :rust[The action is the one from the order's own list, because it names the model and not a table.]:go[An action's own permission applies to each related record.]:php[The action asks the policy of the related model, as it does on the order's own list.] An action that [makes a file](../actions/results-and-undo.md#kept-files) works here too.
 
+### Acting on the owner
+
+A button above the table may act on the owner instead, such as one that cancels all the open orders of a customer. :rust[Add an action of the owner's model with `add_owner_action`, and a link with `add_owner_url`:]:go[Pass an action or a link of the owner's model to `HeaderActions`:]:php[List an action or a link that takes the owner in `headerActions`:]
+
+::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/owner-actions]{meta='title="src/admin/relation_managers/orders.rs"'}
+
+::include[../../go/examples/shop/docs/resources/relation-managers/owner-actions/orders.go#resources/managing-relationships/owner-actions]{meta='title="admin/customer_orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Relations/Header/CancelOpenOrders.php#resources/managing-relationships/owner-actions]{meta='title="app/Admin/Actions/CancelOpenOrders.php"'}
+
+::include[../../php/examples/shop/docs/app/Relations/Header/CustomerOrders.php#resources/managing-relationships/owner-actions]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
+
+The action receives the customer and asks the customer's policy, not the orders'. It shows on the View page too, where the manager itself is read-only. When it has run, the whole page reloads.
+
+:::go
+A manager over a [nested resource](nested-resources.md) has no buttons of the owner.
+:::
+
 ### Linking a row to its page
 
 If the related records have pages of their own, you may send a click on a row there. Use :rust[`record_url_with`]:go[`RecordURLFunc`]:php[`recordUrlUsing`] on the manager's table, as [on a list](../tables/layout.md#choosing-what-a-click-does).
@@ -458,13 +476,14 @@ These methods build a relation manager and place it on its owner's pages.
 | Fields and columns | `form`, `table` | `Form`, `FormWithExtra`, `Table` | `form`, `table` | Build the manager's form and table. |
 | Tab | `title`, `icon` | `Title`, `Icon` | `title`, `icon` | Change the title and icon. |
 | Count | `badge` | `BadgeFunc` | `badge` | Show a badge beside the title. |
-| Visibility | `is_visible`, `hidden_on` | `VisibleFunc`, `HiddenOn` | `isVisible`, `hiddenOn` | Hide the manager for some owners or on one page. |
+| Visibility | `is_visible`, `hidden_on` | `VisibleFunc`, `HiddenOn` | `isVisible`, `hiddenOn` | Hide the manager for some owners, from some users or on one page. |
 | View page | `without_read_only` | `WithoutReadOnly` | `isReadOnly`, `withoutReadOnly` | Let your team create, edit and delete from the owner's View page. |
 | Loading | `eager` | `Eager` | `isEager` | Send the table with the page. |
 | Group | `group`, `RelationGroup` | `NewRelationGroup` | `RelationGroup` | Place several managers in one tab. |
 | Form tab | `combine_with_form_tabs` | `CombineRelationManagersWithFormTabs` | `hasCombinedRelationManagers` | Make the form the first tab. |
 | Record title | `record_title_attribute` | `RecordTitleAttribute` | `recordTitle` | Name a related record in selects and messages. |
 | Buttons | `header_actions`, `record_actions`, `toolbar_actions` | `HeaderActions`, `RecordActions`, `ToolbarActions` | `headerActions`, `recordActions`, `toolbarActions` | Choose the buttons in each place. |
+| Owner's buttons | `add_owner_action`, `add_owner_url` | `HeaderActions` | `headerActions` | Act on the owner from above the table. |
 | Attach | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | `AttachAction`, `DetachAction`, `DetachBulkAction` | Add and remove many-to-many links. |
 | Associate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | Set and clear the owner's key. |
 | Owner's key | `foreign_key`, `morph_to` | Read from the model | Read from the relationship | Name the columns that associating writes. |

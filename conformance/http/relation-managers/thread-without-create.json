@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A post's Comments page moderates its thread and files no comment, under the posts and under the archive alike: an admin finds no Create in its manager's header, and a create sent to either registration's manager is refused. A comment is filed from the post's View page, on the comments' create page, which asks for the reader's email that the thread's form leaves out.",
+    "description": "A post's Comments page moderates its thread and files no comment, under the posts and under the archive alike: an admin finds no Create in its manager's header, and a create sent to either registration's manager is refused. The header's Add comment, an action of the post, leads to the comments' create page with the post filled in, which asks for the reader's email that the thread's form leaves out. A viewer, who files no comment, gets no link to it.",
     "persona": "admin",
     "steps": [
         {
@@ -9,7 +9,13 @@
                 "status": 200,
                 "component": "Halogen/Resources/Related",
                 "props": {
-                    "relationManager:comments": { "resource": { "table": { "headerActions": [], "$etc": true }, "$etc": true }, "$etc": true },
+                    "relationManager:comments": {
+                        "resource": { "table": { "headerActions": [{ "name": "add-comment", "$etc": true }], "$etc": true }, "$etc": true },
+                        "headerActionStates": {
+                            "add-comment": { "url": "http://localhost/admin/forge/comments/create?fill%5Bpost_id%5D=1" }
+                        },
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }
@@ -20,7 +26,28 @@
                 "status": 200,
                 "component": "Halogen/Resources/Related",
                 "props": {
-                    "relationManager:comments": { "resource": { "table": { "headerActions": [], "$etc": true }, "$etc": true }, "$etc": true },
+                    "relationManager:comments": {
+                        "resource": { "table": { "headerActions": [{ "name": "add-comment", "$etc": true }], "$etc": true }, "$etc": true },
+                        "headerActionStates": {
+                            "add-comment": { "url": "http://localhost/admin/forge/comments/create?fill%5Bpost_id%5D=1" }
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1/comments", "persona": "viewer" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Related",
+                "props": {
+                    "relationManager:comments": {
+                        "resource": { "table": { "headerActions": [], "$etc": true }, "$etc": true },
+                        "headerActionStates": "$absent",
+                        "$etc": true
+                    },
                     "$etc": true
                 }
             }

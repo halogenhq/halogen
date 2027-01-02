@@ -16,14 +16,15 @@ import (
 )
 
 type recordStyle[M any] struct {
-	label func(ctx context.Context, record *M) string
-	icon  func(record *M) schema.Icon
-	color func(record *M) schema.Color
-	badge func(ctx context.Context, record *M) *schema.NavigationBadge
+	label   func(ctx context.Context, record *M) string
+	icon    func(record *M) schema.Icon
+	color   func(record *M) schema.Color
+	tooltip func(ctx context.Context, record *M) string
+	badge   func(ctx context.Context, record *M) *schema.NavigationBadge
 }
 
 func (s recordStyle[M]) isSet() bool {
-	return s.label != nil || s.icon != nil || s.color != nil || s.badge != nil
+	return s.label != nil || s.icon != nil || s.color != nil || s.tooltip != nil || s.badge != nil
 }
 
 type countBadge struct {
@@ -63,6 +64,26 @@ func (d *Definition[M, I]) IconFunc(icon func(record *M) schema.Icon) *Definitio
 // read it from.
 func (d *Definition[M, I]) ColorFunc(color func(record *M) schema.Color) *Definition[M, I] {
 	d.style.color = color
+
+	return d
+}
+
+// TooltipFunc sets the trigger's tooltip on each record to the one that
+// tooltip gives it, in place of the action's, which shows for an empty one,
+// such as why a record disables the action:
+//
+//	d.DisabledFunc(func(post *models.Post) bool { return post.Archived }).
+//		TooltipFunc(func(_ context.Context, post *models.Post) string {
+//			if !post.Archived {
+//				return ""
+//			}
+//			return "An archived post stays as it is."
+//		})
+//
+// The message of a denial that AuthorizationTooltip shows comes first. Only
+// a record action has a record to read it from.
+func (d *Definition[M, I]) TooltipFunc[L i18n.Words](tooltip func(ctx context.Context, record *M) L) *Definition[M, I] {
+	d.style.tooltip = func(ctx context.Context, record *M) string { return i18n.LabelOf(tooltip(ctx, record)).Message(ctx) }
 
 	return d
 }
@@ -159,6 +180,11 @@ func (d *Definition[M, I]) bindStyle(action *bind.Action) {
 		if style.color != nil {
 			state.Color = style.color(typed)
 		}
+		if style.tooltip != nil {
+			if tooltip := style.tooltip(ctx, typed); tooltip != "" {
+				state.Tooltip = &tooltip
+			}
+		}
 		if style.badge != nil {
 			state.Badge = style.badge(ctx, typed)
 		}
@@ -171,7 +197,7 @@ func (d *Definition[M, I]) recordStyleProblem(name, kind string) error {
 		return nil
 	}
 
-	return fmt.Errorf("the %s action runs on %s, so it has no one record for LabelFunc, IconFunc, ColorFunc or BadgeFunc: give it a Label, an Icon, a Color or a CountBadge", name, kind)
+	return fmt.Errorf("the %s action runs on %s, so it has no one record for LabelFunc, IconFunc, ColorFunc, TooltipFunc or BadgeFunc: give it a Label, an Icon, a Color, a Tooltip or a CountBadge", name, kind)
 }
 
 // A record action reads its badge on each record, with BadgeFunc.

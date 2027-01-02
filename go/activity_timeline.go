@@ -188,7 +188,7 @@ func (r *resource) activityProjection(ctx context.Context) (*activityProjection,
 	pr.labels(declared.Table.RecordActions)
 	pr.labels(declared.Table.ToolbarActions)
 	pr.labels(declared.Table.HeaderActions)
-	for _, place := range []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader} {
+	for _, place := range []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placePageHeaders, placeManagerHeaders} {
 		actions, err := actionSchema(ctx, r.boundActions(place))
 		if err != nil {
 			return nil, err
@@ -276,7 +276,8 @@ func (p *panel) loggedPages() []loggedPage {
 		}
 	}
 	for _, page := range p.customPages {
-		if len(page.bound) > 0 {
+		// Whether the user may open a page with a value is a question of each of its addresses.
+		if len(page.bound) > 0 && len(page.values) == 0 {
 			logged = append(logged, loggedPage{page.slug, page.authorize, func(ctx context.Context) (*activityProjection, error) {
 				return actionsProjection(ctx, page.title(ctx), page.bound)
 			}})

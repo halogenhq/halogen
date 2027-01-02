@@ -425,7 +425,7 @@ For a service inside your network, let the application name its host. :rust[Both
 ::include[../../php/examples/shop/docs/app/Plugins/Boot/StockAlerts.php#extending/build-a-plugin/reference-12]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
 
 :::go
-If you only want to check the values that the panel set on the plugin, write a `CheckSettings` method that returns an error. It needs neither the application nor the panel.
+If you only want to check the values that the panel set on the plugin, write a `CheckSettings() error` method. It needs neither the application nor the panel.
 :::
 
 :::php

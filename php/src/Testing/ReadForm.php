@@ -136,7 +136,8 @@ final readonly class ReadForm
         $field = $this->fields[$name] ?? [];
 
         return ($field['disabled'] ?? false) === true || $this->isOn($field['disabledOn'] ?? null)
-            || isset($field['disabledWhen']) && Condition::holds(self::expr($field['disabledWhen']), $values);
+            || isset($field['disabledWhen']) && Condition::holds(self::expr($field['disabledWhen']), $values)
+            || array_any($this->chains[$name] ?? [], fn (array $layout): bool => is_array($condition = data_get($layout, 'relationship.disabledWhen')) && Condition::holds(self::expr($condition), $values));
     }
 
     private function isOn(mixed $operations): bool

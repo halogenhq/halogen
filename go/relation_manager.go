@@ -60,7 +60,7 @@ type relationManager struct {
 	icon     schema.Icon
 	eager    bool
 	badge    func(ctx context.Context, owner any) (*schema.NavigationBadge, error)
-	visible  func(owner any) bool
+	visible  func(ctx context.Context, owner any) bool
 	header   []action.Item
 	// Set once HeaderActions replaced the header's default.
 	headerDeclared bool
@@ -189,11 +189,13 @@ func (m *RelationManager[O, R, U]) BadgeFunc(badge func(ctx context.Context, own
 	return m
 }
 
-// VisibleFunc shows the manager only on the owners that visible accepts,
-// such as the staff who write: a hidden manager's tab is absent, and its
-// endpoints answer 404.
-func (m *RelationManager[O, R, U]) VisibleFunc(visible func(owner *O) bool) *RelationManager[O, R, U] {
-	m.engine.visible = valueOver(visible)
+// VisibleFunc shows the manager only on the owners, and to the users, that
+// visible accepts: a hidden manager's tab is absent, and its endpoints
+// answer 404.
+func (m *RelationManager[O, R, U]) VisibleFunc(visible func(owner *O, user *U) bool) *RelationManager[O, R, U] {
+	m.engine.visible = func(ctx context.Context, owner any) bool {
+		return visible(rows.As[O](owner), auth.User[U](ctx))
+	}
 
 	return m
 }
@@ -394,6 +396,12 @@ func (m *RelationManager[O, R, U]) DeleteRecordFunc(write func(ctx context.Conte
 // it, action.NewAttachAction() for a belongs_to_many, morph_to_many or
 // morphed_by_many relation and action.NewAssociateAction() for a has_many or
 // morph_many one.
+//
+// It takes the owner's actions too: a record action or an
+// action.NewURLAction over O runs on the owner at its own URL, under its own
+// policy, and shows on a read-only manager.
+//
+//	HeaderActions(action.NewCreateAction(), action.NewRecordAction(SyncOrders{}))
 func (m *RelationManager[O, R, U]) HeaderActions(items ...action.Item) *RelationManager[O, R, U] {
 	m.engine.header, m.engine.headerDeclared = items, true
 
@@ -508,8 +516,8 @@ func (m *relationManager) hasBadge() bool {
 	return m.badge != nil
 }
 
-func (m *relationManager) isVisibleFor(owner any) bool {
-	return m.visible == nil || m.visible(owner)
+func (m *relationManager) isVisibleFor(ctx context.Context, owner any) bool {
+	return m.visible == nil || m.visible(ctx, owner)
 }
 
 func (m *relationManager) badgeFor(ctx context.Context, owner any) (*schema.NavigationBadge, error) {
@@ -518,6 +526,10 @@ func (m *relationManager) badgeFor(ctx context.Context, owner any) (*schema.Navi
 
 func (m *relationManager) headerActions() []bind.ActionItem {
 	return m.headerSet
+}
+
+func (m *relationManager) ownerActions() []bind.ActionItem {
+	return slices.DeleteFunc(slices.Clone(m.headerSet), func(item bind.ActionItem) bool { return !item.Action.OnOwner })
 }
 
 func (m *relationManager) resolve() error {
@@ -583,14 +595,29 @@ func (m *relationManager) resolveOnce() []error {
 		}
 		header = append(slices.Clone(header), m.defaultTransfers()...)
 	}
+	owners := bind.ActionTarget{Probe: probe, Model: m.owner.Type(), User: target.User}
 	for _, item := range header {
 		bound, err := item.BindAction(target)
+		// Whatever isn't the manager's own runs on the owner, which may be of the related records' model.
+		if err != nil || bound.Action != nil && bound.Action.Builtin == bind.BuiltinNone {
+			onOwner, ownerErr := item.BindAction(owners)
+			switch {
+			case ownerErr == nil:
+				if onOwner.Action != nil {
+					onOwner.Action.OnOwner = onOwner.Action.Builtin == bind.BuiltinNone
+					m.declared.askGrants(onOwner)
+				}
+				bound, err = onOwner, nil
+			case err == nil:
+				err = ownerErr
+			}
+		}
 		if err != nil {
 			problems = append(problems, callsite.Within("its header actions", err))
 			continue
 		}
 		if bound.Action == nil {
-			problems = append(problems, errors.New("its header has a group of actions: a relation manager's header takes action.NewCreateAction, action.NewAttachAction and action.NewAssociateAction"))
+			problems = append(problems, errors.New("its header has a group of actions: a relation manager's header shows each of its actions beside the others, so take them out of the group"))
 			continue
 		}
 		action := bound.Action
@@ -631,7 +658,10 @@ func (m *relationManager) resolveOnce() []error {
 			m.pickers[name] = records
 			attaches = attaches || action.Builtin == bind.BuiltinAttach
 		default:
-			problems = append(problems, action.Site.At(fmt.Errorf("its header holds the %s action: a relation manager's header takes action.NewCreateAction, action.NewAttachAction, action.NewAssociateAction, action.NewExportAction and action.NewImportAction", name)))
+			if action.OnOwner && action.Kind != bind.ActionPage && action.Kind != bind.ActionBulk && action.Schema.ResourceAction == nil {
+				break
+			}
+			problems = append(problems, action.Site.At(fmt.Errorf("its header holds the %s action: a relation manager's header takes action.NewCreateAction, action.NewAttachAction, action.NewAssociateAction, action.NewExportAction, action.NewImportAction and a record action or an action.NewURLAction over the owner, a %s", name, m.owner.Type().Name())))
 			continue
 		}
 		m.headerSet = append(m.headerSet, bound)
@@ -698,7 +728,7 @@ func (m *relationManager) resolveJoinForm(attaches bool) []error {
 		case input.StateUpdated != nil:
 			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm runs the AfterStateUpdated of %s, which the attach modal doesn't send its state for: remove it", path)))
 		case upload.TakesUploads(input):
-			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm has %s, a file field, which the attach modal doesn't upload", path)))
+			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm has %s, a file field, which the attach modal doesn't upload: take it out, and keep the file on the related record", path)))
 		case input.Related != nil || input.Morph != nil:
 			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm has %s as a relationship select, whose records no resource of the join row scopes: give it Options", path)))
 		case input.Options != nil || input.SearchResults:
@@ -959,7 +989,7 @@ func (m *relationManager) picker(picked *bind.Picker) (bind.Records, error) {
 		return bind.Records{}, err
 	}
 	if user := picked.Narrowed.User(); user != nil && user != m.declared.users.Type() {
-		return bind.Records{}, fmt.Errorf("its QueryFunc narrows the records for a *%s, but the panel's users are %s", user.Name(), m.declared.users.Type().Name())
+		return bind.Records{}, fmt.Errorf("its QueryFunc narrows the records for a *%s, but the panel's users are %s: take a *%[2]s", user.Name(), m.declared.users.Type().Name())
 	}
 	if picked.Narrowed.IsSet() {
 		choices.Narrow = picked.Narrowed.Apply

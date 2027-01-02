@@ -752,6 +752,94 @@ pub mod read_the_request {
     }
 }
 
+pub mod read_the_address {
+    use std::future::Future;
+
+    use laravel::auth::{Ability, Access};
+
+    use crate::models::OrderPolicy;
+
+    // The year that the shop opened in.
+    const OPENED: i16 = 2021;
+
+    //#region panels/custom-pages/value
+    use halogen::PanelPage;
+    use halogen::custom::{self, CustomPage};
+    use halogen::i18n::Label;
+    use serde::Serialize;
+
+    use crate::admin::resources::OrderResource;
+    use crate::models::{Order, User};
+
+    /// What the `SalesYear` component receives as `props`.
+    #[derive(Serialize)]
+    pub struct SalesYearProps {
+        pub year: i16,
+        pub orders: u64,
+    }
+
+    /// The orders of the year in its address, as `/admin/sales/2026`.
+    pub struct SalesYearPage;
+
+    impl PanelPage for SalesYearPage {
+        type User = User;
+        const SLUG: &'static str = "sales/{year}";
+
+        fn title() -> Label {
+            "Sales of the year".into()
+        }
+    }
+
+    impl CustomPage for SalesYearPage {
+        type Props = SalesYearProps;
+        type Query = ();
+
+        const COMPONENT: &'static str = "SalesYear";
+
+        fn authorize(
+            user: &User,
+        ) -> impl Future<Output = laravel::Result<Access>> + Send {
+            Ability::check(OrderPolicy::view_any, Some(user), ())
+        }
+
+        async fn props(user: &User, _query: ()) -> laravel::Result<SalesYearProps> {
+            let year = custom::param::<i16>("year")?;
+            if !(OPENED..=laravel::now().year()).contains(&year) {
+                return Err(laravel::abort(404));
+            }
+            let orders = OrderResource::scoped_query(user)?
+                .filter(Order::placed_at.year().eq(year))
+                .count()
+                .await?;
+            Ok(SalesYearProps { year, orders })
+        }
+    }
+    //#endregion panels/custom-pages/value
+}
+
+pub mod link_to_the_address {
+    use super::read_the_address::SalesYearPage;
+    use crate::admin::dashboard::ShopDashboard;
+    use crate::models::User;
+
+    use halogen::action::{PageActions, PageUrlAction};
+    use halogen::custom::CustomPage;
+
+    pub struct Linked;
+
+    impl Linked {
+        //#region panels/custom-pages/value-link
+        pub fn header_actions(
+            actions: PageActions<ShopDashboard>,
+        ) -> PageActions<ShopDashboard> {
+            actions.add_url(PageUrlAction::new("This year's sales").url_with(
+                |_user: &User| SalesYearPage::url_to([("year", laravel::now().year())]),
+            ))
+        }
+        //#endregion panels/custom-pages/value-link
+    }
+}
+
 pub mod load_custom_page {
     use super::declare_page_handlers::ScanToShipPage;
     use crate::models::User;

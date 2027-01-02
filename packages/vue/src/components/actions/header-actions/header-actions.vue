@@ -1,13 +1,6 @@
 <script setup lang="ts">
-import {
-    listOf,
-    recordUrl,
-    type ActionItem,
-    type RecordActionState,
-    type Resource,
-    type ResourceRecord,
-} from '@halogenhq/core';
-import { recordActionRun, type PrimaryChoice } from '@halogenhq/core/action-items';
+import { listOf, recordUrl, type ActionItem, type RecordActionState, type ResourceRecord } from '@halogenhq/core';
+import { recordActionRun, type PrimaryChoice, type RunResource } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -26,7 +19,7 @@ const {
     states: given,
     choice,
 } = defineProps<{
-    resource: Resource;
+    resource: RunResource;
     record: ResourceRecord;
     // Such as the edit page's Delete.
     actions: ActionItem[];

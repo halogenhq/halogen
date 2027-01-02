@@ -293,16 +293,26 @@ func formComponents(components []any) ([]*formComponent, error) {
 		component.name, _ = props["name"].(string)
 		component.name = cmp.Or(component.name, relationshipOf(props))
 		component.kind, _ = props["component"].(string)
-		for prop, expr := range map[string]**schema.Expr{"visibleWhen": &component.visibleWhen, "hiddenWhen": &component.hiddenWhen, "disabledWhen": &component.disabledWhen} {
-			value, ok := props[prop]
-			if !ok {
+		disabledWhen := props["disabledWhen"]
+		if relationship, ok := props["relationship"].(map[string]any); ok && component.isRelated() {
+			disabledWhen = relationship["disabledWhen"]
+		}
+		for prop, read := range map[string]struct {
+			value any
+			into  **schema.Expr
+		}{
+			"visibleWhen":  {props["visibleWhen"], &component.visibleWhen},
+			"hiddenWhen":   {props["hiddenWhen"], &component.hiddenWhen},
+			"disabledWhen": {disabledWhen, &component.disabledWhen},
+		} {
+			if read.value == nil {
 				continue
 			}
-			encoded, err := json.Marshal(value)
+			encoded, err := json.Marshal(read.value)
 			if err != nil {
 				return nil, err
 			}
-			if err := json.Unmarshal(encoded, expr); err != nil {
+			if err := json.Unmarshal(encoded, read.into); err != nil {
 				return nil, fmt.Errorf("the %s of %s isn't an expression: %w", prop, component.name, err)
 			}
 		}

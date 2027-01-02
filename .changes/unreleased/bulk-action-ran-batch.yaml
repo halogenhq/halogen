@@ -1,0 +1,3 @@
+kind: Added
+body: '`batch` on `BulkActionRan` in Rust, which the records of one bulk run share.'
+time: 2027-01-02T14:29:00+07:00

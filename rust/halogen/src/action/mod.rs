@@ -152,7 +152,7 @@ pub(crate) use self::result::{PendingQueue, is_downloading, start_download};
 pub use self::revealed::RevealedValues;
 pub use self::run::{ActionsAccess, ModalAccess};
 pub(crate) use self::url::UrlActionSpec;
-pub use self::url::{ResourceUrlAction, UrlAction};
+pub use self::url::{PageUrlAction, ResourceUrlAction, UrlAction};
 pub use crate::relation_manager::{
     AssociateAction, AttachAction, CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction,
 };

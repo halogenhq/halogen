@@ -576,6 +576,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
     /// # Panics
     ///
     /// When the page has `W` already.
+    #[track_caller]
     pub fn add<W: Widget<User = U, Filters = F>>(self) -> Self {
         self.add_with::<W>(|options| options)
     }
@@ -586,6 +587,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
     /// # Panics
     ///
     /// As [`add`](Self::add) does.
+    #[track_caller]
     pub fn add_with<W: Widget<User = U, Filters = F>>(
         mut self,
         configure: impl FnOnce(WidgetOptions<U>) -> WidgetOptions<U>,
@@ -593,7 +595,10 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
         let type_name = type_name::<W>();
         let name = W::NAME.to_owned();
         if let Some(other) = self.widgets.iter().find(|widget| widget.name == name) {
-            assert!(other.type_name != type_name, "the widget `{name}` is added twice");
+            assert!(
+                other.type_name != type_name,
+                "the widget `{name}` is added twice to the page's `widgets`: add it once"
+            );
             panic!(
                 "the widgets `{}` and `{type_name}` share the name `{name}`: declare another for one of them with \
                  `#[widget(name = \"..\")]`",
@@ -1113,8 +1118,20 @@ pub(crate) async fn resource_props<U: PanelUser>(
     location: Location,
     request: &Request,
 ) -> laravel::Result<Props> {
+    let widgets = (resource.schema().header_widgets(), resource.schema().footer_widgets());
+    placed_props(panel, user, resource, widgets, location, request).await
+}
+
+// The props of the widgets above and below the content of a page of `resource`.
+pub(crate) async fn placed_props<U: PanelUser>(
+    panel: &Arc<AnyPanel<U>>,
+    user: &U,
+    resource: &PageResource<U>,
+    (header, footer): (&[WidgetConfiguration<U>], &[WidgetConfiguration<U>]),
+    location: Location,
+    request: &Request,
+) -> laravel::Result<Props> {
     let filters = Arc::new(());
-    let header = resource.schema().header_widgets();
     let (header, header_data) = props(
         panel,
         user,
@@ -1124,15 +1141,7 @@ pub(crate) async fn resource_props<U: PanelUser>(
         request,
     )
     .await?;
-    let (footer, footer_data) = props(
-        panel,
-        user,
-        resource.schema().footer_widgets(),
-        filters,
-        (location, Some(resource)),
-        request,
-    )
-    .await?;
+    let (footer, footer_data) = props(panel, user, footer, filters, (location, Some(resource)), request).await?;
     Ok(header_data
         .into_iter()
         .chain(footer_data)

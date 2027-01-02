@@ -123,8 +123,8 @@ final readonly class ItemProblems
         }
         $column = ! $this->check->readsTables ? null : $this->check->columns->columnsOf(new ($resource->model()))[$key] ?? null;
         $base = $record->base();
-        if ($column !== null && ! $column['nullable'] && (! $record->showsOn(Operation::Create) || $base->visibleWhen instanceof Expr || $base->hiddenWhen instanceof Expr || $record->abilitiesToSee() !== [])) {
-            $this->check->problems[] = "{$at} may be hidden on the create page, and [{$key}] takes no null.";
+        if ($column !== null && ! $column['nullable'] && (! $record->showsOn(Operation::Create) || $base->visibleWhen instanceof Expr || $base->hiddenWhen instanceof Expr || $base->disabledWhen instanceof Expr || $record->abilitiesToSee() !== [] || $record->abilitiesToEdit() !== [])) {
+            $this->check->problems[] = "{$at} may be hidden or locked on the create page, and [{$key}] takes no null.";
         }
     }
 
@@ -167,7 +167,7 @@ final readonly class ItemProblems
             // It chooses the related record.
             return;
         }
-        if ($field->column instanceof RelatedColumn || $field->related !== null || $field instanceof MorphKey || $field instanceof ListField || $field->abilities !== [] || $field->editableAbility !== null) {
+        if ($field->column instanceof RelatedColumn || $field->related !== null || $field instanceof MorphKey || $field instanceof ListField || $field->abilities !== [] || $field->abilitiesToEdit() !== []) {
             $this->check->problems[] = "{$at} needs a record of its own, and the row of a join table is none. Remove it.";
 
             return;
@@ -246,7 +246,7 @@ final readonly class ItemProblems
             $form = $block::form(new Columns($block));
             $here = "{$at} [{$id}]";
             array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$here}: {$problem}", InputClass::problems($block, $form->fields)));
-            if ($form->layouts() !== [] && array_any($form->layouts(), fn (Layout $layout): bool => $layout->actions() !== [] || $layout->shown->abilities !== [])) {
+            if ($form->layouts() !== [] && array_any($form->layouts(), fn (Layout $layout): bool => $layout->actions() !== [] || $layout->shown->allAbilities() !== [])) {
                 $this->check->problems[] = "{$here}: a layout of a block's form has actions or an ability, which only the resource's own form has.";
             }
             $this->check->forms->outerFields($here, $form, []);

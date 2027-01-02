@@ -301,7 +301,7 @@
                         "items": {
                             "type": "object",
                             "properties": {
-                                "component": { "enum": ["field", "column", "entry"] },
+                                "component": { "enum": ["field", "column", "filter", "tab", "lens", "entry"] },
                                 "name": { "type": "string", "description": "The component's name." },
                                 "decides": {
                                     "enum": ["visible", "editable"],

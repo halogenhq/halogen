@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Actions\AddComment;
 use App\Admin\Actions\ChangeAuthor;
 use App\Admin\Actions\CopyCategoryToSelected;
 use App\Admin\Actions\Feature;
@@ -283,11 +284,12 @@ class PostResource extends Resource
                 Group::make()->withoutGrow()->schema([
                     Section::make(__('Publishing'))->icon(Icon::Send)->collapsible()->headerActions([PublishNow::class])->schema([
                         ToggleButtons::enum($post->stage)->default(Stage::Draft)->columns(['default' => 2]),
-                        Checkbox::make($post->published)->editableFor('publishPosts'),
-                        DateTimePicker::make($post->published_at)
-                            ->minDate(Carbon::parse(self::FOUNDED_ON))
-                            ->visibleWhen(field($post->published)->isTrue())
-                            ->editableFor('publishPosts'),
+                        Group::make()->editableFor('publishPosts')->schema([
+                            Checkbox::make($post->published),
+                            DateTimePicker::make($post->published_at)
+                                ->minDate(Carbon::parse(self::FOUNDED_ON))
+                                ->visibleWhen(field($post->published)->isTrue()),
+                        ]),
                         DatePicker::make($post->expires_on)->helperText(__('Last day on the website')),
                         Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->cards()->default(Visibility::Public),
                         Checkbox::make($post->comments_enabled)->label(__('Comments'))->default(true),
@@ -489,7 +491,8 @@ class PostResource extends Resource
                 ->preload()
                 ->emptyOption()
                 ->emptyOptionLabel(__('Uncategorized')),
-            QueryFilter::make('mine')->label(__('My posts'))->toggle()->promoted()->queryUsing(fn (Builder $query) => $query->where('user_id', Auth::id())),
+            // A moderator writes none.
+            QueryFilter::make('mine')->label(__('My posts'))->toggle()->promoted()->visibleFor('create')->queryUsing(fn (Builder $query) => $query->where('user_id', Auth::id())),
             DateFilter::make($post->submitted_at)->label(__('Submitted for review')),
             TernaryFilter::query('has_comments')
                 ->label(__('Has comments'))
@@ -519,7 +522,8 @@ class PostResource extends Resource
                 ->filter($post->stage, Stage::InReview)
                 ->filter($post->reviewer_id, null)
                 ->badgeCount()
-                ->badgeColor(Color::Warning),
+                ->badgeColor(Color::Warning)
+                ->visibleFor('assignReviewer'),
             Tab::make('scheduled')
                 ->label(__('Scheduled'))
                 ->icon(Icon::Clock)
@@ -644,11 +648,7 @@ class PostResource extends Resource
             $this->openOriginal(),
             $this->preview(),
             SharePreview::class,
-            // As when a reader sends their comment by email and a moderator files it.
-            UrlAction::make('Add comment')
-                ->label(__('Add comment'))
-                ->urlUsing(fn (Post $post): string => CommentResource::createUrl(['fill' => ['post_id' => $post->id]]))
-                ->visibleFor('create', Comment::class),
+            AddComment::link(),
         ];
     }
 

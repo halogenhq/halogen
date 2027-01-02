@@ -43,6 +43,9 @@ use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
+use Halogen\Table\Filter;
+use Halogen\Table\Lens;
+use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Subscription;
@@ -89,7 +92,10 @@ final readonly class ResourceAccess
             $holder = $resource->parentResource();
 
             if ($record === null || $holder === null) {
-                return $this->answers->inspect($asked, $resource->abilityModel() ?? []);
+                // Whether the user may open a page with a value is a question of each of its URLs.
+                return $resource->hasValues() && $resource->values() === [] && ! $this->isOpen
+                    ? Response::deny()
+                    : $this->answers->inspect($asked, self::subject($resource, null));
             }
             $answer = $this->ofRecord($holder, $record, $asked);
             $locked = $ability === 'update' && $answer->allowed() ? $holder->formLocked($record) : null;
@@ -104,12 +110,18 @@ final readonly class ResourceAccess
     }
 
     /**
-     * The policy's method that answers, which `update` does for a policy without `view`.
+     * The policy's method that answers, which `update` does for a policy without `view`, and a lens's own for a user who
+     * lists the records.
      *
      * @param  Resource<*>  $resource
      */
     private function deciding(Resource $resource, string $ability): string
     {
+        $own = $ability === 'viewAny' ? $resource->lens()?->ability : null;
+        if ($own !== null && $this->answers->inspect($ability, $resource->model())->allowed()) {
+            return $own;
+        }
+
         return $ability === 'view' && ! $this->declaresView($resource) ? 'update' : $ability;
     }
 
@@ -265,6 +277,27 @@ final readonly class ResourceAccess
     }
 
     /**
+     * Whether the user sees the filter or the tab, whose ability takes no record.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function offers(Resource $resource, Filter|Tab $part): bool
+    {
+        return $this->lets($resource, $part->ability, null);
+    }
+
+    /**
+     * The lenses that the user opens.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<Lens>
+     */
+    public function lenses(Resource $resource): array
+    {
+        return array_values(array_filter($resource->resolveLenses(), fn (Lens $lens): bool => $lens->ability === null || $this->allows($resource->through($lens), 'viewAny')));
+    }
+
+    /**
      * @param  Resource<*>  $resource
      * @param  list<Field>  $fields  Those that the user sees.
      * @param  (Closure(list<Item|class-string<FormAction<*, *>>>): list<Schema|SectionAction>)|null  $actions
@@ -303,7 +336,7 @@ final readonly class ResourceAccess
      */
     public function edits(Resource $resource, Field $field, ?Model $record): bool
     {
-        return $this->lets($resource, $field->editableAbility, $record);
+        return array_all($field->abilitiesToEdit(), fn (string $ability): bool => $this->lets($resource, $ability, $record));
     }
 
     /** @param Resource<*> $resource */
@@ -320,7 +353,7 @@ final readonly class ResourceAccess
     public function mayLetEdit(Resource $resource, Field $field): bool
     {
         return ! $this->isGuest() && array_all(
-            array_filter([...$field->abilitiesToSee(), $field->editableAbility]),
+            [...$field->abilitiesToSee(), ...$field->abilitiesToEdit()],
             fn (string $ability): bool => $this->takesRecord($resource, $ability) || $this->lets($resource, $ability, null),
         );
     }
@@ -328,7 +361,7 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     private function lets(Resource $resource, ?string $ability, ?Model $record): bool
     {
-        $record ??= $resource instanceof PageResource ? $resource->parentRecord() : null;
+        $record ??= $resource instanceof PageResource ? $resource->record() : null;
 
         return $ability === null || $this->isOpen || ($record !== null || ! $this->takesRecord($resource, $ability))
             && $this->answers->inspect($ability, self::subject($resource, $record))->allowed();
@@ -360,7 +393,21 @@ final readonly class ResourceAccess
             return $resource->page->abilityModel() ?? [];
         }
 
-        return $record ?? ($resource instanceof PageResource ? $resource->abilityModel() ?? [] : $resource->model());
+        return $record ?? ($resource instanceof PageResource ? $resource->record() ?? $resource->abilityModel() ?? [] : $resource->model());
+    }
+
+    /**
+     * What the ability of a page's action is asked about: the page's record, where the action names its model.
+     *
+     * @param  Resource<*>  $resource
+     * @param  class-string<Model>|null  $model
+     * @return Model|class-string<Model>|array{}
+     */
+    private static function ofPage(Resource $resource, ?string $model): Model|string|array
+    {
+        $record = $resource instanceof PageResource ? $resource->record() : null;
+
+        return $model !== null && $record instanceof $model ? $record : $model ?? [];
     }
 
     /** @return list<string> */
@@ -483,7 +530,7 @@ final readonly class ResourceAccess
             $shown instanceof ExportAction, $shown instanceof ExportBulkAction => $this->exports($resource),
             $shown instanceof ImportAction => $this->imports($resource, $resource->resolveImporter()),
             $action->handler instanceof FormAction => $this->mayRun($resource, $action->handler->ability(), $record),
-            $action->handler instanceof PageAction => $this->answers->inspect($action->handler->ability(), $action->handler->abilityModel() ?? []),
+            $action->handler instanceof PageAction => $this->answers->inspect($action->handler->ability(), self::ofPage($resource, $action->handler->abilityModel())),
             $action->handler !== null => $this->answers->inspect($action->handler->ability(), self::subject($resource, $record)),
             $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->answers->inspect($shown->ability, $shown->abilityModel ?? self::subject($resource, $record)),
             $action->isBuiltin('replicate') => $this->replicates($resource, $record),

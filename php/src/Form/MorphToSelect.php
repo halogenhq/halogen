@@ -7,6 +7,7 @@ namespace Halogen\Form;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Relation;
 use Halogen\I18n\Words;
+use Halogen\Schema\Absent;
 use Halogen\Schema\Expr;
 use Halogen\Schema\FusedGroup;
 use Halogen\Schema\Operation;
@@ -21,6 +22,10 @@ final class MorphToSelect implements FormComponent
     use TakesPlace;
 
     private string $label;
+
+    private string|Markdown|null $helperText = null;
+
+    private string|Markdown|null $hint = null;
 
     private function __construct(private readonly Select $type, private readonly MorphKey $key, string $relation)
     {
@@ -58,6 +63,22 @@ final class MorphToSelect implements FormComponent
     public function placeholder(string $placeholder): self
     {
         $this->key->placeholder($placeholder);
+
+        return $this;
+    }
+
+    /** Shown under the two selects. */
+    public function helperText(string|Markdown $text): self
+    {
+        $this->helperText = $text;
+
+        return $this;
+    }
+
+    /** A short note under the label. */
+    public function hint(string|Markdown $hint): self
+    {
+        $this->hint = $hint;
 
         return $this;
     }
@@ -168,6 +189,10 @@ final class MorphToSelect implements FormComponent
             visibility: new Visibility($key->hiddenOn, $key->hiddenWhen, $key->visibleWhen),
             columnOrder: $this->columnOrder,
             columnSpan: $this->columnSpan,
+            helperText: is_string($this->helperText) ? $this->helperText : Absent::Property,
+            helperTextHtml: $this->helperText instanceof Markdown ? $this->helperText->toHtml() : Absent::Property,
+            hint: is_string($this->hint) ? $this->hint : Absent::Property,
+            hintHtml: $this->hint instanceof Markdown ? $this->hint->toHtml() : Absent::Property,
             columnStart: $this->columnStart,
             columns: Responsive::columns(3),
         );

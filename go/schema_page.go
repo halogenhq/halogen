@@ -38,6 +38,7 @@ import (
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/internal/wire"
+	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -113,6 +114,8 @@ type schemaPage struct {
 
 type pageNavigation struct {
 	icon    schema.Icon
+	active  schema.Icon
+	parent  any
 	group   i18n.Label
 	sort    *int64
 	without bool
@@ -210,6 +213,23 @@ func (pg *Page[D, U]) MaxContentWidth(width schema.Width) *Page[D, U] {
 // NavigationIcon sets the icon of the page's item in the sidebar.
 func (pg *Page[D, U]) NavigationIcon(icon schema.Icon) *Page[D, U] {
 	pg.engine.navigation.icon = icon
+
+	return pg
+}
+
+// NavigationActiveIcon sets the icon of the page's item in place of its
+// NavigationIcon while the page is open, such as a filled shape of the same
+// picture.
+func (pg *Page[D, U]) NavigationActiveIcon(icon schema.Icon) *Page[D, U] {
+	pg.engine.navigation.active = icon
+
+	return pg
+}
+
+// NavigationParentItem shows the page's item under the item of parent, a
+// resource or another page of the panel in the same group.
+func (pg *Page[D, U]) NavigationParentItem(parent navigation.Parent) *Page[D, U] {
+	pg.engine.navigation.parent = parentOf(parent)
 
 	return pg
 }
@@ -417,8 +437,8 @@ func (pg *schemaPage) pageTitle(ctx context.Context) string {
 	return pg.title
 }
 
-func (pg *schemaPage) sidebarPlace() (name string, group i18n.Label) {
-	return "the " + pg.path() + " page", pg.navigation.group
+func (pg *schemaPage) sidebarPlace() (name string, place pagePlacement) {
+	return "the " + pg.path() + " page", pagePlacement{pg.site, pg.navigation.group, pg.navigation.parent, pg.navigation.active}
 }
 
 // The panel puts its resource's name before a record page's problems.
@@ -516,6 +536,7 @@ func (pg *schemaPage) navigationEntry(ctx context.Context, base string) (navigat
 		URL:           url,
 		ActivePattern: url + "*",
 		Icon:          pg.navigation.icon,
+		ActiveIcon:    pg.navigation.active,
 		Sort:          pg.navigation.sort,
 	}}, true, nil
 }

@@ -2,22 +2,33 @@
 
 declare(strict_types=1);
 
+use Halogen\Ai\Tools\PanelPages;
+use Halogen\Api\ApiAccess;
 use Halogen\Events\PageSaved;
 use Halogen\Events\RecordUpdated;
 use Halogen\Http\PageResource;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Records\Exposed;
+use Halogen\Schema\Status;
 use Halogen\Tests\AcademyTestCase;
+use Halogen\Tests\Fixtures\Academy\Close;
 use Halogen\Tests\Fixtures\Academy\Course;
 use Halogen\Tests\Fixtures\Academy\CourseResource;
 use Halogen\Tests\Fixtures\Academy\InvitePage;
 use Halogen\Tests\Fixtures\Academy\LessonResource;
 use Halogen\Tests\Fixtures\Academy\OutlinePage;
+use Halogen\Tests\Fixtures\Academy\Pin;
+use Halogen\Tests\Fixtures\Academy\Rename;
+use Halogen\Tests\Fixtures\Faults\FaultyOutlinePage;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Halogen\Transfers\PanelSession;
 use Illuminate\Support\Facades\Event;
 
+use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 use function Pest\Laravel\patchJson;
+use function Pest\Laravel\post;
 
 uses(AcademyTestCase::class);
 
@@ -134,4 +145,71 @@ it('heads the page with what it says of the record, and leads to it from anywher
         ->and(OutlinePage::url($course))->toBe("http://localhost/academy/forge/courses/{$course->id}/outline")
         ->and(OutlinePage::url($course, CourseResource::class))->toBe(OutlinePage::url($course))
         ->and(fn () => OutlinePage::url($course, LessonResource::class))->toThrow(LogicException::class, 'lists');
+});
+
+it('runs the actions of its header on the record, at the record\'s own address', function () {
+    $course = course(academy(), 'Rust');
+    Pin::$pinned = [];
+    $props = wire(propsOf(get("/academy/forge/courses/{$course->id}/outline"), 'PagesShowProps'));
+
+    expect($props['actionRecord'])->toBe(['resource' => 'courses', 'key' => (string) $course->id, 'title' => 'Rust', 'modelLabel' => 'course'])
+        ->and(data_get($props, 'page.headerActions.*.name'))->toBe(['edit', null, 'announce', 'read'])
+        ->and(data_get($props, 'page.headerActions.1.group.*.name'))->toBe(['pin', 'close'])
+        ->and(data_get($props, 'actionStates.edit.url'))->toBe("/academy/forge/courses/{$course->id}/edit")
+        ->and(data_get($props, 'actionStates.read.url'))->toBe("https://example.com/courses/{$course->id}");
+
+    // No other place has it.
+    from("/academy/forge/courses/{$course->id}/outline")->post("/academy/forge/courses/{$course->id}/actions/pin")->assertRedirect("/academy/forge/courses/{$course->id}/outline");
+    expect(Pin::$pinned)->toBe(['Course Rust']);
+    post('/academy/forge/courses/actions/announce')->assertRedirect();
+
+    expect(wire(propsOf(get("/academy/forge/courses/{$course->id}/invite"), 'PagesShowProps')))->not->toHaveKey('actionRecord');
+});
+
+it('asks each action of its header for its own policy', function () {
+    $forge = academy('proofreader');
+    $course = course($forge);
+    Pin::$pinned = [];
+
+    expect(data_get(wire(propsOf(get("/academy/forge/courses/{$course->id}/outline"), 'PagesShowProps')), 'page.headerActions.*.name'))->toBe(['read']);
+    post("/academy/forge/courses/{$course->id}/actions/pin")->assertForbidden();
+
+    become('chief');
+    $other = course(Publication::query()->where('slug', 'anvil')->sole());
+    post("/academy/forge/courses/{$other->id}/actions/pin")->assertNotFound();
+    expect(Pin::$pinned)->toBe([]);
+});
+
+it('runs the actions of its header through the test kit', function () {
+    /** @var AcademyTestCase $this */
+    $forge = academy();
+    $course = course($forge, 'Kit');
+    Pin::$pinned = [];
+
+    $this->panel('academy', $forge)->resource(CourseResource::class)->callAction(Pin::class, $course)->assertNotified(Status::Success, 'Pinned.');
+    expect(Pin::$pinned)->toBe(['Course Kit']);
+});
+
+it('sends the client of an assistant to the page that has the action', function () {
+    $forge = academy();
+    $course = course($forge);
+    $url = app(PanelSession::class)->under(app(Panels::class)->get('academy'), $forge, function () use ($course): ?string {
+        $courses = app(PanelResources::class)->get(CourseResource::class);
+
+        return app(PanelPages::class)->ofRecord(new Exposed($courses, ApiAccess::none()), 'pin', $course, null);
+    });
+
+    expect($url)->toBe("http://localhost/academy/forge/courses/{$course->id}/outline?action=pin&record={$course->id}");
+});
+
+it('refuses a header that its record can\'t run', function () {
+    app()->bind(OutlinePage::class, FaultyOutlinePage::class);
+    $resources = PanelResources::build(app(Panels::class)->get('academy'), app());
+
+    expect(faults(array_values($resources)))
+        ->toContain(FaultyOutlinePage::class.'::headerActions(): [open-selected] can\'t run there: it runs on the selected records')
+        ->toContain(FaultyOutlinePage::class.'::headerActions(): [finish] has a handle() whose $record doesn\'t take the Course')
+        ->toContain(FaultyOutlinePage::class.'::headerActions(): [export] opens the dialog of a list')
+        ->toContain(FaultyOutlinePage::class.'::headerActions(): two actions are [finish]')
+        ->toContain(CourseResource::class.': two actions of its records are [close], '.Close::class.' and '.Rename::class.'. Give one a name() of its own.');
 });

@@ -8,8 +8,10 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/stylesheet"
 	"halogenhq.dev/halogen/internal/testhook"
 	"halogenhq.dev/halogen/schema"
@@ -53,6 +55,15 @@ func init() {
 		}
 
 		return p.isolationTargets(resource), nil
+	}
+	testhook.DeclaredActions = func(r *web.Request) map[string][]string {
+		for _, registered := range registry.From(r).All() {
+			if p, ok := registered.(*panel); ok && r.RouteIs("halogen."+p.id+".*") {
+				return p.declaredActions()
+			}
+		}
+
+		return nil
 	}
 	testhook.ImportRow = func(ctx context.Context, panel, tenant, resource string, user any, headers, cells []string, mapping map[string]string, options any) (bool, string, error) {
 		p, err := registeredPanel(ctx, panel)
@@ -124,6 +135,18 @@ func init() {
 
 		return read
 	}
+}
+
+func (p *panel) declaredActions() map[string][]string {
+	list := p.listAbilities()
+	for resource, added := range p.additions {
+		list.slug = resource.Labels().Slug
+		for _, items := range added.actions {
+			list.actions(items)
+		}
+	}
+
+	return list.actionNames
 }
 
 func tokensOf(colors *Colors, dark bool) []stylesheet.Declaration {

@@ -126,7 +126,7 @@ pub use custom::{Custom, CustomColumn, CustomEntry, CustomField, CustomFieldUplo
 pub use date_range_picker::DateRangePicker;
 pub use date_time_picker::DateTimePicker;
 pub use empty_state::EmptyState;
-pub use entry::{EntryAction, EntryBase, EntryStates};
+pub use entry::{EntryAction, EntryBase, EntryState, EntryStates};
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase, FieldSlot, FormAction, FormTransform, LiveField};
 pub use fieldset::Fieldset;
 pub use file_entry::FileEntry;

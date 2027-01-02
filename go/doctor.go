@@ -106,7 +106,7 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 			return nil, err
 		}
 		if !exists {
-			findings = append(findings, doctor.Blocker("The database has no table of notifications, which the bell reads: run its migration."))
+			findings = append(findings, doctor.Blocker("The database has no table of notifications, which the bell reads: run `halogen:install --notifications` and migrate."))
 		}
 	}
 	if p.notifications.others != nil {
@@ -116,10 +116,10 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 	findings = append(findings, p.activityFindings(ctx)...)
 	findings = append(findings, p.discussionFindings(ctx)...)
 	if p.savedViews != nil {
-		findings = append(findings, tableFinding(ctx, p.savedViews.HasTable, "saved views", "the lists' Views menus read")...)
+		findings = append(findings, tableFinding(ctx, p.savedViews.HasTable, "saved views", "the lists' Views menus read", "saved-views")...)
 	}
 	if p.dashboardLayouts != nil {
-		findings = append(findings, tableFinding(ctx, p.dashboardLayouts.HasTable, "dashboard layouts", "the dashboards read each user's layout from")...)
+		findings = append(findings, tableFinding(ctx, p.dashboardLayouts.HasTable, "dashboard layouts", "the dashboards read each user's layout from", "dashboard-layouts")...)
 	}
 	if p.ai.providerProblem != nil {
 		findings = append(findings, doctor.Advice(p.ai.providerProblem.Error()+"."))
@@ -128,10 +128,10 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 		findings = append(findings, doctor.Advice("Every resource of the panel is closed to AI, so the assistant and MCP clients read no record: return `ai.NewReadAccess()` from the `AI` of each resource that they may read, or open all of them with `additions.OpenToAI()` in the panel's `ResourcesFunc`."))
 	}
 	if p.ai.conversations != nil {
-		findings = append(findings, tableFinding(ctx, p.ai.conversations.HasTable, "conversations", "the assistant keeps each user's messages in")...)
+		findings = append(findings, tableFinding(ctx, p.ai.conversations.HasTable, "conversations", "the assistant keeps each user's messages in", "assistant")...)
 	}
 	if p.ai.screens != nil {
-		findings = append(findings, tableFinding(ctx, p.ai.screens.HasTable, "screens", "the assistant's saved screens are kept in")...)
+		findings = append(findings, tableFinding(ctx, p.ai.screens.HasTable, "screens", "the assistant's saved screens are kept in", "assistant")...)
 	}
 	findings = append(findings, p.searchFindings(ctx)...)
 	findings = append(findings, p.importFindings(ctx)...)
@@ -151,14 +151,24 @@ func (p *panel) productionFindings(ctx context.Context) []doctor.Finding {
 	if cfg.Cache.Store == "discard" {
 		findings = append(findings, doctor.Advice("The default cache store `discard` keeps nothing, so no login is throttled, and a queued action says that it didn't run: set `CACHE_STORE` to a store that the servers share, such as `database`."))
 	}
-	if (len(p.discussions.mailed) > 0 || p.passwordReset || p.account.emailVerification) && cfg.Mail.Mailer == "log" {
+	if p.sendsMail() && cfg.Mail.Mailer == "log" {
 		findings = append(findings, doctor.Advice("The default mailer `log` sends nothing, so nobody gets the panel's emails: set `MAIL_MAILER` to one that delivers."))
 	}
 	if (p.ai.mcp != nil || p.ai.oauth != nil) && !strings.HasPrefix(cfg.App.URL, "https://") {
 		findings = append(findings, doctor.Advice(fmt.Sprintf("`APP_URL` is `%s`, and apps connect to the panel's servers at that address alone: set it to the public one, with `https`.", cfg.App.URL)))
 	}
 
+	if p.broadcasting.enabled && !p.broadcasting.isConnected() {
+		findings = append(findings, doctor.Advice(fmt.Sprintf("`Broadcasting` is on, and the default broadcast connection `%s` names no Reverb server, so lists poll and no page gets a broadcast notification: set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` settings.", cfg.Broadcasting.Connection)))
+	}
+
 	return findings
+}
+
+func (p *panel) sendsMail() bool {
+	emailsCodes := p.mfa != nil && p.mfa.BindMultiFactorAuthentication().Email != nil
+
+	return len(p.discussions.mailed) > 0 || p.passwordReset || p.account.emailVerification || p.accounts.EmailChangeVerification || emailsCodes
 }
 
 // Whether the panel has an assistant or an MCP server that opens no action, and resources that all stay closed to it.
@@ -394,6 +404,9 @@ var scannerType = reflect.TypeFor[sql.Scanner]()
 func (r *resource) inspect(ctx context.Context, counts bool) (doctor.Resource, error) {
 	report := doctor.Resource{Slug: r.Labels().Slug, Policy: r.policyFunctions(), Findings: []doctor.Finding{}}
 	if !r.records.inDatabase() {
+		if store := r.stored(); store != nil && store.unlikeExister != "" {
+			report.Findings = append(report.Findings, doctor.Choice(fmt.Sprintf("Its store %s has %s. One that your own code calls may stay.", store.name, store.unlikeExister)))
+		}
 		return report, nil
 	}
 	t := r.model.Type()

@@ -1,8 +1,8 @@
 use std::marker::PhantomData;
 
-use super::{content, infolist_content};
+use super::{Shown, content, infolist_content};
 use crate::i18n::Label;
-use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility};
+use crate::schema::{self, ColumnSpan, Icon, Responsive};
 
 /// A placeholder among a form's components for something that has nothing to show yet, with an
 /// icon, a heading and a description. It writes nothing.
@@ -25,7 +25,7 @@ struct EmptyStateSpec {
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
-    visibility: Visibility,
+    shown: Shown,
 }
 
 impl<M> std::fmt::Debug for EmptyState<M> {
@@ -49,7 +49,7 @@ impl<M> EmptyState<M> {
                 column_span: Responsive::default(),
                 column_start: Responsive::default(),
                 column_order: Responsive::default(),
-                visibility: Visibility::default(),
+                shown: Shown::default(),
             },
             model: PhantomData,
         }
@@ -77,13 +77,13 @@ impl EmptyStateSpec {
             column_span: self.column_span,
             column_start: self.column_start,
             column_order: self.column_order,
-            visibility: self.visibility.clone(),
+            visibility: self.shown.visibility.clone(),
         }
     }
 }
 
 content!(EmptyState, EmptyStateSpec, "placeholder");
-infolist_content!(EmptyState);
+infolist_content!(EmptyState, EmptyStateSpec, "placeholder");
 
 #[cfg(test)]
 mod tests {

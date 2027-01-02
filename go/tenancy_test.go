@@ -224,7 +224,7 @@ func TestATenantsLabelWithoutTheRequestsContextStopsTheBoot(t *testing.T) {
 	columnists := func() auth.Ability[columnist] { return func(context.Context, *columnist) error { return nil } }
 	panel := halogen.NewPanel("admin", columnists).Renderer(halogentest.NewFixtureRenderer()).Tenant[gazette]()
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
-	want := "its tenants, gazette, have a CurrentTenantLabel that the tenant menu can't call: declare it as CurrentTenantLabel(ctx context.Context) string"
+	want := "its tenants, gazette, have a CurrentTenantLabel method that the panel can't call: give it the signature CurrentTenantLabel(ctx context.Context) string"
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error is %v, which doesn't say %q", err, want)
 	}

@@ -366,6 +366,25 @@ func CurrencyOf[M any](currency func(record *M) string) func(record any) string 
 	}
 }
 
+// DivideBy divides the value by divisor before it shows, as 1000 for a
+// weight in grams that reads in kilograms. The panel fails to boot with a
+// divisor below 1, or beside MinorUnits.
+func (f *Formatter[Self]) DivideBy(divisor int64) Self {
+	if divisor <= 0 {
+		f.problems = append(f.problems, fmt.Errorf("DivideBy(%d) needs one at least", divisor))
+	}
+	Number(f).DivideBy = new(divisor)
+
+	return f.self
+}
+
+// Compact shows the number in its short form, as in "1.2K".
+func (f *Formatter[Self]) Compact() Self {
+	Number(f).Compact = new(true)
+
+	return f.self
+}
+
 // MinorUnits reads the amount in the minor unit of its currency, as one
 // stored in cents: 500 shows as $5.00 in US dollars and as ¥500 in yen. An
 // amount without a currency shows as it is.

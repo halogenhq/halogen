@@ -18,6 +18,8 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/numeric"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -86,6 +88,14 @@ func (b *QueryBuilder) AlwaysVisible() *QueryBuilder {
 // as a select filter's Promoted does.
 func (b *QueryBuilder) Promoted() *QueryBuilder {
 	b.promoted = true
+
+	return b
+}
+
+// VisibleFor shows the filter only to the users whom ability allows, as a
+// ternary filter's VisibleFor does.
+func (b *QueryBuilder) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *QueryBuilder {
+	b.visibleFor = bind.AbilityOf(ability)
 
 	return b
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Relations;
 
+use Halogen\Action\ActionGroup;
+use Halogen\Action\ActionKind;
 use Halogen\Action\AssociateAction;
 use Halogen\Action\AttachAction;
 use Halogen\Action\BuiltinAction;
@@ -12,6 +14,7 @@ use Halogen\Action\DetachAction;
 use Halogen\Action\DetachBulkAction;
 use Halogen\Action\DissociateAction;
 use Halogen\Action\DissociateBulkAction;
+use Halogen\Action\Item;
 use Halogen\Action\LinkAction;
 use Halogen\DeclarationCheck;
 use Halogen\Eloquent\Column as ModelColumn;
@@ -22,6 +25,7 @@ use Halogen\Form\ListField;
 use Halogen\Form\OptionSettings;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\RichEditor;
+use Halogen\HookNames;
 use Halogen\Resource;
 use Halogen\ResourceProblems;
 use Halogen\Table\Column;
@@ -67,6 +71,7 @@ final readonly class ManagerProblems
     private function manager(Resource $resource, RegisteredManager $registered): void
     {
         $at = $registered->declaredClass();
+        array_push($this->check->problems, ...HookNames::problems($registered->manager));
         $relationship = $registered->manager->resolveRelationship($registered->owner);
         if ($relationship->model() !== $resource->model()) {
             $this->check->problems[] = "{$at} names a relation of {$relationship->model()}, but the resource's model is {$resource->model()}. Take it from the method's argument.";
@@ -104,6 +109,32 @@ final readonly class ManagerProblems
         $this->check->resources->transfers($managed);
         $this->joinRow($at, $managed);
         $this->check->served = $served;
+        $this->headerActions($resource, $managed);
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function headerActions(Resource $resource, ManagedResource $managed): void
+    {
+        $at = $managed->registered->declaredClass().'::headerActions()';
+        if (array_any($managed->registered->headerActions(), fn (Item|string $item): bool => $item instanceof ActionGroup)) {
+            $this->check->problems[] = "{$at} has a group, which has no place over a manager's table. List its actions one by one.";
+        }
+        try {
+            $actions = $this->check->boundActions->ofOwner($managed)->all();
+        } catch (LogicException|TypeError|BindingResolutionException $error) {
+            $this->check->problems[] = "{$at}: ".MisplacedColumn::reason($error, $resource);
+
+            return;
+        }
+        $names = array_map(fn (BuiltinAction $action): string => $action->builtin(), array_filter($managed->registered->headerActions(), fn (Item|string $item): bool => $item instanceof BuiltinAction));
+        foreach ($actions as $action) {
+            $this->check->actions->action($resource, "{$at}: [{$action->name}]", $action, in_array($action->kind, [ActionKind::Record, ActionKind::Url], true));
+            if (in_array($action->name, $names, true)) {
+                $this->check->problems[] = "{$at}: two actions are [{$action->name}]. Give one a name() of its own.";
+            }
+            $names[] = $action->name;
+        }
+        $this->check->actions->keys("{$at}: the manager's", $actions, []);
     }
 
     private function joinRow(string $at, ManagedResource $resource): void

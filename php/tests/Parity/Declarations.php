@@ -48,6 +48,7 @@ use Halogen\Form\Form;
 use Halogen\Form\Hidden;
 use Halogen\Form\IconPicker;
 use Halogen\Form\KeyValue;
+use Halogen\Form\Markdown;
 use Halogen\Form\MorphToSelect;
 use Halogen\Form\MorphType;
 use Halogen\Form\OneTimeCodeInput;
@@ -278,7 +279,9 @@ final class Declarations
                 ]),
                 Form::make([
                     MorphToSelect::make($post->target, [MorphType::make(Article::class, fn (Columns $article) => $article->title)])
-                        ->label('Opens')->placeholder('Search the archive')->required(),
+                        ->label('Opens')->placeholder('Search the archive')->required()
+                        ->hint('Articles alone')
+                        ->helperText(Markdown::make('Readers land on [the archive](https://theforge.test/archive) from the banner.')),
                 ]),
             ],
             'text-input' => [
@@ -561,6 +564,11 @@ final class Declarations
                 Form::make([
                     DateRangePicker::make($post->starts_at, $post->ends_at)->label('When')->hiddenLabel()->required()->timezone('Asia/Ho_Chi_Minh')->minutesStep(15),
                 ]),
+                Form::make([
+                    TextInput::make($post->title),
+                    DateRangePicker::make($post->starts_at, $post->ends_at)->required()->withoutSeconds()->timezone('Asia/Ho_Chi_Minh')
+                        ->visibleOn(Operation::Edit)->disabledWhen(field($post->title)->filled()),
+                ]),
             ],
         ];
     }
@@ -837,6 +845,11 @@ final class Declarations
                     TextColumn::make($post->title)->summarize(CustomSummary::make('first_title', DB::raw('min(title)'))->plain())->cardTitle(),
                     TextColumn::make($post->fee)->money('USD')->summarize(CustomSummary::make('unpaid', DB::raw('sum(case when published then 0 else fee end)')))->cardMeta(),
                 ]),
+                self::footed(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->cardTitle(),
+                    TextInputColumn::make($post->reading_time)->nullable()->suffix('min')->summarize(Sum::make(), Range::make())->cardMeta(),
+                    ProgressColumn::make($post->fee)->maxValue(2000)->summarize(Sum::make()->label('Total fees'))->cardMeta(),
+                ]),
             ],
             'icon-counts' => [
                 self::footed(fn (Columns $post): array => [
@@ -922,6 +935,10 @@ final class Declarations
                 self::columns(fn (Columns $post): array => [
                     TextColumn::make($post->title),
                     TextColumn::make($post->status)->urlUsing(fn (Post $post): string => "https://status.example.com/{$post->status}")->openUrlInNewTab(),
+                ]),
+                self::columns(fn (Columns $post): array => [
+                    TextColumn::make($post->title),
+                    ImageColumn::make($post->cover)->alt('The post\'s cover')->urlUsing(fn (Post $post): string => "https://example.com/covers/{$post->id}")->openUrlInNewTab(),
                 ]),
             ],
             'table-chrome' => [

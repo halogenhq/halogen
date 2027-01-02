@@ -16,7 +16,7 @@
 //     [NewRelatedCustomColumn].
 //   - Filters: [NewSelectFilter], [NewTernaryFilter], [NewDateFilter], [NewRelationshipSelectFilter],
 //     [NewTrashedFilter], [NewUntranslatedFilter], [NewFormQueryFilter] and [NewQueryBuilder], and [NewQueryFilter],
-//     [NewQuerySelectFilter] and [NewQueryTernaryFilter] over a query of the application's.
+//     [NewQuerySelectFilter], [NewQueryTernaryFilter] and [NewQueryDateFilter] over a query of the application's.
 //   - Tabs, sorts and groups of records: [NewTab], [NewNamedSort], [NewGroup] and [NewDateGroup].
 //   - Summaries: [NewSum], [NewAverage], [NewCount], [NewRange] and [NewCustomSummary].
 //   - Layout: [NewColumnGroup], [NewSplit], [NewStack], [NewPanel], [NewBoard] and [NewCalendar].
@@ -294,8 +294,8 @@ func (t *Table) PollingToggle() *Table {
 
 // AutoRefresh refreshes the list at once when its records change in another
 // browser, rather than offering a "N updated, Refresh" pill, as a
-// moderation queue does whose moderators work it together. It takes effect
-// in a panel that broadcasts its writes.
+// moderation queue does whose moderators work it together. The panel fails to
+// boot without Broadcasting.
 func (t *Table) AutoRefresh() *Table {
 	t.autoRefresh = true
 
@@ -309,7 +309,8 @@ func (t *Table) AutoRefresh() *Table {
 // as it takes its records' writes in the panel, behind the refresh pill
 // unless it refreshes at once (AutoRefresh), and so do the resource's
 // navigation badge and the widgets that follow its records. It listens under
-// broadcast.EventName's name for E, in a panel that broadcasts.
+// broadcast.EventName's name for E. The panel fails to boot without
+// Broadcasting.
 //
 // In a panel with tenants, the channel's {tenant} segment is the list's
 // tenant's, as the panel's URLs name it, so that a tenant's lists hear their
@@ -842,7 +843,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			problems = append(problems, declared.declaredAt().At(err))
 			continue
 		}
-		bound.Site = declared.declaredAt()
+		bound.Site, bound.VisibleFor = declared.declaredAt(), declared.ability()
 		isHidden := func(name string) bool { return slices.Contains(hidden, name) }
 		if isHidden(bound.Column) || slices.ContainsFunc(bound.Tells, isHidden) {
 			continue
@@ -853,6 +854,9 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		}
 		if key := declared.key(); key != "" {
 			filter.Name, bound.Name = key, key
+		}
+		if err := bound.VisibleFor.Problem("the " + bound.Name + " filter's VisibleFor"); err != nil {
+			problems = append(problems, bound.Site.At(err))
 		}
 		if slices.ContainsFunc(table.Filters, func(other bind.Filter) bool { return other.Name == bound.Name }) {
 			problems = append(problems, declared.declaredAt().At(fmt.Errorf("the table has two filters named %s: keep one", bound.Name)))

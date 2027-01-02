@@ -376,7 +376,7 @@ Its `Handle` method receives the user and the input, and what it returns goes ba
 
 The handler's name is part of its address, so this one is at `/admin/scan-to-ship/ship`. Write the name in lowercase, with hyphens between words, and use it once on the page. You can't use `actions`, because the header actions have that address.
 
-Halogen checks that the user may open the page before the handler runs. If the input isn't valid, it answers with a `422`. A handler may also have an `Authorize` method, for users who may open the page but not run this handler.
+Halogen checks that the user may open the page before the handler runs. If the input isn't valid, it answers with a `422`. A handler may also have an `Authorize(ctx context.Context, user *models.User) error` method, for users who may open the page but not run this handler.
 :::
 
 :::php
@@ -425,6 +425,46 @@ Set `type Query = PackingTable` on the page, and `props` receives it in place of
 
 :::go
 The `ctx` of `Props` is the one of the request. To use a value from the session, [add it to the context](index.md#keeping-a-value-for-the-whole-request) in a middleware.
+:::
+
+### Opening one page for each value [#a-value-in-the-address]
+
+A page may show one thing at a time, such as the sales of one year. Put the value's name in the page's :rust[`SLUG`]:go[`Slug`]:php[`slug`] in braces, and read it using :rust[`custom::param`]:go[`halogen.PathValue`]:php[`$request->route`]:
+
+::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/custom-pages/value]{meta='title="src/admin/pages/sales_year.rs"'}
+
+::include[../../go/examples/shop/docs/panels/pages/custom-pages/value/sales_year.go#panels/custom-pages/value]{meta='title="admin/sales_year.go"'}
+
+::include[../../php/examples/shop/docs/app/CustomPages/Value/SalesYearPage.php#panels/custom-pages/value]{meta='title="app/Admin/Pages/SalesYearPage.php"'}
+
+A value of another type, such as `sales/soon`, answers `404`.:php[ The pattern in `where` sees to that.] Anyone can edit an address, so check the value as this page does.
+
+:::rust
+If the value names a record, find it in `authorize` and ask its policy there.
+:::
+
+:::go
+If the value names a record, find it in `Authorize` and ask its policy there.
+:::
+
+:::php
+If the value names a record, return that record from `abilityRecord`. Halogen asks its policy for the page's `ability`.
+:::
+
+The page has no sidebar item, since an item can't know which year to open. If another page's address is the part before the value, such as `sales`, that page's item stays selected and the breadcrumbs lead back to it.
+
+To link to the page, pass the value to :rust[`url_to`]:go[`PageURL`]:php[`url`]:
+
+::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/custom-pages/value-link]{meta='title="src/admin/dashboard.rs"'}
+
+::include[../../go/examples/shop/docs/panels/pages/custom-pages/value/sales_year.go#panels/custom-pages/value-link]{meta='title="admin/dashboard.go"'}
+
+::include[../../php/examples/shop/docs/app/CustomPages/Value/SalesDashboard.php#panels/custom-pages/value-link]{meta='title="app/Admin/Dashboards/SalesDashboard.php"'}
+
+An address starts with a fixed word, and each value fills one whole part of it. The panel doesn't start if a page breaks this, or if two pages would answer one address. A fixed address wins over a value, so `sales/export` may have a page of its own. For a page below a resource's address, such as `orders/{id}/packing`, write a [page of a record](../resources/record-pages.md) instead.
+
+:::go
+The actions in the header of such a page can't run on the queue or take files.
 :::
 
 ### Writing the component [#draw-a-custom-page]
@@ -520,7 +560,7 @@ These belong to a page made of fields, tables and widgets:
 | Actions | `header_actions` | `HeaderActions` | `headerActions` | Add buttons beside the title. |
 | Texts | `heading`, `subheading`, `submit_label` | `HeadingFunc`, `Subheading`, `SubheadingFunc`, `SubmitLabel`, `SubmitLabelFunc` | `title`, `subheading`, `submitLabel` | Change the title, the line below it and the button. |
 | Address | `slug`, `title`, `cluster` | `Slug`, `Cluster` | `#[Slug]`, `slug`, `title`, `cluster` | Set the path and the name. |
-| Item | `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation_badge`, `navigation_parent_item`, `navigation_active_icon`, `navigation = false` | `NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`, `NavigationBadgeFunc`, `WithoutNavigation`, `Placement` | `#[Navigation]`, `navigationLabel`, `navigationIcon`, `navigationGroup`, `navigationSort`, `navigationBadge`, `navigationParentItem`, `navigationActiveIcon`, `hasNavigation` | Arrange the [sidebar item](navigation.md). |
+| Item | `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation_badge`, `navigation_parent_item`, `navigation_active_icon`, `navigation = false` | `NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`, `NavigationBadgeFunc`, `NavigationParentItem`, `NavigationActiveIcon`, `WithoutNavigation`, `Placement` | `#[Navigation]`, `navigationLabel`, `navigationIcon`, `navigationGroup`, `navigationSort`, `navigationBadge`, `navigationParentItem`, `navigationActiveIcon`, `hasNavigation` | Arrange the [sidebar item](navigation.md). |
 | Width | `max_content_width` | `MaxContentWidth` | `maxContentWidth` | Limit the width of the content. |
 | Activity log | `without_activity_log` | `WithoutActivityLog` | `hasActivityLog` | Leave the page out. |
 | Subscription | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | `requiresTenantSubscription` | Require one, or make an exception. |
@@ -534,6 +574,7 @@ These belong to a page you draw yourself:
 | Component | `COMPONENT` | `Component` | `component` | Name the component to draw. |
 | Access | `authorize` | `Authorize` | `ability`, `abilityModel` | Decide who may open the page. |
 | Data | `props`, `Query` | `Props` | `props` | Return the component's data. |
+| Value in the address | `param`, `url_to`, `url_to_in` | `PathValue`, `PageURL`, `PageURLIn` | `where`, `abilityRecord`, `url` | Read [a value](#a-value-in-the-address) and link to it. |
 | Handlers | `handlers`, `add`, `handle` | `Handler`, `Handle` | `handlers` | Answer the component's requests. |
 | Handler links | `url`, `url_in` | `HandlerURL` | `handlerUrl` | Return a handler's address. |
 | Header and width | `header_actions`, `MAX_CONTENT_WIDTH` | `HeaderActions`, `MaxContentWidth` | `headerActions`, `maxContentWidth` | Add buttons beside the title and limit the width. |

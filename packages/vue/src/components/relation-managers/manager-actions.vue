@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { builtinName, type Action, type ActionItem } from '@halogenhq/core';
-import { actionsOf } from '@halogenhq/core/action-run';
+import { builtinName, type Action, type ActionItem, type RecordActionState } from '@halogenhq/core';
 import { computed } from 'vue';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { HeaderActionBar } from '@/components/actions/header-actions';
 import { useTranslator } from '@/lib/i18n';
 
-const { items, running, modelLabel, headed } = defineProps<{
+const { items, states, running, modelLabel, headed } = defineProps<{
     items: ActionItem[];
+    states: Record<string, RecordActionState>;
     running?: string;
     modelLabel: string;
     // Whether the actions share the row of the manager's heading, rather than its table's toolbar.
@@ -20,7 +20,6 @@ const create = computed(() =>
     items.find((item): item is Action => !('group' in item) && builtinName(item) === 'create'),
 );
 const rest = computed(() => items.filter((item) => item !== create.value));
-const states = computed(() => Object.fromEntries(actionsOf(items).map((action) => [action.name, {}])));
 // Under a record, the page's own action is the filled one.
 const primary = computed(
     (): Action | undefined =>

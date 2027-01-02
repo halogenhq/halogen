@@ -30,6 +30,7 @@ import (
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -55,6 +56,8 @@ type dashboard struct {
 	// The labels of the title and the navigation label.
 	titleKey, navigationLabelKey *i18n.Label
 	navigationIcon               schema.Icon
+	navigationActiveIcon         schema.Icon
+	navigationParent             any
 	navigationGroup              i18n.Label
 	navigationSort               *int64
 	withoutNavigation            bool
@@ -111,6 +114,23 @@ func (d *Dashboard[U, F]) NavigationLabel[T i18n.Words](label T) *Dashboard[U, F
 // NavigationIcon sets the icon of the dashboard's sidebar item.
 func (d *Dashboard[U, F]) NavigationIcon(icon schema.Icon) *Dashboard[U, F] {
 	d.engine.navigationIcon = icon
+
+	return d
+}
+
+// NavigationActiveIcon sets the icon of the dashboard's item in place of its
+// NavigationIcon while the dashboard is open, such as a filled shape of the
+// same picture.
+func (d *Dashboard[U, F]) NavigationActiveIcon(icon schema.Icon) *Dashboard[U, F] {
+	d.engine.navigationActiveIcon = icon
+
+	return d
+}
+
+// NavigationParentItem shows the dashboard's item under the item of parent, a
+// resource or another page of the panel in the same group.
+func (d *Dashboard[U, F]) NavigationParentItem(parent navigation.Parent) *Dashboard[U, F] {
+	d.engine.navigationParent = parentOf(parent)
 
 	return d
 }
@@ -208,8 +228,9 @@ func (d *Dashboard[U, F]) Widgets(widgets ...WidgetItem) *Dashboard[U, F] {
 	return d
 }
 
-// HeaderActions sets the actions in the dashboard's header, page actions
-// that run on no record.
+// HeaderActions sets the actions in the dashboard's header, which run on no
+// record: an action.NewPageAction, or an action.NewPageURLAction that opens a
+// URL.
 func (d *Dashboard[U, F]) HeaderActions(items ...action.Item) *Dashboard[U, F] {
 	d.engine.actions = items
 
@@ -312,7 +333,7 @@ func (d *dashboard) boot() error {
 			case input.StateUpdated != nil:
 				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state, so remove it", input.Field.Column)))
 			case upload.TakesUploads(input):
-				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't upload files, as %s does", input.Field.Column)))
+				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't upload files, as %s does: remove that field", input.Field.Column)))
 			}
 		}
 		problems = append(problems, narrowingProblems(form.Inputs, d.user)...)
@@ -525,7 +546,7 @@ func (d *dashboard) show(r *web.Request, panel *panel) *web.Response {
 	}
 	page := pages.Dashboard{
 		Dashboard:    schema.NewNullable(declared),
-		ActionBadges: actionBadges(d.boundActions, states),
+		ActionBadges: actionBadges(r, d.boundActions, states),
 		ActionStates: states,
 		Filters:      schema.NewNullable(values),
 		FilterErrors: schema.NewNullable(errs),
@@ -640,8 +661,8 @@ func (d *dashboard) runAction(r *web.Request, panel *panel) *web.Response {
 	if err := d.authorize(r); err != nil {
 		return web.Fail(err)
 	}
-	action, ok := findAction(d.boundActions, r.PathValue("action"))
-	if !ok || action.Kind != bind.ActionPage {
+	action, ok := findPageAction(d.boundActions, r.PathValue("action"))
+	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
 
@@ -676,6 +697,7 @@ func (d *dashboard) navigationEntry(ctx context.Context, base string) (navigatio
 		URL:           url,
 		ActivePattern: url + "*",
 		Icon:          d.navigationIcon,
+		ActiveIcon:    d.navigationActiveIcon,
 		Sort:          d.navigationSort,
 	}}, true, nil
 }
@@ -719,17 +741,26 @@ func (p *panel) base(r *web.Request) string {
 	return p.basePath() + p.tenantPath(r)
 }
 
-func (d *dashboard) sidebarPlace() (name string, group i18n.Label) {
+func (d *dashboard) sidebarPlace() (name string, place pagePlacement) {
+	place = pagePlacement{d.site, d.navigationGroup, d.navigationParent, d.navigationActiveIcon}
 	if d.isHome() {
-		return "the home dashboard", d.navigationGroup
+		return "the home dashboard", place
 	}
 
-	return "the " + d.slug + " dashboard", d.navigationGroup
+	return "the " + d.slug + " dashboard", place
 }
 
 type navigationPage interface {
 	navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error)
-	sidebarPlace() (name string, group i18n.Label)
+	sidebarPlace() (name string, place pagePlacement)
+}
+
+type pagePlacement struct {
+	site  callsite.Site
+	group i18n.Label
+	// The engine of the resource or the page whose item holds the page's, or nil.
+	parent any
+	active schema.Icon
 }
 
 func (p *panel) dashboardRoutes(route *routing.Router) {

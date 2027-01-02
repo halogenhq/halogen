@@ -224,12 +224,14 @@ fn queued(actions: Vec<Action>) -> impl Iterator<Item = String> {
 pub(super) fn declared_actions<U: 'static>(resource: &dyn Resource<U>) -> Vec<Action> {
     let table = resource.schema().declared().table;
     let headers = resource.schema().page_headers();
-    crate::action::queued::declared_actions(&[
+    let mut places = vec![
         table.record_actions,
         table.toolbar_actions,
         headers.index,
         headers.create,
         headers.edit,
         headers.view,
-    ])
+    ];
+    places.extend(headers.others.into_iter().map(|(_, actions)| actions));
+    crate::action::queued::declared_actions(&places)
 }

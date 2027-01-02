@@ -53,6 +53,31 @@ pub mod banner_form {
     }
 }
 
+pub mod notes {
+    use halogen::form::{Form, MorphToSelect, MorphToSelectType};
+
+    use super::banner_model::Banner;
+    use crate::models::{Category, Product};
+
+    pub fn form(form: Form<Banner>) -> Form<Banner> {
+        form.components([
+            //#region forms/relationship-select/morph-to-select-notes
+            MorphToSelect::new(
+                Banner::target_type,
+                Banner::target_id,
+                (
+                    MorphToSelectType::new(Product::name),
+                    MorphToSelectType::new(Category::name),
+                ),
+            )
+            .label("Opens")
+            .hint("Home page")
+            .helper_text("Customers land here when they click the banner."),
+            //#endregion forms/relationship-select/morph-to-select-notes
+        ])
+    }
+}
+
 pub mod active_products {
     use halogen::form::{Form, MorphToSelect, MorphToSelectType};
 

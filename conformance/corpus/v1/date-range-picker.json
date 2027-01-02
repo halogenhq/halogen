@@ -125,6 +125,82 @@
                     "label": "Ends at"
                 }
             ]
+        },
+        {
+            "name": "a range on the edit page alone, which another field disables",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextInput",
+                        "name": "title",
+                        "label": "Title",
+                        "required": false
+                    },
+                    {
+                        "component": "DateRangePicker",
+                        "children": [
+                            {
+                                "component": "DateTimePicker",
+                                "name": "starts_at",
+                                "label": "Starts at",
+                                "required": true,
+                                "withoutSeconds": true,
+                                "timezone": "Asia/Ho_Chi_Minh",
+                                "inputWidth": "10rem",
+                                "hiddenOn": [
+                                    "create",
+                                    "view"
+                                ],
+                                "disabledWhen": {
+                                    "op": "filled",
+                                    "field": "title"
+                                }
+                            },
+                            {
+                                "component": "DateTimePicker",
+                                "name": "ends_at",
+                                "label": "Ends at",
+                                "required": true,
+                                "withoutSeconds": true,
+                                "timezone": "Asia/Ho_Chi_Minh",
+                                "inputWidth": "10rem",
+                                "hiddenOn": [
+                                    "create",
+                                    "view"
+                                ],
+                                "disabledWhen": {
+                                    "op": "filled",
+                                    "field": "title"
+                                }
+                            }
+                        ],
+                        "label": "Starts at",
+                        "hiddenOn": [
+                            "create",
+                            "view"
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "title": "Rust Hanoi",
+                "starts_at": "2027-03-04T11:00:00Z",
+                "ends_at": "2027-03-04T14:00:00Z"
+            },
+            "expect": [
+                {
+                    "role": "group",
+                    "name": "Starts at"
+                },
+                {
+                    "label": "Ends at"
+                }
+            ]
         }
     ]
 }

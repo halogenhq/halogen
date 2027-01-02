@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"context"
+
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -116,5 +118,19 @@ func OpenablePhotos(p *models.Product) *table.Table {
 			Disk("public").
 			Openable(),
 	//#endregion tables/image-column/openable
+	)
+}
+
+// LinkedPhotos links each photo to the product's page in the store.
+func LinkedPhotos(p *models.Product) *table.Table {
+	return table.New(
+		//#region tables/image-column/url
+		table.NewImageColumn(&p.Images).Alt("Product photo").
+			Disk("public").
+			URLFunc(func(_ context.Context, product *models.Product) (string, error) {
+				return "https://shop.example/products/" + product.Slug, nil
+			}).
+			OpenURLInNewTab(),
+	//#endregion tables/image-column/url
 	)
 }

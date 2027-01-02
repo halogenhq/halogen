@@ -41,8 +41,10 @@ builtin!(Group);
 
 /// The one related record that a layout of a form edits, of a has-one or a belongs-to relationship.
 /// The form takes the layout as one field, named for the relationship, which the layout's conditions
-/// hide or show whole. Its children are named within it, so an error of one is at `customer.email`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// hide, show or disable whole. Its children are named within it, so an error of one is at
+/// `customer.email`.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LayoutRelationship {
     /// The relationship's name, such as `customer`.
@@ -54,6 +56,9 @@ pub struct LayoutRelationship {
     /// What the panel calls the record where it names the form's fields, as in a conflict of two
     /// saves.
     pub label: String,
+    /// Disables the record's fields while the condition holds over the values of the form around it.
+    /// The record then submits nothing.
+    pub disabled_when: Option<Expr>,
 }
 
 /// Where a component that writes nothing itself, such as a layout, is shown: the pages that hide

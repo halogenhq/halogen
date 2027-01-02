@@ -1,6 +1,7 @@
 <script lang="ts">
     import {
         builtinName,
+        listOf,
         managerProp,
         recordKey,
         recordUrl,
@@ -14,6 +15,7 @@
         type Resource,
         type ResourceRecord,
     } from '@halogenhq/core';
+    import { managerHeaderRun, recordActionRun } from '@halogenhq/core/action-items';
     import { actionsOf } from '@halogenhq/core/action-run';
     import { startingLocale } from '@halogenhq/core/content-locales';
     import { recordsTotal } from '@halogenhq/core/table';
@@ -67,9 +69,9 @@
     const panel = usePanel();
     const t = useTranslator();
     const resource = $derived(table.resource);
-    const url = $derived(
-        `${recordUrl(`${panel.current.path}/${owner.slug}`, owner, record)}/relations/${encodeURIComponent(name)}`,
-    );
+    const ownersUrl = $derived(`${panel.current.path}/${owner.slug}`);
+    const ownerUrl = $derived(recordUrl(ownersUrl, owner, record));
+    const url = $derived(`${ownerUrl}/relations/${encodeURIComponent(name)}`);
     const prop = $derived(managerProp(name));
     // The translatable columns show the page's content locale, so a switch that leaves the page's props as they are, as the
     // edit form's does, reloads the table in it.
@@ -133,7 +135,6 @@
 
     const header = $derived(resource.table.headerActions);
     const exchange = useResourceActions(() => ({ resource, runner, url }));
-    const running = $derived(actionsOf(header).find(exchange.isRunning)?.name);
 
     // Attach, Associate and the host's actions run under `{manager}/actions/{name}`, as a list's header actions do under
     // the resource's.
@@ -146,6 +147,32 @@
         }
         exchange.run(action, trigger);
     }
+
+    // An action of the owner may change anything on its page, which the run reloads whole.
+    const ownerRunner = useActionRunner(() => ({
+        slug: owner.slug,
+        resourceUrl: ownersUrl,
+        uploads: { resource: owner.slug },
+    }));
+    const owned = $derived(
+        recordActionRun(
+            {
+                items: header,
+                states: table.headerActionStates ?? {},
+                resource: owner,
+                record,
+                recordUrl: ownerUrl,
+                list: listOf(page.url),
+                resourceUrl: ownersUrl,
+                runner: ownerRunner,
+            },
+            t,
+            toast,
+        ),
+    );
+    const bar = $derived(
+        managerHeaderRun(actionsOf(header), owned, { run, running: actionsOf(header).find(exchange.isRunning)?.name }),
+    );
 
     const embedded = $derived({
         namespace: name,
@@ -160,9 +187,10 @@
     });
     const actions = $derived({
         items: header,
-        running,
+        states: bar.states,
+        running: bar.running,
         modelLabel: resource.modelLabel,
-        onRun: run,
+        onRun: bar.run,
     });
 
     const finalFocus = () => {
@@ -202,6 +230,7 @@
     actions={!heading && header.length > 0 ? toolbar : undefined}
 />
 <ActionRunnerModal runner={rowRunner} />
+<ActionRunnerModal runner={ownerRunner} />
 <ResourceDialogs actions={exchange} />
 {#if opened}
     <RelationManagerForm

@@ -205,7 +205,7 @@ impl<M> SelectFilter<M, ByQuery> {
         let name = self.spec.filter.name();
         assert!(
             self.spec.options.is_empty() && self.spec.loader.is_none(),
-            "the options of the `{name}` filter are already set"
+            "the `{name}` filter has two sources of options: keep one, such as `options` or `search_results_with`"
         );
         self.spec.search = Some(Arc::new(move |text: String| {
             let found = search(text);
@@ -348,7 +348,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
         let name = self.spec.filter.name();
         assert!(
             self.spec.loader.is_none(),
-            "the `{name}` filter's options are already set with `options_with`"
+            "the `{name}` filter has two sources of options: keep `options` or `options_with`"
         );
         assert!(
             self.spec.search.is_none(),
@@ -404,7 +404,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
         );
         assert!(
             self.spec.options.is_empty() && self.spec.search.is_none(),
-            "the `{name}` filter's options are already set"
+            "the `{name}` filter has two sources of options: keep one, such as `options` or `options_with`"
         );
         let load = move |user: ErasedUser<'_>| -> Option<BoxFuture<'static, Vec<SelectOption>>> {
             let found = options(user.downcast_ref::<U>()?.clone());

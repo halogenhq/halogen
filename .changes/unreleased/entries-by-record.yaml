@@ -1,0 +1,3 @@
+kind: Added
+body: An entry takes its tooltip from its record with `tooltip_with`, `TooltipFunc` or `tooltipUsing`, and a text or icon entry its color and icon with `color_with` and `icon_with`, `ColorFunc` and `IconFunc` or `colorUsing` and `iconUsing`.
+time: 2027-01-02T13:34:00.000000+07:00

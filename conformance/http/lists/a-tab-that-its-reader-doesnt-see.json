@@ -1,0 +1,168 @@
+{
+  "$schema": "../case.schema.json",
+  "description": "An author doesn't see the posts' tab \"No reviewer\", the queue of the editors who choose the reviewers. Its name in the page's address opens the list on \"All\", whose tabs and counts leave it out. A bulk run on its every match runs on nothing, and the API refuses it as a tab that the list lacks.",
+  "steps": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge/posts",
+        "persona": "author",
+        "query": {
+          "tab": "needs_review"
+        }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/Index",
+        "props": {
+          "resource": {
+            "table": {
+              "tabs": [
+                {
+                  "name": "all",
+                  "$etc": true
+                },
+                {
+                  "name": "scheduled",
+                  "$etc": true
+                }
+              ],
+              "$etc": true
+            },
+            "$etc": true
+          },
+          "query": {
+            "tab": "all",
+            "filters": {},
+            "$etc": true
+          },
+          "$etc": true
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge/posts",
+        "persona": "author",
+        "query": {
+          "tab": "needs_review"
+        },
+        "partial": {
+          "component": "Halogen/Resources/Index",
+          "only": [
+            "tabCounts"
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/Index",
+        "props": {
+          "tabCounts": {
+            "all": "$any",
+            "scheduled": "$any"
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/confirm-password",
+        "persona": "author",
+        "json": {
+          "password": "password"
+        }
+      },
+      "response": {
+        "status": 201
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/access-tokens",
+        "persona": "author",
+        "json": {
+          "name": "Queue report",
+          "scopes": [
+            "read",
+            "actions"
+          ],
+          "expiresInDays": 30
+        }
+      },
+      "response": {
+        "status": 200,
+        "json": {
+          "plainText": {
+            "$capture": "report"
+          },
+          "$etc": true
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/admin/forge/api/posts",
+        "query": {
+          "tab": "needs_review"
+        },
+        "headers": {
+          "authorization": "Bearer {report}"
+        }
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "json": {
+          "title": "Unprocessable Entity",
+          "status": 422,
+          "detail": "$any",
+          "errors": [
+            {
+              "detail": "`tab`: These records' list has no tab `needs_review`. The tabs are `all`, `scheduled`."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/admin/forge/posts/bulk-actions/delete",
+        "persona": "author",
+        "query": {
+          "tab": "needs_review"
+        },
+        "inertia": true,
+        "followRedirects": true,
+        "from": "/admin/forge/posts",
+        "json": {
+          "all": true,
+          "input": {}
+        }
+      },
+      "response": {
+        "status": 200,
+        "component": "Halogen/Resources/Index",
+        "flash": {
+          "toasts": [
+            {
+              "status": "danger",
+              "title": "The filters have changed, so nothing ran. Select the records again.",
+              "$etc": true
+            }
+          ]
+        },
+        "props": {
+          "$etc": true
+        }
+      }
+    }
+  ]
+}

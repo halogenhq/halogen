@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'When no asset module registers a component, the browser console lists the names that they do register.'
+time: 2027-01-02T13:24:00.000000+07:00

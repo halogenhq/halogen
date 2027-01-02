@@ -13,6 +13,8 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -60,6 +62,14 @@ func (f *QueryFilter) AlwaysVisible() *QueryFilter {
 // as a select filter's Promoted does.
 func (f *QueryFilter) Promoted() *QueryFilter {
 	f.promoted = true
+
+	return f
+}
+
+// VisibleFor shows the filter only to the users whom ability allows, as a
+// ternary filter's VisibleFor does.
+func (f *QueryFilter) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *QueryFilter {
+	f.visibleFor = bind.AbilityOf(ability)
 
 	return f
 }
@@ -184,6 +194,14 @@ func (f *FormQueryFilter[I]) AlwaysVisible() *FormQueryFilter[I] {
 // as a select filter's Promoted does.
 func (f *FormQueryFilter[I]) Promoted() *FormQueryFilter[I] {
 	f.promoted = true
+
+	return f
+}
+
+// VisibleFor shows the filter only to the users whom ability allows, as a
+// ternary filter's VisibleFor does.
+func (f *FormQueryFilter[I]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *FormQueryFilter[I] {
+	f.visibleFor = bind.AbilityOf(ability)
 
 	return f
 }

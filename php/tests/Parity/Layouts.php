@@ -185,6 +185,13 @@ final class Layouts
                     TextEntry::make($post->created_at)->label('Created')->dateTime(),
                     TextInput::make($post->title),
                 ]),
+                Form::make([
+                    Toggle::make($post->published),
+                    Section::make('Address')->disabledWhen(field($post->published)->isTrue())->schema([
+                        TextInput::make($post->slug)->disabledWhen(field($post->keywords)->filled()),
+                        TextInput::make($post->keywords)->nullable(),
+                    ]),
+                ]),
             ],
             'related-records' => [
                 Form::make([
@@ -198,6 +205,11 @@ final class Layouts
                 Form::make([
                     TextInput::make($post->title)->required(),
                     Fieldset::hasOne($post->talk, fn (Columns $talk): array => [TextInput::make($talk->speaker)->required()])->label('Opening talk'),
+                ]),
+                Form::make([
+                    Toggle::make($post->published),
+                    Group::belongsTo($post->author, fn (Columns $author): array => [TextInput::make($author->name)->required()])
+                        ->disabledWhen(field($post->published)->isTrue()),
                 ]),
             ],
         ];

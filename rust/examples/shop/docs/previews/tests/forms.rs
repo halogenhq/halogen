@@ -1121,6 +1121,14 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ),
         ),
         (
+            "forms/relationship-select/morph-to-select-notes",
+            form_scene(
+                forms_fields::relationship_select::morph_to_select::notes::form(
+                    Form::new(),
+                ),
+            ),
+        ),
+        (
             "forms/relationship-select/morph-to-select-active-products",
             form_scene(
                 forms_fields::relationship_select::morph_to_select::active_products::form(
@@ -1489,6 +1497,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(layouts::layout::compose::list_sections_above_form::form(
                 Form::new(),
             )),
+        ),
+        (
+            "forms/layout/lock",
+            form_scene(layouts::layout::compose::lock_layout::form(Form::new())),
         ),
         (
             "forms/layout/content-4",

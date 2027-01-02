@@ -503,7 +503,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           for manifest in composer.json */composer.json; do composer validate --strict "$manifest" || exit 1; done
-          vendor/bin/pint --test && vendor/bin/phpstan analyse --no-progress
+          vendor/bin/pint --test
+          # Testbench prepares its application on the first boot, which PHPStan's workers would do at the same time.
+          php -r "require 'vendor/autoload.php'; require 'vendor/larastan/larastan/bootstrap.php';"
+          vendor/bin/phpstan analyse --no-progress
         working-directory: plugins
       - name: The advisories
         if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.audits), 'php') }}

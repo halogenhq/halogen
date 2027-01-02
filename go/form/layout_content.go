@@ -20,7 +20,7 @@ import (
 // what saving does, which writes nothing. Its status gives it a color and an
 // icon, which Color and Icon replace.
 type Callout struct {
-	placed[*Callout]
+	layout[*Callout]
 
 	heading        string
 	description    string
@@ -141,7 +141,7 @@ func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 // has nothing to show yet, with an icon, a heading and a description. It
 // writes nothing.
 type EmptyState struct {
-	placed[*EmptyState]
+	layout[*EmptyState]
 
 	heading     string
 	description string
@@ -195,7 +195,7 @@ func (e *EmptyState) bindWithin(probe *bind.Probe, outer visibility) (schema.Com
 // Text is a line of text among a form's components, in the muted text's
 // color unless Color sets one.
 type Text struct {
-	placed[*Text]
+	layout[*Text]
 
 	content string
 	texts   textKeys
@@ -237,7 +237,7 @@ func (t *Text) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 // Icon is an icon among a form's components, in the muted text's color unless
 // Color sets one. It is decorative unless Label says what it means.
 type Icon struct {
-	placed[*Icon]
+	layout[*Icon]
 
 	icon  schema.Icon
 	color schema.Color
@@ -288,7 +288,7 @@ func (i *Icon) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 // Image is an image among a form's components, which fills its column unless
 // Width or Height sets its size.
 type Image struct {
-	placed[*Image]
+	layout[*Image]
 
 	url    string
 	alt    string
@@ -362,7 +362,7 @@ func (i *Image) bindWithin(probe *bind.Probe, outer visibility) (schema.Componen
 
 // UnorderedList is a bulleted list of lines among a form's components.
 type UnorderedList struct {
-	placed[*UnorderedList]
+	layout[*UnorderedList]
 
 	items []string
 	// The labels among the items, by their position.

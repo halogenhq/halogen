@@ -126,6 +126,62 @@
                     "name": "Speaker"
                 }
             ]
+        },
+        {
+            "name": "a group that a field of the form around it disables, with the record that it edits",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "Toggle",
+                        "default": false,
+                        "name": "published",
+                        "label": "Published",
+                        "required": false
+                    },
+                    {
+                        "component": "Group",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "name": "name",
+                                "label": "Name",
+                                "required": true
+                            }
+                        ],
+                        "relationship": {
+                            "name": "author",
+                            "key": "id",
+                            "label": "Author",
+                            "disabledWhen": {
+                                "op": "isTrue",
+                                "field": "published"
+                            }
+                        }
+                    }
+                ]
+            },
+            "record": {
+                "published": true,
+                "author": {
+                    "id": 4,
+                    "name": "Ada Lovelace"
+                }
+            },
+            "expect": [
+                {
+                    "role": "switch",
+                    "name": "Published"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Name"
+                }
+            ]
         }
     ]
 }

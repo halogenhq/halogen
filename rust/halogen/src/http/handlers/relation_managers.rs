@@ -31,11 +31,11 @@ use crate::relation_manager::{
 };
 use crate::resource::asked_text;
 use crate::resource::decisions::ReadRecord;
-use crate::resource::engine::managers::{BoundRelation, LINKED};
+use crate::resource::engine::managers::{BoundRelation, LINKED, ManagesRelation};
 use crate::resource::pages::{list_query, offer_related, summarizes};
 use crate::resource::{
-    IndexRecords, Narrowing, PageReader, SavedRecord, Seen, TableQuery, Update, Write, WriteKind, default_labels,
-    key_segment, option_labels, record_view,
+    ErasedRecord, IndexRecords, Narrowing, PageHeader, PageReader, SavedRecord, Seen, TableQuery, Update, Write,
+    WriteKind, default_labels, key_segment, option_labels, record_view,
 };
 use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
@@ -75,7 +75,7 @@ pub(super) async fn manager_props<U: PanelUser>(
         if !related.resource.authorization().can_view_any(Some(user)).await? {
             continue;
         }
-        if manager.has_visibility() && !manager.bind(owner.record(), related)?.is_visible() {
+        if manager.has_visibility() && !manager.bind(owner.record(), related)?.is_visible(user) {
             continue;
         }
         combined |= registered.is_combined_with_form_tabs();
@@ -89,13 +89,27 @@ pub(super) async fn manager_props<U: PanelUser>(
             || open.as_deref() == Some(name)
             || group.is_some_and(|group| open.as_deref() == Some(group.name.as_str()));
         let (panel, user, owner, registered) = (Arc::clone(panel), user.clone(), owner.clone(), registered.clone());
+        let resource = Arc::clone(resource);
         let query_string = query_string.to_owned();
         let table = inertia::lazy(async move || {
             let manager = registered.manager();
             let related = crate::relation_manager::related_for(&panel, &user, manager.related_model()).await?;
             let bound = manager.bind(owner.record(), related)?;
             let read_only = registered.is_read_only_on(page);
-            manager_page(&panel, &user, &*bound, &scoped_query(&query_string, name), read_only).await
+            let owner = OwnerHeader {
+                resource: &*resource,
+                record: owner.record(),
+                manager,
+            };
+            manager_page(
+                &panel,
+                &user,
+                owner,
+                &*bound,
+                &scoped_query(&query_string, name),
+                read_only,
+            )
+            .await
         });
         let table = if eager { table } else { table.optional() };
         props.insert(prop_name(name), table);
@@ -153,6 +167,8 @@ pub(super) struct ManagerPage {
     option_labels: Map<String, Value>,
     records: Value,
     can: BTreeMap<String, crate::resource::Abilities>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    header_action_states: BTreeMap<String, RecordActionState>,
     record_actions: BTreeMap<String, BTreeMap<String, RecordActionState>>,
     #[serde(skip_serializing_if = "schema::IconNodes::is_empty")]
     record_icon_nodes: schema::IconNodes,
@@ -172,9 +188,17 @@ pub(super) struct ManagerPage {
     query: TableQuery,
 }
 
+// What the header of a manager shows of its owner.
+pub(super) struct OwnerHeader<'a, U> {
+    pub resource: &'a dyn Resource<U>,
+    pub record: &'a ErasedRecord<'a>,
+    pub manager: &'a dyn ManagesRelation<U>,
+}
+
 pub(super) async fn manager_page<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
+    owner: OwnerHeader<'_, U>,
     manager: &dyn BoundRelation<U>,
     query_string: &str,
     read_only: bool,
@@ -246,8 +270,23 @@ pub(super) async fn manager_page<U: PanelUser>(
                 .is_some_and(|names| names.iter().any(|name| versioned.contains(&name.as_str())))
         });
     }
-    schema.icon_nodes = icon_nodes::of(&schema);
+    // The owner's policy decides on its actions, whatever the manager writes.
+    let PageHeader { actions, states, .. } = match owner.manager.owner_actions() {
+        Some(actions) => owner.resource.actions().header_on(user, actions, owner.record).await?,
+        None => PageHeader::default(),
+    };
+    if !actions.is_empty() {
+        let order = owner.manager.header_order();
+        let place = |item: &schema::ActionItem| {
+            let name = item.actions().into_iter().next().map(|action| action.name.as_str());
+            order.iter().position(|other| Some(other.as_str()) == name)
+        };
+        schema.table.header_actions.extend(actions);
+        schema.table.header_actions.sort_by_key(place);
+    }
+    schema.icon_nodes = icon_nodes::of(&(&schema, &states));
     Ok(ManagerPage {
+        header_action_states: states,
         resource: schema,
         option_labels,
         records,

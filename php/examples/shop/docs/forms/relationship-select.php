@@ -157,6 +157,18 @@ return [
         ])->label('Opens')->required(),
         // #endregion forms/relationship-select/morph-to-select-banner-form
     ]),
+    'forms/relationship-select/morph-to-select-notes' => Form::make([
+        // #region forms/relationship-select/morph-to-select-notes
+        MorphToSelect::make($banner->target, [
+            MorphType::make(Product::class, fn (Columns $product) => $product->name),
+            MorphType::make(Category::class, fn (Columns $category) => $category->name),
+        ])
+            ->label('Opens')
+            ->hint('Home page')
+            ->helperText('Customers land here when they click the banner.')
+            ->required(),
+        // #endregion forms/relationship-select/morph-to-select-notes
+    ]),
     'forms/relationship-select/morph-to-select-active-products' => Form::make([MorphToSelect::make($banner->target, [
         // #region forms/relationship-select/morph-to-select-active-products
         MorphType::make(Product::class, fn (Columns $product) => $product->name)

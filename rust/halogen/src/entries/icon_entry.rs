@@ -7,6 +7,7 @@ use super::{EntryBase, EntrySpec, entry, entry_component, form_entry};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, MappedValue, ModelColumn};
 use crate::options::{EnumColumn, HasColor, HasIcon, HasOptions};
+use crate::resource::RecordFn;
 use crate::schema::{self, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
 
 /// Shows the record's value of a column as an icon, as an [`IconColumn`](crate::table::IconColumn)
@@ -159,6 +160,27 @@ impl<M, V> IconEntry<M, V> {
         for (value, color) in V::Enum::colors() {
             self.spec.set_color(value, color);
         }
+        self
+    }
+
+    /// Colors the icon with the color that `color` gives the record, in place of
+    /// [`colors`](Self::colors) and a boolean's, which show for `None`.
+    pub fn color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.entry.set_record_color(RecordFn::new(color));
+        self
+    }
+
+    /// Shows the icon that `icon` gives the record, in place of [`icons`](Self::icons) and a
+    /// boolean's, which show for `None`. It applies in an infolist, as
+    /// [`visible_for`](Self::visible_for) does.
+    pub fn icon_with(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.entry.set_record_icon(RecordFn::new(icon));
         self
     }
 

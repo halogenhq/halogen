@@ -82,7 +82,7 @@ final readonly class ListTables
             $table,
             $columns,
             $this->filters($resource, $table, $isOpen),
-            array_values(array_filter($table->tabs, fn (Tab $tab): bool => array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
+            array_values(array_filter($table->tabs, fn (Tab $tab): bool => $this->access->offers($resource, $tab) && array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
             $searched,
             $this->searchLabels($columns, $extra),
             array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $level->column === null || ($level->column instanceof Aggregate ? in_array($level->name, $shown, true) : $isOpen($level->column)))),
@@ -105,6 +105,9 @@ final readonly class ListTables
     {
         $filters = [];
         foreach ($table->filters as $filter) {
+            if (! $this->access->offers($resource, $filter)) {
+                continue;
+            }
             if ($filter instanceof QueryBuilder) {
                 $filter = $filter->only(fn (Constraint $constraint): bool => $constraint->column instanceof Relation ? $this->isOpenRelation($constraint->column, $isOpen) : $isOpen($constraint->column));
                 if ($filter->offered() === []) {

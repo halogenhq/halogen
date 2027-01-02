@@ -162,17 +162,21 @@ func (e exposed) uncomputed(ctx context.Context, record any, values schema.Resou
 }
 
 // listFor is the list that a program asks for: the resource's, or its lens's, with what is left of asked. A lens that
-// the resource lacks, or that comes with a tab, stays in asked for clientQuery to refuse.
-func (e exposed) listFor(asked url.Values) (exposed, url.Values) {
+// the resource lacks or its VisibleFor keeps from the user, or that comes with a tab, stays in asked for clientQuery to
+// refuse.
+func (e exposed) listFor(ctx context.Context, asked url.Values) (exposed, url.Values, error) {
 	list := e.resource.lensNamed(strings.TrimSpace(asked.Get("lens")))
 	if list == nil || strings.TrimSpace(asked.Get("tab")) != "" {
-		return e, asked
+		return e, asked, nil
+	}
+	if allowed, err := list.lens.visibleFor.Allows(ctx); err != nil || !allowed {
+		return e, asked, err
 	}
 	e.resource = list
 	left := maps.Clone(asked)
 	left.Del("lens")
 
-	return e, left
+	return e, left, nil
 }
 
 // clientQuery checks what a program asks for against the list as the user sees it, where the pages' own drop what they
@@ -188,7 +192,11 @@ func (e exposed) clientQuery(ctx context.Context, list *bind.Table, asked url.Va
 	case tab != "" && lens != "":
 		invalid.Add("lens", "A list takes a `tab` or a `lens`, not both.")
 	case lens != "":
-		invalid.Add("lens", fmt.Sprintf("These records have no lens `%s`.%s", lens, offered("lenses", namesOf(e.resource.resolved.lensLists, func(listed *resource) string { return listed.lens.name }))))
+		lenses, err := e.resource.lensesFor(ctx)
+		if err != nil {
+			return schema.TableQuery{}, false, err
+		}
+		invalid.Add("lens", fmt.Sprintf("These records have no lens `%s`.%s", lens, offered("lenses", namesOf(lenses, func(listed *resource) string { return listed.lens.name }))))
 	case tab != "":
 		if slices.ContainsFunc(list.Tabs, func(offered bind.Tab) bool { return offered.Name == tab }) {
 			kept.Set("tab", tab)
@@ -341,7 +349,10 @@ type exposedList struct {
 
 // list reads a page of the list that the query names, through the table that within narrowed r to.
 func (e exposed) list(r *web.Request) (*exposedList, error) {
-	list, asked := e.listFor(r.URL.Query())
+	list, asked, err := e.listFor(r, r.URL.Query())
+	if err != nil {
+		return nil, err
+	}
 	seen, err := list.resource.tableFor(r)
 	if err != nil {
 		return nil, err
@@ -799,7 +810,7 @@ var errStale = errors.New("halogen: the record changed since its version was rea
 // The built-in Delete, which the boot found where the access opens deletes.
 func (e exposed) deleteAction() (*bind.Action, bool) {
 	pg := e.pages()
-	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
+	for _, place := range placesOnRecord {
 		for _, action := range bind.Actions(pg.placed(place)) {
 			if action.Builtin == bind.BuiltinDelete && action.Kind == bind.ActionRecord {
 				return action, true

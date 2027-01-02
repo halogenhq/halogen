@@ -11,8 +11,8 @@ use super::relation::OPTIONS_LIMIT;
 use super::select::{Select, SelectSpec};
 use crate::form::field::FieldAbility;
 use crate::form::{
-    Expression, Field, FieldAccess, FormComponent, FormComponentSpec, FormValue, Operation, RuleKind, hide_within,
-    tuples,
+    Expression, Field, FieldAccess, FormComponent, FormComponentSpec, FormValue, Lock, Operation, RuleKind, Text,
+    hide_within, tuples,
 };
 use crate::i18n::Label;
 use crate::model_column::{KeyOf, Marker, ModelColumn, MorphColumn, Searchable};
@@ -42,6 +42,8 @@ pub struct MorphToSelect<M, T, K> {
 }
 
 struct MorphToSelectSpec {
+    helper_text: Option<Text>,
+    hint: Option<Text>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
@@ -105,6 +107,8 @@ where
         }
         let select = Self {
             spec: MorphToSelectSpec {
+                helper_text: None,
+                hint: None,
                 column_span: Responsive::default(),
                 column_start: Responsive::default(),
                 column_order: Responsive::default(),
@@ -133,6 +137,19 @@ impl<M, T, K> MorphToSelect<M, T, K> {
     /// Text shown in the empty search of the records.
     pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
         self.spec.record.field.set_placeholder(placeholder.into());
+        self
+    }
+
+    /// Shows a text below the two selects, or [`Text::markdown`], which the server renders and
+    /// sanitizes.
+    pub fn helper_text(mut self, text: impl Into<Text>) -> Self {
+        self.spec.helper_text = Some(text.into());
+        self
+    }
+
+    /// Shows a short note under the label, or [`Text::markdown`].
+    pub fn hint(mut self, hint: impl Into<Text>) -> Self {
+        self.spec.hint = Some(hint.into());
         self
     }
 
@@ -259,6 +276,10 @@ impl MorphToSelectSpec {
     fn to_builtin(&self, kind: schema::Component, record: schema::Component) -> schema::FusedGroup {
         schema::FusedGroup {
             label: self.record.field.label(),
+            helper_text: self.helper_text.as_ref().and_then(Text::plain_text),
+            helper_text_html: self.helper_text.as_ref().and_then(Text::html),
+            hint: self.hint.as_ref().and_then(Text::plain_text),
+            hint_html: self.hint.as_ref().and_then(Text::html),
             // The record takes two thirds of the row.
             columns: Columns::from(3).into_responsive(),
             column_span: self.column_span,
@@ -302,6 +323,11 @@ impl FormComponentSpec for MorphToSelectSpec {
         );
         self.kind.field.hide_with(layout);
         self.record.field.hide_with(layout);
+    }
+
+    fn lock_with(&mut self, layout: &Lock) {
+        self.kind.field.lock_with(layout);
+        self.record.field.lock_with(layout);
     }
 }
 
@@ -673,6 +699,15 @@ mod tests {
             serde_json::to_value(lead().label("Opens with").spec.to_schema()).unwrap()["label"],
             "Opens with"
         );
+        let noted = lead()
+            .hint("Articles alone")
+            .helper_text(Text::markdown("See **the archive**."));
+        let noted = serde_json::to_value(noted.spec.to_schema()).unwrap();
+        assert_eq!(
+            (&noted["hint"], &noted["helperTextHtml"]),
+            (&json!("Articles alone"), &json!("See <strong>the archive</strong>."))
+        );
+        assert!(noted.get("helperText").is_none() && noted["children"][1].get("hint").is_none());
     }
 
     #[test]

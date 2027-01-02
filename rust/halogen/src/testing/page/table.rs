@@ -3,6 +3,7 @@ use std::fmt::Display;
 use serde_json::Value;
 
 use super::{AssertableHalogenPage, FRAMEWORK_PROPS, component_names};
+use crate::schema::CELL_STATES;
 use crate::schema::props::{SavedView, SavedViews};
 use crate::{ModelColumn, ModelResource};
 
@@ -159,5 +160,50 @@ impl<R: ModelResource> AssertableHalogenPage<R> {
         self.check(names.contains(&name), || {
             format!("expected the table to have the computed column `{name}`, but it has {names:?}")
         })
+    }
+
+    /// Assert that the cell of `column` is editable on the row of the record whose route key is `key`:
+    /// `assert_cell_enabled(comment.id, Comment::status)`.
+    #[track_caller]
+    pub fn assert_cell_enabled<C: ModelColumn<R::Model>>(&self, key: impl Display, column: C) -> &Self {
+        let (key, name) = (key.to_string(), column.name());
+        let cell = self.cell(&key, column);
+        self.check(cell["disabled"] != true, || {
+            format!("expected the `{name}` cell of the record `{key}` to be editable, but it is read-only")
+        })
+    }
+
+    /// Assert that the cell of `column` is read-only on the row of the record whose route key is
+    /// `key`, as the column's `disabled_with` makes it.
+    #[track_caller]
+    pub fn assert_cell_disabled<C: ModelColumn<R::Model>>(&self, key: impl Display, column: C) -> &Self {
+        let (key, name) = (key.to_string(), column.name());
+        let cell = self.cell(&key, column);
+        self.check(cell["disabled"] == true, || {
+            format!("expected the `{name}` cell of the record `{key}` to be read-only, but it is editable")
+        })
+    }
+
+    /// Assert that the cell of `column` shows `label` for its value on the row of the record whose
+    /// route key is `key`, as a select over related records does.
+    #[track_caller]
+    pub fn assert_cell_label<C: ModelColumn<R::Model>>(&self, key: impl Display, column: C, label: &str) -> &Self {
+        let (key, name) = (key.to_string(), column.name());
+        let cell = self.cell(&key, column);
+        self.check(cell["label"] == label, || {
+            format!(
+                "expected the `{name}` cell of the record `{key}` to show `{label}`, but its label is {}",
+                cell["label"]
+            )
+        })
+    }
+
+    #[track_caller]
+    fn cell<C: ModelColumn<R::Model>>(&self, key: &str, column: C) -> &Value {
+        let name = column.name();
+        self.assert_table_column_exists(column);
+        self.assert_can_see_table_records([key]);
+        let row = self.table_record_keys().iter().position(|shown| shown == key);
+        row.map_or(&Value::Null, |row| &self.table_records()[row][CELL_STATES][name])
     }
 }

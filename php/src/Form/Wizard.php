@@ -13,7 +13,7 @@ use Halogen\Schema\Wizard as Schema;
 /** Asks for fields in steps. "Next" validates the step's fields on the server, and the last step saves them all. */
 final class Wizard extends Layout
 {
-    use TakesPlace;
+    use LocksFields, TakesPlace;
 
     private int $startOnStep = 1;
 

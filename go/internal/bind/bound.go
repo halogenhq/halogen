@@ -722,6 +722,8 @@ type Table struct {
 	// VisibleFor are the abilities of the columns that show only to some
 	// users, by name.
 	VisibleFor map[string]*Ability
+	// What the filters' and the tabs' own VisibleFor left out of the table for its user, by name.
+	refusedFilters, refusedTabs []string
 	// LiveEvents are the host's broadcast events that refresh the list
 	// beside the panel's own writes.
 	LiveEvents []LiveEvent
@@ -897,11 +899,12 @@ func Columns(t reflect.Type) (nullable, text, enums []string) {
 	return nullable, text, enums
 }
 
-// For returns the table as the user on ctx sees it, with the names of the
+// For returns the table as the user on ctx sees it, without the filters and
+// the tabs whose VisibleFor refuses the user, and with the names of the
 // columns that their VisibleFor withholds from the user, which it leaves out
 // of its search, sorts, filters and rows. A table that searches its model's
 // engine matches as Contains does for a user from whom it withholds a column
-// of the engine's index. It is t when it withholds none.
+// of the engine's index. It is t when it leaves nothing out.
 func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 	return t.ForClient(ctx, nil)
 }
@@ -925,6 +928,10 @@ func (t *Table) WithholdAs(own *Table) {
 // table shows of its relationships, and every computed column, whose function
 // may read one of them.
 func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []string, error) {
+	t, err := t.offered(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
 	withheld := t.keptOut(without)
 	for name, visible := range t.VisibleFor {
 		shown, err := visible.Allows(ctx)
@@ -1037,6 +1044,35 @@ func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []stri
 	return &narrowed, withheld, nil
 }
 
+// The table without the filters and the tabs whose VisibleFor refuses the user on ctx, or t itself.
+func (t *Table) offered(ctx context.Context) (*Table, error) {
+	offered := *t
+	offered.Filters, offered.Tabs = nil, nil
+	for _, filter := range t.Filters {
+		if visible, err := filter.VisibleFor.isAllowed(ctx); err != nil {
+			return nil, err
+		} else if visible {
+			offered.Filters = append(offered.Filters, filter)
+		} else {
+			offered.refusedFilters = append(offered.refusedFilters, filter.Name)
+		}
+	}
+	for _, tab := range t.Tabs {
+		if visible, err := tab.VisibleFor.isAllowed(ctx); err != nil {
+			return nil, err
+		} else if visible {
+			offered.Tabs = append(offered.Tabs, tab)
+		} else {
+			offered.refusedTabs = append(offered.refusedTabs, tab.Name)
+		}
+	}
+	if len(offered.refusedFilters)+len(offered.refusedTabs) == 0 {
+		return t, nil
+	}
+
+	return &offered, nil
+}
+
 // The names of t's columns that without keeps out, and those that it names itself.
 func (t *Table) keptOut(without *KeptOut) []string {
 	if without == nil {
@@ -1055,14 +1091,17 @@ func (t *Table) keptOut(without *KeptOut) []string {
 	return names
 }
 
-// Withheld is what a table's schema leaves out for a user whom its
-// VisibleFor withholds columns from, as data: the columns, and of what the
-// user keeps, the filters and the groups by name, the constraints of the
+// Withheld is what a table's schema leaves out for a user whom a VisibleFor
+// refuses, as data: the filters and the tabs of their own, the columns, and of
+// what a user without a column keeps, the filters and the groups by name, the constraints of the
 // query builders by their filter's name and the default group, and whether
 // the search looks in nothing the user may see, or matches as Contains does
 // in place of the table's mode, which would read a withheld column. It is
-// empty for a user who sees every column.
+// empty for a user who sees everything.
 type Withheld struct {
+	RefusedFilters []string `json:"refusedFilters,omitempty"`
+	RefusedTabs    []string `json:"refusedTabs,omitempty"`
+
 	Columns      []string                  `json:"columns,omitempty"`
 	Filters      []string                  `json:"filters,omitempty"`
 	Constraints  map[string]jsontext.Value `json:"constraints,omitempty"`
@@ -1077,9 +1116,9 @@ type Withheld struct {
 // For withheld as it returned t.
 func (t *Table) Withheld(columns []string) Withheld {
 	if len(columns) == 0 {
-		return Withheld{}
+		return Withheld{RefusedFilters: t.refusedFilters, RefusedTabs: t.refusedTabs}
 	}
-	withheld := Withheld{Columns: columns, DefaultGroup: t.Schema.DefaultGroup}
+	withheld := Withheld{RefusedFilters: t.refusedFilters, RefusedTabs: t.refusedTabs, Columns: columns, DefaultGroup: t.Schema.DefaultGroup}
 	withheld.Unsearchable = len(t.Searchable)+len(t.SearchRelated) == 0 && t.SearchQuery == nil
 	withheld.Contains = t.Schema.SearchMode != "" && t.Searched().Mode == schema.SearchModeContains
 	withheld.Flat = t.Schema.Tree != nil && t.Tree == nil
@@ -1101,6 +1140,16 @@ func (t *Table) Withheld(columns []string) Withheld {
 
 // Table returns declared, in any locale, without what is withheld.
 func (w Withheld) Table(declared schema.Table) schema.Table {
+	if len(w.RefusedFilters) > 0 {
+		declared.Filters = slices.DeleteFunc(slices.Clone(declared.Filters), func(filter schema.Filter) bool { return slices.Contains(w.RefusedFilters, filter.Name) })
+		declared.FiltersFormSchema = LaidOutFilters(declared)
+	}
+	if len(w.RefusedTabs) > 0 {
+		declared.Tabs = slices.DeleteFunc(slices.Clone(declared.Tabs), func(tab schema.TableTab) bool { return slices.Contains(w.RefusedTabs, tab.Name) })
+		if declared.DefaultTab != nil && slices.Contains(w.RefusedTabs, *declared.DefaultTab) {
+			declared.DefaultTab = nil
+		}
+	}
 	if len(w.Columns) == 0 {
 		return declared
 	}
@@ -1110,6 +1159,7 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 	declared.Filters = slices.DeleteFunc(slices.Clone(declared.Filters), func(filter schema.Filter) bool {
 		return !slices.Contains(w.Filters, filter.Name)
 	})
+	declared.FiltersFormSchema = LaidOutFilters(declared)
 	for i, filter := range declared.Filters {
 		if kept, ok := w.Constraints[filter.Name]; ok {
 			declared.Filters[i].Props = maps.Clone(filter.Props)
@@ -1138,6 +1188,22 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 	}
 
 	return declared
+}
+
+// LaidOutFilters returns how table's filters form lays out the filters that
+// table has, without a part that lays out none of them.
+func LaidOutFilters(table schema.Table) []schema.FiltersFormComponent {
+	var parts []schema.FiltersFormComponent
+	for _, part := range table.FiltersFormSchema {
+		part.Filters = slices.DeleteFunc(slices.Clone(part.Filters), func(name string) bool {
+			return !slices.ContainsFunc(table.Filters, func(filter schema.Filter) bool { return filter.Name == name })
+		})
+		if len(part.Filters) > 0 {
+			parts = append(parts, part)
+		}
+	}
+
+	return parts
 }
 
 // SearchNames returns the labels of names, columns that ?search= looks in,

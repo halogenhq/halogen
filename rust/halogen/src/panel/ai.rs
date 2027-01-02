@@ -152,6 +152,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// # Panics
     ///
     /// When `A` takes the name of a built-in action, or its modal can't be submitted.
+    #[track_caller]
     pub fn action<A: PanelAction<U>>(mut self) -> Self {
         let action = AnyPanelAction::new::<A>();
         if self.actions.iter().any(|known| known.name() == action.name()) {

@@ -14,6 +14,7 @@ use super::input::Input;
 use super::result::{ActionResult, is_downloading};
 use super::{ActionOf, own_ability};
 use crate::accounts::confirmation;
+use crate::activity_log::runs;
 use crate::entries::InfolistAccess;
 use crate::events::{ActionRan, BulkActionRan, PageActionRan, PanelActionRan, ResourceActionRan};
 use crate::form::input::{check_current_passwords, check_relationships, stop_precognition_after_step};
@@ -518,6 +519,7 @@ pub(crate) async fn ran_on_record<U: Authenticatable>(
             action,
             changes: Vec::new(),
             action_changes: super::changes::reported(),
+            batch: runs::batch().unwrap_or_default(),
         })
         .await;
     }

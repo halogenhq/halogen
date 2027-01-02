@@ -75,6 +75,9 @@ type TextInputColumn struct {
 	SuffixIcon Icon `json:"suffixIcon,omitzero"`
 	// SuffixIconColor is the color of the suffix icon.
 	SuffixIconColor Color `json:"suffixIconColor,omitzero"`
+	// Summarizers is the summaries of the column that the table's footer and its group rows show, in
+	// order.
+	Summarizers []Summarizer `json:"summarizers,omitzero"`
 	// Type is the input's type. It defaults to text.
 	Type TextInputType `json:"type,omitzero"`
 	// WithoutOptimistic is whether the cell shows the new value only once the server saved it.

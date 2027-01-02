@@ -22,6 +22,7 @@ use crate::schema::{
     self, Alignment, CellState, CodeKind, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, PhoneFormat,
     SummaryKind, TextSize, ValueColor, ValueIcon, ValueLabel,
 };
+use crate::table::summaries::add_summaries;
 use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, TableColumn, column};
 use laravel::model::Ordered;
 
@@ -158,26 +159,7 @@ impl<M, V> TextColumn<M, V> {
     /// [`money_with`](Self::money_with) gives, so that the panel fails to boot.
     #[track_caller]
     pub fn summarize(mut self, summaries: impl IntoSummarizers<V>) -> Self {
-        for summary in summaries.into_summaries() {
-            assert!(
-                !summary.counts_icons(),
-                "the `{}` column counts its icons, which only an `IconColumn` draws: drop `Count::icons`",
-                self.spec.column.name()
-            );
-            if self
-                .spec
-                .summaries
-                .iter()
-                .any(|known| known.kind() == summary.kind() && known.name() == summary.name())
-            {
-                panic!(
-                    "the `{}` column summarizes its values with two {} summaries",
-                    self.spec.column.name(),
-                    summary.name().unwrap_or(summary.kind().as_str())
-                );
-            }
-            self.spec.summaries.push(summary);
-        }
+        add_summaries(&mut self.spec.summaries, summaries, self.spec.column.name());
         self.spec.check_currencies();
         self
     }
@@ -326,7 +308,7 @@ impl<M, V> TextColumn<M, V, Loaded> {
     ///
     /// The column is [`lazy`](TextColumn::lazy): the cell shows a placeholder until the table shows
     /// and asks for its page's values, so the rows don't wait for the service. A relation manager's
-    /// and a table widget's rows, which carry their lazy values with them, show none.
+    /// and a table widget's rows carry the values.
     #[track_caller]
     pub fn loaded<K, F, L, Fut>(name: &'static str, key: F, load: L) -> Self
     where

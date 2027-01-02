@@ -78,6 +78,12 @@ it('leaves out a record that the user can\'t open, and an action that they can\'
         ->and(data_get(palette('rust'), '0.results.0.url'))->toBe("http://localhost/finder/posts/{$post->id}");
 });
 
+it('leads a result to a filtered list', function () {
+    article(['title' => 'Gathered']);
+    actingAs(user());
+    expect(data_get(palette('Gathered'), '0.results.0.url'))->toBe('http://localhost/finder/posts?'.http_build_query(['filter' => ['title' => 'Gathered']]));
+});
+
 it('drops and reports a result that leads to a script', function () {
     Exceptions::fake();
     article(['title' => 'Trapped']);
@@ -201,7 +207,7 @@ it('refuses providers without a search or an ID of their own', function () {
     $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->withoutGlobalSearch()->globalSearchProviders([HelpCenter::class, HelpCenter::class]);
 
     expect(PaletteProblems::of($panel->definition(), app()))->toBe([
-        'globalSearchProviders() search in a panel that is withoutGlobalSearch().',
+        'globalSearchProviders() search in a panel that is withoutGlobalSearch(): drop one of the two.',
         HelpCenter::class.' and '.HelpCenter::class.' both have the ID [help-center]. Give each its own.',
     ]);
 });

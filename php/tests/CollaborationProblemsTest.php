@@ -22,7 +22,7 @@ function sharedProblems(Panel $panel): array
 }
 
 it('lists what a discussion and a collaborative editor lack', function () {
-    $panel = fn (): Panel => Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([DispatchResource::class])->pages([WirePage::class]);
+    $panel = fn (): Panel => Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([DispatchResource::class])->pages([WirePage::class])->broadcasting();
 
     expect(sharedProblems($panel()->discussionMail(DiscussionReason::Reply)))->toBe([
         'discussionMail() emails what a discussion tells: add discussions() to the [faulty] panel.',
@@ -33,6 +33,12 @@ it('lists what a discussion and a collaborative editor lack', function () {
         ->and(sharedProblems($panel()->discussionMutes())[0])->toBe('discussionMutes() keeps what users mute in the discussions: add discussions() to the [faulty] panel.')
         ->and(sharedProblems($panel()->discussions()->collaborationDrafts()))->toBe(['discussions() tells a user of a message under the bell: add databaseNotifications() to the [faulty] panel.'])
         ->and(sharedProblems($panel()->databaseNotifications()->discussions()->collaborationDrafts()))->toBe([]);
+});
+
+it('asks for the broadcasts that an editor is shared over', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([DispatchResource::class])->databaseNotifications()->discussions()->collaborationDrafts();
+
+    expect(sharedProblems($panel))->toBe(['DispatchResource: RichEditor [body] is collaborative, which its editors share over a broadcast: add broadcasting() to the [faulty] panel.']);
 });
 
 it('keeps a draft for a day at least', function () {

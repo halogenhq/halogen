@@ -4376,12 +4376,31 @@
             ],
             "type": "object"
         },
+        "EntryState": {
+            "description": "What an entry's closures, such as `tooltip_with`, give one record's value. The record carries it under\n`$entries`, and it wins over the entry's own props.",
+            "properties": {
+                "color": {
+                    "$ref": "#/$defs/Color",
+                    "description": "The color of the value, in place of the entry's colors by value."
+                },
+                "icon": {
+                    "$ref": "./icons.schema.json#/$defs/Icon",
+                    "description": "The icon of the value, in place of the entry's icons by value."
+                },
+                "tooltip": {
+                    "description": "The text shown on hover or focus of the value.",
+                    "type": "string"
+                }
+            },
+            "type": "object",
+            "additionalProperties": false
+        },
         "EntryStates": {
             "description": "What a record's entries show: their values, and the URLs that those with one link to, by entry\nname. A lazy section of an infolist loads its entries' states as one prop.",
             "properties": {
                 "iconNodes": {
                     "$ref": "./icons.schema.json#/$defs/IconNodes",
-                    "description": "The drawings of the icons that the values of the icon entries name. Absent without one, and in the items of a repeated entry."
+                    "description": "The drawings of the icons that the values of the icon entries name, and of those that the entries have on the record. Absent without one, and in the items of a repeated entry."
                 },
                 "urls": {
                     "additionalProperties": {
@@ -4392,7 +4411,7 @@
                 },
                 "values": {
                     "additionalProperties": true,
-                    "description": "The entries' values, by entry name, under `$locales` the content locale that gave each translatable\nentry's value where the shown locale had none, under `$maxValues` the maximum of each progress\nentry that has the record's own, under `$currencies` the currency of each amount that has the record's own,\nand under `$peeks` the peek of each entry that has one, as a record's `$locales`, `$maxValues`,\n`$currencies` and `$peeks`.",
+                    "description": "The entries' values, by entry name, under `$locales` the content locale that gave each translatable\nentry's value where the shown locale had none, under `$maxValues` the maximum of each progress\nentry that has the record's own, under `$currencies` the currency of each amount that has the record's own,\nunder `$peeks` the peek of each entry that has one, and under `$entries` what the closures of each entry give\nthe record, as a record's `$locales`, `$maxValues`, `$currencies`, `$peeks` and `$entries`.",
                     "type": "object"
                 }
             },
@@ -5844,6 +5863,22 @@
                             "$ref": "#/$defs/ResponsiveCount",
                             "description": "The columns of the fields' row. A count travels in its container steps, as a grid's does, and\nthe row keeps the widest of them at every size, since a fused control never steps down.\nWithout them, each field takes a column of the row."
                         },
+                        "helperText": {
+                            "description": "Text shown under the box.",
+                            "type": "string"
+                        },
+                        "helperTextHtml": {
+                            "description": "HTML shown under the box in place of `helperText`, which the server rendered from Markdown\nand sanitized.",
+                            "type": "string"
+                        },
+                        "hint": {
+                            "description": "A short note under the label.",
+                            "type": "string"
+                        },
+                        "hintHtml": {
+                            "description": "HTML under the label in place of `hint`, which the server rendered from Markdown and\nsanitized.",
+                            "type": "string"
+                        },
                         "label": {
                             "description": "The label of the fused fields.",
                             "type": "string"
@@ -6294,6 +6329,10 @@
                             "minimum": 0,
                             "type": "integer"
                         },
+                        "openUrlInNewTab": {
+                            "description": "Whether the URL that a row carries for the cell opens in a new tab.",
+                            "type": "boolean"
+                        },
                         "openable": {
                             "description": "Whether an image opens over the page, where the user zooms it and goes on to the others. Each image that the server checked is a `FileDetails` in the value in place of its URL.",
                             "type": "boolean"
@@ -6722,9 +6761,13 @@
             ]
         },
         "LayoutRelationship": {
-            "description": "The one related record that a layout of a form edits, of a has-one or a belongs-to relationship.\nThe form takes the layout as one field, named for the relationship, which the layout's conditions\nhide or show whole. Its children are named within it, so an error of one is at `customer.email`.",
+            "description": "The one related record that a layout of a form edits, of a has-one or a belongs-to relationship.\nThe form takes the layout as one field, named for the relationship, which the layout's conditions\nhide, show or disable whole. Its children are named within it, so an error of one is at `customer.email`.",
             "type": "object",
             "properties": {
+                "disabledWhen": {
+                    "$ref": "#/$defs/Expr",
+                    "description": "Disables the record's fields while the condition holds over the values of the form around it. The record\nthen submits nothing."
+                },
                 "key": {
                     "description": "The name of the related record's key, such as `id`, under which the values of a record that exists hold it.\nA save writes no other record than the one that the values name. Empty for a relation manager's join row,\nwhich the owner record and the related record name.",
                     "type": "string"
@@ -7494,7 +7537,7 @@
                     "description": "The page's form, of fields, entries and layouts."
                 },
                 "headerActions": {
-                    "description": "The actions in the page's header that the user sees, which run on no record.",
+                    "description": "The actions in the page's header that the user sees, which run on no record, or on the record of a record page\nas `actionRecord` names it.",
                     "items": {
                         "$ref": "#/$defs/ActionItem"
                     },
@@ -7736,6 +7779,13 @@
                         "placeholder": {
                             "description": "The text shown for a blank value.",
                             "type": "string"
+                        },
+                        "summarizers": {
+                            "description": "The summaries of the column that the table's footer and its group rows show, in order.",
+                            "items": {
+                                "$ref": "#/$defs/Summarizer"
+                            },
+                            "type": "array"
                         },
                         "thresholds": {
                             "description": "The colors of the bar from a share of its maximum up, where the highest that the value reaches\nwins.",
@@ -8100,7 +8150,7 @@
                     "type": "object"
                 },
                 "tooltip": {
-                    "description": "Why the action is disabled, such as the policy's denial.",
+                    "description": "The trigger's tooltip on the record, in place of the action's: why the action is disabled, such as the policy's denial, or what the record says of the action.",
                     "type": "string"
                 },
                 "url": {
@@ -10034,7 +10084,7 @@
             ]
         },
         "Summarizer": {
-            "description": "A summary of a `TextColumn`'s or an `IconColumn`'s values, whose value a list's summaries carry\nunder its `kind`, for the page, for all the matching records and for each group.",
+            "description": "A summary of a column's values, whose value a list's summaries carry\nunder its `kind`, for the page, for all the matching records and for each group.",
             "type": "object",
             "properties": {
                 "icons": {
@@ -11203,6 +11253,13 @@
                         "suffixIconColor": {
                             "$ref": "#/$defs/Color",
                             "description": "The color of the suffix icon."
+                        },
+                        "summarizers": {
+                            "description": "The summaries of the column that the table's footer and its group rows show, in order.",
+                            "items": {
+                                "$ref": "#/$defs/Summarizer"
+                            },
+                            "type": "array"
                         },
                         "type": {
                             "$ref": "#/$defs/TextInputType",

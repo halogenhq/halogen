@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -268,6 +269,9 @@ func ParseKey(text string, of reflect.Type) (any, error) {
 		if err := decoder.UnmarshalText([]byte(text)); err != nil {
 			return nil, err
 		}
+	// JSON's null leaves any type as it is.
+	case strings.TrimSpace(text) == "null":
+		return nil, fmt.Errorf("%q is no %s", text, of)
 	default:
 		if err := json.Unmarshal([]byte(text), value.Interface()); err != nil {
 			return nil, err

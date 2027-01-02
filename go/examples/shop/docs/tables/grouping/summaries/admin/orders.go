@@ -23,6 +23,18 @@ func AverageTable(p *models.Product) *table.Table {
 
 //#endregion tables/summaries/average
 
+//#region tables/summaries/inputs
+
+// StockInputsTable totals the stock that the inputs correct.
+func StockInputsTable(p *models.Product) *table.Table {
+	return table.New(
+		table.NewTextColumn(&p.Name),
+		table.NewTextInputColumn(&p.Stock).Suffix("units").Summarize(table.NewSum()),
+	)
+}
+
+//#endregion tables/summaries/inputs
+
 //#region tables/grouping/summaries-2
 
 // OrdersTable shows the ordering period and how many orders have shipped.

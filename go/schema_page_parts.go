@@ -19,11 +19,13 @@ import (
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/widgets"
 )
 
-// HeaderActions sets the actions in the page's header, page actions that
-// run on no record, at POST {panel}/{slug}/actions/{action}, under the
-// page's ability and each action's own.
+// HeaderActions sets the actions in the page's header, which run on no
+// record, at POST {panel}/{slug}/actions/{action}, under the page's ability
+// and each action's own: an action.NewPageAction, or an
+// action.NewPageURLAction that opens a URL.
 func (pg *Page[D, U]) HeaderActions(items ...action.Item) *Page[D, U] {
 	pg.engine.headerActions = items
 
@@ -93,8 +95,10 @@ func submittedOver[D, U, V any](submitted func(ctx context.Context, user *U, dat
 
 func (pg *schemaPage) bootParts(form bind.Form) []error {
 	var problems []error
-	bound, actionProblems := bindHeaderActions(pg.headerActions, pg.user)
-	pg.boundHeader, problems = bound, append(problems, actionProblems...)
+	// A record page's are its resource's, which binds them with its own.
+	if pg.record == nil {
+		pg.boundHeader, problems = bindHeaderActions(pg.headerActions, pg.user)
+	}
 	pg.formActions = form.Actions
 	names := map[string]bool{}
 	for _, action := range form.Actions {
@@ -122,10 +126,10 @@ func (pg *schemaPage) bootParts(form bind.Form) []error {
 	}
 	target := bind.WidgetTarget{User: pg.user, Filters: reflect.TypeFor[struct{}]()}
 	for i, place := range []string{"header widget", "footer widget"} {
-		widgets, widgetProblems := bindWidgets(pg.widgets[i], target, place)
-		pg.boundWidgets[i], problems = widgets, append(problems, widgetProblems...)
-		problems = append(problems, hiddenByDefaultProblems(widgets, "a dashboard")...)
-		for _, widget := range widgets {
+		bound, widgetProblems := bindWidgets(pg.widgets[i], target, place)
+		pg.boundWidgets[i], problems = bound, append(problems, widgetProblems...)
+		problems = append(problems, hiddenByDefaultProblems(bound, "a dashboard")...)
+		for _, widget := range bound {
 			if len(widget.Pages) > 0 {
 				problems = append(problems, fmt.Errorf("its %s %s is placed on a resource's page with On, but a page shows each of its widgets: leave On to a resource's header and footer widgets", place, widget.Name))
 			}
@@ -320,21 +324,33 @@ func (pg *schemaPage) showParts(p *panel, r *web.Request, data any, operation sc
 		}
 	}
 	var err error
-	if props.ActionStates, err = headerActionStates(p, r, pg.boundHeader); err != nil {
+	run := bind.WidgetRun{}
+	if frame, ok := r.Context().Value(recordFrameKey{}).(recordFrame); ok {
+		record := recordOnPage(r)
+		if props.ActionStates, err = frame.pages.actionStates(r, pg.boundHeader, record); err != nil {
+			return nil, err
+		}
+		if len(props.ActionStates) > 0 {
+			if props.ActionRecord, err = frame.actionRecord(r, record); err != nil {
+				return nil, err
+			}
+		}
+		run = bind.WidgetRun{Page: string(widgets.PageView), RecordKey: frame.key, Scope: frame.pages.scopeWidgetQuery}
+	} else if props.ActionStates, err = headerActionStates(p, r, pg.boundHeader); err != nil {
 		return nil, err
 	}
 	if page.HeaderActions, err = headerSchema(r, pg.boundHeader, props.ActionStates); err != nil {
 		return nil, err
 	}
-	props.ActionBadges = actionBadges(pg.boundHeader, props.ActionStates)
+	props.ActionBadges = actionBadges(r, pg.boundHeader, props.ActionStates)
 	if props.FormActions, err = pg.formActionStates(r, operation); err != nil {
 		return nil, err
 	}
 	extra := inertia.Props{}
-	if props.HeaderWidgets, err = p.widgetProps(r, pg.boundWidgets[0], bind.WidgetRun{}, extra); err != nil {
+	if props.HeaderWidgets, err = p.widgetProps(r, pg.boundWidgets[0], run, extra); err != nil {
 		return nil, err
 	}
-	if props.FooterWidgets, err = p.widgetProps(r, pg.boundWidgets[1], bind.WidgetRun{}, extra); err != nil {
+	if props.FooterWidgets, err = p.widgetProps(r, pg.boundWidgets[1], run, extra); err != nil {
 		return nil, err
 	}
 

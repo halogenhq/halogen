@@ -406,11 +406,7 @@ final class RecordList
             return $this->each(fn (Model $record): ?string => $this->access->opens($this->resource, Page::View, $record) ? app(PanelResources::class)->url($this->resource, 'show', $record, isAbsolute: true) : null);
         }
 
-        return $url === null ? null : $this->each(function (Model $record) use ($url): ?string {
-            $leads = $url($record);
-
-            return is_string($leads) && $leads !== '' && SafeUrl::isSafe($leads) ? $leads : null;
-        });
+        return $url === null ? null : $this->each(fn (Model $record): ?string => SafeUrl::given($url($record)));
     }
 
     /**

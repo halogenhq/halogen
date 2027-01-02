@@ -19,12 +19,15 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// What a layout holds takes it on, so that a field that its layout hides submits nothing.
+// What a layout holds takes it on, so that a field that its layout hides or disables submits nothing.
 type visibility struct {
 	hiddenOn    []schema.Operation
 	visibleWhen *schema.Expr
 	hiddenWhen  *schema.Expr
 	visibleFor  []*bind.Ability
+	// What its layouts lock the fields by.
+	editableFor  []*bind.Ability
+	disabledWhen *schema.Expr
 	// The checks of its layouts' VisibleFunc over the record that an infolist shows.
 	visibleOn []func(record any) bool
 	adjusting *adjusting
@@ -35,19 +38,22 @@ type visibility struct {
 
 func (v visibility) within(outer visibility) visibility {
 	return visibility{
-		hiddenOn:    appendNew(slices.Clone(v.hiddenOn), outer.hiddenOn...),
-		visibleWhen: joined(schema.ExprOpAnd, v.visibleWhen, outer.visibleWhen),
-		hiddenWhen:  joined(schema.ExprOpOr, v.hiddenWhen, outer.hiddenWhen),
-		visibleFor:  slices.Concat(v.visibleFor, outer.visibleFor),
-		visibleOn:   slices.Concat(v.visibleOn, outer.visibleOn),
-		adjusting:   cmp.Or(v.adjusting, outer.adjusting),
-		lazy:        cmp.Or(v.lazy, outer.lazy),
-		infolist:    v.infolist || outer.infolist,
+		hiddenOn:     appendNew(slices.Clone(v.hiddenOn), outer.hiddenOn...),
+		visibleWhen:  joined(schema.ExprOpAnd, v.visibleWhen, outer.visibleWhen),
+		hiddenWhen:   joined(schema.ExprOpOr, v.hiddenWhen, outer.hiddenWhen),
+		visibleFor:   slices.Concat(v.visibleFor, outer.visibleFor),
+		editableFor:  slices.Concat(v.editableFor, outer.editableFor),
+		disabledWhen: joined(schema.ExprOpOr, v.disabledWhen, outer.disabledWhen),
+		visibleOn:    slices.Concat(v.visibleOn, outer.visibleOn),
+		adjusting:    cmp.Or(v.adjusting, outer.adjusting),
+		lazy:         cmp.Or(v.lazy, outer.lazy),
+		infolist:     v.infolist || outer.infolist,
 	}
 }
 
 func (v visibility) isZero() bool {
-	return len(v.hiddenOn) == 0 && v.visibleWhen == nil && v.hiddenWhen == nil && len(v.visibleFor) == 0
+	return len(v.hiddenOn) == 0 && v.visibleWhen == nil && v.hiddenWhen == nil && len(v.visibleFor) == 0 &&
+		len(v.editableFor) == 0 && v.disabledWhen == nil
 }
 
 func (v visibility) schema() schema.Visibility {
@@ -99,7 +105,7 @@ func shownWithin(component schema.Component, inputs []bind.Input, outer visibili
 		return component, inputs, nil
 	}
 	var own visibility
-	for key, into := range map[string]any{"hiddenOn": &own.hiddenOn, "visibleWhen": &own.visibleWhen, "hiddenWhen": &own.hiddenWhen} {
+	for key, into := range map[string]any{"hiddenOn": &own.hiddenOn, "visibleWhen": &own.visibleWhen, "hiddenWhen": &own.hiddenWhen, "disabledWhen": &own.disabledWhen} {
 		if value, ok := component.Props[key]; ok {
 			if err := json.Unmarshal(value, into); err != nil {
 				return component, nil, err
@@ -107,16 +113,23 @@ func shownWithin(component schema.Component, inputs []bind.Input, outer visibili
 		}
 	}
 	shown := own.within(outer)
-	if err := setProps(&component, map[string]any{"hiddenOn": shown.hiddenOn, "visibleWhen": shown.visibleWhen, "hiddenWhen": shown.hiddenWhen}); err != nil {
+	props := map[string]any{"hiddenOn": shown.hiddenOn, "visibleWhen": shown.visibleWhen, "hiddenWhen": shown.hiddenWhen}
+	// Only a field is disabled, and a component around several writes nothing itself.
+	if len(inputs) > 0 {
+		props["disabledWhen"] = shown.disabledWhen
+	}
+	if err := setProps(&component, props); err != nil {
 		return component, nil, err
 	}
 	for i := range inputs {
 		input := &inputs[i]
 		input.VisibleFor = bind.AllOf(append([]*bind.Ability{input.VisibleFor}, outer.visibleFor...)...)
+		input.EditableFor = bind.AllOf(append([]*bind.Ability{input.EditableFor}, outer.editableFor...)...)
 		input.HiddenOn = appendNew(slices.Clone(input.HiddenOn), outer.hiddenOn...)
 		input.Unwritten = appendNew(input.Unwritten, outer.hiddenOn...)
 		input.Conditions.VisibleWhen = joined(schema.ExprOpAnd, input.Conditions.VisibleWhen, outer.visibleWhen)
 		input.Conditions.HiddenWhen = joined(schema.ExprOpOr, input.Conditions.HiddenWhen, outer.hiddenWhen)
+		input.Conditions.DisabledWhen = joined(schema.ExprOpOr, input.Conditions.DisabledWhen, outer.disabledWhen)
 	}
 
 	return component, inputs, nil
@@ -287,6 +300,87 @@ func (p *pane[Self]) visibility(probe *bind.Probe, outer visibility, what string
 	return restricted, errors.Join(err, restrictErr)
 }
 
+// The lock of what holds a form's fields, which they take on as their own.
+type lock struct {
+	editableFor  []*bind.Ability
+	disabledWhen []*Expression
+}
+
+func (l *lock) lockWithin(probe *bind.Probe, shown visibility, what string) (visibility, error) {
+	if len(l.editableFor) == 0 && len(l.disabledWhen) == 0 {
+		return shown, nil
+	}
+	if shown.infolist {
+		return shown, fmt.Errorf("%s locks a form's fields with EditableFor or DisabledWhen, and an infolist has none: leave them off", what)
+	}
+	disabledWhen, err := joinedIn(probe, schema.ExprOpOr, l.disabledWhen, what)
+	problems := []error{err}
+	for _, ability := range l.editableFor {
+		problems = append(problems, ability.Problem(what+"'s EditableFor"))
+	}
+
+	return visibility{editableFor: l.editableFor, disabledWhen: disabledWhen}.within(shown), errors.Join(problems...)
+}
+
+type fieldLayout[Self any] struct {
+	layout[Self]
+	lock
+}
+
+// EditableFor lets only the users whom ability allows change the fields it
+// holds, as a field's EditableFor does. Any other user sees them read-only,
+// and the panel neither validates nor writes them. Each call adds an ability
+// that must allow the user, as does a field's own.
+func (l *fieldLayout[Self]) EditableFor[U any, A ~func() auth.Ability[U]](ability A) Self {
+	l.editableFor = append(l.editableFor, bind.AbilityOf(ability))
+
+	return l.self
+}
+
+// DisabledWhen disables the fields it holds while expression holds over the
+// form's values, so that they submit nothing, as a field's DisabledWhen does.
+// Each call adds an expression that disables them, as does a field's own.
+func (l *fieldLayout[Self]) DisabledWhen(expression *Expression) Self {
+	l.disabledWhen = append(l.disabledWhen, expression)
+
+	return l.self
+}
+
+func (l *fieldLayout[Self]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
+	shown, err := l.layout.visibility(probe, outer, what)
+	locked, lockErr := l.lockWithin(probe, shown, what)
+
+	return locked, errors.Join(err, lockErr)
+}
+
+type fieldPane[Self any] struct {
+	pane[Self]
+	lock
+}
+
+// EditableFor lets only the users whom ability allows change the fields it
+// holds, as a layout's EditableFor does.
+func (p *fieldPane[Self]) EditableFor[U any, A ~func() auth.Ability[U]](ability A) Self {
+	p.editableFor = append(p.editableFor, bind.AbilityOf(ability))
+
+	return p.self
+}
+
+// DisabledWhen disables the fields it holds while expression holds over the
+// form's values, as a layout's DisabledWhen does.
+func (p *fieldPane[Self]) DisabledWhen(expression *Expression) Self {
+	p.disabledWhen = append(p.disabledWhen, expression)
+
+	return p.self
+}
+
+func (p *fieldPane[Self]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
+	shown, err := p.pane.visibility(probe, outer, what)
+	locked, lockErr := p.lockWithin(probe, shown, what)
+
+	return locked, errors.Join(err, lockErr)
+}
+
 type shown[Self any] struct {
 	self        Self
 	site        callsite.Site
@@ -338,16 +432,9 @@ func (s *shown[Self]) visibility(probe *bind.Probe, outer visibility, what strin
 		{s.visibleWhen, schema.ExprOpAnd, &own.visibleWhen},
 		{s.hiddenWhen, schema.ExprOpOr, &own.hiddenWhen},
 	} {
-		var exprs []*schema.Expr
-		for _, expression := range condition.expressions {
-			expr, err := expression.resolve(probe)
-			if err != nil {
-				problems = append(problems, fmt.Errorf("%s's condition: %w", what, err))
-				continue
-			}
-			exprs = append(exprs, &expr)
-		}
-		*condition.into = joined(condition.op, exprs...)
+		expr, err := joinedIn(probe, condition.op, condition.expressions, what)
+		*condition.into = expr
+		problems = append(problems, err)
 	}
 	// The record stays as it is on the page, so the server decides.
 	if outer.infolist && (own.visibleWhen != nil || own.hiddenWhen != nil) {
@@ -357,6 +444,21 @@ func (s *shown[Self]) visibility(probe *bind.Probe, outer visibility, what strin
 	}
 
 	return own.within(outer), errors.Join(problems...)
+}
+
+func joinedIn(probe *bind.Probe, op schema.ExprOp, expressions []*Expression, what string) (*schema.Expr, error) {
+	var exprs []*schema.Expr
+	var problems []error
+	for _, expression := range expressions {
+		expr, err := expression.resolve(probe)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s's condition: %w", what, err))
+			continue
+		}
+		exprs = append(exprs, &expr)
+	}
+
+	return joined(op, exprs...), errors.Join(problems...)
 }
 
 type placed[Self any] struct {

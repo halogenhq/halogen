@@ -44,6 +44,10 @@ final readonly class ResourceProblems
             $this->check->problems[] = "{$at}: the list of a nested resource is a page of its parent, so it has no lenses. Give its table a tab.";
         }
         $this->recordSegment($at, $resource, $name);
+        $ability = $resource->lens()?->ability;
+        if ($ability !== null) {
+            $this->check->abilities->ability($at, $resource->model(), $ability, takesRecord: false);
+        }
         foreach ([...$this->check->declared, ...$this->check->declaredPages] as $other) {
             if ($other->parentResource() !== null && $other->parentResource()::class === $resource::class && $other->slug() === $name) {
                 $this->check->problems[] = "{$at} has the slug of ".($other instanceof PageResource ? $other->declaredClass() : $other::class).', whose routes are under a record of the same resource. Name it otherwise.';
@@ -212,8 +216,8 @@ final readonly class ResourceProblems
             }
         }
         foreach ($resource->recordSubNavigation() as $page) {
-            if ($page->own !== null && ($resource->isSimple() || $resource->parentResource() !== null)) {
-                $this->check->problems[] = "{$at}: {$page->own} is a page of a record, which a ".($resource->isSimple() ? 'simple' : 'nested').' resource has no place for.';
+            if ($page->own !== null && $resource->isSimple()) {
+                $this->check->problems[] = "{$at}: {$page->own} is a page of a record, which a simple resource has no place for.";
             }
         }
         $pages = array_map(fn (SubNavigationPage $page): string => $page->own ?? $page->manager ?? $page->nested ?? (string) $page->page?->name, $resource->recordSubNavigation());

@@ -8,7 +8,8 @@ use crate::model_column::{HasRelation, Marker, ModelColumn, Numeric, RelationSou
 use crate::progress::{Bar, bar};
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, CellState};
-use crate::table::{Aggregated, Column, ColumnSpec, Stored, TableColumn, column};
+use crate::table::summaries::{Summary, add_summaries};
+use crate::table::{Aggregated, Column, ColumnSpec, IntoSummarizers, Stored, TableColumn, column};
 
 /// Shows a number as a bar that fills as it nears a maximum, beside both as text, as "6 of 80". A
 /// value above the maximum fills the bar and one below zero leaves it empty, and the text keeps the
@@ -35,6 +36,7 @@ struct ProgressColumnSpec {
     column: Column,
     bar: Bar,
     placeholder: Option<Label>,
+    summaries: Vec<Summary>,
     cells: CellStates,
 }
 
@@ -49,6 +51,20 @@ impl<M, V: Numeric> ProgressColumn<M, V> {
     #[track_caller]
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self::of(Column::new(column.name()))
+    }
+
+    /// Summarizes the column's numbers in the table's footer and in each group's row, as
+    /// [`TextColumn::summarize`](crate::table::TextColumn::summarize) does, rather than
+    /// the maximums that fill its bars.
+    ///
+    /// # Panics
+    ///
+    /// When the column summarizes its values twice the same way, or counts its icons, which only an
+    /// [`IconColumn`](crate::table::IconColumn) draws, so that the panel fails to boot.
+    #[track_caller]
+    pub fn summarize(mut self, summaries: impl IntoSummarizers<V>) -> Self {
+        add_summaries(&mut self.spec.summaries, summaries, self.spec.column.name());
+        self
     }
 
     /// Lets users sort the table by this column's value, whatever share of its maximum it is.
@@ -102,6 +118,7 @@ impl<M, V, S> ProgressColumn<M, V, S> {
                 column,
                 bar: Bar::default(),
                 placeholder: None,
+                summaries: Vec::new(),
                 cells: CellStates::default(),
             },
             model: PhantomData,
@@ -149,6 +166,7 @@ impl ColumnSpec for ProgressColumnSpec {
             color: self.bar.color,
             thresholds: self.bar.thresholds.clone(),
             placeholder: self.placeholder.as_ref().map(Label::text),
+            summarizers: self.summaries.iter().map(Summary::to_schema).collect(),
         }
         .into()
     }
@@ -163,6 +181,10 @@ impl ColumnSpec for ProgressColumnSpec {
 
     fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<CellState> {
         self.cells.of(record)
+    }
+
+    fn summaries(&self) -> &[Summary] {
+        &self.summaries
     }
 
     fn max_value(&self, record: &ErasedRecord<'_>, is_withheld: &dyn Fn(&str) -> bool) -> Option<Value> {
@@ -183,6 +205,7 @@ mod tests {
     use super::*;
     use crate::model_column::fixtures::Post;
     use crate::schema::Color;
+    use crate::table::{Average, Count, Sum};
 
     fn schema<V: 'static, S: 'static>(column: ProgressColumn<Post, V, S>) -> Value {
         serde_json::to_value(column.spec.to_schema()).unwrap()
@@ -217,6 +240,24 @@ mod tests {
                 "placeholder": "Not started",
             })
         );
+    }
+
+    #[test]
+    fn a_bar_sums_up_its_numbers() {
+        let views = ProgressColumn::new(Post::VIEWS)
+            .max_value(100)
+            .summarize((Sum::new().label("Views"), Average::new()));
+        assert_eq!(views.spec.summaries().len(), 2);
+        assert_eq!(
+            schema(views)["summarizers"],
+            json!([{ "kind": "sum", "label": "Views" }, { "kind": "average" }])
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the `views` column counts its icons, which only an `IconColumn` draws")]
+    fn a_bar_has_no_icons_to_count() {
+        let _ = ProgressColumn::new(Post::VIEWS).summarize(Count::new().icons());
     }
 
     #[derive(serde::Serialize)]

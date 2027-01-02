@@ -29,6 +29,7 @@ import (
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/panelsession"
+	"halogenhq.dev/halogen/internal/signature"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
@@ -144,6 +145,9 @@ func (a *Accounts) Problems(tenants bool, login string) []error {
 	if a.Impersonation {
 		if _, ok := a.users.New().(accounts.HasImpersonation); !ok {
 			problems = append(problems, errors.New("halogen: Impersonation needs a user implementing accounts.HasImpersonation"))
+		}
+		if problem := signature.Mismatch[impersonable](a.users.New(), "CanBeImpersonated() bool"); problem != "" {
+			problems = append(problems, fmt.Errorf("halogen: the panel's users, %s, have %s", a.users.Type(), problem))
 		}
 	}
 	if a.Registration != nil {

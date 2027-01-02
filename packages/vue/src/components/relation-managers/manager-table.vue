@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
     builtinName,
+    listOf,
     managerProp,
     recordKey,
     recordUrl,
@@ -14,6 +15,7 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { managerHeaderRun, recordActionRun } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { startingLocale } from '@halogenhq/core/content-locales';
 import { recordsTotal } from '@halogenhq/core/table';
@@ -61,9 +63,9 @@ const page = usePage();
 const panel = usePanel();
 const t = useTranslator();
 const resource = computed(() => table.resource);
-const url = computed(
-    () => `${recordUrl(`${panel.value.path}/${owner.slug}`, owner, record)}/relations/${encodeURIComponent(name)}`,
-);
+const ownersUrl = computed(() => `${panel.value.path}/${owner.slug}`);
+const ownerUrl = computed(() => recordUrl(ownersUrl.value, owner, record));
+const url = computed(() => `${ownerUrl.value}/relations/${encodeURIComponent(name)}`);
 const prop = computed(() => managerProp(name));
 // The translatable columns show the page's content locale, so a switch that leaves the page's props as they are, as the
 // edit form's does, reloads the table in it.
@@ -123,7 +125,6 @@ const runnerFor = (related: ResourceRecord): ActionRunner => ({
 
 const header = computed(() => resource.value.table.headerActions);
 const exchange = useResourceActions(resource, () => ({ run: runner.run, running: runner.running.value }), url);
-const running = computed(() => actionsOf(header.value).find(exchange.isRunning)?.name);
 
 // Attach, Associate and the host's actions run under `{manager}/actions/{name}`, as a list's header actions do under
 // the resource's.
@@ -136,6 +137,31 @@ function run(action: Action, trigger: HTMLElement | null) {
     }
     exchange.run(action, trigger);
 }
+
+// An action of the owner may change anything on its page, which the run reloads whole.
+const ownerRunner = useActionRunner(() => ({
+    slug: owner.slug,
+    resourceUrl: ownersUrl.value,
+    uploads: { resource: owner.slug },
+}));
+const bar = computed(() => {
+    const owned = recordActionRun(
+        {
+            items: header.value,
+            states: table.headerActionStates ?? {},
+            resource: owner,
+            record,
+            recordUrl: ownerUrl.value,
+            list: listOf(page.url),
+            resourceUrl: ownersUrl.value,
+            runner: { run: ownerRunner.run, running: ownerRunner.running.value },
+        },
+        t,
+        toast,
+    );
+    const actions = actionsOf(header.value);
+    return managerHeaderRun(actions, owned, { run, running: actions.find(exchange.isRunning)?.name });
+});
 
 const embedded = computed(() => ({
     namespace: name,
@@ -150,9 +176,10 @@ const embedded = computed(() => ({
 }));
 const actions = computed(() => ({
     items: header.value,
-    running: running.value,
+    states: bar.value.states,
+    running: bar.value.running,
     modelLabel: resource.value.modelLabel,
-    onRun: run,
+    onRun: bar.value.run,
 }));
 
 const finalFocus = () => {
@@ -192,6 +219,7 @@ function closed() {
         </template>
     </DataTable>
     <component :is="rowRunner.modal" />
+    <component :is="ownerRunner.modal" />
     <component :is="exchange.dialog" />
     <RelationManagerForm
         v-if="opened"

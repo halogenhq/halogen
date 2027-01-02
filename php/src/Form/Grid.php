@@ -10,7 +10,7 @@ use Halogen\Support\Responsive;
 /** Lays fields out in columns, two unless `columns()` says otherwise. */
 final class Grid extends Layout
 {
-    use HoldsComponents, TakesInlineLabel, TakesLayoutColumns, TakesPlace;
+    use HoldsComponents, LocksFields, TakesInlineLabel, TakesLayoutColumns, TakesPlace;
 
     private function __construct() {}
 

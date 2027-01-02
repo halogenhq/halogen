@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use laravel::validation::Rule;
 use serde_json::{Value, json};
 
-use crate::form::{Field, FormValue, RuleKind, field, json_schema};
+use crate::form::{DefaultWith, Field, FormValue, RuleKind, field, json_schema};
 use crate::model_column::{Code, ModelColumn};
 use crate::schema::{self, Language};
 
@@ -81,6 +81,24 @@ impl<M> CodeEditor<M> {
     /// the field out.
     pub fn default(mut self, code: impl Into<String>) -> Self {
         self.spec.field.set_default(Value::String(code.into()));
+        self
+    }
+
+    /// Sets the code the create page starts with for the user who opens it, which `default` gives, as
+    /// in `default_with(async |user: &User| Ok(user.snippet.clone()))`. A create also writes it when
+    /// the input leaves the field out, as with [`default`](Self::default). An error of `default`
+    /// answers the page.
+    pub fn default_with<U, S>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = S> + Send + Sync + 'static,
+    ) -> Self
+    where
+        U: Send + Sync + 'static,
+        S: Into<String>,
+    {
+        self.spec
+            .field
+            .set_default_with(default, |code| Some(Value::String(code.into())));
         self
     }
 

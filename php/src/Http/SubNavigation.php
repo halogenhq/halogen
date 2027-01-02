@@ -101,7 +101,7 @@ final readonly class SubNavigation
         if (Trash::holds($record)) {
             return null;
         }
-        $page = $this->resources->get(PageResource::nameOf($resource::class, $class))->under($record);
+        $page = $this->resources->get(PageResource::nameOf($resource::class, $class))->inside($resource)->under($record);
 
         return $page instanceof PageResource && $this->access->allows($page, 'viewAny')
             ? new SubNavigationItem($page->page->title(), $this->resources->url($page, 'index'), $page->page->navigationIcon() ?? Absent::Property, isActive: $isActive)

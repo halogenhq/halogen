@@ -33,6 +33,9 @@ abstract class Filter
     /** @internal */
     public private(set) bool $isPromoted = false;
 
+    /** @internal */
+    public private(set) ?string $ability = null;
+
     /** @param ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|null $column None for a filter of a query, which has a name. */
     final protected function __construct(public readonly ModelColumn|RelatedColumn|null $column, string $name = '')
     {
@@ -85,6 +88,17 @@ abstract class Filter
     public function promoted(): static
     {
         $this->isPromoted = true;
+
+        return $this;
+    }
+
+    /**
+     * Shows the filter to a user whom the policy's method allows. Anyone else's address that names it reads no more than one
+     * that names no filter. The records themselves are the policy's and the query's to guard.
+     */
+    public function visibleFor(string $ability): static
+    {
+        $this->ability = $ability;
 
         return $this;
     }

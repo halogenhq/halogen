@@ -5,13 +5,13 @@ use std::marker::PhantomData;
 use laravel::stream::{StreamExt, TryStreamExt, iter};
 use serde_json::Value;
 
-use super::{Loader, related_loader};
+use super::{CellStates, Loader, related_loader};
 use crate::entries::PrivateFiles;
 use crate::file_details::openable_images;
 use crate::form::{FileStorage, FileVisibility, List, RelatedValue};
 use crate::i18n::Label;
 use crate::model_column::{FilePath, Marker, ModelColumn};
-use crate::resource::{Abilities, BoxFuture, ErasedRecord};
+use crate::resource::{Abilities, BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, props::NamedImage};
 use crate::table::{Column, ColumnSpec, Loaded, TableColumn, TableSpec, column, option_text};
 
@@ -41,6 +41,7 @@ struct ImageColumnSpec {
     builtin: schema::ImageColumn,
     alt: Option<Label>,
     loader: Option<Loader>,
+    cells: CellStates,
 }
 
 impl<M, V, A> std::fmt::Debug for ImageColumn<M, V, A> {
@@ -79,6 +80,7 @@ impl<M, V> ImageColumn<M, V> {
                 builtin: schema::ImageColumn::default(),
                 alt: None,
                 loader: None,
+                cells: CellStates::default(),
             },
             model: PhantomData,
         }
@@ -92,8 +94,14 @@ impl<M, V> ImageColumn<M, V> {
 
     /// Marks the images as decorative: they add nothing that the row doesn't say, so assistive
     /// technology skips them.
+    ///
+    /// # Panics
+    ///
+    /// When [`url_with`](Self::url_with) links them, so that the panel fails to boot: a link needs a name.
+    #[track_caller]
     pub fn decorative(mut self) -> ImageColumn<M, V, Described> {
         self.spec.builtin.decorative = true;
+        self.spec.check_link();
         self.described()
     }
 
@@ -129,14 +137,21 @@ impl<M> ImageColumn<M, Vec<String>, Loaded> {
                 },
                 alt: None,
                 loader: Some(related_loader(value, named_images)),
+                cells: CellStates::default(),
             },
             model: PhantomData,
         }
     }
 
     /// Marks the images as decorative, whose names then go unread, such as a portrait beside its name.
+    ///
+    /// # Panics
+    ///
+    /// When [`url_with`](Self::url_with) links them, so that the panel fails to boot: a link needs a name.
+    #[track_caller]
     pub fn decorative(mut self) -> Self {
         self.spec.builtin.decorative = true;
+        self.spec.check_link();
         self
     }
 }
@@ -173,14 +188,46 @@ impl<M, V, A: StoredImages> ImageColumn<M, V, A> {
     /// one that is no PNG, JPEG, GIF, WebP or AVIF, such as an SVG, shows without opening. The panel
     /// refuses to boot when the column names neither a [`disk`](Self::disk) nor a
     /// [`visibility`](Self::visibility).
+    ///
+    /// # Panics
+    ///
+    /// When [`url_with`](Self::url_with) links the images, which a click then opens too, so that the
+    /// panel fails to boot.
+    #[track_caller]
     pub fn openable(mut self) -> Self {
         self.spec.builtin.openable = true;
+        self.spec.check_link();
         self.spec.column.set_opens_images();
         self
     }
 }
 
 impl<M, V, A> ImageColumn<M, V, A> {
+    /// Links each record's image to the URL that `url` gives it, or to its row's page for `None` or a
+    /// URL that isn't safe to follow, as in `url_with(|book: &Book| Some(book.publisher_url.clone()))`.
+    /// The list runs it on the server, for each row. A URL into the panel opens as a visit of the
+    /// panel, and any other in place of it, unless [`open_url_in_new_tab`](Self::open_url_in_new_tab).
+    ///
+    /// # Panics
+    ///
+    /// When the images are openable, which a click then opens too, or decorative, which leaves the
+    /// link without a name, so that the panel fails to boot.
+    #[track_caller]
+    pub fn url_with(mut self, url: impl Fn(&M) -> Option<String> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.cells.url = Some(RecordFn::new(url));
+        self.spec.check_link();
+        self
+    }
+
+    /// Opens the URL of [`url_with`](Self::url_with) in a new tab.
+    pub fn open_url_in_new_tab(mut self) -> Self {
+        self.spec.builtin.open_url_in_new_tab = true;
+        self
+    }
+
     /// Shows the first image at the start of the record's card, beside its lines, as a portrait or a cover tells the
     /// record at a glance. The card shows where the table's container is too narrow for its rows. Without a column
     /// that takes a place on the card, the first image column that isn't hidden by default takes this one.
@@ -249,11 +296,12 @@ impl<M, V, A> ImageColumn<M, V, A> {
     /// # Panics
     ///
     /// When `pixels` is over 8.
+    #[track_caller]
     pub fn ring(mut self, pixels: u8) -> Self
     where
         V: List,
     {
-        assert!(pixels <= 8, "a stacked image's ring is at most 8 pixels wide");
+        assert!(pixels <= 8, "`ring` takes 0 to 8 pixels, not {pixels}");
         self.spec.builtin.ring = Some(pixels);
         self
     }
@@ -279,6 +327,24 @@ impl<M, V, A> ImageColumn<M, V, A> {
 
 column!(ImageColumn<V, A>);
 
+impl ImageColumnSpec {
+    #[track_caller]
+    fn check_link(&self) {
+        if self.cells.url.is_none() {
+            return;
+        }
+        let name = self.column.name();
+        assert!(
+            !self.builtin.openable,
+            "the `{name}` column's images open over the page and link to a URL: drop `openable` or `url_with`"
+        );
+        assert!(
+            !self.builtin.decorative,
+            "the `{name}` column links images that are decorative, and a link needs a name: call `alt` in place of `decorative`"
+        );
+    }
+}
+
 impl ColumnSpec for ImageColumnSpec {
     fn to_schema(&self) -> schema::Column {
         schema::ImageColumn {
@@ -299,6 +365,10 @@ impl ColumnSpec for ImageColumnSpec {
 
     fn is_lazy(&self) -> bool {
         self.loader.is_some()
+    }
+
+    fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<schema::CellState> {
+        self.cells.of(record)
     }
 
     fn load(&self, records: &[ErasedRecord<'_>]) -> Option<BoxFuture<'static, Vec<Value>>> {
@@ -401,6 +471,7 @@ pub(crate) mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::entries::tests::record;
     use crate::form::{Change, Read, Save};
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
@@ -494,7 +565,39 @@ pub(crate) mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "at most 8 pixels")]
+    fn an_image_links_to_the_url_of_its_record() {
+        let linked = |url: &'static str| {
+            let cover = ImageColumn::new(Post::BODY)
+                .alt("Cover")
+                .url_with(move |_: &Post| Some(url.to_owned()))
+                .open_url_in_new_tab();
+            assert_eq!(
+                serde_json::to_value(cover.spec.to_schema()).unwrap()["openUrlInNewTab"],
+                json!(true)
+            );
+            cover.spec.cell_state(&record(&Post)).and_then(|cell| cell.url)
+        };
+        assert_eq!(linked("/covers/1").as_deref(), Some("/covers/1"));
+        assert_eq!(linked("javascript:alert(1)"), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "drop `openable` or `url_with`")]
+    fn an_image_opens_over_the_page_or_links() {
+        let _ = ImageColumn::new(Post::BODY)
+            .alt("Cover")
+            .url_with(|_: &Post| None)
+            .openable();
+    }
+
+    #[test]
+    #[should_panic(expected = "a link needs a name")]
+    fn a_decorative_image_links_nowhere() {
+        let _ = ImageColumn::new(Post::BODY).decorative().url_with(|_: &Post| None);
+    }
+
+    #[test]
+    #[should_panic(expected = "`ring` takes 0 to 8 pixels, not 9")]
     fn a_ring_is_at_most_eight_pixels_wide() {
         let _ = ImageColumn::new(Post::TAGS).decorative().stacked().ring(9);
     }

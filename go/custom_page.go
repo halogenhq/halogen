@@ -22,7 +22,9 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/signature"
 	"halogenhq.dev/halogen/internal/users"
+	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -56,7 +58,10 @@ type CustomPageDefinition[U auth.Authenticatable, P, Q any] interface {
 	// Component returns the name that the asset module registers the page's
 	// component under.
 	Component() string
-	// Slug returns the page's path segment under the panel, such as reports.
+	// Slug returns the page's path under the panel, such as reports. A
+	// segment after the first may hold a value, as providers/{id}, which
+	// [PathValue] reads and [PageURL] takes. Such a page has no item in the
+	// sidebar.
 	Slug() string
 	// Title returns the page's heading and the title of its browser tab, in
 	// the request's locale.
@@ -105,25 +110,26 @@ type CustomPage[U auth.Authenticatable] struct {
 }
 
 type customPage struct {
-	site            callsite.Site
-	user            reflect.Type
-	component       string
-	slug            string
-	title           func(ctx context.Context) string
-	navigationLabel func(ctx context.Context) string
-	opens           *users.Named
-	authorize       users.Check
-	props           func(r *web.Request) (any, error)
-	navigation      resourceNavigation
-	badge           func(ctx context.Context) (*schema.NavigationBadge, error)
-	width           schema.Width
-	in              *Cluster
-	actions         []action.Item
-	bound           []bind.ActionItem
-	handlers        []pageHandler
-	problems        []error
+	site       callsite.Site
+	user       reflect.Type
+	component  string
+	slug       string
+	title      func(ctx context.Context) string
+	opens      *users.Named
+	authorize  users.Check
+	props      func(r *web.Request) (any, error)
+	navigation pageNavigation
+	badge      func(ctx context.Context) (*schema.NavigationBadge, error)
+	width      schema.Width
+	in         *Cluster
+	actions    []action.Item
+	bound      []bind.ActionItem
+	handlers   []pageHandler
+	problems   []error
 	// Nil follows the panel.
 	subscription *bool
+	// The names of the values in the slug, as id in providers/{id}.
+	values []string
 }
 
 type pageHandler struct {
@@ -146,6 +152,8 @@ func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U
 		title:     page.Title,
 		opens:     users.NamedAs(bind.AuthorizeName(bind.TypeOf(page)), page.Authorize),
 	}
+	engine.values, engine.problems = addressValues(engine.slug)
+	engine.navigation.without = len(engine.values) > 0
 	engine.authorize = func(ctx context.Context) error {
 		return decidedOnce(ctx, engine, users.Held(auth.User[U](ctx)), "authorize", func() error { return engine.opens.Check(ctx) })
 	}
@@ -176,7 +184,7 @@ func (c *CustomPage[U]) Title[T i18n.Words](title T) *CustomPage[U] {
 // NavigationLabel sets the label of the page's item in the sidebar, its title
 // unless set.
 func (c *CustomPage[U]) NavigationLabel[T i18n.Words](label T) *CustomPage[U] {
-	c.engine.navigationLabel = i18n.LabelOf(label).Message
+	c.engine.navigation.label = i18n.LabelOf(label).Message
 
 	return c
 }
@@ -199,6 +207,23 @@ func (c *customPage) cluster() *Cluster { return c.in }
 // NavigationIcon sets the icon of the page's item in the sidebar.
 func (c *CustomPage[U]) NavigationIcon(icon schema.Icon) *CustomPage[U] {
 	c.engine.navigation.icon = icon
+
+	return c
+}
+
+// NavigationActiveIcon sets the icon of the page's item in place of its
+// NavigationIcon while the page is open, such as a filled shape of the same
+// picture.
+func (c *CustomPage[U]) NavigationActiveIcon(icon schema.Icon) *CustomPage[U] {
+	c.engine.navigation.active = icon
+
+	return c
+}
+
+// NavigationParentItem shows the page's item under the item of parent, a
+// resource or another page of the panel in the same group.
+func (c *CustomPage[U]) NavigationParentItem(parent navigation.Parent) *CustomPage[U] {
+	c.engine.navigation.parent = parentOf(parent)
 
 	return c
 }
@@ -231,7 +256,7 @@ func (c *CustomPage[U]) NavigationBadgeFunc(badge func(ctx context.Context, user
 // WithoutNavigation leaves the page's item out of the sidebar, while the
 // page stays open to the users whom its Authorize allows.
 func (c *CustomPage[U]) WithoutNavigation() *CustomPage[U] {
-	c.engine.navigation.hidden = true
+	c.engine.navigation.without = true
 
 	return c
 }
@@ -245,7 +270,8 @@ func (c *CustomPage[U]) MaxContentWidth(width schema.Width) *CustomPage[U] {
 }
 
 // HeaderActions sets the actions in the page's header, which run on no
-// record, such as an action.NewPageAction. The panel draws them in the
+// record: an action.NewPageAction, or an action.NewPageURLAction that opens a
+// URL. The panel draws them in the
 // header, whatever draws the page's content, and runs them at
 // {panel}/{slug}/actions/{action} under the page's Authorize and the
 // action's own.
@@ -286,6 +312,9 @@ func (c *CustomPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *CustomP
 	var own *users.Named
 	if authorize, ok := any(handler).(handlerAuthorizer[U]); ok {
 		own = users.NamedAs(bind.AuthorizeName(bind.TypeOf(handler)), authorize.Authorize)
+	} else if problem := signature.Mismatch[handlerAuthorizer[U]](handler, "Authorize(ctx context.Context, user *"+reflect.TypeFor[U]().String()+") error"); problem != "" {
+		c.engine.problems = append(c.engine.problems, fmt.Errorf("its handler %s has %s", name, problem))
+		return c
 	}
 	c.engine.handlers = append(c.engine.handlers, pageHandler{name: name, authorize: own, run: func(r *web.Request) (any, error) {
 		if own != nil {
@@ -305,18 +334,35 @@ func (c *CustomPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *CustomP
 }
 
 // PageURL returns the URL of page in the panel of the request on ctx, under
-// its tenant.
-func PageURL[U auth.Authenticatable, P, Q any](ctx context.Context, page CustomPageDefinition[U, P, Q]) (string, error) {
-	return panelURL(ctx, page.Slug(), "show")
+// its tenant. params are the names and the values that the page's address
+// holds:
+//
+//	halogen.PageURL(ctx, ProviderPage{}, "id", provider.ID)
+func PageURL[U auth.Authenticatable, P, Q any](ctx context.Context, page CustomPageDefinition[U, P, Q], params ...any) (string, error) {
+	return customPageURL(ctx, page.Slug(), "show", params...)
 }
 
 // HandlerURL returns the URL that handler, a handler of page, answers at in
 // the panel of the request on ctx, under its tenant, which the page's
-// component posts to:
+// component posts to. The values in the page's address are the request's:
 //
 //	moveURL, err := halogen.HandlerURL(ctx, page, MoveMeetup{})
 func HandlerURL[U auth.Authenticatable, P, Q, I, O any](ctx context.Context, page CustomPageDefinition[U, P, Q], handler PageHandler[U, I, O]) (string, error) {
-	return panelURL(ctx, page.Slug(), "handlers", "handler", handler.Name())
+	slug := page.Slug()
+	values, _ := addressValues(slug)
+	if len(values) == 0 {
+		return customPageURL(ctx, slug, "handlers", "handler", handler.Name())
+	}
+	params := make([]any, 0, 2*len(values))
+	for _, name := range values {
+		params = append(params, name, pageValues(ctx)[name])
+	}
+	at, err := customPageURL(ctx, slug, "show", params...)
+	if err != nil {
+		return "", err
+	}
+
+	return at + "/" + handler.Name(), nil
 }
 
 // CustomPages registers custom pages in the panel, whose items join the
@@ -332,7 +378,7 @@ func (p *Panel[U]) CustomPages(pages ...*CustomPage[U]) *Panel[U] {
 
 func (c *customPage) boot() error {
 	problems := slices.Clone(c.problems)
-	if slices.ContainsFunc(strings.Split(c.slug, "/"), func(segment string) bool { return !names.IsKebab(segment) }) {
+	if slices.ContainsFunc(strings.Split(c.slug, "/"), func(segment string) bool { return !isAddressSegment(segment) }) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: use lowercase letters and digits between single dashes, such as reports", c.slug))
 	}
 	switch {
@@ -343,8 +389,9 @@ func (c *customPage) boot() error {
 	}
 	bound, actionProblems := bindHeaderActions(c.actions, c.user)
 	c.bound = bound
+	problems = append(problems, actionProblems...)
 
-	return c.site.At(errors.Join(append(problems, actionProblems...)...))
+	return c.site.At(errors.Join(append(problems, c.valueProblems()...)...))
 }
 
 func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionItem, []error) {
@@ -362,7 +409,9 @@ func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionIte
 		for _, action := range bind.Actions([]bind.ActionItem{item}) {
 			name := action.Schema.Name
 			switch {
-			case action.Kind != bind.ActionPage:
+			case action.Kind == bind.ActionURL && !action.OnPage:
+				problems = append(problems, action.Site.At(fmt.Errorf("its header actions hold the %s action, whose URL isn't a page's: declare it with action.NewPageURLAction", name)))
+			case action.Kind != bind.ActionPage && action.Kind != bind.ActionURL:
 				problems = append(problems, action.Site.At(fmt.Errorf("its header actions hold the %s action, which isn't a page's: declare it with action.NewPageAction", name)))
 			case seen[name]:
 				problems = append(problems, action.Site.At(fmt.Errorf("its header actions hold the %s action twice: show it once", name)))
@@ -381,7 +430,7 @@ func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionIte
 }
 
 func (c *customPage) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
-	if c.navigation.hidden {
+	if c.navigation.without {
 		return navigationEntry{}, false, nil
 	}
 	allowed, err := isAllowed(c.authorize(ctx))
@@ -390,25 +439,26 @@ func (c *customPage) navigationEntry(ctx context.Context, base string) (navigati
 	}
 	url := base + "/" + c.slug
 	label := c.title
-	if c.navigationLabel != nil {
-		label = c.navigationLabel
+	if c.navigation.label != nil {
+		label = c.navigation.label
 	}
 
 	return navigationEntry{group: c.navigation.group, item: schema.NavigationItem{
 		Label:         label(ctx),
 		URL:           url,
-		ActivePattern: url,
+		ActivePattern: url + "*",
 		Icon:          c.navigation.icon,
+		ActiveIcon:    c.navigation.active,
 		Sort:          c.navigation.sort,
 	}}, true, nil
 }
 
-func (c *customPage) sidebarPlace() (name string, group i18n.Label) {
-	return "the " + c.slug + " page", c.navigation.group
+func (c *customPage) sidebarPlace() (name string, place pagePlacement) {
+	return "the " + c.slug + " page", pagePlacement{c.site, c.navigation.group, c.navigation.parent, c.navigation.active}
 }
 
 func (c *customPage) navigationBadge(ctx context.Context, base string) (string, *schema.NavigationBadge, error) {
-	if c.badge == nil || c.navigation.hidden {
+	if c.badge == nil || c.navigation.without {
 		return "", nil, nil
 	}
 	allowed, err := isAllowed(c.authorize(ctx))
@@ -421,18 +471,17 @@ func (c *customPage) navigationBadge(ctx context.Context, base string) (string, 
 }
 
 func (c *customPage) routes(p *panel, route *routing.Router) {
+	if len(c.values) > 0 {
+		c.valuedRoutes(p, route)
+		return
+	}
 	route.Prefix("/" + c.slug).Name(dotted(c.slug) + ".").Group(func(route *routing.Router) {
 		route.Get("/", func(r *web.Request) *web.Response { return c.show(p, r) }).Name("show")
 		run := func(r *web.Request) *web.Response { return c.runAction(p, r) }
 		precognitive(route).Post("/actions/{action}", run).Name("actions")
 		reading(route).Post("/actions/{action}/form-state", modalState(run)).Name("actions.form-state")
 		reading(route).Get("/actions/{action}/fields/{field}/options", modalOptions(run)).Name("actions.fields.options")
-		route.Get("/actions/downloads/{token}", func(r *web.Request) *web.Response {
-			if err := c.authorize(r); err != nil {
-				return web.Fail(err)
-			}
-			return headerDownload(p, r, c.bound, c.slug)
-		}).Name("actions.downloads")
+		route.Get("/actions/downloads/{token}", func(r *web.Request) *web.Response { return c.download(p, r) }).Name("actions.downloads")
 		if len(c.handlers) > 0 {
 			route.Post("/{handler}", func(r *web.Request) *web.Response { return c.handle(p, r) }).Name("handlers")
 		}
@@ -459,15 +508,21 @@ func (c *customPage) show(p *panel, r *web.Request) *web.Response {
 	p.enterPage(r, schema.PageComponent(c.component))
 	page := pages.NewHostPage(c.component)
 	page.Title, page.MaxContentWidth, page.HeaderActions, page.ActionStates = c.title(r), width, header, states
-	page.ActionBadges = actionBadges(c.bound, states)
+	page.ActionBadges = actionBadges(r, c.bound, states)
 	page.Props = inertia.Lazy(func(ctx context.Context) (any, error) {
-		return c.props(r.WithContext(ctx))
+		return c.props(r.WithContext(withPageValues(ctx, pageValues(r))))
 	})
+	if page.Breadcrumbs, err = c.crumbs(r, p); err != nil {
+		return web.Fail(err)
+	}
 	if c.in != nil {
-		if page.SubNavigation, page.SubNavigationBadges, err = p.clusterProps(r, c.in, c.slug); err != nil {
+		if page.SubNavigation, page.SubNavigationBadges, err = p.clusterProps(r, c.in, c.fixedPath()); err != nil {
 			return web.Fail(err)
 		}
-		page.Breadcrumbs = []schema.Breadcrumb{c.in.crumb(r, p.base(r)), {Title: page.Title}}
+		page.Breadcrumbs = slices.Insert(page.Breadcrumbs, 0, c.in.crumb(r, p.base(r)))
+	}
+	if len(page.Breadcrumbs) > 0 {
+		page.Breadcrumbs = append(page.Breadcrumbs, schema.Breadcrumb{Title: page.Title})
 	}
 	page.IconNodes = icons.Prop(header, states, page.SubNavigation)
 
@@ -490,29 +545,37 @@ func headerActionStates(p *panel, r *web.Request, bound []bind.ActionItem) (map[
 	return states, nil
 }
 
+func (c *customPage) download(p *panel, r *web.Request) *web.Response {
+	if err := c.authorize(r); err != nil {
+		return web.Fail(err)
+	}
+
+	return headerDownload(p, r, c.bound, pathAt(r, c.slug))
+}
+
 func (c *customPage) runAction(p *panel, r *web.Request) *web.Response {
 	if err := c.authorize(r); err != nil {
 		return web.Fail(err)
 	}
 
-	return runHeaderAction(p, r, c.bound, c.slug)
+	return runHeaderAction(p, r, c.bound, pathAt(r, c.slug))
 }
 
 // headerAction finds the action name of the header of the page at path, with the check that the page makes of its
 // user and the place that the action runs at, as the page's own route finds them, for a queued run's job.
 func (p *panel) headerAction(path, name string) (*bind.Action, func(context.Context) error, runPlace, bool) {
 	for _, d := range p.dashboards {
-		if action, ok := findAction(d.boundActions, name); ok && action.Kind == bind.ActionPage && strings.TrimPrefix(d.path(), "/") == path {
+		if action, ok := findPageAction(d.boundActions, name); ok && strings.TrimPrefix(d.path(), "/") == path {
 			return action, d.authorize, d.actionPlace(action, name), true
 		}
 	}
 	for _, pg := range p.pages {
-		if action, ok := findAction(pg.boundHeader, name); ok && pg.path() == path {
+		if action, ok := findPageAction(pg.boundHeader, name); ok && pg.path() == path {
 			return action, pg.allows, onPage(path, action, name), true
 		}
 	}
 	for _, c := range p.customPages {
-		if action, ok := findAction(c.bound, name); ok && c.slug == path {
+		if action, ok := findPageAction(c.bound, name); ok && c.slug == path {
 			return action, c.authorize, onPage(path, action, name), true
 		}
 	}
@@ -520,8 +583,15 @@ func (p *panel) headerAction(path, name string) (*bind.Action, func(context.Cont
 	return nil, nil, runPlace{}, false
 }
 
+// findPageAction finds the action name of a page's header that runs on the server, which a URL action doesn't.
+func findPageAction(bound []bind.ActionItem, name string) (*bind.Action, bool) {
+	action, ok := findAction(bound, name)
+
+	return action, ok && action.Kind == bind.ActionPage
+}
+
 func runHeaderAction(p *panel, r *web.Request, bound []bind.ActionItem, slug string) *web.Response {
-	action, ok := findAction(bound, r.PathValue("action"))
+	action, ok := findPageAction(bound, r.PathValue("action"))
 	if !ok {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
@@ -531,7 +601,7 @@ func runHeaderAction(p *panel, r *web.Request, bound []bind.ActionItem, slug str
 
 // headerDownload answers the link of a download that the header of the page at slug holds.
 func headerDownload(p *panel, r *web.Request, bound []bind.ActionItem, slug string) *web.Response {
-	find := func(name string) (*bind.Action, bool) { return findAction(bound, name) }
+	find := func(name string) (*bind.Action, bool) { return findPageAction(bound, name) }
 
 	return (&resourcePages{panel: p}).downloadAlone(r, find, func(action *bind.Action, sent string) runPlace { return onPage(slug, action, sent) })
 }

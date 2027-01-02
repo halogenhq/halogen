@@ -20,7 +20,7 @@ import (
 // halogentest.AssertCustomProps checks. Its fields are the form's own, and
 // it shows and hides as a [Group] does, in a form and in an infolist.
 type CustomLayout struct {
-	layout[*CustomLayout]
+	fieldLayout[*CustomLayout]
 
 	component     string
 	hostProps     any

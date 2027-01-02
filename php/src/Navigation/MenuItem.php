@@ -11,6 +11,7 @@ use Halogen\Schema\Color;
 use Halogen\Schema\CustomColor;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
+use Halogen\Widgets\ListUrl;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /** A link or an action of the user menu. */
@@ -56,7 +57,7 @@ final class MenuItem
      *
      * @template TUser of Authenticatable
      *
-     * @param  Closure(TUser): (string|null)  $url
+     * @param  Closure(TUser): (string|ListUrl<*>|null)  $url
      */
     public function urlUsing(Closure $url): self
     {

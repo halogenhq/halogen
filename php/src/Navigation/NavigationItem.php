@@ -11,6 +11,7 @@ use Halogen\Resource;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
+use Halogen\Widgets\ListUrl;
 use Illuminate\Contracts\Auth\Authenticatable;
 use UnitEnum;
 
@@ -67,7 +68,7 @@ final class NavigationItem
      *
      * @template TUser of Authenticatable
      *
-     * @param  Closure(TUser): (string|null)  $url
+     * @param  Closure(TUser): (string|ListUrl<*>|null)  $url
      */
     public function urlUsing(Closure $url): self
     {

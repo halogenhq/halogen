@@ -1,4 +1,4 @@
-use std::any::TypeId;
+use std::any::{Any, TypeId, type_name};
 use std::sync::Arc;
 
 use laravel::auth::{Ability, Access};
@@ -63,6 +63,65 @@ impl<U> Clone for BoxAbility<U> {
             check: Arc::clone(&self.check),
             named: self.named,
         }
+    }
+}
+
+// The ability of a builder that isn't generic over the user, which the panel's user type reads back.
+#[derive(Debug, Clone)]
+pub(crate) struct AnyAbility {
+    ability: Arc<dyn Any + Send + Sync>,
+    user_type: &'static str,
+}
+
+impl AnyAbility {
+    pub(crate) fn new<U, F, M>(ability: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: crate::IntoAbility<U, (), M>,
+    {
+        Self {
+            ability: Arc::new(BoxAbility::<U>::new(ability)),
+            user_type: type_name::<U>(),
+        }
+    }
+
+    pub(crate) fn of<U: 'static>(&self) -> Option<&BoxAbility<U>> {
+        self.ability.downcast_ref()
+    }
+
+    /// What the ability says of `user`, or of a guest. `setter` is what took it, such as "the `visible_for` of the
+    /// `cost` column".
+    pub(crate) async fn access<U: Send + Sync + 'static>(
+        &self,
+        user: Option<&U>,
+        setter: impl FnOnce() -> String,
+    ) -> laravel::Result<Access> {
+        let ability = self.of::<U>().unwrap_or_else(|| {
+            panic!(
+                "{} checks another user than the panel's `{}`",
+                setter(),
+                type_name::<U>()
+            )
+        });
+        ability.check_viewer(user).await
+    }
+
+    pub(crate) async fn allows<U: Send + Sync + 'static>(
+        &self,
+        user: Option<&U>,
+        setter: impl FnOnce() -> String,
+    ) -> laravel::Result<bool> {
+        Ok(self.access(user, setter).await?.allowed())
+    }
+
+    pub(crate) fn user_problem<U: 'static>(&self, setter: &str) -> Option<String> {
+        self.of::<U>().is_none().then(|| {
+            format!(
+                "{setter} takes a `{}`, but the panel's user is a `{}`: take the panel's user",
+                self.user_type,
+                type_name::<U>()
+            )
+        })
     }
 }
 

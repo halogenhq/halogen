@@ -38,6 +38,9 @@ pub struct ImageColumn {
     /// place of its URL.
     #[serde(default, skip_serializing_if = "is_false")]
     pub openable: bool,
+    /// Whether the URL that a row carries for the cell opens in a new tab.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub open_url_in_new_tab: bool,
     /// The width of each image, in CSS pixels. Without one, an image keeps its aspect ratio at its
     /// height.
     pub image_width: Option<u16>,

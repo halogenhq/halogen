@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
@@ -164,6 +165,43 @@ func (rp *RecordPage[D, M, U]) HeadingFunc(heading func(ctx context.Context, use
 	rp.engine.heading = func(ctx context.Context, data any) string {
 		return heading(ctx, auth.User[U](ctx), rows.As[M](recordOnPage(ctx)), rows.As[D](data))
 	}
+
+	return rp
+}
+
+// SubheadingFunc sets the line under the page's heading for the user, the
+// record and the data that the form shows, or none for "".
+func (rp *RecordPage[D, M, U]) SubheadingFunc(subheading func(ctx context.Context, user *U, record *M, data *D) string) *RecordPage[D, M, U] {
+	rp.engine.subheadingFunc = func(ctx context.Context, data any) string {
+		return subheading(ctx, auth.User[U](ctx), rows.As[M](recordOnPage(ctx)), rows.As[D](data))
+	}
+
+	return rp
+}
+
+// HeaderActions sets the actions in the page's header, the resource's own as
+// in its ViewHeaderActions: a record action or an action.NewURLAction over
+// the record, a built-in such as action.NewEditAction, a group of them, or an
+// action.NewResourceAction. Each runs at the record's URL under its own
+// policy, whatever the page's VisibleFor says.
+func (rp *RecordPage[D, M, U]) HeaderActions(items ...action.Item) *RecordPage[D, M, U] {
+	rp.page.HeaderActions(items...)
+
+	return rp
+}
+
+// HeaderWidgets places widgets above the page's form, each under its own
+// VisibleFor, which read the record as those of its View page do.
+func (rp *RecordPage[D, M, U]) HeaderWidgets(widgets ...WidgetItem) *RecordPage[D, M, U] {
+	rp.page.HeaderWidgets(widgets...)
+
+	return rp
+}
+
+// FooterWidgets places widgets below the page's form, as HeaderWidgets
+// places them above.
+func (rp *RecordPage[D, M, U]) FooterWidgets(widgets ...WidgetItem) *RecordPage[D, M, U] {
+	rp.page.FooterWidgets(widgets...)
 
 	return rp
 }
@@ -365,7 +403,9 @@ func onRecord(r *web.Request, record any) *web.Request {
 }
 
 type recordFrame struct {
+	pages       *resourcePages
 	resource    *resource
+	key         string
 	path        string
 	title       string
 	breadcrumbs []schema.Breadcrumb
@@ -374,6 +414,16 @@ type recordFrame struct {
 }
 
 type recordFrameKey struct{}
+
+func (f recordFrame) actionRecord(ctx context.Context, record any) (*schema.ActionRecord, error) {
+	title, err := f.resource.recordTitle(ctx, record)
+	if err != nil {
+		return nil, err
+	}
+	labels := f.resource.Labels().In(ctx)
+
+	return &schema.ActionRecord{Resource: labels.Slug, Key: f.key, Title: cmp.Or(title, f.key), ModelLabel: labels.ModelLabel}, nil
+}
 
 func (pg *resourcePages) recordPage(r *web.Request, record, slug string, update bool) *web.Response {
 	if !update {
@@ -446,7 +496,7 @@ func (pg *resourcePages) recordFrame(r *web.Request, record any, key, active, ti
 		return recordFrame{}, err
 	}
 
-	return recordFrame{resource: pg.resource, path: path + "/" + active, title: title, breadcrumbs: crumbs, items: items, badges: badges}, nil
+	return recordFrame{pages: pg, resource: pg.resource, key: key, path: path + "/" + active, title: title, breadcrumbs: crumbs, items: items, badges: badges}, nil
 }
 
 // The download of an export's file, {exports}/{file}, shares the shape of {record}/{page}.

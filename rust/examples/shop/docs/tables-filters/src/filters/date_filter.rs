@@ -37,3 +37,24 @@ pub mod opens_on_a_range {
         ])
     }
 }
+
+pub mod of_customers {
+    use crate::models::*;
+    use halogen::table::{DateFilter, Table, TextColumn};
+    use laravel::db::Builder;
+
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        table.columns([TextColumn::new(Order::number)]).filters([
+            //#region tables/filters/date-filter-customer-since
+            DateFilter::query("customer_since").query_with(
+                |query: Builder<Order>, _user: &User, period| {
+                    let customers = period
+                        .filter(Customer::query(), Customer::created_at)
+                        .select_column(Customer::id);
+                    query.filter(Order::customer_id.is_in(customers))
+                },
+            ),
+            //#endregion tables/filters/date-filter-customer-since
+        ])
+    }
+}

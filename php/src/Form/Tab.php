@@ -15,7 +15,7 @@ use Halogen\Schema\Tab as Schema;
 /** One of a form's {@see Tabs}. */
 final class Tab extends Layout
 {
-    use HoldsComponents, TakesKey, TakesLayoutColumns;
+    use HoldsComponents, LocksFields, TakesKey, TakesLayoutColumns;
 
     private Icon|CustomIcon|Absent $icon = Absent::Property;
 

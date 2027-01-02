@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Assistant;
 
+use Halogen\Console\InstallCommand;
 use Halogen\Http\ResourceActions;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -107,7 +108,7 @@ final class AssistantProblems
         $connection = Schema::connection((new Conversation)->getConnectionName());
 
         return $panel->assistant === null || $connection->hasTable((new Conversation)->getTable()) && $connection->hasTable((new ConversationMessage)->getTable()) && $connection->hasTable('halogen_conversation_tokens') && (! $panel->keepsScreens || $connection->hasTable((new StoredScreen)->getTable())) ? [] : [
-            'The assistant keeps its conversations in tables that the database lacks: run `php artisan vendor:publish --tag=halogen-assistant-migrations`, then `php artisan migrate`.',
+            'The assistant keeps its conversations in tables that the database lacks: '.InstallCommand::publishing($panel, 'assistant'),
         ];
     }
 }

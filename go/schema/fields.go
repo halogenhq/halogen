@@ -452,6 +452,8 @@ type ImageColumn struct {
 	// Openable is whether an image opens over the page. The images whose bytes the server found to be
 	// one are then FileDetails in place of their URLs.
 	Openable *bool `json:"openable,omitzero"`
+	// OpenURLInNewTab is whether the URL that a row carries for the cell opens in a new tab.
+	OpenURLInNewTab *bool `json:"openUrlInNewTab,omitzero"`
 	// Overlap is how far each stacked image overlaps the one before it, in CSS pixels.
 	Overlap *int64 `json:"overlap,omitzero"`
 	// Ring is the width of the ring around each stacked image, in CSS pixels.
@@ -627,6 +629,9 @@ type ProgressColumn struct {
 	MaxValue *float64 `json:"maxValue,omitzero"`
 	// Placeholder is the text shown for a blank value.
 	Placeholder *string `json:"placeholder,omitzero"`
+	// Summarizers is the summaries of the column that the table's footer and its group rows show, in
+	// order.
+	Summarizers []Summarizer `json:"summarizers,omitzero"`
 	// Thresholds is the colors of the bar from a share of its maximum up, where the highest that the
 	// value reaches wins.
 	Thresholds []ProgressThreshold `json:"thresholds,omitzero"`

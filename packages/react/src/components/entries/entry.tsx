@@ -1,4 +1,5 @@
 import {
+    entryOnRecord,
     inCurrency,
     isCustomEntry,
     isSafeUrl,
@@ -53,7 +54,8 @@ type Props = {
     value: unknown;
     // As the server gave the entry on this record.
     url?: string;
-    // What holds the entry's value, as the record or an item, where a progress entry finds its own maximum.
+    // What holds the entry's value, as the record or an item, with what the entry has on it: a maximum, a currency, a
+    // color, an icon or a tooltip.
     values?: Readonly<Record<string, unknown>>;
     // Only an infolist renders a repeatable entry's children.
     renderSchema?: RenderSchema;
@@ -69,7 +71,7 @@ type Props = {
 // An entry has no control and no value in a form store. An inline label keeps a column of one width, which keeps the
 // values of an infolist's inline entries in line; a tooltip's trigger is the value's link, or a button around it.
 export function EntryView({
-    component,
+    component: declared,
     value,
     url,
     values,
@@ -80,6 +82,7 @@ export function EntryView({
     idPrefix = '',
 }: Props) {
     const panel = usePanel();
+    const component = entryOnRecord(declared, value, values);
     const { name, label, hiddenLabel, inlineLabel, helperText, tooltip, alignment } = component;
     const labelId = `${idPrefix}${name}-label`;
     const href = url && isSafeUrl(url) ? url : undefined;

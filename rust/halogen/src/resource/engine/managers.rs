@@ -82,6 +82,17 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// The actions of the owner that the manager's header shows, which its resource runs as its own. None by
+    /// default.
+    fn owner_actions(&self) -> Option<&ActionsSpec<U>> {
+        None
+    }
+
+    /// The names of the header's actions, the owner's among them, in the order they show. None by default.
+    fn header_order(&self) -> &[String] {
+        &[]
+    }
+
     /// The JSON Schema of the join row's values that an attach by `user` writes, its `join_row_form`'s,
     /// which a client that attaches without the panel's pages fills in. None by default, as without one.
     fn join_row_schema<'a>(&'a self, _user: &'a U) -> BoxFuture<'a, Option<Value>> {
@@ -194,11 +205,11 @@ pub trait BoundRelation<U>: Resource<U> {
     /// without one.
     fn badge(&self) -> BoxFuture<'_, Option<Badge>>;
 
-    /// Whether the owner has the manager's tab, as the manager's `is_visible` function decides:
-    /// always without one. The endpoints of a hidden manager are a `404`.
-    fn is_visible(&self) -> bool;
+    /// Whether `user` has the manager's tab for the owner, as the manager's `is_visible` function
+    /// decides: always without one. The endpoints of a hidden manager are a `404`.
+    fn is_visible(&self, user: &U) -> bool;
 
-    /// The table's header actions that `user` may run: `CreateAction` when the related resource lets
+    /// The table's header actions, but the owner's, that `user` may run: `CreateAction` when the related resource lets
     /// them create, and `AttachAction` and `AssociateAction` when it lets them list its records.
     fn header_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Vec<ActionItem>>;
 

@@ -447,8 +447,8 @@ impl EntrySpec for RepeatableEntrySpec {
         problems.extend(self.item_entries().into_iter().flat_map(EntrySpec::placed_problems));
         if layouts_of(&self.components).any(|layout| layout.asks_record || layout.has_form_actions) {
             problems.push(format!(
-                "the `{}` entry's items hold a component with `visible_when`, `hidden_when` or form actions, which an \
-                 item doesn't answer: put it beside the entry",
+                "the `{}` entry's items hold a component with `visible_with`, `visible_when`, `hidden_when` or form \
+                 actions, which an item doesn't answer: put it beside the entry",
                 self.entry.name(),
             ));
         }

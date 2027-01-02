@@ -2,6 +2,8 @@
 //! another model's, and in the fields, filters, columns and entries that relate them. The Forge shows its nested lists
 //! through `RelationManagers::resource`, and relates them from their parent alone.
 
+use std::collections::HashMap;
+
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, FormData, Select, TextInput};
 use halogen::relation_manager::RelationManagers;
@@ -55,6 +57,12 @@ pub struct Recording {
     pub talk_id: i64,
     #[belongs_to]
     pub talk: BelongsTo<Talk>,
+}
+
+// Each talk's value is how many talks the call reads.
+async fn read_together(ids: Vec<i64>) -> laravel::Result<HashMap<i64, usize>> {
+    let count = ids.len();
+    Ok(ids.into_iter().map(|id| (id, count)).collect())
 }
 
 macro_rules! open_policy {
@@ -140,7 +148,10 @@ impl halogen::ResourceHooks for TalkResource {
     }
 
     fn table(table: Table<Talk>) -> Table<Talk> {
-        table.columns((TextColumn::new(Talk::title),))
+        table.columns((
+            TextColumn::new(Talk::title),
+            TextColumn::loaded("read_together", |talk: &Talk| talk.id, read_together),
+        ))
     }
 }
 
@@ -171,7 +182,10 @@ impl halogen::RelationManagerHooks for ProgrammeTalksRelationManager {
     }
 
     fn table(table: Table<Talk>) -> Table<Talk> {
-        table.columns((TextColumn::new(Talk::title),))
+        table.columns((
+            TextColumn::new(Talk::title),
+            TextColumn::loaded("read_together", |talk: &Talk| talk.id, read_together),
+        ))
     }
 }
 
@@ -249,6 +263,15 @@ fn titles(records: Option<&Value>) -> Vec<&str> {
         .expect("the manager's records")
         .iter()
         .filter_map(|record| record["title"].as_str())
+        .collect()
+}
+
+fn read_with(records: Option<&Value>) -> Vec<&Value> {
+    records
+        .and_then(Value::as_array)
+        .expect("the records")
+        .iter()
+        .map(|record| &record["read_together"])
         .collect()
 }
 
@@ -442,6 +465,22 @@ async fn a_dashboards_widgets_read_a_nested_resources_records(app: Application) 
     let mut listed = titles(table.prop("widget:talk-table.records.data"));
     listed.sort_unstable();
     assert_eq!(listed, ["Borrowing", "Channels"]);
+    Ok(())
+}
+
+#[laravel::test(app = desk)]
+async fn a_loaded_column_comes_with_the_rows_of_a_manager_and_of_a_widget(app: Application) -> laravel::Result<()> {
+    let Season { spring, .. } = season().await?;
+    let of_programme = app
+        .halogen::<User>()
+        .relation_manager::<ProgrammeResource, ProgrammeTalksRelationManager>(spring.id);
+    let page = of_programme.page().acting_as(&EDITOR).await.assert_halogen();
+    let records = page.prop(&format!("{}.records.data", of_programme.prop()));
+    assert_eq!(read_with(records), [2, 2], "one call reads the page");
+
+    let dashboard = app.get("/admin").acting_as(&EDITOR).await.assert_halogen();
+    let table = dashboard.reload_only(&["widget:talk-table"]).await;
+    assert_eq!(read_with(table.prop("widget:talk-table.records.data")), [2, 2]);
     Ok(())
 }
 

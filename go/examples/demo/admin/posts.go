@@ -235,12 +235,12 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 									EnumIcons(workflow...).
 									Default(models.StageDraft).
 									ResponsiveColumns(schema.NewResponsive(2)),
-								form.NewCheckbox(&p.Published).
-									EditableFor(policies.PublishPosts),
-								form.NewDateTimePicker(&p.PublishedAt).
-									MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
-									VisibleWhen(form.Field(&p.Published).IsTrue()).
-									EditableFor(policies.PublishPosts),
+								form.NewGroup().EditableFor(policies.PublishPosts).Schema(
+									form.NewCheckbox(&p.Published),
+									form.NewDateTimePicker(&p.PublishedAt).
+										MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
+										VisibleWhen(form.Field(&p.Published).IsTrue()),
+								),
 								form.NewDatePicker(&p.ExpiresOn).HelperText("Last day on the website"),
 								form.NewRadio(&p.Visibility).
 									EnumOptions(models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate).
@@ -293,7 +293,8 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 					Filter(&p.Stage, models.StageInReview).
 					Constraint(&p.ReviewerID, table.IsNull()).
 					BadgeCount().
-					BadgeColor(schema.ColorWarning),
+					BadgeColor(schema.ColorWarning).
+					VisibleFor(policies.AssignReviewer),
 				table.NewTab("scheduled").Label("Scheduled").Icon(schema.IconClock).Scope(scheduled).BadgeCount(),
 			).EmptyStateAction[SyncPartnerFeed]()
 		}).
@@ -363,7 +364,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 			action.NewRecordAction(SharePreview{}),
 			addComment(comments),
 		).
-		RecordSubNavigation(postPages()).
+		RecordSubNavigation(postPages(comments)).
 		// The newsletter's issues that lead with the post, under its form and
 		// its article.
 		RelationManagers(PostIssues())
@@ -415,7 +416,8 @@ func postsTable(p *models.Post) *table.Table {
 			}),
 		table.NewRelationshipSelectFilter(&p.Category, &p.Category.Name).Label("Category").
 			Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
-		table.NewQueryFilter("mine").Label("My posts").Toggle().Promoted().QueryFunc(mine),
+		// A moderator writes none.
+		table.NewQueryFilter("mine").Label("My posts").Toggle().Promoted().VisibleFor(policies.CreatePost).QueryFunc(mine),
 		// The desk finds the posts that have waited in review since
 		// before a day.
 		table.NewDateFilter(&p.SubmittedAt).Label("Submitted for review"),

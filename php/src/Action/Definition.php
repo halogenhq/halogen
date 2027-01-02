@@ -102,6 +102,9 @@ final class Definition extends Modal
     /** @var (Closure(TModel): (Color|CustomColor))|null */
     public private(set) ?Closure $colorOf = null;
 
+    /** @var (Closure(TModel): (string|null))|null */
+    public private(set) ?Closure $tooltipOf = null;
+
     /** @var (Closure(TModel): (NavigationBadge|null))|(Closure(): (NavigationBadge|null))|null */
     public private(set) ?Closure $badgeOf = null;
 
@@ -138,7 +141,7 @@ final class Definition extends Modal
     public function isOfForm(): bool
     {
         return ! $this->isSlideOver && ! $this->isVersioned && ! $this->isDownload && ! $this->isRevealing && ! $this->isUndoable && ! $this->isQueued && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
-            && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf, $this->content], fn (?Closure $asked): bool => $asked === null);
+            && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->tooltipOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf, $this->content], fn (?Closure $asked): bool => $asked === null);
     }
 
     /** Replaces the wire ID that the class's name gives, as in `publish-now`. */
@@ -419,6 +422,19 @@ final class Definition extends Modal
     public function colorUsing(Closure $color): static
     {
         $this->colorOf = $color;
+
+        return $this;
+    }
+
+    /**
+     * The trigger's tooltip on each record, in place of `tooltip()`, which shows for null. The message of a denial that
+     * `authorizationTooltip()` shows comes first.
+     *
+     * @param  Closure(TModel): (string|null)  $tooltip
+     */
+    public function tooltipUsing(Closure $tooltip): static
+    {
+        $this->tooltipOf = $tooltip;
 
         return $this;
     }

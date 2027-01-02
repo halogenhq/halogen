@@ -1,0 +1,3 @@
+kind: Added
+body: '`TextInputColumn` and `ProgressColumn` take `summarize` in Rust and PHP, and `Summarize` in Go, for a total, an average, a count or a range below them.'
+time: 2027-01-02T14:22:30+07:00

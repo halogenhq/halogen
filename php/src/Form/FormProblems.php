@@ -82,7 +82,7 @@ final readonly class FormProblems
         $abilities = [];
         foreach ($form->layouts() as $layout) {
             array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", $layout->misuses()));
-            foreach (array_diff($layout->shown->abilities, $abilities) as $ability) {
+            foreach (array_diff($layout->shown->allAbilities(), $abilities) as $ability) {
                 $isModal
                     ? $this->check->abilities->ability("{$at}: ".class_basename($layout), AbilityProblems::gated($resource), $ability, takesRecord: false)
                     : $this->check->abilities->itemAbility("{$at}: ".class_basename($layout), $resource, $ability);
@@ -122,6 +122,9 @@ final readonly class FormProblems
         }
         foreach ($form->entries() as $entry) {
             $name = class_basename($entry)." [{$entry->name()}]";
+            if ($entry->iconOnRecord !== null) {
+                $this->check->problems[] = "{$at}: {$name} has iconUsing(), which an infolist's entry alone takes. Name each value's icon with icons().";
+            }
             $isPrivate = ($entry instanceof FileEntry || $entry instanceof ImageEntry || $entry instanceof TextEntry) && $entry->storage()?->isPublic() === false;
             if ($isPrivate && $resource instanceof PageResource) {
                 $this->check->problems[] = "{$at}: {$name} shows files of a private disk, whose links go to those who may view the record that holds them. A page has none.";

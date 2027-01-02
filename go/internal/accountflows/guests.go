@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/panelsession"
@@ -84,6 +85,7 @@ func GuestSchema(resource schema.Resource) schema.Resource {
 		}
 	}
 	table.Filters = filters
+	table.FiltersFormSchema = bind.LaidOutFilters(*table)
 
 	return resource
 }

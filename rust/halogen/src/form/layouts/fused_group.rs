@@ -108,6 +108,7 @@ impl Frame for FusedGroupFrame {
             column_order: self.column_order,
             visibility,
             children,
+            ..schema::FusedGroup::default()
         }
         .into()
     }

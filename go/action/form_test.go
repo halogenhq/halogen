@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -67,11 +69,11 @@ type addressee struct {
 }
 
 type address struct {
-	name func(in *addressee) *form.TextInput
+	component func(in *addressee) form.Component
 }
 
 func (a address) Definition(d *Definition[note, addressee]) *Definition[note, addressee] {
-	return d.Schema(func(in *addressee) []form.Component { return []form.Component{a.name(in)} })
+	return d.Schema(func(in *addressee) []form.Component { return []form.Component{a.component(in)} })
 }
 
 func (address) Authorize(context.Context, *editor, *note) error { return nil }
@@ -82,7 +84,7 @@ func (address) Handle(context.Context, *form.State, *note, *editor, addressee) (
 
 func TestTheModalOfAFormActionWorksInTheBrowserAlone(t *testing.T) {
 	probe, _ := bind.NewProbe[note]()
-	bound, err := NewFormAction(address{func(in *addressee) *form.TextInput { return form.NewTextInput(&in.Name).Required() }}).BindFormAction(probe, nil)
+	bound, err := NewFormAction(address{func(in *addressee) form.Component { return form.NewTextInput(&in.Name).Required() }}).BindFormAction(probe, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,11 +92,21 @@ func TestTheModalOfAFormActionWorksInTheBrowserAlone(t *testing.T) {
 		t.Errorf("the modal has %d components, %d inputs and the width %q", len(bound.Schema.Schema), len(bound.Modal.Inputs), bound.Schema.ModalWidth)
 	}
 
-	live := address{func(in *addressee) *form.TextInput {
+	live := address{func(in *addressee) form.Component {
 		return form.NewTextInput(&in.Name).AfterStateUpdated(func(context.Context, *form.State) error { return nil })
 	}}
 	want := "the address form action's modal can't have the field name"
 	if _, err := NewFormAction(live).BindFormAction(probe, nil); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("want %q, got %v", want, err)
+	}
+
+	notice := address{func(*addressee) form.Component {
+		return form.NewCallout("Ask an editor first").VisibleFor(func() auth.Ability[editor] {
+			return func(context.Context, *editor) error { return auth.Deny("") }
+		})
+	}}
+	want = "the address form action's modal can't show a component by a policy"
+	if _, err := NewFormAction(notice).BindFormAction(probe, nil); err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("want %q, got %v", want, err)
 	}
 }

@@ -30,6 +30,7 @@
     <PageHeaderActions
         actions={page.props.page.headerActions ?? []}
         states={page.props.actionStates ?? {}}
+        record={page.props.actionRecord}
         controls={discussion ? controls : undefined}
     />
 </Suspense>

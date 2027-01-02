@@ -409,8 +409,8 @@ func TestTheBootRefusesWhatNeedsTheSessionGuardBesideAGuard(t *testing.T) {
 		}
 	}
 	for want, panel := range map[string]*halogen.Panel[shopper]{
-		"add WithoutLogin, which sends guests to the application's own": halogen.NewPanel("portal", admitShoppers).Renderer(halogentest.NewFixtureRenderer()).Guard(guard.User),
-		"Guard needs a function that returns the request's user":        halogen.NewPanel("portal", admitShoppers).Renderer(halogentest.NewFixtureRenderer()).Guard(nil),
+		"add WithoutLogin, which sends guests to the application's own":     halogen.NewPanel("portal", admitShoppers).Renderer(halogentest.NewFixtureRenderer()).Guard(guard.User),
+		"Guard got nil: give it a function that returns the request's user": halogen.NewPanel("portal", admitShoppers).Renderer(halogentest.NewFixtureRenderer()).Guard(nil),
 	} {
 		if got := message(panel); !strings.Contains(got, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, got)

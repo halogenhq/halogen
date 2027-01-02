@@ -196,6 +196,12 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         $uri = $route->uri().'/';
         $page = $this->panel->tenancy->domain === null ? Str::after($uri, '{tenant}') : Str::after("/{$uri}", rtrim("/{$this->panel->path}", '/'));
         $page = rtrim(Str::before($page, '/{'), '/');
+        $shown = $route->parameter('resource');
+        $shown = is_string($shown) ? $this->resources->get($shown) : null;
+        // A page with a value may have none before it, and then the other tenant's home is nearest.
+        if ($shown instanceof PageResource && $shown->hasValues() && ! array_any($this->resources->pages(), fn (PageResource $one): bool => $one->declaredPath() === $shown->address()->above()[0])) {
+            $page = '';
+        }
 
         return array_values($this->membership->tenants($user)
             ->reject(fn (Model&Tenant $tenant): bool => $tenant->is($current) || ! $this->panel->tenancy->hasAddress($tenant))

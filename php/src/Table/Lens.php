@@ -20,6 +20,9 @@ final class Lens
 {
     public private(set) Icon|CustomIcon|null $icon = null;
 
+    /** @internal */
+    public private(set) ?string $ability = null;
+
     private ?string $label = null;
 
     /** @var (Closure(): Table)|null */
@@ -71,6 +74,17 @@ final class Lens
     public function queryUsing(Closure $query): self
     {
         $this->query = $query;
+
+        return $this;
+    }
+
+    /**
+     * Opens the lens to a user whom the policy's method allows, beside its `viewAny`. It leaves the others' sub-navigation,
+     * and its pages refuse them. The records themselves are the policy's and the query's to guard.
+     */
+    public function visibleFor(string $ability): self
+    {
+        $this->ability = $ability;
 
         return $this;
     }

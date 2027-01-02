@@ -3,12 +3,16 @@ package scenes
 import (
 	"testing"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
 
 	board "shop/docs/tables/board/admin"
 	calendar "shop/docs/tables/calendar/admin"
+	filterbasics "shop/docs/tables/filters/admin"
+	summaries "shop/docs/tables/grouping/summaries/admin"
 	iconcolumn "shop/docs/tables/icon-column/admin"
+	imagecolumn "shop/docs/tables/icon-column/image-column/admin"
 	progresscolumn "shop/docs/tables/icon-column/progress-column/admin"
 	tablelayout "shop/docs/tables/layout/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
@@ -38,6 +42,18 @@ func TestTableSamplesWithoutPreviewsBoot(t *testing.T) {
 		}),
 		"tables/saved-views/tabs-bounds": orderTable(func(o *models.Order) *table.Table {
 			return table.New(table.NewTextColumn(&o.Number)).Tabs(tabs.MediumTab(o), tabs.LargeTab(o))
+		}),
+		"tables/saved-views/tabs-visible-for": productTable(func(p *models.Product) *table.Table {
+			return table.New(table.NewTextColumn(&p.Name)).Tabs(tabs.MissingCostTab(p))
+		}),
+		"tables/image-column/url": productTable(imagecolumn.LinkedPhotos),
+		"tables/summaries/inputs": func() resource {
+			return products().Form(func(p *models.Product) *form.Form {
+				return form.New(form.NewTextInput(&p.Name), form.NewTextInput(&p.Stock))
+			}).Table(summaries.StockInputsTable)
+		},
+		"tables/filters/visible-for": productTable(func(p *models.Product) *table.Table {
+			return table.New(table.NewTextColumn(&p.Name)).Filters(filterbasics.CostFilter(p))
 		}),
 	} {
 		t.Run(id, func(t *testing.T) {

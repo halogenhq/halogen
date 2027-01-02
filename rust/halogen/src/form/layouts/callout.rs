@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use super::section::hide_action;
-use super::{content, infolist_content};
+use super::{Shown, content, infolist_content};
 use crate::action::form_action::FormActionEntry;
 use crate::form::FormActions;
 use crate::i18n::Label;
@@ -32,7 +32,7 @@ struct CalloutSpec {
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
-    visibility: Visibility,
+    shown: Shown,
     footer_actions: Vec<FormActionEntry>,
     control_actions: Vec<FormActionEntry>,
 }
@@ -60,7 +60,7 @@ impl<M> Callout<M> {
                 column_span: Responsive::default(),
                 column_start: Responsive::default(),
                 column_order: Responsive::default(),
-                visibility: Visibility::default(),
+                shown: Shown::default(),
                 footer_actions: Vec::new(),
                 control_actions: Vec::new(),
             },
@@ -99,7 +99,7 @@ impl<M: Send + Sync + 'static> Callout<M> {
     /// under a notice about an online meetup's stream.
     pub fn footer_actions(mut self, actions: FormActions<M>) -> Self {
         self.spec.footer_actions = actions.into_entries();
-        self.spec.hide_actions(&self.spec.visibility.clone());
+        self.spec.hide_actions(&self.spec.shown.visibility.clone());
         self
     }
 
@@ -107,7 +107,7 @@ impl<M: Send + Sync + 'static> Callout<M> {
     /// dismisses the notice.
     pub fn control_actions(mut self, actions: FormActions<M>) -> Self {
         self.spec.control_actions = actions.into_entries();
-        self.spec.hide_actions(&self.spec.visibility.clone());
+        self.spec.hide_actions(&self.spec.shown.visibility.clone());
         self
     }
 }
@@ -123,7 +123,7 @@ impl CalloutSpec {
             column_span: self.column_span,
             column_start: self.column_start,
             column_order: self.column_order,
-            visibility: self.visibility.clone(),
+            visibility: self.shown.visibility.clone(),
             footer_actions: self.footer_actions.iter().map(FormActionEntry::to_schema).collect(),
             control_actions: self.control_actions.iter().map(FormActionEntry::to_schema).collect(),
         }
@@ -141,7 +141,7 @@ impl CalloutSpec {
 }
 
 content!(Callout, CalloutSpec, "callout", actions);
-infolist_content!(Callout);
+infolist_content!(Callout, CalloutSpec, "callout");
 
 #[cfg(test)]
 mod tests {

@@ -14,28 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 /** @internal */
 trait StatesCells
 {
-    private bool $opensInNewTab = false;
-
-    /**
-     * Links each cell to the URL, unless it is null or its scheme is none of http, https, mailto and tel.
-     *
-     * @template TModel of Model
-     *
-     * @param  Closure(TModel): (string|null)  $url
-     */
-    public function urlUsing(Closure $url): self
-    {
-        $this->url = $url;
-
-        return $this;
-    }
-
-    public function openUrlInNewTab(): self
-    {
-        $this->opensInNewTab = true;
-
-        return $this;
-    }
+    use LinksCells;
 
     /**
      * The color of each cell, or null for the column's own.

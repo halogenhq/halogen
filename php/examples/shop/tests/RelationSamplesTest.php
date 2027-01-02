@@ -107,6 +107,18 @@ function buyer(): Customer
     return Customer::query()->whereHas('orders.items')->firstOrFail();
 }
 
+it('runs an action of the customer over their orders', function () {
+    /** @var TestCase $this */
+    $customers = ordered(Relations\Header\CustomerOrders::class);
+    $customer = buyer();
+    $customer->orders()->firstOrFail()->forceFill(['status' => OrderStatus::Pending])->save();
+
+    $table = $this->panel()->resource($customers)->relationManager(Relations\Header\CustomerOrders::class, $customer)->table();
+    expect($table->prop('headerActionStates.write-to-the-customer.url'))->toBe("mailto:{$customer->email}");
+    $this->panel()->resource($customers)->callAction(Relations\Header\CancelOpenOrders::class, $customer)->assertNotified(Status::Success);
+    expect($customer->openOrders()->count())->toBe(0);
+});
+
 it('declares what a panel with their owners can serve', function () {
     foreach ([Relations\CustomerResource::class, Relations\Tabs\CustomerResource::class, Relations\Sales\CustomerResource::class] as $customers) {
         customers($customers);
@@ -171,7 +183,10 @@ it('files a new order under the user who added it', function () {
     expect([$order->customer_id, $order->user_id])->toBe([$customer->id, member(Role::Admin)->id]);
 
     $customer->forceFill(['deleted_at' => now()])->save();
-    $this->get("/admin/customers/{$customer->id}/relations/orders/{$order->number}")->assertNotFound();
+    $page = "/admin/customers/{$customer->id}/relations/orders/{$order->number}";
+    $this->get($page)->assertOk();
+    ServesPanel::signIn(Role::Staff);
+    $this->get($page)->assertNotFound();
 });
 
 it('attaches a product with its terms, once', function () {

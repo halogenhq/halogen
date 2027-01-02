@@ -81,7 +81,7 @@ impl TableSpec {
                     },
                 )),
                 filters_form_max_height: self.filters_form.max_height.clone(),
-                filters_form_schema: self.filters_form.parts.iter().map(|part| part.to_schema()).collect(),
+                filters_form_schema: self.filters_form_schema(),
                 empty_state_heading: self.empty_state.heading.as_ref().map(Label::text),
                 empty_state_description: self.empty_state.description.as_ref().map(Label::text),
                 empty_state_icon: self.empty_state.icon,
@@ -125,6 +125,14 @@ impl TableSpec {
         self.pagination_schema(&mut table);
         super::cards::default_places(&mut table.columns, title);
         table
+    }
+
+    // A name that no filter has stays, for the boot check to refuse.
+    fn filters_form_schema(&self) -> Vec<schema::FiltersFormComponent> {
+        let parts = self.filters_form.parts.iter().map(|part| part.to_schema()).collect();
+        let is_declared =
+            |name: &str| self.filters_form.withheld.contains(&name) || self.filter_names().any(|own| own == name);
+        super::shown_parts(parts, |name| self.filter_named(name).is_some() || !is_declared(name))
     }
 
     /// What the table asks of its list that it can't have, which `owner`'s boot check refuses: pages

@@ -71,6 +71,26 @@ func GreenNameInfolist(p *models.Product) *entries.Infolist {
 
 //#endregion infolists/text-entry/15
 
+// StockColorInfolist tells an empty shelf from a low one.
+func StockColorInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/color-of-record
+		entries.NewTextEntry(&p.Stock).
+			Numeric(0).
+			ColorFunc(func(product *models.Product) schema.Color {
+				switch {
+				case product.Stock == 0:
+					return schema.ColorDanger
+				case product.Stock < 10:
+					return schema.ColorWarning
+				default:
+					return ""
+				}
+			}),
+		//#endregion infolists/text-entry/color-of-record
+	)
+}
+
 //#region infolists/text-entry/24
 
 // PriceInfolist shows the price with two decimal places.
@@ -150,5 +170,17 @@ func TranslatedSummaryInfolist(p *models.Product) *entries.Infolist {
 		//#region infolists/text-entry/translated
 		entries.NewTextEntry(&p.Summary).Translatable(),
 		//#endregion infolists/text-entry/translated
+	)
+}
+
+// DozensInfolist counts the stock in dozens.
+func DozensInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/divided
+		entries.NewTextEntry(&p.Stock).
+			Numeric(1).
+			DivideBy(12).
+			Suffix(" dozen"),
+		//#endregion infolists/text-entry/divided
 	)
 }

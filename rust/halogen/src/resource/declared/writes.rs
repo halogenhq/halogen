@@ -27,7 +27,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             Some(related) => Ok(Access::from(
                 related.authorization().policy_allows(user, ability, false).await?,
             )),
-            None => self.policy()?.resource_access(user, ability, false).await,
+            None => self.resource_access(user, ability, false).await,
         }
     }
 

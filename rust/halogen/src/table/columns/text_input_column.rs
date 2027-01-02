@@ -7,7 +7,8 @@ use crate::i18n::Label;
 use crate::model_column::{ModelColumn, Numeric, Searchable, Text, TextInputValue};
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, Color, Icon, InputMode, TextInputType};
-use crate::table::{Column, ColumnSpec, TableColumn, column};
+use crate::table::summaries::{Summary, add_summaries};
+use crate::table::{Column, ColumnSpec, IntoSummarizers, TableColumn, column};
 
 /// A single-line input in each row that writes the record's column as the input is left or Enter
 /// is pressed, through the resource's form field of the same name, whose rules check the value:
@@ -29,6 +30,7 @@ struct TextInputColumnSpec {
     placeholder: Option<Label>,
     prefix: Option<Label>,
     suffix: Option<Label>,
+    summaries: Vec<Summary>,
     disabled: Option<RecordFn<bool>>,
 }
 
@@ -56,6 +58,7 @@ impl<M, V: TextInputValue> TextInputColumn<M, V> {
                 placeholder: None,
                 prefix: None,
                 suffix: None,
+                summaries: Vec::new(),
                 disabled: None,
             },
             model: PhantomData,
@@ -64,6 +67,20 @@ impl<M, V: TextInputValue> TextInputColumn<M, V> {
 }
 
 impl<M, V> TextInputColumn<M, V> {
+    /// Summarizes the column's values in the table's footer and in each group's row, as
+    /// [`TextColumn::summarize`](crate::table::TextColumn::summarize) does, such as the
+    /// `Sum` of a stock that each row's input corrects. A write refreshes them.
+    ///
+    /// # Panics
+    ///
+    /// When the column summarizes its values twice the same way, or counts its icons, which only an
+    /// [`IconColumn`](crate::table::IconColumn) draws, so that the panel fails to boot.
+    #[track_caller]
+    pub fn summarize(mut self, summaries: impl IntoSummarizers<V>) -> Self {
+        add_summaries(&mut self.spec.summaries, summaries, self.spec.column.name());
+        self
+    }
+
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
         self.spec.column.set_sortable();
@@ -159,6 +176,7 @@ impl ColumnSpec for TextInputColumnSpec {
             placeholder: self.placeholder.as_ref().map(Label::text),
             prefix: self.prefix.as_ref().map(Label::text),
             suffix: self.suffix.as_ref().map(Label::text),
+            summarizers: self.summaries.iter().map(Summary::to_schema).collect(),
             ..self.builtin.clone()
         }
         .into()
@@ -175,6 +193,10 @@ impl ColumnSpec for TextInputColumnSpec {
     fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<schema::CellState> {
         editable_cell_state(self.disabled.as_ref(), record)
     }
+
+    fn summaries(&self) -> &[Summary] {
+        &self.summaries
+    }
 }
 
 impl<M: 'static, V: 'static> TableColumn<M> for TextInputColumn<M, V> {
@@ -189,6 +211,7 @@ mod tests {
 
     use super::*;
     use crate::model_column::fixtures::Post;
+    use crate::table::Sum;
 
     fn schema<V: 'static>(column: TextInputColumn<Post, V>) -> Value {
         serde_json::to_value(column.spec.to_schema()).unwrap()
@@ -208,6 +231,13 @@ mod tests {
         assert_eq!(views["step"], json!(5));
         assert_eq!(views["prefix"], json!("#"));
         assert_eq!(views["suffixIconColor"], json!("gray"));
+    }
+
+    #[test]
+    fn an_input_sums_up_its_column() {
+        let price = TextInputColumn::new(Post::PRICE).summarize(Sum::new());
+        assert_eq!(price.spec.summaries().len(), 1);
+        assert_eq!(schema(price)["summarizers"], json!([{ "kind": "sum" }]));
     }
 
     #[test]

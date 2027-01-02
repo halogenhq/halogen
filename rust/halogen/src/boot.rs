@@ -17,7 +17,7 @@ use crate::panel;
 use crate::plugin::{AssetModule, Target};
 use crate::renderer::PanelRenderer;
 use crate::resource::{Resource, TableAnswer};
-use crate::schema::{self, ActionItem, names};
+use crate::schema::{self, ActionItem};
 use crate::site::{place, within};
 use crate::widgets::WidgetConfiguration;
 
@@ -130,7 +130,7 @@ impl BootChecks {
             table,
             &resource.schema().page_headers(),
         ));
-        // A filter that one user can't see stays in the form's layout, which names every filter.
+        // The table for nobody in particular has the filters that one user can't see.
         let every_filter = resource.schema().table_schema_for(&TableAnswer::default());
         self.problems
             .extend(crate::table::filters_form_problems(name, &every_filter));
@@ -180,6 +180,7 @@ impl BootChecks {
         self.unlabeled(name, &unlabeled, "Title");
         self.problems
             .extend(crate::action::key_binding::page_problems(name, [&actions[..]]));
+        self.problems.extend(page.problems(name));
         if is_blank(P::COMPONENT) {
             self.problems.push(format!(
                 "{name}'s `COMPONENT` is empty: give it the name that the asset module registers"
@@ -259,6 +260,19 @@ impl BootChecks {
             ),
         };
         self.problems.push(problem);
+    }
+
+    // A setting of the host's that no plugin's conflicts with.
+    pub(crate) fn sets_beside(&mut self, setting: &'static str) {
+        if self.plugin.is_none() && !self.is_set_by_host(setting) {
+            self.settings.push((setting, None));
+        }
+    }
+
+    pub(crate) fn is_set_by_host(&self, setting: &str) -> bool {
+        self.settings
+            .iter()
+            .any(|(other, plugin)| *other == setting && plugin.is_none())
     }
 
     pub(crate) fn plugin_id(&self) -> Option<&'static str> {
@@ -470,7 +484,7 @@ impl BootChecks {
             if self.slugs[..index].iter().any(|(_, other)| other == slug) {
                 continue;
             }
-            if !slug.is_empty() && !slug.split('/').all(names::is_kebab) {
+            if !slug.is_empty() && !slug.split('/').all(crate::custom::is_segment) {
                 problems.push(format!(
                     "{owner}'s slug `{slug}` isn't in kebab case, lowercase ASCII letters and digits joined by dashes: \
                      give it one that is"
@@ -482,7 +496,10 @@ impl BootChecks {
                 .filter(|(_, other)| other == slug)
                 .map(|(owner, _)| owner.as_str())
                 .collect();
-            if PANEL_SEGMENTS.contains(&slug.as_str()) || own.contains(&slug.as_str()) {
+            // The panel's own paths may go on after their first segment, which a parameter would stand beside.
+            let path = crate::custom::fixed_path(slug);
+            let first = path.split('/').next().filter(|_| path != slug).unwrap_or(slug);
+            if PANEL_SEGMENTS.contains(&first) || own.contains(&first) {
                 problems.push(format!(
                     "{}'s slug `{slug}` is one of the panel's own paths, whose routes would shadow it: give it another",
                     and_list(&owners),

@@ -242,8 +242,8 @@ func NewComputedTextColumn[M, V any](name string, state func(ctx context.Context
 //
 // The column is [TextColumn.Lazy]: the cell shows a placeholder until the
 // table shows and asks for its page's values, so the rows don't wait for the
-// service. A relation manager's and a table widget's rows, which carry their
-// lazy values with them, show none. The list can't sort or search it.
+// service. A relation manager's and a table widget's rows carry the values.
+// The list can't sort or search it.
 func NewLoadedTextColumn[M any, K comparable, V any](name string, key func(record *M) K, load func(ctx context.Context, keys []K) (map[K]V, error)) *TextColumn {
 	c := NewComputedTextColumn(name, func(context.Context, *M) *V { return nil }).Lazy()
 	c.computed = reflect.TypeFor[V]()
@@ -373,17 +373,6 @@ func (c *TextColumn) Placeholder[T i18n.Words](placeholder T) *TextColumn {
 	return c
 }
 
-// DivideBy divides the value by divisor before it shows, as 100 for an
-// amount stored in cents.
-func (c *TextColumn) DivideBy(divisor int64) *TextColumn {
-	if divisor <= 0 {
-		c.problems = append(c.problems, fmt.Errorf("a column can't divide by %d", divisor))
-	}
-	textformat.Number(&c.formatter).DivideBy = new(divisor)
-
-	return c
-}
-
 // MoneyFunc shows the number as an amount of the currency that currency
 // returns for each record, an ISO 4217 code such as "JPY", in any case, in
 // place of Money's, which shows where it returns "". An amount without either,
@@ -397,13 +386,6 @@ func (c *TextColumn) MoneyFunc[M any](currency func(record *M) string) *TextColu
 	c.cells.over(reflect.TypeFor[M](), "MoneyFunc")
 	c.cells.currency = textformat.CurrencyOf(currency)
 	textformat.Number(&c.formatter)
-
-	return c
-}
-
-// Compact shows the number in its short form, as in "1.2K".
-func (c *TextColumn) Compact() *TextColumn {
-	textformat.Number(&c.formatter).Compact = new(true)
 
 	return c
 }

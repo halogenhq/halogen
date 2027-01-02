@@ -17,6 +17,7 @@ import {
     linkedOnNone,
     recordActionRun,
     type PrimaryChoice,
+    type RunResource,
 } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { usePage } from '@inertiajs/react';
@@ -173,7 +174,7 @@ export function HeaderActionBar({
 }
 
 type Props = {
-    resource: Resource;
+    resource: RunResource;
     record: ResourceRecord;
     // Such as the edit page's Delete.
     actions: ActionItem[];

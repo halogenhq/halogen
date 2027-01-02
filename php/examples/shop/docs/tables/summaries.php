@@ -15,6 +15,7 @@ use Halogen\Table\Range;
 use Halogen\Table\Sum;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TextInputColumn;
 use Illuminate\Support\Facades\DB;
 
 $order = new Columns(Order::class);
@@ -27,6 +28,12 @@ return [
         TextColumn::make($product->name),
         TextColumn::make($product->stock)->summarize(Sum::make(), Average::make()),
         // #endregion tables/summaries/average
+    ]),
+    'tables/summaries/inputs' => Table::make([
+        // #region tables/summaries/inputs
+        TextColumn::make($product->name),
+        TextInputColumn::make($product->stock)->suffix('units')->summarize(Sum::make()),
+        // #endregion tables/summaries/inputs
     ]),
     'tables/grouping/summaries-2' => Table::make([
         // #region tables/grouping/summaries-2

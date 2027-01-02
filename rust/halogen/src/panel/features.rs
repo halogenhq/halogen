@@ -14,7 +14,7 @@ use crate::dashboard_layouts::store::{self as dashboard_layout_store, UserDashbo
 use crate::discussions::{DiscussionChannel, DiscussionMail, DiscussionNotification, DiscussionReason, Discussions};
 use crate::global_search::GlobalSearchProvider;
 use crate::panel_id::PanelId;
-use crate::resource::BoxAbility;
+use crate::resource::{BoxAbility, Resource};
 use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
 use crate::schema::{Key, KeyBinding};
 use crate::store::{
@@ -174,7 +174,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     pub fn activity_log_retention(mut self, retention: impl Into<ZonedDateTimeArithmetic>) -> Self {
         let retention = retention.into();
         self.checks.sets("activity_log_retention");
-        assert!(is_positive(retention), "the activity log's retention isn't positive");
+        assert!(
+            is_positive(retention),
+            "`activity_log_retention` takes a length above zero, such as `1.year()`"
+        );
         match &mut self.features.activity_log {
             Some(log) => log.retention = Some(retention),
             None => self
@@ -195,6 +198,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Searches every resource's records for the whole text that the user types, rather than for each of its words. A
     /// resource's own `split_global_search_terms` says otherwise for its records.
     pub fn without_split_global_search_terms(mut self) -> Self {
+        self.checks.sets_beside("without_split_global_search_terms");
         if let Some(search) = &mut self.features.global_search {
             search.is_phrase = true;
         }
@@ -339,12 +343,13 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self.checks.sets("collaboration_draft_retention");
         assert!(
             is_positive(retention),
-            "the collaborative drafts' retention isn't positive"
+            "`collaboration_draft_retention` takes a length above zero, such as `7.days()`"
         );
         match &mut self.features.collaboration_drafts {
             Some(drafts) => drafts.retention = retention,
             None => self.checks.problem(
-                "the retention prunes the collaborative fields' drafts: call `collaboration_drafts::<S>()` first"
+                "`collaboration_draft_retention` prunes drafts that the panel doesn't keep: call \
+                 `collaboration_drafts::<S>()` first"
                     .to_owned(),
             ),
         }
@@ -449,26 +454,104 @@ impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
 }
 
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
-    let mut problems = Vec::new();
+    let mut problems = without_their_feature(panel);
+    let is_silent = panel.renderer.is_some() && !panel.http.broadcasting;
     for resource in &panel.resources {
-        if panel.features.collaboration_drafts.is_none()
-            && let Some(field) = resource.schema().form_fields().into_iter().find(|field| {
-                field
-                    .upload()
-                    .and_then(|upload| upload.content())
-                    .is_some_and(|content| content.is_collaborative())
-            })
-        {
-            problems.push(format!(
-                "the `{}` resource's `{}` is collaborative, whose drafts the panel keeps: add \
+        let slug = resource.identity().slug();
+        let editor = resource
+            .schema()
+            .form_fields()
+            .into_iter()
+            .find(|field| crate::collaboration::sync::is_collaborative(field));
+        if let Some(field) = editor {
+            let field = field.name();
+            if panel.features.collaboration_drafts.is_none() {
+                problems.push(format!(
+                    "the `{slug}` resource's `{field}` is collaborative, whose drafts the panel keeps: add \
                      `collaboration_drafts::<S>()` to the panel, with the model that `halogen:install --collaboration` \
-                     writes",
-                resource.identity().slug(),
-                field.name(),
-            ));
+                     writes"
+                ));
+            }
+            if is_silent {
+                problems.push(format!(
+                    "the `{slug}` resource's `{field}` is collaborative, which its editors share over a broadcast: add \
+                     `broadcasting()` to the panel"
+                ));
+            }
+        }
+        if is_silent {
+            problems.extend(unheard(&format!("the `{slug}` resource's list"), &**resource));
+            for lens in resource.navigation().lenses() {
+                if let Some(shown) = resource.lens(lens.name()) {
+                    problems.extend(unheard(
+                        &format!("the `{slug}` resource's `{}` lens", lens.name()),
+                        &*shown,
+                    ));
+                }
+            }
         }
     }
     problems
+}
+
+fn unheard<U: 'static>(list: &str, resource: &dyn Resource<U>) -> Vec<String> {
+    let schema = resource.schema();
+    [
+        (schema.declared().table.live.is_some(), "auto_refresh"),
+        (!schema.live_events().is_empty(), "live_on_channel"),
+    ]
+    .into_iter()
+    .filter(|(is_set, _)| *is_set)
+    .map(|(_, setter)| {
+        format!("{list} has `{setter}`, which follows the panel's broadcasts: add `broadcasting()` to the panel")
+    })
+    .collect()
+}
+
+// A plugin's settings may wait for the feature, so only the host's count.
+fn without_their_feature<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
+    let features: [(bool, &[&str], &str); 3] = [
+        (
+            panel.notifications.database.is_some(),
+            &[
+                "database_notifications_position",
+                "database_notifications_polling_interval",
+            ],
+            "sets up the bell, and the panel has none: add `database_notifications`",
+        ),
+        (
+            panel.features.global_search.is_some(),
+            &[
+                "global_search_debounce",
+                "global_search_key_bindings",
+                "without_split_global_search_terms",
+            ],
+            "sets up the global search, and the panel has none: drop it, or `without_global_search`",
+        ),
+        (
+            panel.branding.logo.is_some(),
+            &["dark_mode_brand_logo", "brand_logo_height"],
+            "goes with a logo, and the panel has none: add `brand_logo`",
+        ),
+    ];
+    let checks = &panel.checks;
+    let never_polls = panel.notifications.database_polling_interval.is_none();
+    features
+        .into_iter()
+        .filter(|(is_on, ..)| !is_on)
+        .flat_map(|(_, settings, lack)| {
+            settings
+                .iter()
+                .filter(move |setting| checks.is_set_by_host(setting))
+                .map(move |setting| match *setting {
+                    "database_notifications_polling_interval" if never_polls => {
+                        "without_database_notifications_polling"
+                    }
+                    setting => setting,
+                })
+                .map(move |setting| format!("`{setting}` {lack}"))
+        })
+        .collect()
 }
 
 fn is_positive(length: ZonedDateTimeArithmetic) -> bool {
@@ -493,5 +576,50 @@ mod tests {
         );
         // A panel without a searchable resource shares no search, so that the palette searches nothing.
         assert!(panel().global_search_schema().is_none());
+    }
+
+    #[test]
+    fn a_setting_goes_with_its_feature_in_either_order() {
+        let panel = || Panel::new(crate::any_user::<User>);
+        let without_logo = "goes with a logo, and the panel has none: add `brand_logo`";
+        let without_search = "sets up the global search, and the panel has none: drop it, or `without_global_search`";
+        let without_bell = "sets up the bell, and the panel has none: add `database_notifications`";
+        for (panel, setting, lack) in [
+            (panel().brand_logo_height("2rem"), "brand_logo_height", without_logo),
+            (
+                panel().dark_mode_brand_logo("/dark.svg"),
+                "dark_mode_brand_logo",
+                without_logo,
+            ),
+            (
+                panel()
+                    .global_search_debounce(Duration::from_millis(300))
+                    .without_global_search(),
+                "global_search_debounce",
+                without_search,
+            ),
+            (
+                panel().without_global_search().without_split_global_search_terms(),
+                "without_split_global_search_terms",
+                without_search,
+            ),
+            (
+                panel().database_notifications_polling_interval(Duration::from_secs(60)),
+                "database_notifications_polling_interval",
+                without_bell,
+            ),
+            (
+                panel().without_database_notifications_polling(),
+                "without_database_notifications_polling",
+                without_bell,
+            ),
+        ] {
+            assert_eq!(super::problems(&panel), [format!("`{setting}` {lack}")]);
+        }
+        let whole = panel()
+            .brand_logo_height("2rem")
+            .brand_logo("/logo.svg")
+            .global_search_debounce(Duration::from_millis(300));
+        assert!(super::problems(&whole).is_empty());
     }
 }

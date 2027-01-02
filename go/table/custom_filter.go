@@ -11,6 +11,8 @@ import (
 
 	"go.laravel.com/model"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
@@ -99,6 +101,14 @@ func (f *CustomFilter[I]) AlwaysVisible() *CustomFilter[I] {
 // as a select filter's Promoted does.
 func (f *CustomFilter[I]) Promoted() *CustomFilter[I] {
 	f.promoted = true
+
+	return f
+}
+
+// VisibleFor shows the filter only to the users whom ability allows, as a
+// ternary filter's VisibleFor does.
+func (f *CustomFilter[I]) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *CustomFilter[I] {
+	f.visibleFor = bind.AbilityOf(ability)
 
 	return f
 }

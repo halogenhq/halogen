@@ -15,6 +15,7 @@ use Halogen\Panels;
 use Halogen\Schema\DateRange;
 use Halogen\Schema\Operation;
 use Halogen\Table\BooleanConstraint;
+use Halogen\Table\ChosenPeriod;
 use Halogen\Table\CustomFilter;
 use Halogen\Table\DateConstraint;
 use Halogen\Table\DateFilter;
@@ -227,6 +228,32 @@ it('opens a list on a range that moves with today, in the user\'s time zone', fu
         ->and(data_get(bench(), 'query.filters'))->toBe(['due_at' => 'last_7_days'])
         ->and(titlesOf('filter[due_at]=after_today'))->toBe(['Tomorrow'])
         ->and(titlesOf('filter[]='))->toHaveCount(3);
+});
+
+it('filters by the date of a related record, over the period that the user chose', function () {
+    $ends = [];
+    filtered(function () use (&$ends): array {
+        return [DateFilter::query('hired')->time()->queryUsing(function (Builder $query, ChosenPeriod $period) use (&$ends): void {
+            $ends[] = [$period->first()?->format('c'), $period->last()?->format('Y-m-d\TH:i:s.uP')];
+            $query->whereHas('mechanic', fn (Builder $mechanics) => $period->filter($mechanics, 'created_at'));
+        })];
+    });
+    foreach (['Ada' => '2026-12-25 17:00:00', 'Grace' => '2026-12-25 16:59:59'] as $name => $hired) {
+        $mechanic = mechanic($name);
+        $mechanic->forceFill(['created_at' => $hired])->save();
+        repair(['title' => "{$name}'s", 'mechanic_id' => $mechanic->id]);
+    }
+    repair(['title' => 'Nobody\'s']);
+    travelTo('2026-12-31 17:00:00');
+
+    expect(titlesOf('filter[hired]=last_7_days'))->toBe(["Ada's"])
+        ->and($ends[0])->toBe(['2026-12-26T00:00:00+07:00', '2027-01-01T23:59:59.999999+07:00'])
+        ->and(titlesOf('filter[hired]=..2026-12-25'))->toBe(["Grace's"])
+        ->and(end($ends))->toBe([null, '2026-12-25T23:59:59.999999+07:00'])
+        ->and(titlesOf('filter[hired]=2026-12-26T00:00..2026-12-26T00:00'))->toBe(["Ada's"])
+        ->and(data_get(bench(), 'resource.table.filters.0'))->toEqual(['component' => 'DateFilter', 'label' => 'Hired', 'name' => 'hired', 'time' => true]);
+    $asked = count($ends);
+    expect(titlesOf('filter[hired]=..'))->toHaveCount(3)->and(titlesOf('filter[hired]=soon'))->toHaveCount(3)->and($ends)->toHaveCount($asked);
 });
 
 it('starts a week on the day of the page\'s formatting locale', function () {

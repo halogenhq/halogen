@@ -19,6 +19,7 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Actions\PackingDashboard;
 use Docs\Pages\Summary;
 use Docs\Widgets;
 use Docs\Widgets\Actions;
@@ -279,6 +280,13 @@ it('cancels the orders that nobody paid for', function () {
 
     ServesPanel::signIn(Role::Staff);
     from('/admin/reports')->post('/admin/reports/actions/cancel-unpaid-orders')->assertForbidden();
+});
+
+it('links to the packing guide from the header of a dashboard', function () {
+    /** @var TestCase $this */
+    $page = serveDashboards($this, [PackingDashboard::class])->get('packing');
+
+    expect($page->prop('actionStates.packing-guide.url'))->toBe('https://example.com/packing');
 });
 
 it("adds the panel's widgets to the home", function () {

@@ -209,17 +209,17 @@ func (p *panel) discussionProblems(booted map[*resource]bool) []error {
 func (p *panel) discussionFindings(ctx context.Context) []doctor.Finding {
 	var findings []doctor.Finding
 	if store := p.discussions.store; store != nil {
-		missing := tableFinding(ctx, store.HasTable, "discussion messages", "the discussions keep")
+		missing := tableFinding(ctx, store.HasTable, "discussion messages", "the discussions keep", "discussions")
 		if len(missing) == 0 {
 			missing = p.answerColumnFinding(ctx)
 		}
 		findings = append(findings, missing...)
 	}
 	if mutes := p.discussions.mutes; mutes != nil {
-		findings = append(findings, tableFinding(ctx, mutes.HasTable, "muted discussions", "every discussion reads")...)
+		findings = append(findings, tableFinding(ctx, mutes.HasTable, "muted discussions", "every discussion reads", "discussions")...)
 	}
 	if drafts := p.collaboration.drafts; drafts != nil {
-		findings = append(findings, tableFinding(ctx, drafts.HasTable, "collaborative drafts", "the collaborative editors sync")...)
+		findings = append(findings, tableFinding(ctx, drafts.HasTable, "collaborative drafts", "the collaborative editors sync", "collaboration")...)
 	}
 
 	return findings
@@ -243,13 +243,13 @@ func (p *panel) answerColumnFinding(ctx context.Context) []doctor.Finding {
 	return nil
 }
 
-func tableFinding(ctx context.Context, hasTable func(context.Context) (bool, error), rows, use string) []doctor.Finding {
+func tableFinding(ctx context.Context, hasTable func(context.Context) (bool, error), rows, use, option string) []doctor.Finding {
 	exists, err := hasTable(ctx)
 	if err != nil {
 		return []doctor.Finding{failedFinding(ctx, "The table of "+rows+" can't be read", err)}
 	}
 	if !exists {
-		return []doctor.Finding{doctor.Blocker("The database has no table of " + rows + ", which " + use + ": run its migration.")}
+		return []doctor.Finding{doctor.Blocker("The database has no table of " + rows + ", which " + use + ": run `halogen:install --" + option + "` and migrate.")}
 	}
 
 	return nil

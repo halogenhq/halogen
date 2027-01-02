@@ -9,6 +9,7 @@ use Halogen\Accounts\AccountResource;
 use Halogen\Action\Input;
 use Halogen\Authorization\AbilityProblems;
 use Halogen\DeclarationCheck;
+use Halogen\Doctor\TableInspection;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\MisplacedColumn;
@@ -180,6 +181,7 @@ final readonly class FieldProblems
             // The server alone writes the names of a file field's uploads.
             if (! $isRelated && ! array_any($form, fn (Field $field): bool => $field instanceof FileUpload && $field->names?->name() === $item->name())) {
                 $this->check->columns->nullability($at, new ($resource->model()), $item);
+                $this->blankTwice($at, $resource, $item);
             }
             foreach ($item instanceof MorphKey ? $item->types : ($item instanceof ChoosesRecords ? array_filter([$item->relatedRecords()]) : []) as $offered) {
                 if ($item instanceof MorphKey && $this->check->resourceOf($offered->model) === null) {
@@ -400,6 +402,26 @@ final readonly class FieldProblems
         }
         if ($settings->createForm !== null) {
             $this->check->forms->createForm("{$at}: createOptionFormUsing()", $related, $offered);
+        }
+    }
+
+    /**
+     * `unique()` lets a blank text pass, and the index takes only one unless it is null.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private function blankTwice(string $at, Resource $resource, Field $field): void
+    {
+        $model = new ($resource->model());
+        $name = $field->name();
+        if (! isset($field->lookups['unique']) || ! $field->mayWriteEmptyText() || self::hooksWrites($resource) || $model->hasSetMutator($name) || $model->hasAttributeSetMutator($name) || ! $this->check->columns->isNullable($model, $name)) {
+            return;
+        }
+        $keys = [[$name], ...array_map(fn (string $owner): array => [$name, $owner], array_filter([TableInspection::ownerKey($resource, $model, $this->check->tenants)]))];
+        /** @var list<array{columns: list<string>, unique: bool}> $indexes */
+        $indexes = $model->getConnection()->getSchemaBuilder()->getIndexes($model->getTable());
+        if (array_any($indexes, fn (array $index): bool => $index['unique'] && array_any($keys, fn (array $key): bool => count($key) === count($index['columns']) && array_diff($key, $index['columns']) === []))) {
+            $this->check->problems[] = "{$at} is unique and may be left blank: add `nullable()`, or a second blank value breaks its unique index.";
         }
     }
 

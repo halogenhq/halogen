@@ -203,6 +203,7 @@ impl Saving {
                 let edit = ::halogen::schema::BuiltinActionName::Edit.as_str();
                 let replaced = [&record_actions, &edit_actions, &view_actions]
                     .into_iter()
+                    .chain(sub_navigation.iter().filter_map(::halogen::SubNavigationPage::header_actions))
                     .any(|actions| actions.find(edit).is_ok_and(|action| action.replaced_save().is_some()));
                 if replaced {
                     problems.push(::std::format!(

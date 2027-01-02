@@ -90,7 +90,7 @@ func (p *panel) selectTable(r *web.Request, related *resource, base rows.Rows, r
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := related.fillLazyColumns(r, listing); err != nil {
+	if err := related.fillLoadedColumns(r, listing); err != nil {
 		return web.Fail(err)
 	}
 	// The related resource is the panel's, of its users.

@@ -494,13 +494,14 @@ fn page_problems<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Vec<Stri
     if !parts.facts.has_pages {
         return Vec::new();
     }
-    let lists = [&parts.record_actions, &parts.edit_actions, &parts.view_actions];
     [
         (BuiltinActionName::Edit, "EditAction", pages.edit, "without_edit_page"),
         (BuiltinActionName::View, "ViewAction", pages.view, "without_view_page"),
     ]
     .into_iter()
-    .filter(|(builtin, _, has_page, _)| !has_page && lists.iter().any(|actions| actions.has_builtin(*builtin)))
+    .filter(|(builtin, _, has_page, _)| {
+        !has_page && parts.lists_on_record().any(|actions| actions.has_builtin(*builtin))
+    })
     .map(|(_, action, _, opt_out)| {
         format!(
             "the resource `{slug}` lists `{action}`, which opens the page that `{opt_out}` leaves out: remove the \
@@ -539,6 +540,7 @@ fn delete_problem<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Option<
         (pages.view, &parts.view_actions),
     ]
     .into_iter()
+    .chain(parts.placed_lists().map(|(_, actions)| (true, actions)))
     .filter(|(is_shown, _)| *is_shown)
     .filter_map(|(_, actions)| actions.find(BuiltinActionName::Delete.as_str()).ok())
     .map(RecordAction::replaced_delete);
@@ -574,14 +576,9 @@ fn replica_problems<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Vec<S
                 && field.items().is_some_and(|items| items.key().is_some())
         })
     };
-    let places = [
-        &parts.record_actions,
-        &parts.edit_actions,
-        &parts.view_actions,
-        &parts.hidden_actions,
-    ];
+    let places = parts.lists_on_record().chain([&parts.hidden_actions]);
     let mut problems = BTreeSet::new();
-    for (action, replica) in places.into_iter().flat_map(|actions| actions.replicas()) {
+    for (action, replica) in places.flat_map(|actions| actions.replicas()) {
         for (hook, exposure) in [("ai", &parts.ai), ("api", &parts.api)] {
             if exposure.actions().contains(&action) {
                 problems.insert(format!(

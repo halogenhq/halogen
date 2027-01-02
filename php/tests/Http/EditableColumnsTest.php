@@ -16,12 +16,14 @@ use Halogen\Table\TextColumn;
 use Halogen\Table\TextInputColumn;
 use Halogen\Table\ToggleColumn;
 use Halogen\Tests\Fixtures\Workshop\Repair;
+use Halogen\Tests\Fixtures\Workshop\RepairResource;
 use Halogen\Tests\Fixtures\Workshop\Stage;
 use Halogen\Tests\WorkshopTestCase;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\ExpectationFailedException;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
@@ -165,6 +167,19 @@ it('disables a cell that the user may not write', function () {
     $repair = repair(['paid' => true]);
 
     expect(data_get(bench(), 'records.data.0.$cells'))->toBe(['minutes' => ['disabled' => true]]);
+});
+
+it('tells the test kit which cells the user edits, and what a select shows', function () {
+    /** @var WorkshopTestCase $this */
+    $repair = repair(['minutes' => 5, 'mechanic_id' => mechanic('Ada')->id]);
+    $paid = repair(['paid' => true]);
+    $list = $this->panel('workshop')->resource(RepairResource::class)->index();
+
+    $list->assertCellEnabled('minutes', $repair)->assertCellDisabled('minutes', $paid)->assertCellLabel('mechanic_id', 'Ada', $repair);
+    expect(fn () => $list->assertCellEnabled('minutes', $paid))->toThrow(ExpectationFailedException::class, 'should let the user edit the cell [minutes]')
+        ->and(fn () => $list->assertCellDisabled('minutes', $repair))->toThrow(ExpectationFailedException::class, 'should disable the cell [minutes]')
+        ->and(fn () => $list->assertCellLabel('mechanic_id', 'Ada', $paid))->toThrow(ExpectationFailedException::class, 'should show another label')
+        ->and(fn () => $list->assertCellEnabled('fee', $repair))->toThrow(ExpectationFailedException::class, 'should have the column [fee]');
 });
 
 it('reads what the list asks for beside its page while a save holds the session, and writes after it', function () {

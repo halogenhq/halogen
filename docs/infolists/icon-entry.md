@@ -83,6 +83,16 @@ The record may store the name of an icon, for example one that your team chose w
 
 The name may be a [Lucide](https://lucide.dev/icons/) icon, such as `headphones`, or one of [your own](../panels/appearance.md#icon-sets), such as `custom:shop-icons-mark`. A screen reader reads the name in words. If no icon has that name, its place stays empty.
 
+## Using the whole record
+
+Sometimes the value alone doesn't decide the icon. In that case, return it from :rust[`icon_with`]:go[`IconFunc`]:php[`iconUsing`], and its color from :rust[`color_with`]:go[`ColorFunc`]:php[`colorUsing`]. Both receive the record. Where a function returns :rust[`None`]:go[an empty value]:php[`null`], the entry keeps what it shows for the value:
+
+::include[../../rust/examples/shop/docs/infolists/src/icon_entry/mod.rs#infolists/icon-entry/of-record]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/infolists/icon-entry/admin/orders.go#infolists/icon-entry/of-record]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/infolists/icon-entry.php#infolists/icon-entry/of-record]{meta='title="app/Admin/OrderResource.php"'}
+
 ## Showing the icon alone
 
 If the label above already says enough, you may hide the text beside the icon using :rust[`icon_only`]:go[`IconOnly`]:php[`iconOnly`]. The text still appears when someone hovers over the icon or focuses it:
@@ -123,6 +133,7 @@ An icon entry also has the [methods that entries share](entries.md).
 |---|---|---|---|---|
 | Value | `IconEntry::new` | `NewIconEntry` | `IconEntry::make`, `IconEntry::enum` | Read a field from the record, or draw the icon it names. |
 | Meanings | `icons`, `colors`, `labels`, `enum_icons`, `enum_colors`, `enum_labels` | `Icons`, `Colors`, `Labels`, `EnumIcons`, `EnumColors`, `EnumLabels` | `icons`, `colors`, `labels` | Give each value an icon, a color and a name. |
+| Look by record | `icon_with`, `color_with` | `IconFunc`, `ColorFunc` | `iconUsing`, `colorUsing` | Choose the icon or its color with a function. |
 | Yes or no | `boolean` | `Boolean` | `IconEntry::boolean` | Show a check for true and a cross for false. |
 | Answer icons | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | `trueIcon`, `falseIcon` | Replace the check or the cross. |
 | Answer colors | `true_color`, `false_color` | `TrueColor`, `FalseColor` | `trueColor`, `falseColor` | Color the check or the cross. |

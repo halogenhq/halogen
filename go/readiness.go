@@ -2,7 +2,10 @@ package halogen
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -47,6 +50,8 @@ type readinessProbe struct {
 	mu      sync.Mutex
 	isReady bool
 	until   time.Time
+	// What the log was last told keeps the server from being ready.
+	told []string
 }
 
 func (p *readinessProbe) answer(r *web.Request) *web.Response {
@@ -72,6 +77,11 @@ func (p *readinessProbe) check(ctx context.Context) bool {
 		laravel.Report(ctx, err)
 	}
 	p.isReady = err == nil && report.IsReady()
+	if blockers := report.Blockers(); err == nil && !slices.Equal(blockers, p.told) {
+		if p.told = blockers; len(blockers) > 0 {
+			slog.WarnContext(ctx, "The "+p.panel.id+" panel isn't ready: "+strings.Join(blockers, " "))
+		}
+	}
 	p.until = date.Now(ctx).Add(readinessLifetime)
 
 	return p.isReady

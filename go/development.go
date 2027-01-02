@@ -363,7 +363,7 @@ func (pg *resourcePages) developmentInputs(ctx context.Context, declared schema.
 	if schemas.Filters, err = (exposed{panel: pg.panel, resource: res}).filterSchemas(res.listIn(ctx), declared.Table.Filters, everyone); err != nil {
 		return schemas, err
 	}
-	for _, place := range []actionPlace{placeRecord, placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar} {
+	for place := range places {
 		for _, action := range bind.Actions(pg.placed(place)) {
 			modal, err := bind.Adjust(ctx, forEveryone(action.Adjustments), schema.Form{Components: action.Schema.Schema})
 			if err != nil {
@@ -399,6 +399,17 @@ func (r *resource) componentAbilities() []development.ComponentAbility {
 		var name string
 		if json.Unmarshal(column.Props["name"], &name) == nil {
 			abilities = append(abilities, abilitiesOf("column", name, "visible", r.resolved.list.VisibleFor[name])...)
+		}
+	}
+	for _, filter := range r.resolved.list.Filters {
+		abilities = append(abilities, abilitiesOf("filter", filter.Name, "visible", filter.VisibleFor)...)
+	}
+	for _, tab := range r.resolved.list.Tabs {
+		abilities = append(abilities, abilitiesOf("tab", tab.Name, "visible", tab.VisibleFor)...)
+	}
+	for _, lens := range r.lenses {
+		if lens.visibleFor != nil && lens.visibleFor.Name != "" {
+			abilities = append(abilities, development.ComponentAbility{Component: "lens", Name: lens.name, Decides: "visible", Method: lens.visibleFor.Name})
 		}
 	}
 	if r.resolved.entries.infolist != nil {
