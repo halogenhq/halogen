@@ -91,7 +91,7 @@ func (m *MorphToSelect) HelperText[T interface{ TextOrMarkdown | i18n.Label }](t
 	return m
 }
 
-// Hint sets a short note beside the label, as words or as form.Markdown.
+// Hint sets a short note under the label, as words or as form.Markdown.
 func (m *MorphToSelect) Hint[T interface{ TextOrMarkdown | i18n.Label }](hint T) *MorphToSelect {
 	m.hint, m.hintHTML, m.hintKey, m.hintHTMLKey = labelledTextOf(hint)
 

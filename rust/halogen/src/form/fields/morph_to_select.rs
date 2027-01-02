@@ -147,7 +147,7 @@ impl<M, T, K> MorphToSelect<M, T, K> {
         self
     }
 
-    /// Shows a short note beside the label, or [`Text::markdown`].
+    /// Shows a short note under the label, or [`Text::markdown`].
     pub fn hint(mut self, hint: impl Into<Text>) -> Self {
         self.spec.hint = Some(hint.into());
         self
