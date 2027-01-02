@@ -12,7 +12,7 @@ use laravel::testing::prelude::*;
 pub mod support;
 
 use support::renderer::Fixture;
-use support::{User, boot_report};
+use support::{User, Write, boot_report};
 
 const USER: User = User::new(1, "Ann");
 
@@ -228,4 +228,26 @@ fn the_boot_refuses_a_dashboard_that_claims_what_another_place_has() {
         report.contains("Offering's widget `figures` is `hidden_by_default`, and nobody can add it there"),
         "{report}"
     );
+}
+
+fn several() -> Application {
+    support::configure(panel())
+        .with_providers(|providers| {
+            providers.add(
+                Panel::new(any_user::<User>)
+                    .id::<Write>()
+                    .path("/write")
+                    .renderer::<Fixture>()
+                    .dashboard::<Home>(),
+            );
+        })
+        .create()
+}
+
+#[laravel::test(app = several)]
+async fn a_dashboard_gives_its_url_in_the_panel_that_registers_it(app: Application) {
+    let _ = app;
+    assert_eq!(Reports::url().unwrap(), "http://localhost/admin/reports");
+    assert_eq!(Home::url_in::<Write>().unwrap(), "http://localhost/write");
+    assert!(Reports::url_in::<Write>().is_err());
 }

@@ -28,7 +28,7 @@ use crate::panel::{AbilityList, AnyPanel};
 use crate::resource::BoxFuture;
 use crate::schema::{self, Columns, Version};
 use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, hidden_by_default_problems, prop_name, props};
-use crate::{PanelId, PolicyAbility};
+use crate::{Admin, PanelId, PolicyAbility};
 
 /// A dashboard: widgets in a grid, which read the dashboard's filters, under the panel's layout, with
 /// an item in the sidebar, a policy and actions in its header. A panel has as many as it needs, each
@@ -141,6 +141,32 @@ pub trait Dashboard: PanelPage {
         Self: Sized,
     {
         actions
+    }
+
+    /// The dashboard's absolute URL, which follows the panel's path, for a link such as a sidebar
+    /// item's [`url_with`](crate::NavigationItem::url_with) or a notification's.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no panel registers the dashboard.
+    fn url() -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        Self::url_in::<Admin>()
+    }
+
+    /// The dashboard's absolute URL in the panel `W`, which registers it at a slug of its own with
+    /// [`Panel::dashboard`](crate::Panel::dashboard), as `AudienceDashboard::url_in::<Write>()`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel `W` doesn't register the dashboard.
+    fn url_in<W: PanelId>() -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        crate::http::dashboard_url::<Self, W>()
     }
 }
 
