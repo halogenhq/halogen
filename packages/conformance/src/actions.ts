@@ -1090,6 +1090,51 @@ export function runActions({ mount }: ActionsOptions): void {
             });
         });
 
+        describe("in a record page's header", () => {
+            const archive: Action = { name: 'archive', label: 'Archive', requiresConfirmation: false };
+            const open: Action = { name: 'open', label: 'Open the original', requiresConfirmation: false };
+            const remove: Action = { name: 'delete', label: 'Delete', color: 'danger', requiresConfirmation: true };
+
+            it("runs on the record at its resource's address, and asks in the record's words", async () => {
+                await scene.show({
+                    component: 'Halogen/Pages/Show',
+                    address: '/admin/posts/a%2Fb/seo',
+                    props: {
+                        page: {
+                            page: {
+                                v: 1,
+                                slug: 'posts/a%2Fb/seo',
+                                title: 'SEO preview',
+                                submit: false,
+                                form: { columns: {}, components: [] },
+                                headerActions: [archive, open, remove],
+                            },
+                            actionStates: {
+                                archive: {},
+                                open: { url: 'https://partner.example/a' },
+                                delete: { version: '"3"' },
+                            },
+                            actionRecord: { resource: 'posts', key: 'a/b', title: 'Async traits', modelLabel: 'post' },
+                            fileUrls: {},
+                            downloadUrls: {},
+                            entryUrls: {},
+                            formActions: {},
+                            isProfile: false,
+                            headerWidgets: [],
+                            footerWidgets: [],
+                        },
+                    },
+                });
+                await push('Archive');
+                expect(ran()).toEqual(['/admin/posts/a%2Fb/actions/archive']);
+                expect((await get('link', 'Open the original')).getAttribute('href')).toBe('https://partner.example/a');
+                await push('More');
+                await click(await get('menuitem', 'Delete'));
+                await confirm('Delete “Async traits”?', 'Delete post');
+                expect(ran().at(-1)).toBe('/admin/posts/a%2Fb/actions/delete');
+            });
+        });
+
         describe("in a page's header, which has no resource", () => {
             const share: Action = { name: 'share', label: 'Share the calendar', requiresConfirmation: false };
             const purge: Action = { name: 'purge', label: 'Purge the cache', requiresConfirmation: false };

@@ -1,6 +1,14 @@
 import { actionsOf, actionUrl, type RunOptions } from './action-run';
 import { builtinLabel, builtinName } from './builtin-actions';
-import type { Action, ActionItem, Notification, RecordActionState, Resource, ResourceRecord } from './contract.gen';
+import type {
+    Action,
+    ActionItem,
+    ActionRecord,
+    Notification,
+    RecordActionState,
+    Resource,
+    ResourceRecord,
+} from './contract.gen';
 import type { Translator } from './i18n';
 import { optimisticRows } from './optimistic-rows';
 import { recordKey, recordTitle } from './record';
@@ -16,12 +24,24 @@ const REMOVES = new Set<string | undefined>(['delete', 'force-delete', 'detach',
 
 const NONE_SELECTED: SelectedRecords = { isEmpty: true, keys: () => [] };
 
+// What the runs on a record read of its resource. A page that shows none of its rows has no table.
+export type RunResource = Pick<Resource, 'slug' | 'modelLabel' | 'recordRouteKeyName'> &
+    Partial<Pick<Resource, 'recordTitleAttribute' | 'table'>>;
+
+// The record of a record page's header, as the View page's header takes its own.
+export function pageRecord({ resource, key, title, modelLabel }: ActionRecord): {
+    resource: RunResource;
+    record: ResourceRecord;
+} {
+    return { resource: { slug: resource, modelLabel, recordRouteKeyName: 'key' }, record: { key, $title: title } };
+}
+
 export type RecordRunOptions = {
     // Such as the table's `recordActions`.
     items: ActionItem[];
     // By the action's name. The record doesn't show an action without a state.
     states: Record<string, RecordActionState>;
-    resource: Resource;
+    resource: RunResource;
     record: ResourceRecord;
     // The record's actions run under it.
     recordUrl: string;
@@ -98,7 +118,7 @@ export function recordActionRun(
 // What an optimistic action shows at once: the record's own patch from its state, or else the action's, over the row's
 // values.
 function optimisticRow(
-    resource: Resource,
+    resource: RunResource,
     record: ResourceRecord,
     patch: RecordActionState['optimistic'],
     tableProp: string | undefined,
@@ -141,7 +161,7 @@ function awaitingSelection(
 }
 
 // The built-in Delete's says what goes, with a button that names it. A label of the host's words both.
-function wording(action: Action, resource: Resource, record: ResourceRecord, t: Translator): RunOptions {
+function wording(action: Action, resource: RunResource, record: ResourceRecord, t: Translator): RunOptions {
     const title = recordTitle(resource, record);
     const builtin = builtinName(action);
     if (builtin !== 'delete' && builtin !== 'force-delete') return { record: title };

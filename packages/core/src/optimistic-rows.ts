@@ -6,12 +6,13 @@ import { withRecordsPatch } from './writes';
 // a list, or those of the embedded table in `tableProp`, such as a relation manager's, and none on a page that lists no
 // records, such as a record's View page. The cell of a column with Markdown or HTML waits for the server, which renders it.
 export function optimisticRows(
-    { recordRouteKeyName, table }: Resource,
+    { recordRouteKeyName, table }: Pick<Resource, 'recordRouteKeyName'> & Partial<Pick<Resource, 'table'>>,
     patched: (key: string) => boolean,
     patch: Record<string, unknown>,
     tableProp: string | undefined,
 ): OptimisticCallback {
-    const rendered = new Set(table.columns.filter((column) => 'html' in column && column.html).map(({ name }) => name));
+    const html = table?.columns.filter((column) => 'html' in column && column.html) ?? [];
+    const rendered = new Set(html.map(({ name }) => name));
     const shown = Object.fromEntries(Object.entries(patch).filter(([name]) => !rendered.has(name)));
     const rows = (records: Records) => withRecordsPatch(records, recordRouteKeyName, patched, shown);
     if (tableProp === undefined)
