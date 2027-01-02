@@ -109,7 +109,7 @@ A discussion is a list of messages beside a record. Your team may ask a question
 
 ### Setting it up
 
-This command writes the migration of the table, and the one of the notifications:
+This command writes the migrations of the tables, and the one of the notifications:
 
 ```bash
 php artisan halogen:install --discussions
@@ -255,6 +255,24 @@ use Halogen\Discussions\DiscussionReason;
 ```
 
 There are two reasons: `DiscussionReason::Mention` and `DiscussionReason::Reply`.
+
+### Letting people mute
+
+A long thread may stop concerning someone who wrote in it once. Let your users choose what they hear, using `discussionMutes`:
+
+```php title="app/Providers/AdminPanelProvider.php"
+->databaseNotifications()
+->discussions()
+->discussionMail(DiscussionReason::Mention, DiscussionReason::Reply)
+->discussionMutes();
+```
+
+The [install command](#set-up-discussions) writes the table that stores their choices. If your panel has discussions without it, run the command again. It adds what is missing and leaves the rest as it is.
+
+Your users then have two choices:
+
+- **Mute a thread.** Someone who wrote in a thread finds **Mute thread** on its first message. They hear of no reply there until they unmute it. A mention still reaches them.
+- **Turn off the emails.** Their [profile](../users/profile.md) has a switch for the emails of this panel, and each email links to it. The notification bell still tells them.
 
 ### Testing
 
@@ -403,4 +421,5 @@ These methods turn on shared text and discussions, and decide who may take part.
 | Moderating | `moderateDiscussion`, `moderateDiscussionAbility` | Decide who may change the messages of others. |
 | Mentions | The columns in `discussions` | Choose the columns that find a colleague. |
 | Email | `discussionMail` | Send an email for mentions, replies or both. |
+| Muting | `discussionMutes` | Let people mute a thread and turn the emails off. |
 | Assistant | `AiAccess::discussionFields` | Let your team ask the assistant, and choose the columns that it reads. |

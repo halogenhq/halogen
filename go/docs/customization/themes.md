@@ -67,7 +67,7 @@ You may add several themes. They load in the order that you list them, so when t
 
 ## Compiling your own stylesheet
 
-Halogen's stylesheet only contains the Tailwind classes that Halogen's components use. To use other classes in your [custom components](custom-components.md), compile a stylesheet that includes them. This command creates the file:
+Halogen's stylesheet only contains the Tailwind classes that Halogen's components use. To use other classes in your [custom components](custom-components.md), compile a stylesheet that includes them. This command creates the file and loads it in your panel:
 
 ```shell
 laravel make:halogen-theme
@@ -108,7 +108,7 @@ npm run build:halogen-theme
 
 While you work on the CSS, run `npm run watch:halogen-theme` instead. It compiles the file again after each change.
 
-The `Theme` method loads the compiled file in place of Halogen's stylesheet. Add it to your panel:
+The `Theme` method loads the compiled file in place of Halogen's stylesheet. The command has already added it to your panel:
 
 ```go title="admin/panel.go"
 Theme("/build/halogen/theme.css")
@@ -139,10 +139,12 @@ To change a single part of the panel, select its `data-halogen-*` attribute. The
     border-color: var(--primary);
 }
 
-[data-halogen-density='compact'] {
+[data-halogen-layout][data-halogen-density='compact'] {
     --radius: 0.375rem;
 }
 ```
+
+Keep both attributes in the second rule. A table has a density of its own, which is compact by default, so `data-halogen-density` alone also selects the tables of a comfortable panel. On the login page and the other pages for guests, `data-halogen-auth-page` takes the place of `data-halogen-layout`.
 
 These attributes are called [CSS hooks](design-tokens.md#css-hooks), and they keep their names between releases. Halogen's class names and the structure of its HTML may change in any release, so don't select them.
 
@@ -158,14 +160,73 @@ You may put a picture behind the card of the login page. The `data-halogen-auth-
         background: url('workshop.jpg') center / cover;
         color: white;
     }
+
+    [data-halogen-auth-page] [data-halogen-brand-logo='light'] {
+        display: none;
+    }
+
+    [data-halogen-auth-page] [data-halogen-brand-logo='dark'] {
+        display: block;
+    }
 }
 ```
 
 The other pages that a guest sees get the picture too, such as those for registration, for a password reset and for a login error. On a phone the card fills the screen, so the rule only applies from 40rem on.
 
-The name or logo of your panel stands above the card, on the picture. `color` changes the name, so choose one that you can read on your picture. The text inside the card keeps its own color.
+The name or logo of your panel stands above the card, on the picture. `color` changes the name, so choose one that you can read on your picture. The last two rules are for a panel with [a second logo for dark mode](../panels/appearance.md#setting-the-name-and-logo): they show that one in light mode too, as this picture is dark. The text inside the card keeps its own color.
 
 Put the picture beside your CSS file. One from another site also needs an entry in the panel's [content security policy](../production/security.md#csp).
+
+### Making the sidebar dark
+
+The sidebar has [tokens of its own](design-tokens.md#surfaces-and-text), so you may give it a dark color while the pages stay light. This example makes it dark blue in both modes:
+
+```css {title="public/brand/theme.css"}
+:root {
+    --sidebar: #14213d;
+    --sidebar-foreground: #cdd5e4;
+    --sidebar-accent: #26365a;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #2f3f63;
+    --sidebar-ring: #ffffff;
+}
+
+@media (prefers-contrast: more) {
+    :root {
+        --sidebar-border: var(--sidebar-foreground);
+    }
+}
+
+[data-halogen-sidebar] {
+    --destructive: #f89996;
+    --success-text: #71d790;
+    --warning-text: #fac463;
+    --info-text: #70ccee;
+    --primary-text: var(--sidebar-accent-foreground);
+    --gray-text: var(--sidebar-foreground);
+}
+
+[data-halogen-sidebar] [data-halogen-brand-logo='light'] {
+    display: none;
+}
+
+[data-halogen-sidebar] [data-halogen-brand-logo='dark'] {
+    display: block;
+}
+
+[data-halogen-auth-page] {
+    --sidebar: var(--background);
+}
+```
+
+- The `prefers-contrast` rule draws a stronger line for the users who ask their system for more contrast.
+- The colors under `data-halogen-sidebar` are for the counts beside the links, and for the [badge of the environment](../panels/appearance.md#mark-the-environment) on a phone. The first four are those of dark mode.
+- The two rules for `data-halogen-brand-logo` always show your logo for dark mode in the sidebar. They change nothing if the panel has one logo.
+- On a computer, the login page takes its background from `--sidebar`. The last rule keeps it light, so that the name of the panel stays readable.
+
+Use this example in the CSS file of your own panel. The [test for a theme that you share](#testing-the-theme) measures the colors under `:root` and `.dark` alone. It doesn't see those under `data-halogen-sidebar`, so it fails on this sidebar.
+
+If you choose other colors, [check their contrast](design-tokens.md#checking-the-contrast).
 
 ### Changing what a page prints
 
@@ -185,19 +246,35 @@ Write your own rules under `@media print`. This one leaves out the charts and st
 
 To leave out a part of your own component, give it the class `print:hidden`, if you [compile your stylesheet](#compiling-your-own-stylesheet), or a rule of its own under `@media print`.
 
-## Writing a theme to share
+### Printing one part alone
 
-To use your CSS in several applications, or share it with others, put it in a package. This command creates a repository for it under `packages/`:
+A component may draw something that goes on paper by itself, such as a sheet of labels. Give that part the class `halogen-prints-alone`. The title of the page, the space around it and everything else stay off the paper:
 
-```shell
-laravel make:halogen-theme Soft --module --vendor acme --repository https://github.com/acme/acme-halogen-soft-theme
+```html
+<div class="halogen-prints-alone">
+    <!-- The sheet of labels -->
+</div>
 ```
 
-Replace `acme` and the address with your own. Write your CSS in `ui/src/theme.css`, then run `npm run build` in `ui/`. The build copies the stylesheet and its fonts to `go/dist/`, which the module embeds.
+If several parts have the class, they print one after another. The browser still adds the margins of the sheet. To print up to the edge, write `@page { margin: 0 }` in the stylesheet of your component.
+
+## Writing a theme to share
+
+To use your CSS in several applications, or share it with others, put it in a package:
+
+```text
+acme-halogen-soft-theme/
+├── dist/
+│   └── theme.css
+├── go.mod
+└── theme.go
+```
+
+Write your CSS in `dist/theme.css`, and put its fonts beside it.
 
 A function in the module returns a `*halogen.Theme`:
 
-```go title="go/theme.go"
+```go title="theme.go"
 import (
 	"embed"
 	"io/fs"
@@ -247,7 +324,7 @@ To load a file from another site, or a font that you write into the CSS as a `da
 
 You may check your CSS against the contract using `halogentest.AssertThemeConforms`:
 
-```go title="go/theme_test.go"
+```go title="theme_test.go"
 
 func TestTheThemeConforms(t *testing.T) {
 	halogentest.AssertThemeConforms(t, softtheme.New(), react.New())
@@ -259,13 +336,9 @@ The test fails if your CSS sets a token that isn't in the contract. It also fail
 
 The test then measures the contrast of each pair of colors in [Halogen's list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json), in light and dark mode and in both densities. Text needs a contrast of 4.5 to 1. The borders of controls, focus rings and charts need 3 to 1. If you use two colors together that aren't in the list, check them yourself.
 
-The repository also runs Stylelint, which reports a fixed color that isn't the value of a token.
-
 ### Releasing the theme
 
-The Go module and the npm package contain the same CSS, so release them together with the same version. The workflow of the repository does this when you push a tag such as `v0.1.0`. It stops if `ui/package.json` has another version.
-
-Publish the first npm version by hand, because npm only trusts a workflow for a package that already exists. The other steps are the same as for [a plugin](../plugins/publish-a-plugin.md#releasing-the-plugin).
+Push a tag with the version, such as `v0.1.0`. `go get` then finds it. In your README, say which releases of Halogen the theme supports. To help people find it, [list it in the plugin directory](../plugins/publish-a-plugin.md#list-it-in-the-plugin-directory).
 
 ## Available methods
 

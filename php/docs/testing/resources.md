@@ -154,7 +154,7 @@ it("doesn't let the staff feature a product", function () {
 });
 ```
 
-If the list sends the version of each record, pass it on as the last argument. To test [reordering](../tables/reordering.md), call `reorder` with the keys in their new order. For a [tree](../tables/tree.md#testing-a-move), call `move` with the record's new parent.
+If the list sends the version of each record, pass it on as the last argument. Without one, the kit writes over any version. To test [reordering](../tables/reordering.md), call `reorder` with the keys in their new order. For a [tree](../tables/tree.md#testing-a-move), call `move` with the record's new parent.
 
 ### Testing rows from another source
 
@@ -188,7 +188,7 @@ it('keeps rates with one price in one order', function () {
 
 ### Creating, editing and deleting
 
-Read the record again after each save. Send every field of the form, as the browser does, and check the save with `assertSaved`. Shop's test adds, renames and deletes a customer:
+Read the record again after each save. Start an edit from `submitted`, which holds everything that the open form would send, and check the save with `assertSaved`. It leaves out the version of the record, so [pass it](#testing-a-stale-save) if the save must notice other changes. Shop's test adds, renames and deletes a customer:
 
 ```php title="tests/Feature/CustomerLifeTest.php"
 use App\Admin\CustomerResource;
@@ -205,12 +205,12 @@ it('adds, renames and deletes a customer', function () {
     /** @var TestCase $this */
     actingAs(User::query()->where('role', Role::Admin)->firstOrFail());
     $customers = $this->panel()->resource(CustomerResource::class);
-    $input = ['name' => 'Mai Pham', 'email' => 'mai@example.com', 'country' => 'Vietnam', 'discount' => 0];
 
-    $customers->store($input)->assertSaved();
+    $customers->store(['name' => 'Mai Pham', 'email' => 'mai@example.com', 'country' => 'Vietnam', 'discount' => 0])->assertSaved();
     $mai = Customer::query()->where('email', 'mai@example.com')->firstOrFail();
 
-    $customers->update($mai, [...$input, 'name' => 'Mai Pham Thi'])->assertSaved();
+    $opened = $customers->edit($mai)->submitted();
+    $customers->update($mai, [...$opened, 'name' => 'Mai Pham Thi'])->assertSaved();
     expect($mai->refresh()->name)->toBe('Mai Pham Thi');
 
     $customers->callAction(DeleteAction::class, $mai)->assertSaved();
@@ -425,7 +425,7 @@ Check that the file is on its disk, as this test does. The token alone doesn't p
 
 ### Testing a stale save
 
-Two people may edit the same order at once. To test this, keep the version from the first page, change the order, then save with the old version:
+Two people may edit the same order at once. To test this, keep `record.$version` from the first page, change the order, then save with that version as the last argument:
 
 ```php title="tests/Feature/StaleOrderTest.php"
 use App\Admin\OrderResource;
@@ -441,18 +441,19 @@ it('keeps the other address when a save is stale', function () {
     actingAs(User::query()->where('role', Role::Staff)->firstOrFail());
     $order = Order::query()->firstOrFail();
     $orders = $this->panel()->resource(OrderResource::class);
-    /** @var array<string, mixed> $input */
-    $input = $orders->edit($order)->prop('record');
+    $page = $orders->edit($order);
+    $opened = $page->submitted();
+    $version = $page->prop('record.$version');
 
-    $orders->update($order, [...$input, 'shipping_country' => 'Norway'])->assertSaved();
-    $orders->update($order, [...$input, 'shipping_country' => 'Thailand'])
+    $orders->update($order, [...$opened, 'shipping_country' => 'Norway'], $version)->assertSaved();
+    $orders->update($order, [...$opened, 'shipping_country' => 'Thailand'], $version)
         ->assertInertiaFlash('conflict.theirs.shipping_country', 'Norway');
 
     expect($order->refresh()->shipping_country)->toBe('Norway');
 });
 ```
 
-The save must write nothing. The values that the other person saved are in `conflict.theirs`.
+The save must write nothing. The values that the other person saved are in `conflict.theirs`. Without a version, the kit saves over any version, as `If-Match: *` does.
 
 ### Filling the form from a link
 
@@ -764,11 +765,11 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Global search | `globalSearch` | Search the whole panel. |
 | Rows | `assertCanSeeTableRecords`, `assertCanNotSeeTableRecords`, `assertCountTableRecords`, `recordKeys` | Check the rows and how many match. |
 | Columns, filters | `assertTableColumnExists`, `assertTableColumnDoesNotExist`, `assertTableFilterExists`, `assertTableColumnState` | Check what the list has. |
-
+| Late rows | `index` | Load what the page leaves for later. |
 | Saved views | `saveView`, `updateView`, `deleteView`, `savedView`, `savedViews`, `assertSavedViewMissing` | Test a saved view. |
 | Cells, order | `updateColumn`, `reorder`, `move` | Change a cell, the order of the rows or a row's place in a tree. |
 | Save | `store`, `update`, `autosave`, `assertSaved` | Save a record. |
-
+| Form values | `submitted` | Send the form as the browser does. |
 | Errors | `assertInvalid` | Check the messages on the form. |
 | Check without saving | `validate` | Validate and save nothing. |
 | Field | `assertFormFieldExists`, `assertFormFieldDoesNotExist` | Read a field, or check that it's there. |

@@ -12,7 +12,8 @@ Upgrade one minor release at a time, and test your application after each one.
 
 | You have | Follow |
 |---|---|
-| 0.9 | [Upgrade to 0.10](0-10.md) |
+| 0.10 | [Upgrade to 0.11](0-11.md) |
+| 0.9 | [Upgrade to 0.10](0-10.md), and then each guide after it |
 | 0.8 | [Upgrade to 0.9](0-9.md), and then each guide after it |
 | 0.7 | [Upgrade to 0.8](0-8.md), and then each guide after it |
 | 0.6 | [Upgrade to 0.7](0-7.md), and then each guide after it |

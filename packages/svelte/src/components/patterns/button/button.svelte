@@ -47,8 +47,12 @@
     {...props}
 >
     {#snippet children(state)}
-        {#if pending === undefined}{@render content?.(state)}{:else}<PendingLabel {pending}>
+        {#if pending === undefined}
+            {@render content?.(state)}
+        {:else}
+            <PendingLabel {pending}>
                 {@render content?.(state)}
-            </PendingLabel>{/if}
+            </PendingLabel>
+        {/if}
     {/snippet}
 </RegistryButton>

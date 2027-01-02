@@ -66,7 +66,7 @@ You may also give each related record a column, such as each category of your pr
 table.board(Board::relationship(Product::category_id, Category::name))
 ```
 
-The categories need a resource in the panel, and the user sees the ones that it lets them list. The board shows the first 50 by name.
+The categories need a resource in the panel, and the user sees the ones that it lets them list. By default, the board shows the first 50 by name. You may change this number using the `options_limit` method.
 
 ## Styling the headings
 
@@ -92,7 +92,7 @@ If you use both, the icon takes the place of the dot and shows its color.
 
 ## What a card shows
 
-A card shows the table's columns, except the one that the board groups by. You may [choose what appears on a card](columns.md#cards) and where. Its menu holds every action of the record.
+A card shows the table's columns, except the one that the board groups by. You may [choose what appears on a card](columns.md#cards) and where. Its menu holds every action of the record. To tint a card by its record, [color its row](layout.md#coloring-a-row).
 
 To save space, a card leaves out the label of a value that is clear without it, such as a name. It keeps the label of a plain number, of an icon, and of two values that look alike, such as two dates.
 
@@ -184,6 +184,7 @@ Since each column loads its own cards, a board can't be combined with [cursor pa
 | Columns | `columns` | Choose the values that have a column, and their order. |
 
 | Related record | `Board::relationship` | Give each related record a column. |
+| Number of related records | `options_limit` | Change how many related records have a column. |
 | Colors | `colors` | Color the headings. |
 | Icons | `icons` | Show an icon in the headings. |
 | Moves | `can_move_with` | Allow or refuse a move. |

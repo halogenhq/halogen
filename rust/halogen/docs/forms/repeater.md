@@ -344,7 +344,7 @@ Repeater::new(Customer::addresses)
     .collapsed(),
 ```
 
-A card opens by itself if one of its fields has an error. An item that someone adds starts open.
+If the list has two cards or more, buttons above it fold and open all of them at once. A card opens by itself if one of its fields has an error. An item that someone adds starts open.
 
 ## Removing items
 
@@ -518,7 +518,7 @@ When your team [copies a record](../actions/built-in-actions.md#copying-the-item
 
 ### Showing a total
 
-A function on the repeater runs each time someone changes, adds or removes an item. Use it to [add up the items](conditional-fields.md#adding-up-a-repeater) while someone fills in the form, or to [change their fields](conditional-fields.md#filling-the-items-of-a-repeater).
+A function on the repeater runs each time someone changes, adds or removes an item. Use it to [add up the items](conditional-fields.md#adding-up-a-repeater) while someone fills in the form, to [change their fields](conditional-fields.md#filling-the-items-of-a-repeater) or to [add and remove items](conditional-fields.md#adding-and-removing-the-items-of-a-repeater).
 
 ### Uploading files
 

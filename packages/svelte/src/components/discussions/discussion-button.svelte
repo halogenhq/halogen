@@ -61,4 +61,6 @@
         <StatusBadge aria-hidden="true">{unread}</StatusBadge>
     {/if}
 </Button>
-<Portal to={panel.target}><Suspense><DiscussionSheet {discussion} {seenKey} /></Suspense></Portal>
+<Portal to={panel.target}>
+    <Suspense><DiscussionSheet {discussion} {seenKey} /></Suspense>
+</Portal>

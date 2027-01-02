@@ -152,6 +152,8 @@ The key comes from the address, so check it before you use it. This store refuse
 2. Sort them. End with the key, so rows with equal values stay in the same order on every page.
 3. Take the page, starting at `q.Offset()`.
 
+A date filter asks for a range, such as the last seven days. Use `table.Period(ctx, q.Filters["taken_at"])` to get its first and last moment in the panel's time zone. An end that the user left open is `nil`.
+
 Then tell Halogen what the store can do by returning it from `Capabilities`. List the columns it can sort in `Sortable` and those it can filter in `Filterable`. Set `Searchable` to `true` if it can search. If the table asks for more, the panel doesn't start.
 
 Return the total number of matches if you know it. Without a total, your team sees Previous and Next instead of page numbers.
@@ -389,6 +391,7 @@ These functions make up a record store and connect it to a resource.
 |---|---|---|
 | List | `Records` | Return one page of rows. |
 | List options | `Capabilities` | Say what the list can sort, search and filter. |
+| Date filter | `table.Period` | Read the range that a date filter asks for. |
 | Key | `NewStoreResource` | Name the field that identifies a record. |
 | Find | `StoreFinder.Find` | Return a record by its key. |
 | Create | `StoreCreator.Create` | Add a record. |

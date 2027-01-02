@@ -32,8 +32,12 @@
 <Empty data-halogen-empty-state="" class={cn(size !== 'compact' && 'py-12', className)}>
     <EmptyHeader>
         {#if icon}<EmptyMedia variant="icon" aria-hidden="true">{@render icon()}</EmptyMedia>{/if}
-        <EmptyTitle><svelte:element this={titleAs}><Content of={title} /></svelte:element></EmptyTitle>
-        {#if description}<EmptyDescription><Content of={description} /></EmptyDescription>{/if}
+        <EmptyTitle>
+            <svelte:element this={titleAs}><Content of={title} /></svelte:element>
+        </EmptyTitle>
+        {#if description}
+            <EmptyDescription><Content of={description} /></EmptyDescription>
+        {/if}
     </EmptyHeader>
     {#if actions}
         <EmptyContent class="flex-row flex-wrap justify-center">{@render actions()}</EmptyContent>

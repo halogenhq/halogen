@@ -69,10 +69,10 @@ Halogen also comes with actions for [editing, deleting, copying and more](built-
 You may [generate the action](../reference/commands.md) and its test:
 
 ```shell
-laravel make:halogen-action CancelOrder --resource OrderResource
+laravel make:halogen-action CancelOrder --model Order
 ```
 
-Add `--input` if the action has [fields to fill in](modals.md), or `--bulk` if it runs on [selected records](bulk-actions.md). For an action on a page, use `--page Reports` instead of `--resource OrderResource`.
+Add `--input` if the action has [fields to fill in](modals.md), or `--bulk` if it runs on [selected records](bulk-actions.md). For an action on a page, use `--page Reports` instead of `--model Order`.
 
 Export the type from `crate::admin::actions` so your resources can use it. An action without fields uses `()` as its `Input`.
 

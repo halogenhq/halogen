@@ -108,7 +108,7 @@
                 {#snippet children(state)}
                     <!-- Those that the search finds. -->
                     {#each state.items as { value: string }[] as { value } (value)}
-                        {@const each = byCode.get(value)}
+                        {const each = $derived(byCode.get(value))}
                         {#if each}
                             <ComboboxItem value={each.code} label={each.name}>
                                 <span class="truncate">{each.name}</span>

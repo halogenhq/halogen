@@ -273,7 +273,9 @@ An [automatic save](../forms/drafts-and-autosave.md) runs the same checks as a m
 
 Suppose Olivia and Sam both open the same order. Olivia adds a delivery note and saves first. Sam's form still shows the order as it was before.
 
-When Sam saves, Halogen doesn't overwrite Olivia's note. If they changed different fields, the form combines their changes. If they both changed the note, Sam chooses **Keep mine** or **Use theirs**. An automatic save can ask the same question.
+When Sam saves, Halogen doesn't overwrite Olivia's note. If they changed different fields, the form combines their changes. If they both changed the note, Sam chooses **Keep mine** or **Use theirs**. An automatic save can ask the same question, and so can the window that [edits the option of a select](../forms/relationship-select.md#editing-the-chosen-record).
+
+The **Delete** button of the page checks this too. If Olivia saved in the meantime, the order stays and Sam is asked to reload it.
 
 ### Counting saves
 
@@ -332,7 +334,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 
 ```
 
-Halogen adds one to the counter on each save. If other code changes the same record, it must do this too. Leave the counter out of the form, and don't name a field `version`, since Halogen uses that name for this check.
+Halogen adds one to the counter on each save. If other code changes the same record, it must do this too. Leave the counter out of the form. To show it to your team, add it to the infolist or the table.
 
 ### Checking a version in an action
 
@@ -361,7 +363,17 @@ func (RefundOrder) Definition(d *action.Definition[models.Order, struct{}]) *act
 
 ```
 
-If you call the action from your own client, send the version back exactly as you received it.
+### Saving from your own code
+
+Halogen's forms and tables send the version for you. If a form of your own saves to the panel, send `record.$version` in the `If-Match` header, exactly as you received it:
+
+```js
+const form = useForm({ notes: record.notes });
+
+form.patch(url, { headers: { 'If-Match': record.$version } });
+```
+
+A save without the header gets a `428` and writes nothing. To write over whatever is there, send `*`. [Routes](../shared/routes.md#versions) has the other requests that need a version, such as the run of an action.
 
 ### Allowing one save to overwrite another
 
@@ -390,6 +402,7 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/database/factories"
 	"shop/tests"
@@ -403,9 +416,9 @@ func TestASaveAnotherSaveOvertookWritesNothing(t *testing.T) {
 	const list = "/admin/orders"
 	edit := list + "/" + order.Number + "/edit"
 	opened := client.ActingAs(&sam).Get(edit).AssertOK()
-	orders := halogentest.ResourceAt(list).SubmittedFrom(t, opened)
+	orders := halogentest.ResourceAt(list).SubmittedFrom(t, opened).
+		AtVersion(opened.Prop[schema.RecordVersion]("record.$version"))
 	input := halogentest.ReadFormPage(t, opened).Submitted()
-	input["version"] = opened.Prop[any]("record.version")
 
 	input["notes"] = "Gift wrap"
 	orders.Update(t, client.ActingAs(&olivia).Client.From(edit), order.Number, input).AssertRedirect(edit)

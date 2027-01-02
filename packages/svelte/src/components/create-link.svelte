@@ -1,5 +1,4 @@
-<script module lang="ts">
-</script>
+<script module lang="ts"></script>
 
 <script lang="ts">
     import { isWriting, holdBackgroundReloads, createPageProps } from '@halogenhq/core';

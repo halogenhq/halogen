@@ -187,6 +187,8 @@ These methods set where the link leads and who sees it:
 - `OpenURLInNewTab` keeps the panel open.
 - `VisibleFor` shows the link to some users only. This only hides the link, so the page behind it needs a rule of its own.
 
+Unless the link opens in a new tab, the panel opens an address below its own path as one of its pages. Give a [page of your own HTML](custom-pages.md#own-html) an address outside it, or open it in a new tab.
+
 These methods place the link and change how it looks:
 
 - `Group` sets its group, and `Sort` its position in the group.

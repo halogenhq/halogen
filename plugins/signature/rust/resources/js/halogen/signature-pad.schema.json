@@ -1,0 +1,215 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "SignaturePadProps",
+    "description": "What the `SignaturePad` field receives as its props, and under `$defs` the `SignaturePadValue` that it shows and sends.",
+    "type": "object",
+    "properties": {
+        "statement": {
+            "description": "What the signer agrees to, or null.",
+            "type": ["string", "null"]
+        },
+        "locale": {
+            "description": "The language that the dates are written in, such as `vi`.",
+            "type": "string"
+        },
+        "timeZone": {
+            "description": "The panel's time zone, such as `Asia/Ho_Chi_Minh`.",
+            "type": "string"
+        },
+        "labels": {
+            "$ref": "#/$defs/SignatureLabels"
+        }
+    },
+    "required": ["statement", "locale", "timeZone", "labels"],
+    "additionalProperties": false,
+    "$defs": {
+        "SignatureLabels": {
+            "description": "The words of the field, in the reader's language.",
+            "type": "object",
+            "properties": {
+                "signer": {
+                    "description": "What the input asks for.",
+                    "type": "string"
+                },
+                "canvas": {
+                    "description": "The name of the box that the signer draws in.",
+                    "type": "string"
+                },
+                "undo": {
+                    "description": "A button's name.",
+                    "type": "string"
+                },
+                "clear": {
+                    "description": "A button's name.",
+                    "type": "string"
+                },
+                "useName": {
+                    "description": "The button that writes the name in the box.",
+                    "type": "string"
+                },
+                "accept": {
+                    "description": "The button that uploads the signature.",
+                    "type": "string"
+                },
+                "accepted": {
+                    "description": "What the field says once the signature is uploaded.",
+                    "type": "string"
+                },
+                "signAgain": {
+                    "description": "The button that drops an accepted signature.",
+                    "type": "string"
+                },
+                "remove": {
+                    "description": "The button that takes a saved signature off the record.",
+                    "type": "string"
+                },
+                "removed": {
+                    "description": "What the field says while the save hasn't taken it off.",
+                    "type": "string"
+                },
+                "keep": {
+                    "description": "The button that keeps it after all.",
+                    "type": "string"
+                },
+                "needName": {
+                    "description": "What accepting asks for.",
+                    "type": "string"
+                },
+                "needSignature": {
+                    "description": "What accepting asks for.",
+                    "type": "string"
+                },
+                "nameUsed": {
+                    "description": "What the field says once the name is in the box.",
+                    "type": "string"
+                },
+                "undone": {
+                    "description": "What the field says.",
+                    "type": "string"
+                },
+                "cleared": {
+                    "description": "What the field says.",
+                    "type": "string"
+                },
+                "uploading": {
+                    "description": "What the field says.",
+                    "type": "string"
+                },
+                "failed": {
+                    "description": "What the field says when the upload gives no reason.",
+                    "type": "string"
+                },
+                "none": {
+                    "description": "What stands in for a signature that nobody gave.",
+                    "type": "string"
+                },
+                "picture": {
+                    "description": "The picture's text, with `:name` in it.",
+                    "type": "string"
+                },
+                "signed": {
+                    "description": "When a drawn signature was saved, with `:date` in it.",
+                    "type": "string"
+                },
+                "signedTyped": {
+                    "description": "When a typed signature was saved, with `:date` in it.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "signer",
+                "canvas",
+                "undo",
+                "clear",
+                "useName",
+                "accept",
+                "accepted",
+                "signAgain",
+                "remove",
+                "removed",
+                "keep",
+                "needName",
+                "needSignature",
+                "nameUsed",
+                "undone",
+                "cleared",
+                "uploading",
+                "failed",
+                "none",
+                "picture",
+                "signed",
+                "signedTyped"
+            ],
+            "additionalProperties": false
+        },
+        "SavedSignature": {
+            "description": "A signature that the record holds.",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "The signature's own key.",
+                    "type": "integer"
+                },
+                "signer": {
+                    "description": "The name of the person who signed.",
+                    "type": "string"
+                },
+                "method": {
+                    "description": "Whether the signer drew it, or had the name stand as the signature.",
+                    "enum": ["drawn", "typed"]
+                },
+                "statement": {
+                    "description": "What the signer agreed to, in the words that they read, or null.",
+                    "type": ["string", "null"]
+                },
+                "signedAt": {
+                    "description": "When the server saved it, in RFC 3339.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "The address of the picture, which ends after a while.",
+                    "type": "string"
+                },
+                "clearable": {
+                    "description": "Whether the user may take the signature off the record.",
+                    "type": "boolean"
+                }
+            },
+            "required": ["id", "signer", "method", "signedAt"],
+            "additionalProperties": false
+        },
+        "NewSignature": {
+            "description": "A signature that the form gives, which the save takes.",
+            "type": "object",
+            "properties": {
+                "signer": {
+                    "description": "The name of the person who signs.",
+                    "type": "string"
+                },
+                "method": {
+                    "enum": ["drawn", "typed"]
+                },
+                "upload": {
+                    "description": "The token of the picture. The server refuses a signature without one, which nobody accepted.",
+                    "type": "string"
+                }
+            },
+            "required": ["signer"],
+            "additionalProperties": false
+        },
+        "SignaturePadValue": {
+            "description": "The record's signature, the one that the form gives, or null.",
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/SavedSignature"
+                },
+                {
+                    "$ref": "#/$defs/NewSignature"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        }
+    }
+}

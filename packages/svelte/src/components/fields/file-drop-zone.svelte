@@ -70,7 +70,9 @@
 </script>
 
 {#snippet trigger()}<FileTrigger {id} {label} {replacing} {invalid} {ariaDescribedBy} {onBlur} />{/snippet}
-{#snippet hint()}{#if hints}<EmptyDescription>{@render hints()}</EmptyDescription>{/if}{/snippet}
+{#snippet hint()}
+    {#if hints}<EmptyDescription>{@render hints()}</EmptyDescription>{/if}
+{/snippet}
 
 <FileInput
     bind:value={() => NO_FILES, () => {}}
@@ -78,7 +80,8 @@
     {accept}
     maxFiles={room}
     announcement={({ added }) =>
-        added.length > 0 ? t('forms.fields.file_upload.added', { count: added.length }) : null}
+        added.length > 0 ? t('forms.fields.file_upload.added', { count: added.length }) : null
+    }
     class={cn('flex flex-col gap-1', className)}
     onValueChange={take}
     onReject={(next) => (refused = next)}

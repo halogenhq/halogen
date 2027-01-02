@@ -24,11 +24,9 @@
                         variant="ghost"
                         onclick={() => onAsk(suggestion)}
                     >
-                        <ArrowRightIcon
-                            class="rtl:rotate-180"
-                            data-icon="inline-start"
-                            aria-hidden="true"
-                        />{suggestion}
+                        <ArrowRightIcon class="rtl:rotate-180" data-icon="inline-start" aria-hidden="true" />{
+                            suggestion
+                        }
                     </Button>
                 </li>
             {/each}

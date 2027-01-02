@@ -39,6 +39,7 @@ These methods name the panel and choose where it answers:
 | [Domain](../production/deployment.md#giving-the-panel-its-own-domain) | `Domain` | Answer on one host only. |
 | [No pages](../panels/index.md#serving-a-panel-without-pages) | `WithoutUI` | Serve only the API, the MCP server and the ready check. |
 | [At the start](../panels/index.md#running-code-when-the-panel-starts) | `OnBoot` | Run your code when the panel starts. |
+| [At the cleanup](../plugins/build-a-plugin.md#deleting-old-rows) | `OnPrune` | Delete old rows of your own. |
 
 ## Adding resources and pages
 
@@ -107,14 +108,14 @@ FilesDisk("local").
 ExportsRetention(48 * time.Hour)
 ```
 
-In this panel, nobody can download an export after two days, where the default is a week. The [cleanup](commands.md#halogenprune) then deletes the file.
+In this panel, nobody can download an export or the file of an action after two days, where the default is a week. The [cleanup](commands.md#halogenprune) then deletes the file.
 
 | Option | Method | Does |
 |---|---|---|
 | [Disk](../production/queues-and-files.md#files) | `FilesDisk` | Keep files on another disk. |
 | [Public disk](../production/queues-and-files.md#files) | `AllowPublicFilesDisk` | Accept a disk whose files anyone can open. |
 | [Upload limit](../production/queues-and-files.md#limiting-uploads) | `MaxPendingUploadBytes` | Limit the files a user uploads before saving. |
-| [Exports](../production/queues-and-files.md#keeping-exports-longer) | `ExportsRetention` | Choose how long exports and import files stay. |
+| [Exports](../production/queues-and-files.md#keeping-exports-longer) | `ExportsRetention` | Choose how long exports, import files and the files of actions stay. |
 | [Excel imports](../resources/importing.md#reading-excel-workbooks) | `WorkbookImports` | Read Excel files as well as CSV. |
 
 ## Logging in
@@ -130,6 +131,7 @@ These methods change the login page and the pages around it:
 | [Failed logins](../users/login.md#limit-failed-logins) | `LoginRateLimit` | Limit the attempts. |
 | [Least time](../users/login.md#make-every-attempt-take-as-long) | `Timebox` | Set how long a password login or a request for a reset link takes at least. The default is 500 ms. |
 | [Idle logout](../users/login.md#idle-timeout) | `IdleTimeout` | Log out a user who does nothing for this long. There is no limit by default. |
+| [Login lifetime](../users/login.md#login-lifetime) | `LoginLifetime` | End a login after this long, however busy the user is. There is no limit by default. |
 | [Show password](../users/login.md#hiding-what-is-typed) | `WithoutRevealablePasswords` | Remove the button that shows a password. |
 | [Password reset](../users/password-reset.md) | `PasswordReset` | Send a link to users who forgot theirs. A reset [ends their tokens and connected apps](../users/password-reset.md#access-tokens-and-connected-apps). |
 | [Reset forms](../users/password-reset.md#changing-the-forms) | `PasswordResetPages` | Use forms of your own. |
@@ -162,6 +164,7 @@ These methods control what the browser may load and keep:
 | Option | Method | Does |
 |---|---|---|
 | [Other addresses](../production/security.md#allowing-another-address) | `ContentSecurityPolicy` | Load images, scripts or styles from another host. |
+| [Disks](../production/security.md#allowing-the-files-of-a-disk) | `ContentSecurityPolicyDisk` | Show the images, audio and video of a disk with an address of its own. |
 | [Try it first](../production/security.md#trying-a-policy-first) | `ContentSecurityPolicyReportOnly` | Report what would be refused without refusing it. |
 | [Reports](../production/security.md#seeing-what-was-refused) | `ContentSecurityPolicyReportTo`, `ContentSecurityPolicyReportToPanel` | Send reports to a service, or to your own log. |
 | [History](../production/security.md#protecting-the-browsers-history) | `WithoutHistoryEncryption` | Keep pages in the browser's history as plain text. |
@@ -284,9 +287,11 @@ These methods let your team share views, write together and see who did what:
 | [Saved views](../tables/tabs-and-saved-views.md#setting-up-the-store) | `SavedViews` | Keep the filters and columns of a list. |
 | [Activity log](../resources/activity-log.md#setting-up-the-log) | `ActivityLog` | Record each change. |
 | [Activity page](../resources/activity-log.md#adding-the-activity-page) | `ActivityLogPage` | Show every change on one page. |
+| [Activity export](../resources/activity-log.md#exporting-the-entries) | `ActivityLogExport` | Let people export that page. |
 | [Old entries](../resources/activity-log.md#deleting-old-entries) | `ActivityLogRetention` | Delete entries after a time. |
 | [Discussions](../panels/collaboration.md#set-up-discussions) | `Discussions` | Let your team comment on records. |
 | [Emails](../panels/collaboration.md#sending-an-email-too) | `DiscussionMail` | Email those who are mentioned. |
+| [Mutes](../panels/collaboration.md#mute) | `DiscussionMutes` | Let people mute a thread and turn the emails off. |
 | [Shared drafts](../panels/collaboration.md#setting-it-up) | `CollaborationDrafts` | Let several people write in one field. |
 | [Old drafts](../panels/collaboration.md#deleting-old-drafts) | `CollaborationDraftRetention` | Delete drafts after a time. |
 

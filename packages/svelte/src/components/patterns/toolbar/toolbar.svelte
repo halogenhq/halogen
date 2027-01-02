@@ -139,7 +139,9 @@
             </DropdownMenuContent>
         </DropdownMenu>
     </div>
-    {#if primary}<div data-toolbar-primary="" class="flex max-w-(--primary-width) flex-none *:max-w-full">
+    {#if primary}
+        <div data-toolbar-primary="" class="flex max-w-(--primary-width) flex-none *:max-w-full">
             {@render primary()}
-        </div>{/if}
+        </div>
+    {/if}
 </div>

@@ -67,7 +67,7 @@
         onDismiss={onClose}
     >
         {#snippet value(field, side)}
-            {@const change = changeOf(field.name)}
+            {const change = $derived(changeOf(field.name))}
             <ChangeValue {change} value={side === 'current' ? change.old : change.new} />
         {/snippet}
     </MergeDialog>

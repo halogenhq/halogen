@@ -14,13 +14,13 @@
         "@halogenhq/vue": "0.11.0-dev.0",
         "@inertiajs/svelte": "^3.12.0",
         "@inertiajs/vue3": "^3.12.0",
-        "@sveltejs/vite-plugin-svelte": "^7.3.3",
+        "@sveltejs/vite-plugin-svelte": "^7.4.0",
         "@tailwindcss/cli": "^4.3.5",
-        "@vitejs/plugin-react": "^6.3.1",
+        "@vitejs/plugin-react": "^6.4.0",
         "@vitejs/plugin-vue": "^6.1.2",
-        "svelte": "^5.61.1",
+        "svelte": "^5.63.0",
         "tailwindcss": "^4.3.5",
-        "vite": "^8.4.4"
+        "vite": "^8.4.6"
     },
     "engines": {
         "node": ">=26"

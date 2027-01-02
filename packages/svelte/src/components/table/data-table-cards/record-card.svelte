@@ -90,9 +90,11 @@
                 actsOnTitleLine(places) && 'pointer-coarse:group-has-[dl_:is(a,button)]/card:mb-2',
             )}
         >
-            <ExpandCell inline />{#if hasActionBeside}<div class={BESIDE_MENU} data-beside-menu="">
+            <ExpandCell inline />{#if hasActionBeside}
+                <div class={BESIDE_MENU} data-beside-menu="">
                     <ActionsCell place="primary" />
-                </div>{/if}<ActionsCell place={laidOut ? 'inline' : 'menu'} />
+                </div>
+            {/if}<ActionsCell place={laidOut ? 'inline' : 'menu'} />
         </div>
         {#if laidOut}
             {#each laidOut as part, index (index)}

@@ -1,0 +1,34 @@
+{
+  "_paper.js": {
+    "file": "paper.js",
+    "name": "paper"
+  },
+  "src/signature-entry.js": {
+    "file": "signature-entry.js",
+    "name": "signature-entry",
+    "src": "src/signature-entry.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_paper.js"
+    ]
+  },
+  "src/signature-field.js": {
+    "file": "signature-field.js",
+    "name": "signature-field",
+    "src": "src/signature-field.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_paper.js"
+    ]
+  },
+  "src/signature.js": {
+    "file": "signature.js",
+    "name": "signature",
+    "src": "src/signature.js",
+    "isEntry": true,
+    "dynamicImports": [
+      "src/signature-field.js",
+      "src/signature-entry.js"
+    ]
+  }
+}

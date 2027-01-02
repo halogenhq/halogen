@@ -69,8 +69,8 @@
     pendingAnnouncement={t('controls.pending')}
 >
     {#snippet children(toast)}
-        {@const { status, color, icon, iconColor, actions, run, requestId } = toast.data as ToastData}
-        {@const StatusIcon = statuses[status]}
+        {const { status, color, icon, iconColor, actions, run, requestId } = $derived(toast.data as ToastData)}
+        {const StatusIcon = $derived(statuses[status])}
         <Toast
             data-halogen-toast={status}
             data-halogen-color={color}
@@ -86,8 +86,13 @@
                             : colorClass(iconColor ?? status, iconColor ? 'text' : 'solidText'),
                     )}
                 >
-                    {#if run}<LoaderCircleIcon aria-hidden="true" class="animate-spin" />
-                    {:else if icon}<icon.Component {...icon.props} />{:else}<StatusIcon aria-hidden="true" />{/if}
+                    {#if run}
+                        <LoaderCircleIcon aria-hidden="true" class="animate-spin" />
+                    {:else if icon}
+                        <icon.Component {...icon.props} />
+                    {:else}
+                        <StatusIcon aria-hidden="true" />
+                    {/if}
                 </span>
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
                     <ToastTitle class="font-semibold" />

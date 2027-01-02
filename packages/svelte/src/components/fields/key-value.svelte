@@ -96,8 +96,8 @@
 </script>
 
 {#snippet line(key: string, handle?: { value: string; instructions: string })}
-    {@const index = ids.indexOf(key)}
-    {@const row = rows[index]}
+    {const index = $derived(ids.indexOf(key))}
+    {const row = $derived(rows[index])}
     {#if row}
         <KeyValueRow
             {row}

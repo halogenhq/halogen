@@ -68,7 +68,7 @@ use Halogen\Table\TextConstraint;
 TextConstraint::make($customer->email),
 ```
 
-Every comparison comes with its opposite, such as **doesn't contain**. Capital letters and accents don't matter.
+Every comparison comes with its opposite, such as **doesn't contain**, which also finds the records without a value. Capital letters and accents don't matter.
 
 ### Choosing the comparisons
 
@@ -150,6 +150,10 @@ SelectConstraint::make($customer->region)
     ->options(['CA' => 'California', 'NY' => 'New York'])
     ->nullable(),
 ```
+
+A record without a value also matches **isn't** on a select, **doesn't equal**, and the opposite of every text comparison. A customer without a region is found by **Region isn't California**. To leave those customers out, your team adds a second rule, **Region is filled**.
+
+The opposites that compare with a bound or a date, such as **is less than** and **isn't on**, leave out the records without a value. So does **is false**.
 
 ## Limiting the rules
 

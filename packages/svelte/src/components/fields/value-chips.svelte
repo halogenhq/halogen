@@ -34,7 +34,7 @@
 
 {#snippet chips(keys: string[])}
     {#each keys as key (key)}
-        {@const name = nameOf(key)}
+        {const name = $derived(nameOf(key))}
         <ValueChip
             value={key}
             {name}
@@ -50,7 +50,7 @@
 
 <ComboboxValue>
     {#snippet children({ value })}
-        {@const chosen = value as string[]}
+        {const chosen = $derived(value as string[])}
         {#if reorderable}
             <SortableList keys={chosen} orientation="grid" class="contents" {onReorder}>
                 {#snippet children(order)}{@render chips(order)}{/snippet}

@@ -30,7 +30,7 @@
 {:else if typeof of === 'function'}
     {@render of()}
 {:else if node}
-    {@const { is: Is, given }: Part = node}
+    {const { is: Is, given }: Part = $derived(node)}
     {#if typeof Is === 'string'}
         <svelte:element this={Is} {...given}><Nodes of={node.snippets.children?.()} /></svelte:element>
     {:else}

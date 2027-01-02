@@ -23,7 +23,7 @@ You may create the files of a field using this command:
 laravel make:halogen-component StockStepper
 ```
 
-It prints the `AssetModules` line, which you [add to your panel](#registering-the-component).
+It also [adds the component to your panel](#registering-the-component).
 
 For a table column, add `--column`. For an infolist entry, add `--entry`. For a filter or a layout, you write the server half yourself.
 
@@ -226,7 +226,8 @@ export default function StockStepper(field: CustomFieldProps<StockStepperProps, 
     aria-invalid={Boolean(field.error)}
     onblur={() => field.onBlur?.()}
     oninput={({ currentTarget: { valueAsNumber } }) =>
-        field.onChange(Number.isNaN(valueAsNumber) ? null : valueAsNumber)}
+        field.onChange(Number.isNaN(valueAsNumber) ? null : valueAsNumber)
+    }
 />
 ```
 
@@ -1062,6 +1063,12 @@ func (t TagSlugs) Check(ctx context.Context, _ *models.Product, slugs []string, 
 
 Halogen always calls this method before it saves the record. If the field uses [live validation](../forms/validation.md), Halogen also calls it when the user changes the value and leaves the field. The error appears under the field. For an error about one item of a list, add its position to the name of the field.
 
+### Asking your policy
+
+Some changes may be for a few users only, such as removing a customer's signature. Keep the ability in your type as a `form.RelatedAbility`, which you make by passing one from `ability.NewRecord` to `form.NewRelatedAbility`. In `Check`, call its `Allows` method with the record, and refuse the value if it returns `false`.
+
+Then return the ability from `Abilities`, the method of `form.RelatedAuthorizer`. The panel lists it with the others of the resource, and a [role](../users/authorization.md#answering-before-the-policies) can decide it.
+
 ### Noticing changes by someone else
 
 Halogen warns users when someone else changed the value while they were editing it. By default, it compares the whole value as JSON. If two different values may mean the same, return what to compare from `Version`, the method of `form.RelatedVersioner`. Here, the order of the tags doesn't matter:
@@ -1113,7 +1120,9 @@ func tagOptions(tags []tagOption) []schema.SelectOption {
 
 In your component, `options.search(text)` returns the options that match. `options.labels(values)` returns the options of the values that are already saved, for up to 50 values at a time.
 
-Each option has a value and a label. Add a line of text in its `Description` field, and the URL of an image in its `Image` field.
+Each option has a value and a label. Add a line of text in its `Description` field, and the URL of an image in its `Image` field. To send anything else your component draws, such as the size of a file, put a value that turns into JSON in `Props`.
+
+Everyone who finds an option may read its props, so leave out what they shouldn't see.
 
 ### Uploading files
 
@@ -1234,6 +1243,72 @@ Call `Upload` in both methods:
 
 If the save fails after you stored the file, the database goes back to how it was, but your file is still on the disk. Delete it in `OnRollback`, which runs in that case. It never runs for a save without a transaction.
 
+### Uploading files in an action
+
+A component in the [modal of an action](../actions/modals.md) may upload files too. The value is a field of the action's input, and it holds the token. This action asks the customer to sign for an order, in a component that draws the signature box:
+
+```go title="admin/sign_for_delivery.go"
+import (
+	"context"
+	"fmt"
+
+	"go.laravel.com/storage"
+
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
+
+	"shop/models"
+	"shop/policies"
+)
+
+// SignInput holds the token of the signature that the customer draws.
+type SignInput struct {
+	Signature string `json:"signature"`
+}
+
+// SignForDelivery keeps the customer's signature for an order.
+type SignForDelivery struct{}
+
+// Definition asks for the signature in a component of the application.
+func (SignForDelivery) Definition(d *action.Definition[models.Order, SignInput]) *action.Definition[models.Order, SignInput] {
+	return d.Schema(func(in *SignInput) []form.Component {
+		return []form.Component{
+			form.NewCustomField(&in.Signature, "SignatureBox").
+				Uploads(form.NewFileRules().Image().MaxSize(512)).
+				Required(),
+		}
+	})
+}
+
+// Authorize lets those who ship the order take its signature.
+func (SignForDelivery) Authorize(ctx context.Context, user *models.User, order *models.Order) error {
+	return policies.ShipOrder(order)(ctx, user)
+}
+
+// Handle stores the signature beside the order.
+func (SignForDelivery) Handle(ctx context.Context, order *models.Order, _ *models.User, input SignInput) (*action.Result, error) {
+	signature, err := form.TakeUpload(ctx, input.Signature)
+	if err != nil {
+		return nil, err
+	}
+	file, err := signature.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }()
+	if err := storage.Use("local").WriteStream(ctx, fmt.Sprintf("signatures/%d.png", order.ID), file); err != nil {
+		return nil, err
+	}
+
+	return action.Success("Delivery signed."), nil
+}
+
+```
+
+`form.TakeUpload` returns the file, and shows an error under the field if the token isn't valid. Store the file somewhere else, because Halogen deletes the uploaded copy once the action has run. If the action fails, the copy stays, and the user can run it again.
+
+An action can take files wherever it can have a [file upload](../actions/modals.md#uploading-files).
+
 ### Copying and importing the value
 
 When a user [replicates a record](../actions/built-in-actions.md), the copy doesn't have the value by default. To copy it, implement `form.RelatedReplicator`:
@@ -1260,17 +1335,12 @@ An [import](../resources/importing.md) reads the value from one cell of a file. 
 
 // Import reads the slugs between the cell's commas.
 func (TagSlugs) Import(_ context.Context, cell string) ([]string, error) {
-	slugs := []string{}
-	for slug := range strings.SplitSeq(cell, ",") {
-		if slug = strings.TrimSpace(slug); slug != "" {
-			slugs = append(slugs, slug)
-		}
-	}
-
-	return slugs, nil
+	return imports.SplitList(cell, ","), nil
 }
 
 ```
+
+In this example, `imports.SplitList` splits the cell at each comma. An item in quotes may contain commas, as in `"Tea, coffee", Milk`.
 
 ### Checking your settings at startup
 
@@ -1329,6 +1399,7 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 | Entry | `entries.NewRelatedTextEntry`, `entries.NewRelatedImageEntry`, `entries.NewRelatedCustomEntry` | Show the value on the View page. |
 | Load and save | `Load`, `Save` | Read and write your table. |
 | Validation | `RelatedChecker` | Refuse a value. |
+| Ability | `form.NewRelatedAbility`, `RelatedAuthorizer` | Ask the policy about the record. |
 | Version | `RelatedVersioner` | Decide when two values are the same. |
 | Search | `RelatedSearcher` | Send options to the component, or tags to a tags input. |
 | Uploads | `Uploads`, with `form.NewFileRules` | Accept files. |
@@ -1336,6 +1407,7 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 | Change | `form.Change` | Report the old and new value to the activity log. |
 | File rules | `AcceptedFileTypes`, `MaxSize`, `MinSize`, `Image` | Limit the type and size of the files. |
 | Uploaded file | `Check.Upload`, `Save.Upload`, with `Name` and `Open` | Look at a file, or take it. |
+| File of an action | `form.TakeUpload` | Take a file in the handler of an action. |
 | Undo | `Save.OnRollback` | Clean up when a save fails. |
 | Copy | `RelatedReplicator` | Copy the value with its record. |
 | Import | `RelatedImporter` | Read the value from a file's cell. |

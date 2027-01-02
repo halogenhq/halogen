@@ -81,7 +81,7 @@ Colors(halogen.NewColors().Primary("#3654d5").Success("oklch(0.58 0.15 150)"))
 - `Success`, `Warning`, `Danger` and `Info` are for badges, messages and buttons that have a meaning.
 - `Gray` is for neutral badges, switches and buttons. The page's background and text stay as they are.
 
-Halogen makes lighter and darker shades of each color, for light and dark mode. It adjusts them until text is easy to read, so a button may be slightly darker than the color you wrote. If your theme changes the backgrounds, check the contrast again.
+Halogen makes lighter and darker shades of each color, for light and dark mode. It adjusts them until text is easy to read, so a button may be slightly darker than the color you wrote. If your theme changes the backgrounds, [check the contrast](../customization/design-tokens.md#checking-the-contrast) again.
 
 The color can't be transparent.
 
@@ -144,13 +144,13 @@ Keep the font files in your application, because the panel's security policy ref
 
 ## Changing the spacing
 
-If your team works with a lot of rows, you may bring everything closer together using the `Density` method:
+If your team works with long forms on small screens, you may bring everything closer together using the `Density` method:
 
 ```go title="admin/panel.go"
 Density(schema.DensityCompact)
 ```
 
-On a touch screen, buttons stay large enough to press.
+The rows of a table are already compact by default, so this changes what is around them. You may set [the density of a table](../tables/layout.md#styling-the-rows) on its own. On a touch screen, buttons stay large enough to press.
 
 ## Light and dark mode
 
@@ -255,13 +255,24 @@ You may add several sets with `IconSet`. If two of them replace the same icon, t
 
 If only your own frontend components use a drawing, you may register it in the browser with `registerHalogenIcon` from `@halogenhq/core/registry`. It appears once your frontend code has loaded.
 
-If you plan to publish a set that replaces all of the panel's icons, the `laravel make:halogen-icon-set` command writes a repository for it. Its test uses `halogentest.AssertIconSetConforms`, which fails if a place has no icon.
+To use a set in several applications, put it in a module of its own:
+
+```text
+acme-halogen-phosphor-icons/
+├── go.mod
+├── icons.go
+└── icons.json
+```
+
+`icons.go` holds a public function that returns the set, which `NewIconSet` makes as in the sample. An application passes what the function returns to `IconSet`.
+
+If the set replaces all of the panel's icons, test it with `halogentest.AssertIconSetConforms`, which fails if a place has no icon.
 
 ## Changing the layout
 
 ### Limiting the width of pages
 
-On a wide screen, long lines are hard to read, so pages stop at `80rem`. You may change that using `MaxContentWidth`. The login page and other small pages stop at `24rem`, which you change using `SimplePageMaxContentWidth`:
+On a wide screen, long lines are hard to read, so pages stop at `80rem`. Dashboards and lists hold charts and tables instead of long lines, so they go on to `96rem`. You may set one width for all of them using `MaxContentWidth`. The login page and other small pages stop at `24rem`, which you change using `SimplePageMaxContentWidth`:
 
 ```go title="admin/panel.go"
 MaxContentWidth(schema.Width6XL).
@@ -321,7 +332,7 @@ Sidebar(halogen.NewSidebar().Width("18rem").CollapsedWidth("4rem"))
 
 Users may collapse the sidebar with the button at the top, or with `Ctrl+B` (`Cmd+B` on a Mac). Only the icons remain, and the panel remembers this on their next visit.
 
-On a window narrower than `80rem`, the sidebar also collapses while the assistant or a discussion is open beside the page. It opens again when that closes. If a user opens the sidebar meanwhile, it stays open.
+On a window narrower than `80rem`, the sidebar starts as its icons, which leaves more room for the page. A user who opens it finds it open on the next visit too. It also collapses while the assistant or a discussion is open beside the page. It opens again when that closes. If a user opens the sidebar meanwhile, it stays open.
 
 If you want to hide the whole sidebar instead of keeping its icons, use `FullyCollapsible`:
 

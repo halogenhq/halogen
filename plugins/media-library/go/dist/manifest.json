@@ -1,10 +1,25 @@
 {
+  "_words.js": {
+    "file": "words.js",
+    "name": "words"
+  },
   "src/crop-editor.js": {
     "file": "crop-editor.js",
     "name": "crop-editor",
     "src": "src/crop-editor.js",
     "isDynamicEntry": true,
     "imports": [
+      "_words.js",
+      "src/media-upload.js"
+    ]
+  },
+  "src/details-editor.js": {
+    "file": "details-editor.js",
+    "name": "details-editor",
+    "src": "src/details-editor.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_words.js",
       "src/media-upload.js"
     ]
   },
@@ -14,6 +29,7 @@
     "src": "src/existing-files.js",
     "isDynamicEntry": true,
     "imports": [
+      "_words.js",
       "src/media-upload.js"
     ]
   },
@@ -23,7 +39,17 @@
     "src": "src/media-library.js",
     "isEntry": true,
     "dynamicImports": [
-      "src/media-upload.js"
+      "src/media-upload.js",
+      "src/media-texts.js"
+    ]
+  },
+  "src/media-texts.js": {
+    "file": "media-texts.js",
+    "name": "media-texts",
+    "src": "src/media-texts.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_words.js"
     ]
   },
   "src/media-upload.js": {
@@ -31,9 +57,13 @@
     "name": "media-upload",
     "src": "src/media-upload.js",
     "isDynamicEntry": true,
+    "imports": [
+      "_words.js"
+    ],
     "dynamicImports": [
       "src/existing-files.js",
-      "src/crop-editor.js"
+      "src/crop-editor.js",
+      "src/details-editor.js"
     ]
   }
 }

@@ -79,8 +79,6 @@
         </InCard>
     {/key}
 {/if}
-{#if action.requiresConfirmation && !hasForm(action)}<ConfirmationDialog
-        bind:open={confirming}
-        {action}
-        {onConfirm}
-    />{/if}
+{#if action.requiresConfirmation && !hasForm(action)}
+    <ConfirmationDialog bind:open={confirming} {action} {onConfirm} />
+{/if}

@@ -1,6 +1,6 @@
 # Results & Undo
 
-Tell your team what an action did, send them somewhere, give them a file or let them take it back.
+Tell your team what an action did, send them somewhere, give them a file or a key, or let them take it back.
 
 ## Introduction
 
@@ -202,7 +202,66 @@ The browser first gets a link that works once and only for five minutes. Your ha
 
 A PDF, an image or a ZIP file goes into the same response. If you make PDFs with a library, pass its bytes to `Download::new`.
 
-You may download from a record, a selection, and the header of a list, a page or a dashboard. It doesn't work in a relation manager, the user menu or a form, or [on the queue](queued-actions.md).
+You may download from a record, a selection, and the header of a list, a page or a dashboard. It also works in a [relation manager](../resources/managing-relationships.md) and [on the queue](queued-actions.md#files), but not in the user menu or a form.
+
+### Opening the file in the page
+
+Your team may only want to read a file, such as an invoice. Call `openable` in place of `downloads`, and the file opens over the page:
+
+```rs title="src/admin/actions/open_invoice.rs"
+use halogen::{Action, ActionDefinition, ActionResult, Icon};
+use laravel::auth::Access;
+use laravel::http::Download;
+use laravel::storage;
+
+use crate::models::{Order, User};
+
+#[derive(Action)]
+pub struct OpenInvoice;
+
+impl Action for OpenInvoice {
+    type Model = Order;
+    type User = User;
+    type Input = ();
+
+    fn definition(
+        definition: ActionDefinition<Order, ()>,
+    ) -> ActionDefinition<Order, ()> {
+        definition.label("Invoice").icon(Icon::FileText).openable()
+    }
+
+    async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(
+        order: &mut Order,
+        _user: &User,
+        _input: (),
+    ) -> laravel::Result<ActionResult> {
+        let disk = storage::disk("local")?;
+        let path = format!("invoices/{}.pdf", order.number);
+        if disk.missing(&path).await? {
+            return Ok(ActionResult::danger("This order has no invoice yet."));
+        }
+        let name = format!("invoice-{}.pdf", order.number);
+        Ok(ActionResult::download(Download::new(
+            name,
+            disk.get(&path).await?,
+        )))
+    }
+}
+```
+
+It opens in the same viewer as the files of a record, where your team may also download it. The viewer shows [images, PDFs, audio and video](../infolists/file-entry.md#which-files-open). Any other type of file downloads instead.
+
+### Where Halogen keeps the file
+
+Halogen keeps the file of an action that opens it, runs in a relation manager or runs on the queue. Your handler then runs once, as soon as someone presses the button or the job starts, and not when the browser follows a link.
+
+The file goes on the panel's [private disk](../production/queues-and-files.md#files). Only the person who ran the action gets a link to it, which works for about half an hour. The file stays there for a week, or for [the time you choose](../production/queues-and-files.md#keeping-exports-longer).
+
+If that disk is a bucket, allow it in your [content security policy](../production/security.md#allowing-the-files-of-a-disk), so that images, audio and video open over the page.
 
 ### One file for a selection
 
@@ -315,6 +374,65 @@ impl ResourceAction<ProductResource> for DownloadStockList {
 
 To download the rows of a list as your team filtered them, use an [export](../resources/exporting.md).
 
+## Showing a value once
+
+Some actions make a value that nobody should be able to read later, such as an API key or a private link. Call `reveals` in the definition and return `reveal` with a title and each value under its label:
+
+```rs title="src/admin/actions/rotate_api_key.rs"
+use halogen::{Action, ActionDefinition, ActionResult, RevealedValues};
+use laravel::auth::Access;
+
+use crate::models::{Customer, CustomerPolicy, User};
+
+#[derive(Action)]
+pub struct RotateApiKey;
+
+impl Action for RotateApiKey {
+    type Model = Customer;
+    type User = User;
+    type Input = ();
+
+    fn definition(
+        definition: ActionDefinition<Customer, ()>,
+    ) -> ActionDefinition<Customer, ()> {
+        definition
+            .label("Rotate API key")
+            .requires_confirmation()
+            .reveals()
+    }
+
+    async fn authorize(user: &User, customer: &Customer) -> laravel::Result<Access> {
+        Ok(CustomerPolicy::update(user, customer).into())
+    }
+
+    async fn handle(
+        customer: &mut Customer,
+        _user: &User,
+        _input: (),
+    ) -> laravel::Result<ActionResult> {
+        let key = rotate_key(customer).await?;
+        Ok(ActionResult::reveal(
+            RevealedValues::new("API key rotated")
+                .description("Copy the key now. The old one stopped working.")
+                .value("Key ID", key.id)
+                .value("API key", key.secret),
+        ))
+    }
+}
+```
+
+The values open in a dialog, each with a button that copies it. The dialog stays until the user presses **Done**, and no toast appears. Without a `description`, it says "Copy this now: it won't be shown again".
+
+Halogen sends the values with the next page and keeps them nowhere else. The [activity log](../resources/activity-log.md) only says that the action ran. In your own database, store a hash of a key and not the key itself.
+
+:::warning
+Never put such a value in a toast, in [data](#returning-data) or in a [reported change](#reporting-changes-outside-the-record). Halogen may store those or send them to a script.
+:::
+
+Only the panel's pages run such an action, because nothing else can show the dialog. The [HTTP API](../ai-and-api/http-api.md), the [MCP server](../ai-and-api/mcp-server.md) and the assistant refuse it before your handler runs.
+
+It works on a record, in the header of a list or a page, and on a selection that is [handled in one call](bulk-actions.md#handling-the-selection-in-one-call). It can't make a file or run [on the queue](queued-actions.md), and the panel's test refuses one that does.
+
 ## Running an action from a toast
 
 A toast may offer the next step. For example, once a payment arrives, your team may want to ship the order. Use `run` on the toast's button with the resource, the action and the order's number:
@@ -337,7 +455,7 @@ fn payment_cleared(order: &Order) -> laravel::Result<()> {
 }
 ```
 
-This works for actions without fields. Halogen checks access and the rate limit when someone presses the button, not when you send the toast. To close the toast at the same time, use `close`.
+This works for actions without fields, which don't [require a version](#requiring-the-version-the-user-saw). Halogen checks access and the rate limit when someone presses the button, not when you send the toast. To close the toast at the same time, use `close`.
 
 ## Returning data
 
@@ -576,7 +694,7 @@ This example only shows the check. Its handler doesn't refund anything.
 
 The user sees "The order has changed. Reload and try again." and may look again. A [bulk action](bulk-actions.md) skips orders that have changed and continues with the others.
 
-The panel sends the version for you. A request from your own code that leaves it out isn't checked. See [checking a version in an action](../resources/editing-records.md#checking-a-version-in-an-action) for more.
+The panel sends the version for you. A request from your own code must [send it too](../resources/editing-records.md#saving-from-your-own-code), or Halogen refuses it.
 
 ## Offering undo
 
@@ -744,7 +862,7 @@ async fn restock(order: &Order, sign: i32) -> laravel::Result<()> {
 }
 ```
 
-Add both actions to the resource, or to the relation manager whose rows offer the first. The second one must run on one record, without fields or a download. Halogen checks its policy before showing the button and again when someone presses it.
+Add both actions to the resource, or to the relation manager whose rows offer the first. The second one must run on one record, without fields, a download or a [required version](#requiring-the-version-the-user-saw). Halogen checks its policy before showing the button and again when someone presses it.
 
 If someone bought the items in the meantime, reopening stops with "There isn't enough stock to reopen this order." Turn on `database_transactions` so that the stock and the status change together.
 
@@ -770,6 +888,8 @@ These methods build an action's result, its instant change and its undo.
 | Next page | `redirect`, `redirect_external` | Open a page in the panel or outside it. |
 | Another tab | `open_in_new_tab` | Open that page in a tab of its own. |
 | File | `downloads`, `download` | Send a file. |
+| File in the page | `openable` | Open the file over the page. |
+| Values to copy | `reveals`, `reveal`, `RevealedValues::new`, `description`, `value` | Show values once, with a button that copies each. |
 | Button in a toast | `NotificationAction::run`, `close` | Run an action from a toast. |
 | Data | `data` | Add values for scripts and assistants. |
 | Outside changes | `changed`, `ActionChange::new`, `secret` | Report a change Halogen can't see. |

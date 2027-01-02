@@ -55,18 +55,19 @@
         {:else if !hasRows.current && !hasCards.current}
             <p class="text-muted-foreground">{t('shortcuts.none')}</p>
         {/if}
-        {#if hasRows.current}<ShortcutList
+        {#if hasRows.current}
+            <ShortcutList
                 heading={t('shortcuts.rows')}
                 bindings={rowKeys(t, {
                     hasLinks: hasLinks.current,
                     hasCells: hasCells.current,
                     hasBranches: hasBranches.current,
                 })}
-            />{/if}
-        {#if hasCards.current}<ShortcutList
-                heading={t('shortcuts.cards')}
-                bindings={cardKeys(t, hasLinks.current)}
-            />{/if}
+            />
+        {/if}
+        {#if hasCards.current}
+            <ShortcutList heading={t('shortcuts.cards')} bindings={cardKeys(t, hasLinks.current)} />
+        {/if}
         <Field orientation="horizontal">
             <Switch
                 {id}

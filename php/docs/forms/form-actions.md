@@ -97,10 +97,11 @@ Extend `FormAction`, with the model that the form edits in its `@extends` line. 
 - `ability` is optional. By default, anyone who may save the form may run the action. To ask the policy too, return the name of one of its abilities, as the [next example](#asking-for-confirmation) does.
 - `handle` does the work. Read a field using `get` and change one using `set`.
 
+
+
 ```php title="app/Admin/Actions/UseCustomerCountry.php"
 use App\Models\Customer;
 use App\Models\Order;
-use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\FormAction;
 use Halogen\Eloquent\Columns;
@@ -118,7 +119,8 @@ final class UseCustomerCountry extends FormAction
             ->iconButton();
     }
 
-    public function handle(FormState $state, Columns $order): ?ActionResult
+    /** @param Columns<Order> $order */
+    public function handle(FormState $state, Columns $order): null
     {
         $customer = Customer::query()->find($state->get($order->customer_id));
         abort_if($customer === null, 422, 'Choose the customer first.');
@@ -159,6 +161,71 @@ TextInput::make($order->shipping_country)->hintAction(UseCustomerCountry::class)
 
 Place each action once in a form. Halogen finds an action by its name, so the panel doesn't start if two of them have the same one.
 
+## Asking for input
+
+Some actions need an answer first. For example, your team may write a product code as a department and a number, which the shop puts together. Give the action fields using `schema`, as you would for a [record action](../actions/modals.md#collecting-input). A click opens them in a modal:
+
+```php title="app/Admin/Actions/ComposeSku.php"
+use App\Models\Product;
+use Halogen\Action\Definition;
+use Halogen\Action\FormAction;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\FormState;
+use Halogen\Form\TextInput;
+use Illuminate\Support\Str;
+
+/** @extends FormAction<Product, ComposeSkuInput> */
+final class ComposeSku extends FormAction
+{
+    public function ability(): string
+    {
+        return 'create';
+    }
+
+    public function definition(Definition $action): Definition
+    {
+        return $action
+            ->label('Compose')
+            ->button()
+            ->modalHeading('Compose the SKU')
+            ->modalSubmitActionLabel('Fill in the SKU')
+            ->schema(ComposeSkuInput::class, fn (Columns $input): array => [
+                TextInput::make($input->department)->required()->maxLength(3)->placeholder('AUD'),
+                TextInput::make($input->number)->required()->minValue(1)->maxValue(9999),
+            ]);
+    }
+
+    /** @param Columns<Product> $product */
+    public function handle(FormState $state, Columns $product, ComposeSkuInput $input): null
+    {
+        $state->set($product->sku, sprintf('%s-%04d', Str::upper($input->department), $input->number));
+
+        return null;
+    }
+}
+```
+
+```php title="app/Admin/Actions/ComposeSkuInput.php" preview="A Compose the SKU dialog over the form, with a Department and a Number input and a Fill in the SKU button."
+use Halogen\Action\Input;
+
+final readonly class ComposeSkuInput implements Input
+{
+    public function __construct(
+        public string $department,
+        public int $number,
+    ) {}
+}
+```
+
+The class is the second type in the action's `@extends` line, and `handle` receives it as the last argument. The server checks the values against the rules of the fields first. If one is wrong, its message shows in the modal. To refuse a value from `handle`, throw a `ValidationException` with a message for its field. Once the action has run, the modal closes and the form shows what changed.
+
+The fields work in the browser alone. You may use layouts, [conditions](conditional-fields.md) and [validation rules](validation.md), and a select with options that you list. The panel doesn't start if a field needs more:
+
+- A select that finds its options in the database or in another field, and an icon picker.
+- A file upload, a rich editor, and a Markdown editor whose toolbar attaches files.
+- A field with `afterStateUpdated`, or a wizard step with `afterValidation`.
+- A field or a layout that a policy shows, using `visibleFor` or `editableFor`.
+
 ## Asking for confirmation
 
 You may ask your team to confirm an action using `requiresConfirmation`. To explain what will happen, use `modalHeading` and `modalDescription`.
@@ -167,7 +234,6 @@ In this example, the shop asks before it puts a product code in capitals. The `b
 
 ```php title="app/Admin/Actions/NormalizeSku.php"
 use App\Models\Product;
-use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\FormAction;
 use Halogen\Eloquent\Columns;
@@ -196,7 +262,8 @@ final class NormalizeSku extends FormAction
             ->rateLimit(Limit::perHour(30));
     }
 
-    public function handle(FormState $state, Columns $product): ?ActionResult
+    /** @param Columns<Product> $product */
+    public function handle(FormState $state, Columns $product): null
     {
         $state->set($product->sku, Str::upper($state->get($product->sku) ?? ''));
 
@@ -225,7 +292,7 @@ public function definition(Definition $action): Definition
 }
 ```
 
-A form action can't open a form of its own, have a keyboard shortcut, run on a queue, change a table row early or ask for a record's version. For any of these, use a [record action](../actions/modals.md).
+A form action can't open in a slide-over, have a second action in its modal's footer or a keyboard shortcut, run on a queue, change a table row early or ask for a record's version. For any of these, use a [record action](../actions/modals.md).
 
 ## Explaining why an action is unavailable
 
@@ -314,6 +381,7 @@ For the other methods of a button, see [actions](../actions/index.md).
 
 | Denial | `authorizationTooltip`, `authorizationNotification` | Explain a denial in a tooltip or notification. |
 | Denial message | `authorizationMessage` | Explain a denial that has no message. |
+| Input | `schema`, `Input` | Ask for values in a modal. |
 | Confirmation | `requiresConfirmation`, `modalHeading`, `modalDescription` | Ask before making a change. |
 | Identity | `requiresPasswordConfirmation` | Ask who is running the action. |
 | Frequency | `rateLimit` | Limit repeated runs. |

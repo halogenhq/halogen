@@ -566,6 +566,7 @@ final class ShowGroup
 These functions tell you more about the request:
 
 - `CurrentPanel::id()` returns the ID of the open panel, and `CurrentPanel::is('admin')` compares it.
+- The `of` method of `UserNames` returns the name of a user, as the panel shows it.
 - `app()->getLocale()` returns the language of the page.
 - The `of` method of `RecordLinks` returns the title and the page of records that the user may see, from the type and the keys of a polymorphic relation. Show the record that a file or a comment belongs to with it.
 - The `get` method of `CurrentTenant` returns the open [tenant](../users/tenancy.md), or `null` if there is none. Name `CurrentTenant` as a parameter to receive it.
@@ -594,6 +595,34 @@ final class PendingOrders
 ```
 
 `UserRecords::of` takes the class of a resource and a user. It follows the policy of the resource, and only returns records of the open tenant.
+
+### Changing records as the user
+
+To change a record for the user, read it first and pass its version to `update`:
+
+```php title="app/Admin/ArchiveProduct.php"
+use App\Admin\ProductResource;
+use App\Models\Product;
+use App\Models\User;
+use Halogen\Records\UserRecords;
+
+final class ArchiveProduct
+{
+    /** Archives a product that its supplier stopped making. */
+    public function __invoke(User $user, Product $product): void
+    {
+        $products = UserRecords::of(ProductResource::class, $user);
+
+        $products->update($product, ['status' => 'archived'], $products->read($product)->version);
+    }
+}
+```
+
+This does what a save on the edit page does. The policy decides, the form's rules check the values, the [hooks](../resources/lifecycle-hooks.md) run and the [activity log](../resources/activity-log.md) names the user. Give only the fields that you change, by their names in the form. The others stay as they are.
+
+If somebody saved the record after you read it, the update is refused with a `ConflictHttpException`. Without a version, it replaces what they wrote.
+
+`create` and `delete` work the same way, and `run` runs one of the resource's actions. To find out whether a call would be allowed without changing anything, use `checkCreate`, `checkUpdate`, `checkDelete` or `checkRun`. Show your button only if the answer is yes. These calls can't upload a file, and can't run an action that asks for a password.
 
 ## Adding settings
 
@@ -631,6 +660,82 @@ final class MaintenanceBannerServiceProvider extends ServiceProvider
 ```
 
 This is an ordinary [Laravel package](https://laravel.com/docs/packages). `mergeConfigFrom` gives the application your settings, and the application may change them in a file of the same name. Laravel finds the provider by itself if `composer.json` names it. The [command that writes a package](publish-a-plugin.md#creating-the-package) does this for you.
+
+### Deleting old rows
+
+If your plugin writes a row each time something happens, its table grows until somebody deletes the old ones. Delete them in the panel's [cleanup](../production/queues-and-files.md#schedule-halogenprune) using the `onPrune` method. Say that Stock alerts keeps a row for each email that it sent:
+
+```php title="app/Admin/Plugins/StockAlerts.php"
+use Halogen\Panel;
+use Halogen\Plugin;
+use Illuminate\Support\Facades\DB;
+
+final class StockAlerts implements Plugin
+{
+    public static function make(): self
+    {
+        return new self;
+    }
+
+    public function id(): string
+    {
+        return 'stock-alerts';
+    }
+
+    public function schema(): int
+    {
+        return 1;
+    }
+
+    public function register(Panel $panel): void
+    {
+        $panel->onPrune('stock alert emails', fn (): int => DB::table('stock_alert_emails')
+            ->where('sent_at', '<', now()->subDays(30))
+            ->delete());
+    }
+}
+```
+
+The function returns how many rows it deleted, and `halogen:prune` prints that number with your name for them, such as "Deleted 12 stock alert emails". If the function fails, the command reports the error and goes on with the rest.
+
+The function runs once for each panel that has the plugin. If two panels keep the rows for a different time, the shorter one decides.
+
+### Calling an address that a user typed
+
+If an admin may type the address of another service in your settings, such as where to send a notice, check that it is on the public internet. Otherwise a typed address could reach a server inside your own network. Check it when the admin saves it, and again before each request:
+
+```php title="app/Admin/Plugins/LowStockNotice.php"
+use Halogen\Network\PublicNetwork;
+use Illuminate\Support\Facades\Http;
+
+final readonly class LowStockNotice
+{
+    public function __construct(private PublicNetwork $network) {}
+
+    /** Tells the address in the settings that a product runs low. */
+    public function send(string $url, string $sku): void
+    {
+        $this->network->check($url);
+
+        Http::withOptions($this->network->options($url))
+            ->post($url, ['low_stock' => $sku])
+            ->throw();
+    }
+}
+```
+
+`PublicNetwork::check` throws an `AddressRefused` that tells you what is wrong, so that you can show it below the field:
+
+| Its `problem` | The address |
+|---|---|
+| `AddressProblem::NotUrl` | Isn't a URL with a host. |
+| `AddressProblem::NotHttps` | Doesn't start with `https`. |
+| `AddressProblem::NotPublic` | Is a private, local or reserved IP address, or writes its host as a number. |
+| `AddressProblem::UserInfo` | Holds a user name or a password. |
+
+`PublicNetwork::options` prepares Laravel's HTTP client for the request. It looks up the host, refuses it if one of its addresses isn't public, and connects to the address that it looked up. It uses no proxy, and the answer to a redirect is the redirect itself.
+
+For a service inside your network, let the application name its host. Both methods take the list of allowed hosts as their last argument. An allowed host may be private and may use `http`.
 
 ### Checking the settings at startup
 
@@ -679,15 +784,16 @@ The `PanelInfo` value describes the finished panel. You may use it to check that
 
 | To read | In code |
 |---|---|
-| Its name and address | `id`, `path` |
+| Its name and address | `id`, `path`, `domain` |
 
 | Who logs in | `guard` |
-
+| Its languages | `locale`, `locales` |
+| The languages of its records | `contentLocales` |
 | Its tenants | `tenant` |
 | Its resources | `resources` |
 | Its pages | `pages` |
 
-`tenant` is the class of the tenant's model, or `null`. `resources` and `pages` are lists of classes.
+`domain` is `null` for a panel that answers on every host. `tenant` is the class of the tenant's model, or `null`. `resources` and `pages` are lists of classes.
 
 The application may check its own panel in the same way, using [`onBoot`](../panels/index.md#running-code-when-the-panel-starts). These functions run in the order that you add them.
 
@@ -1065,7 +1171,7 @@ Other settings have one value. A plugin may set one if nobody else does, such as
 
 - the look: `density`, `colors`, `themeColor` and `withoutThemeSwitcher`
 - the menu: `navigationUsing`, `sidebar`, `topNavigation` and `withoutNavigation`
-- the language and the time: `locale`, `localeUsing`, `timezone` and `timezoneUsing`
+- the language and the time: `locale`, `localeUsing`, `translationDriver`, `timezone` and `timezoneUsing`
 - the user's name and picture: `userNameUsing` and `userAvatarUsing`
 - forms and logins: `formDefaults` and `timebox`
 
@@ -1079,7 +1185,7 @@ Decisions about safety belong to the application. The application doesn't start 
 - who gets in, and how: `accessFor`, `guard`, `login`, `registration`, `socialLogin`, `multiFactorAuthentication`, `impersonation`, `tenant` and the other methods for accounts
 - what programs and AI may do: `accessTokens`, `api`, `mcp`, `oauth`, `assistant`, and `openToAi` on a resource
 - how data is kept safe: `filesDisk`, `allowPublicFilesDisk`, `maxPendingUploadBytes`, `activityLog`, `sessionLock`, `withoutSessionLock`, `withoutHistoryEncryption`, `contentSecurityPolicyReportOnly`, and `contentSecurityPolicy` with `Directive::FrameAncestors`
-- the languages of the application: `locales`, `contentLocale`, `onLocaleChanged` and `translationDriver`
+- the languages of the application: `locales`, `contentLocale` and `onLocaleChanged`
 
 If your plugin needs one of them, ask for it in your README.
 
@@ -1089,7 +1195,9 @@ A plugin may listen for the [events](../reference/events.md) that the panel send
 
 If an action of your plugin changes your own tables, the activity log can't see it. Report the change with `$this->changed(ActionChange::make(..))`, which takes a name, a label and the values before and after. This only works while the action runs on a record. [Activity Log](../resources/activity-log.md#record-an-actions-own-changes) has an example.
 
-If an action calls another service, leave the call to a queued job that starts after the action. The database then doesn't stay locked while you wait for an answer. [Actions](../actions/index.md#call-a-service) shows how.
+To follow the actions that run in the background, listen for `QueuedActionStarted` and `QueuedActionEnded`. Both hold the [run's ID, its tenant and its user](../reference/events.md#queued-action-events). The jobs themselves are classes of the `Halogen\Runs` namespace, so a list of the application's jobs can leave them out.
+
+If an action calls another service, use `withoutDatabaseTransactions` on its definition. The database then doesn't stay locked while you wait for an answer. [Actions](../actions/index.md#call-a-service) shows how.
 
 ## Testing the plugin
 
@@ -1156,6 +1264,7 @@ These belong to the plugin:
 | Services | A service provider | Register migrations, listeners and commands. |
 | Startup | `Panel::onBoot` | Stop the application if something is wrong. |
 | Own settings | `Panel::onBoot` | Check the values that the panel set. |
+| Old rows | `Panel::onPrune` | Delete them when the panel cleans up. |
 
 | Schemas | An argument of the test | Say where the JSON Schemas are, for the test. |
 
@@ -1169,7 +1278,8 @@ These help you write one:
 | Lists | `resourcesUsing` | Add columns, filters and actions to other resources. |
 | Configured resource | The plugin in its constructor | Add a resource with a setting. |
 | Panel | `PanelInfo`, in `onBoot` | Read what the panel has. |
-| Records | `UserRecords::of` | Read records as the user, with the resource's policy. |
+| Records | `UserRecords::of` | Read and change records as the user, with the resource's policy. |
+| Typed address | `PublicNetwork` | Call an address that a user typed, on the public internet alone. |
 | Current plugin | A parameter of its class | Read the settings of the open panel. |
 | Current panel | `CurrentPanel::id`, `CurrentPanel::is` | Know which panel is open. |
 | Files | `AssetModule::embedded` | Load JavaScript from the plugin. |

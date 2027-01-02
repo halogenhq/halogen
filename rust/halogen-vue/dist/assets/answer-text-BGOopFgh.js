@@ -1,0 +1,1 @@
+import{G as e,Ut as t,Y as i,it as r}from"./vue-DsQ-uCCU.js";import{n}from"./markdown-CTxwMjE5.js";import{b as a}from"./app-DJUUgV81.js";var o=[`innerHTML`],s=r({__name:`answer-text`,props:{source:{}},setup(r){let s=a(),c=e(()=>n(r.source,s.value.path));return(e,r)=>(t(),i(`div`,{class:`rich-content`,innerHTML:c.value},null,8,o))}});export{s as default};

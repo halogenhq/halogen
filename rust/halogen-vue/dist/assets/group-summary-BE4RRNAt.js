@@ -1,0 +1,1 @@
+import{Ut as e,it as r,q as n}from"./vue-DsQ-uCCU.js";import{t}from"./summary-items-DoIzwvnf.js";var i=r({__name:`group-summary`,props:{columns:{},values:{}},setup(r){return(i,a)=>(e(),n(t,{columns:r.columns,values:r.values},null,8,[`columns`,`values`]))}});export{i as default};

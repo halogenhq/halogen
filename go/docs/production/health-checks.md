@@ -12,6 +12,8 @@ laravel halogen:doctor
 
 It also checks your production settings. To test the panel's private disk, it writes a small file there and deletes it again.
 
+The command looks at the panel alone. For checks of your whole application on a page of the panel, such as free disk space, use the [Health plugin](https://halogenhq.dev/plugins/health).
+
 ## Running the checks in a release
 
 Run the command after you migrate, with the settings of your production server. Add `--strict`, so that the release stops when there is something to fix:
@@ -25,10 +27,25 @@ You may pass these options:
 
 | Option | Does |
 |---|---|
-| `--strict` | Fail when there is a finding. Advice on [large tables](#large-tables) and [translations](#texts-without-a-translation) doesn't count. |
+| `--strict` | Fail when there is a finding. [Your own choices](#your-own-choices) and the advice on [large tables](#large-tables) and [translations](#texts-without-a-translation) don't count. |
 | `--json` | Print the report as JSON. |
+| `--advisories` | Also [look for known security problems](#advisories). |
 
-A third option, `--advisories`, looks for known security problems in your plugins. It downloads a list from GitHub, and fails if it can't. If your production server has no internet access, run it in your continuous integration instead. It can't check a plugin whose version is unknown.
+### Checking for known security problems
+
+The `--advisories` option looks for known security problems in the version of Halogen that you run, and in your plugins. It downloads Halogen's [published advisories](https://github.com/halogenhq/halogen/security/advisories) from GitHub, and a list for plugins. For each one that names your version, it says how severe it is and which release fixes it.
+
+If the command can't download them, it fails. If your production server has no internet access, run it in your continuous integration instead:
+
+```yaml {title=".github/workflows/security.yml"}
+- run: ./shop halogen:doctor --advisories --strict
+  env:
+    GITHUB_TOKEN: ${{ github.token }}
+```
+
+Why the token? Without one, GitHub answers 60 requests an hour for each IP address, and the command fails once they are used up. The machines of a continuous integration share their addresses, so others may have used them. The token needs no permission.
+
+The command can't check a module whose version is unknown, such as one that a `replace` line reads from a directory.
 
 ## Fixing what it finds
 
@@ -37,6 +54,10 @@ A third option, `--advisories`, looks for known security problems in your plugin
 A missing table or column usually means that a migration didn't run, or ran on another connection.
 
 The command also reports a column that may be `null` when its field in your model can't, or the other way around. In Go, a field that may be `null` is a pointer, or a type that can read `null`. The command doesn't compare database types.
+
+### Text lengths
+
+The command reports a text field without a limit whose column has one. If the column holds 255 characters, give the field the same [limit](../forms/validation.md#limiting-the-length), so that the form refuses a longer text.
 
 ### Indexes
 
@@ -80,7 +101,7 @@ var indexTheOrderLookups = db.Migration{
 
 ```
 
-A table grows on any day, so this is advice only: `--strict` still succeeds. The page on [large tables](performance.md#large-tables) shows each fix.
+A table grows on any day, so this is advice only: `--strict` still succeeds. The page on [large tables](performance.md#large-tables) shows each fix, and how to add an index [while people work](performance.md#adding-an-index-while-people-work).
 
 ### Settings
 
@@ -92,10 +113,17 @@ Some settings are fine while you develop but not in production. The command repo
 - The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
 - The queue uses `sync`, or the session is kept in a cookie. [Choose others](deployment.md#setting-the-environment).
 - The application is built with another minor of Laravel than Halogen runs on. [Upgrade the two together](../prologue/upgrade/index.md).
-- The private disk may be public. Read about [private files](queues-and-files.md#files).
-- The browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
-- A resource sends [whole records](security.md#sending-whole-records).
+- A language of the panel has no messages, so the panel is in English. [Add the translations](../panels/languages.md#translations).
+- A translation of one of Halogen's messages lost a placeholder, such as `:count`, so your team doesn't see the value. [Write it back](../panels/languages.md#translations).
 - The files for [server rendering](performance.md#server-rendering) belong to an older release. Run `halogen:ssr` and restart Node.
+
+### Your own choices
+
+Some methods turn off a protection because your code says so. The command reports each one that you call, so that your team doesn't forget it. Since you chose it, `--strict` still succeeds:
+
+- `WithoutHistoryEncryption`: the browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
+- `AllowPublicFilesDisk`: the disk of your private files may be public. Read about [private files](queues-and-files.md#files).
+- `WithoutProjection`: a resource sends [whole records](security.md#sending-whole-records).
 
 ### Tables of a feature
 
@@ -104,6 +132,10 @@ Some features need tables of their own, such as [notifications](../panels/notifi
 ### Texts without a translation
 
 If the panel speaks more than one language, the command lists the texts that a language leaves in English, such as a label you added last week. Add them to that language's [file](../panels/languages.md#translating-your-own-texts). This is advice only: `--strict` still succeeds.
+
+### Colors that are hard to read
+
+If you changed the look of the panel, the command measures its [colors](../customization/design-tokens.md#checking-the-contrast) and lists each pair that is hard to read. This is advice only: `--strict` still succeeds.
 
 ## Reading the report as JSON
 
@@ -117,17 +149,19 @@ The report has `problems` and `panels` at the top. Everything else is inside a p
 
 | Path | Holds |
 |---|---|
-| `problems` | The number of findings and advisories. |
+| `problems` | The number of findings and advisories, without [your own choices](#your-own-choices). |
+| `advisories[]` | The known problems of your version of Halogen, with `--advisories`. It is missing when that version is unknown, since nothing was checked. |
 | `panels[].id`, `panels[].findings` | The name of a panel, and what is wrong with it. |
 | `panels[].resources[]` | The `slug` and the `findings` of each resource. Its `policy` pairs each `ability` with the `method` that answers it. |
 | `panels[].resources[].growth[]` | The advice for a resource whose table is large. It is missing when there is none. |
 | `panels[].plugins[]` | The `id`, `name`, `version`, `schema` and `assetModules` of each plugin, and its `settings`. |
 | `panels[].themes`, `panels[].iconSets` | The themes and icon sets the panel uses. |
+| `panels[].contrast[]` | Each pair of colors that is hard to read. It is missing when there is none. |
 | `panels[].untranslated[]` | The `locale` and the `words` that it leaves in English. |
 
 A plugin's `version` is `null` when it isn't known.
 
-With `--advisories`, each plugin also has `advisories`, with the `id`, `severity`, `summary`, `url` and `fixed` version of each known problem. The `fixed` version is `null` when no version fixes the problem. The `severity` is `low`, `medium`, `high` or `critical`.
+Each of the `advisories` has the `id`, `severity`, `summary`, `url` and `fixed` version of a known problem. The `fixed` version is `null` when no version fixes the problem. The `severity` is `low`, `medium`, `high` or `critical`. With `--advisories`, each plugin has its own `advisories` too.
 
 The `settings` are `checked` when the plugin checks its settings at boot, and `none` otherwise.
 
@@ -194,10 +228,12 @@ The panel sends an [event](../reference/events.md) for each of these:
 | `LoggedIn` | A user logs in. `Remembered` is true when a cookie from an earlier login let them in without a password. |
 | `LoggedOut` | A user logs out. |
 | `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout). |
+| `LoginExpired` | The panel ended [a login that lasted too long](../users/login.md#login-lifetime). |
 | `PasswordResetRequested`, `PasswordReset` | Somebody asks for a reset link, or uses it. The first is sent even if no account has the address. |
 | `AuthorizationDenied` | A user tries something they may not do. |
 | `ExportDownloaded` | A user downloads an export. |
 | `ImportStarted`, `ImportEnded` | An import starts, or ends with its count of written and refused rows. |
+| `AIToolCalled` | An AI app or the assistant calls a [tool](../ai-and-api/mcp-server.md#following-what-apps-do). |
 
 You may listen for one as you do for any Laravel event. This listener reports each lockout:
 

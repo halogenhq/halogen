@@ -24,9 +24,11 @@
     {...props}
 >
     {#snippet children(state)}
-        {#if heading}<CommandGroupLabelPrimitive cmdk-group-heading="">
+        {#if heading}
+            <CommandGroupLabelPrimitive cmdk-group-heading="">
                 {heading}
-            </CommandGroupLabelPrimitive>{/if}
+            </CommandGroupLabelPrimitive>
+        {/if}
         {@render content?.(state)}
     {/snippet}
 </CommandGroupPrimitive>

@@ -52,7 +52,7 @@ Pass it to the panel's `profile` method:
 
 The page becomes the first link of the user menu, and stays out of the sidebar.
 
-Below your form, Halogen adds the sections that you don't have to write. Every profile has one to change the password, unless the panel is [without a password login](login.md#logging-in-without-a-password). [Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on. A form of plain fields stands under the title "Your details". From three sections on, links at the top of the page lead to each one.
+Below your form, Halogen adds the sections that you don't have to write. Every profile has one to change the password, unless the panel is [without a password login](login.md#logging-in-without-a-password). [Second factors](multi-factor-authentication.md) and [account deletion](#delete-the-account) add theirs when you turn them on, and so does the switch of the [discussions' emails](../panels/collaboration.md#mute). A form of plain fields stands under the title "Your details". From three sections on, links at the top of the page lead to each one.
 
 If your users connect scripts or AI clients, you may also add `AiAccess` to the form. It lists their [access tokens](../ai-and-api/access-tokens.md).
 
@@ -423,8 +423,10 @@ impl HasAccountDeletion for User {
 ```
 
 :::warning
-Deleting a user also deletes every record whose foreign key cascades. Among Halogen's own tables, that is their access tokens, the access they gave to AI clients, their conversations, saved screens, saved views and notifications. Check your own tables before you turn this on.
+Deleting a user also deletes every record whose foreign key cascades. Check your own tables before you turn this on.
 :::
+
+Halogen [erases the user from its own tables](../production/personal-data.md#removing-a-user): it deletes what is theirs, such as their notifications and access tokens, empties their messages in the discussions, and takes their ID out of the activity log.
 
 If a foreign key refuses the deletion, the account stays and the user reads that it is still in use.
 
@@ -494,7 +496,7 @@ impl HasAccountDeletion for User {
 
 Everything runs in one database transaction. If your code returns an error, the account stays and so do the orders. That also happens here when there is no other admin.
 
-Halogen dispatches `halogen::events::AccountDeleted` in the same transaction.
+Halogen dispatches `halogen::events::AccountDeleted` in the same transaction, before it erases the user from its own tables. `delete_account` runs after that, so use a [listener](../reference/events.md) of the event to hand over what these tables hold, such as the user's saved views.
 
 ## Available methods
 

@@ -127,6 +127,8 @@ The key comes from the address, so check it before you use it. This store refuse
 2. Sort them. The query's sort always ends with the key, so rows with equal values stay in the same order on every page.
 3. Take the page, starting at `$query->offset()`.
 
+A date filter asks for a range, such as the last seven days. Use `$query->period('taken_at')` to get its first and last moment in the panel's time zone. An end that the user left open is `null`.
+
 Then tell Halogen what the store can do. List the columns it can sort in `sortable`, with the key among them, and those it can filter in `filterable`. Return `true` from `isSearchable` if it can search. If the table asks for more, the panel's test fails.
 
 Return the total number of matches if you know it. Without a total, your team sees Previous and Next instead of page numbers.
@@ -461,6 +463,7 @@ These functions make up a record store and connect it to a resource.
 |---|---|---|
 | List | `RecordStore::records` | Return one page of rows. |
 | List options | `sortable`, `isSearchable`, `filterable` | Say what the list can sort, search and filter. |
+| Date filter | `SourceQuery::period` | Read the range that a date filter asks for. |
 | Key | The model's `$primaryKey` | Name the field that identifies a record. |
 | Find | `FindsRecords::find` | Return a record by its key. |
 | Create | `CreatesRecords::create` | Add a record. |

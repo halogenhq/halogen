@@ -92,6 +92,32 @@ Halogen always sorts by the record's key last, so that records with equal values
 
 Once a table reaches 100,000 rows, the [health checks](health-checks.md#large-tables) tell you when a column that your list sorts by, or that holds the key of a related record, has no index.
 
+### Adding an index while people work
+
+On PostgreSQL, nobody can save to a table while it builds an index, which takes a while on a large table. To keep the writes going, add the index with `Online`, in a migration of its own:
+
+```go title="database/migrations/index_orders_by_member.go"
+import (
+	"context"
+
+	"go.laravel.com/db"
+	"go.laravel.com/schema"
+)
+
+var indexOrdersByMember = db.Migration{
+	Name:          "2026_12_10_020000_index_orders_by_member",
+	NoTransaction: true,
+	Run: func(ctx context.Context) error {
+		return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
+			table.Index("user_id", "placed_at").Online()
+		})
+	},
+}
+
+```
+
+PostgreSQL can't build this index in a transaction, so the migration sets `NoTransaction`. If the build fails, it leaves an invalid index behind. Drop that index before you run the migration again. Other databases ignore `Online`.
+
 ### Counting less
 
 To show the total and the last page, the database counts every record that matches.

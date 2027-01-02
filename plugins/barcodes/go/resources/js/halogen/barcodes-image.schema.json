@@ -1,0 +1,41 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "BarcodesImageProps",
+    "description": "What the `BarcodesImage` column and entry receive as their props.",
+    "type": "object",
+    "properties": {
+        "format": {
+            "$ref": "#/$defs/BarcodeFormat"
+        },
+        "hasText": {
+            "description": "Whether the characters stand under the bars. A QR code and a Data Matrix never have them.",
+            "type": "boolean"
+        }
+    },
+    "required": [
+        "format",
+        "hasText"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+        "BarcodeFormat": {
+            "description": "How the code is drawn.",
+            "type": "string",
+            "enum": [
+                "code_128",
+                "ean_13",
+                "ean_8",
+                "upc_a",
+                "upc_e",
+                "itf_14",
+                "code_39",
+                "qr_code",
+                "data_matrix"
+            ]
+        },
+        "BarcodesImageValue": {
+            "description": "The code that the picture shows.",
+            "type": "string"
+        }
+    }
+}

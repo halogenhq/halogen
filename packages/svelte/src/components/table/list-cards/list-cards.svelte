@@ -107,9 +107,9 @@
             {/if}
             {#if !isCollapsed(run.group)}
                 <DataTableCards
-                    label={run.group
-                        ? groupProps(run.group).title
-                        : (resource.table.heading ?? resource.navigationLabel)}
+                    label={
+                        run.group ? groupProps(run.group).title : (resource.table.heading ?? resource.navigationLabel)
+                    }
                     cards={run.rows.map(stateOf)}
                     {columns}
                     layout={resource.table.columnsLayout}

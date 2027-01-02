@@ -118,7 +118,9 @@
         onReorder={(order) => onLayout(withOrder(layout, order))}
     >
         {#snippet render({ props, state, children })}
-            <ul {...props} aria-labelledby={`${id}-heading`}>{@render children?.(state)}</ul>
+            <ul {...props} aria-labelledby={`${id}-heading`}>
+                {@render children?.(state)}
+            </ul>
         {/snippet}
         {#snippet children(order)}
             {#each rowsOf(order) as column (column.name)}

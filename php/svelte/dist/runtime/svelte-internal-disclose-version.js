@@ -1,1 +1,1 @@
-import"../assets/svelte-BsVf1Cz3.js";
+import"../assets/svelte-BUkq9jUT.js";

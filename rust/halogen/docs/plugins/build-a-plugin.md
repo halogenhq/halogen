@@ -606,6 +606,32 @@ pub async fn pending_orders(user: &User) -> laravel::Result<Vec<String>> {
 
 `halogen::panel` returns the open panel. `records` takes a user and the slug of a resource. It follows the policy of the resource, and only returns records of the open tenant.
 
+### Changing records as the user
+
+To change a record for the user, read it first and pass its version to `update`:
+
+```rs title="src/admin/plugins/stock_alerts.rs"
+use serde_json::{Map, json};
+
+use crate::models::User;
+
+/// Archives a product that its supplier stopped making.
+pub async fn archive(user: &User, key: &str) -> laravel::Result<()> {
+    let panel = halogen::panel::<User>().await?;
+    let products = panel.records(user, "products").await?;
+    let product = products.read(key).await?;
+    let values = Map::from_iter([("status".to_owned(), json!("archived"))]);
+    products.update(key, product.version, values).await?;
+    Ok(())
+}
+```
+
+This does what a save on the edit page does. The policy decides, the form's rules check the values, the [hooks](../resources/lifecycle-hooks.md) run and the [activity log](../resources/activity-log.md) names the user. Give only the fields that you change, by their names in the form. The others stay as they are.
+
+If somebody saved the record after you read it, the update is refused with `ResourceError::Stale`. Without a version, it replaces what they wrote.
+
+`create` and `delete` work the same way, and `run` runs one of the resource's actions. To find out whether a call would be allowed without changing anything, use `check_create`, `check_update`, `check_delete` or `check_run`. Show your button only if the answer is yes. These calls can't upload a file, and can't run an action that asks for a password.
+
 ## Adding settings
 
 Some settings belong to the application and not to one panel, such as the number of units at which stock is low. Read those from the environment:
@@ -681,6 +707,74 @@ Laravel registers each type of provider once, even if several panels use the plu
 
 If your plugin adds another plugin only when a setting is on, always add the other plugin's providers in `providers`. Halogen looks for them with your default settings, so it can't find them in `register`.
 
+### Deleting old rows
+
+If your plugin writes a row each time something happens, its table grows until somebody deletes the old ones. Delete them in the panel's [cleanup](../production/queues-and-files.md#schedule-halogenprune) using the `on_prune` method. Say that Stock alerts keeps a row for each email that it sent:
+
+```rs title="src/admin/plugins/stock_alerts.rs"
+use halogen::{Panel, Plugin};
+use laravel::db;
+use laravel::prelude::*;
+
+use crate::models::User;
+
+#[derive(Default)]
+pub struct StockAlerts;
+
+impl Plugin<User> for StockAlerts {
+    const ID: &'static str = "stock-alerts";
+    const SCHEMA: u32 = 1;
+    type Config = ();
+
+    fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+        panel.on_prune("stock alert emails", || async {
+            db::table("stock_alert_emails")
+                .filter(db::col("sent_at").lt(laravel::now() - 30.days()))
+                .delete()
+                .await
+        })
+    }
+}
+```
+
+The function returns how many rows it deleted, and `halogen:prune` prints that number with your name for them, such as "Deleted 12 stock alert emails". If the function fails, the command reports the error and goes on with the rest.
+
+The function runs once for each panel that has the plugin. If two panels keep the rows for a different time, the shorter one decides.
+
+### Calling an address that a user typed
+
+If an admin may type the address of another service in your settings, such as where to send a notice, check that it is on the public internet. Otherwise a typed address could reach a server inside your own network. Check it when the admin saves it, and again before each request:
+
+```rs title="src/admin/plugins/stock_alerts.rs"
+use halogen::public_network;
+use laravel::http::client;
+use serde_json::json;
+
+/// Tells the address in the settings that a product runs low.
+pub async fn notify(url: &str, sku: &str) -> laravel::Result<()> {
+    public_network::check(url, &[])?;
+    client::post(url)
+        .configure_transport(public_network::transport(&[]))
+        .json(json!({ "low_stock": sku }))
+        .ensure_successful()
+        .await?;
+    Ok(())
+}
+```
+
+`public_network::check` returns an `AddressError` that tells you what is wrong, so that you can show it below the field:
+
+| Error | The address |
+|---|---|
+| `NotUrl` | Isn't a URL with a host. |
+| `NotHttps` | Doesn't start with `https`. |
+| `NotPublic` | Is a private, local or reserved IP address, or writes its host as a number. |
+| `UserInfo` | Holds a user name or a password. |
+
+`public_network::transport` prepares Laravel's HTTP client for the request. It looks up the host, refuses it if one of its addresses isn't public, and connects to the address that it looked up. It uses no proxy, and the answer to a redirect is the redirect itself.
+
+For a service inside your network, let the application name its host. Both functions take the list of allowed hosts as their last argument. An allowed host may be private and may use `http`.
+
 ### Checking the settings at startup
 
 The `boot` method runs when the application starts. Return an error to stop it, for example when a setting makes no sense or the plugin can't work with the panel:
@@ -736,6 +830,7 @@ The `AnyPanel` value describes the finished panel. You may use it to check that 
 | What draws it | `renderer` |
 
 | Its languages | `locale`, `locales` |
+| The languages of its records | `content_locales` |
 | Its tenants | `has_tenancy`, `tenant_model` |
 | Its resources | `resources`, `has_resource` |
 
@@ -1120,6 +1215,8 @@ If your plugin lists the background jobs of the application, leave [imports](../
 
 If an action of your plugin changes your own tables, the activity log can't see it. Report the change with `action::changed(ActionChange::new(..))`, which takes a name, a label and the values before and after. This only works while the action runs on a record. [Activity Log](../resources/activity-log.md#record-an-actions-own-changes) has an example.
 
+To follow the actions that run in the background, listen for `QueuedActionStarted` and `QueuedActionEnded`. Both hold the [run's ID, its tenant and its user](../reference/events.md#queued-action-events). The jobs themselves have names that begin with `halogen.actions.`, so a list of the application's jobs can leave them out.
+
 If an action calls another service, use `without_database_transactions` on its definition. The database then doesn't stay locked while you wait for an answer. [Actions](../actions/index.md#call-a-service) shows how.
 
 ## Testing the plugin
@@ -1227,6 +1324,7 @@ These belong to the plugin:
 | Services | `providers` | Register migrations, listeners and commands. |
 | Startup | `boot` | Stop the application if something is wrong. |
 | Own settings | `boot` | Check the values that the panel set. |
+| Old rows | `Panel::on_prune` | Delete them when the panel cleans up. |
 | Release | `VERSION` | Tell `halogen:doctor` the version. |
 | Schemas | `MANIFEST_DIR` | Say where the JSON Schemas are, for the test. |
 
@@ -1240,7 +1338,8 @@ These help you write one:
 | Lists | `resources_with` | Add columns, filters and actions to other resources. |
 | Configured resource | `configured_resource`, `with_configuration` | Add a resource with a setting. |
 | Panel | `AnyPanel` | Read what the panel has. |
-| Records | `AnyPanel::records` | Read records as the user, with the resource's policy. |
+| Records | `AnyPanel::records` | Read and change records as the user, with the resource's policy. |
+| Typed address | `public_network` | Call an address that a user typed, on the public internet alone. |
 | Current plugin | `halogen::plugin`, `halogen::plugin_now` | Read the settings of the open panel. |
 | Current panel | `halogen::panel` | Know which panel is open. |
 | Files | `AssetModule::embedded` | Load JavaScript from the plugin. |

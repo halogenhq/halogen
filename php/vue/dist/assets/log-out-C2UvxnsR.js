@@ -1,0 +1,1 @@
+import{ad as e}from"./app-DJUUgV81.js";function t(t){e.post(`${t}/logout`,{},{onSuccess:()=>e.flushAll()})}export{t};

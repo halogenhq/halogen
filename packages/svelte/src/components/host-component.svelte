@@ -30,14 +30,14 @@
 {:else}
     <HostBoundary {name}>
         <AfterModuleOf {name} {fallback}>
-            {@const entry = hostComponent(name)}
+            {const entry = $derived(hostComponent(name))}
             {#if registeredElement(name)}
                 <HostElement {name} {props} {fallback} />
             {:else if entry}
                 {#await entry.loaded === undefined && entry.loading}
                     {@render fallback?.()}
                 {:then}
-                    {@const Loaded = entry.loaded}
+                    {const Loaded = $derived(entry.loaded)}
                     {#if Loaded}<Loaded {...props} />{:else}<UnknownComponent {name} isBroken />{/if}
                 {/await}
             {:else}

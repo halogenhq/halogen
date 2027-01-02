@@ -42,7 +42,9 @@ final class ProductResource extends Resource
 
 The pairs are saved as a JSON object, such as `{"Weight": "250 g"}`. In your model, cast the column to `array`.
 
-A row without a key isn't saved. If two rows have the same key, the last one is saved.
+A row without a key isn't saved. If two rows have the same key, the last one is saved. The form says so on the row.
+
+If a record already holds a number, such as `{"weight": 250}`, it stays a number until someone types another value. If it holds a list or an object, your team can read the pairs but not change them.
 
 If the column has another type, the panel doesn't start.
 

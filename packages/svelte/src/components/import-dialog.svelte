@@ -179,7 +179,7 @@
                 <FieldSet>
                     <FieldLegend variant="label">{t('imports.dialog.columns')}</FieldLegend>
                     {#each importer.columns as column (column.name)}
-                        {@const error = errors[`mapping.${column.name}`]}
+                        {const error = $derived(errors[`mapping.${column.name}`])}
                         <Field orientation="horizontal" data-invalid={!!error || undefined}>
                             <!-- Half the row each, so that the selects line up whatever their labels. The horizontal field
                             grows its label from its content, which `flex-1!` outranks. -->

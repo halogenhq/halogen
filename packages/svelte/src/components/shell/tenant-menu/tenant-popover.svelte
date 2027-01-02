@@ -84,7 +84,9 @@
         <RenderHook hook="tenantMenuItemsAfter" />
         {#if menu.registration}
             {#if !menu.withoutSwitcher || items.length > 0}<Separator />{/if}
-            <ul><TenantEntry item={menu.registration} fallback={PlusIcon} onRun={runFrom} onVisit={close} /></ul>
+            <ul>
+                <TenantEntry item={menu.registration} fallback={PlusIcon} onRun={runFrom} onVisit={close} />
+            </ul>
         {/if}
     </PopoverContent>
 </Popover>

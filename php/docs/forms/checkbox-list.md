@@ -239,7 +239,7 @@ When the form is saved, Halogen adds and removes rows in the join table to match
 The search looks at the labels, the descriptions and the headings, in the browser. It ignores case and accents, and each word may match a different one: "create posts" finds "Create" under the heading "Posts". You may add it to any checkbox list.
 
 :::warning
-The list shows the first 50 records, in the order of their labels. If you have more, use a [relationship select](relationship-select.md#many-to-many-relationships), which searches all of them.
+The list shows the first 50 records, in the order of their labels. You may change this number using the `optionsLimit` method. For a long list, use a [relationship select](relationship-select.md#many-to-many-relationships), which searches all of them.
 :::
 
 You can't add your own options to a list of related records, or disable some of them.
@@ -334,6 +334,7 @@ A checkbox list also has the [methods that all fields share](fields.md).
 | Starting options | `default`, `defaultUsing` | Check options in advance on the create page. |
 | Bulk selection | `bulkToggleable` | Add a link that checks or clears every option. |
 | Count | `minItems`, `maxItems` | Bound the number of checked options. |
+| Related records | `optionsLimit` | Change how many related records the list shows. |
 | Request limit | `maxItemsForProcessing` | Change the 500-value processing limit. |
 | Unavailable choices | `disabledOptions`, `disabledOptionsUsing` | Show options that nobody can check or save. |
 | Details | `descriptions` | Explain each option under its label. |

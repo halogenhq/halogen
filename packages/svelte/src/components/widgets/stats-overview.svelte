@@ -30,5 +30,7 @@
 {#if data.stats.length > 0}
     <StatsCard {...header}><StatGrid stats={data.stats} {reload} isHeaded={!!heading} /></StatsCard>
 {:else if data.emptyState}
-    <StatsCard {...header}><div class="py-4"><WidgetEmptyStateView state={data.emptyState} /></div></StatsCard>
+    <StatsCard {...header}>
+        <div class="py-4"><WidgetEmptyStateView state={data.emptyState} /></div>
+    </StatsCard>
 {/if}

@@ -141,7 +141,7 @@ Halogen doesn't convert a Filament panel. You would write your models, policies 
 
 If you're considering it, build one resource first and choose one that your team uses every day. Check these before you decide:
 
-- **Plugins.** List the Filament plugins you use, and look for each feature in these docs.
+- **Plugins.** List the Filament plugins you use, and look for each feature in these docs and in the [plugin directory](https://halogenhq.dev/plugins).
 - **Your own views.** Each Blade component has to be written again.
 - **Languages.** The panel comes in English and Vietnamese. You may add [another language](../panels/languages.md) yourself.
 - **Roles.** Sign in as each role and open an address that the menu doesn't show. A record that the policy refuses answers `403`, and one that your query leaves out answers `404`. Try a bulk action on a mixed selection too, because each record is checked.

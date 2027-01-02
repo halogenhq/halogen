@@ -8,11 +8,11 @@
       "sourceType": "github"
     },
     "table-state": {
-      "computedHash": "e2464a131077ffbef95a4832316a15d88a280597a01cc4a527ef5439bb0e1350",
+      "computedHash": "d2990d8586e6a80780ef5c3bcf6ff601949b766c69703f5c58ffc62ba08d22dd",
       "skillPath": "skills/table-state/SKILL.md",
       "source": "@tanstack/react-table",
       "sourceType": "node_modules",
-      "version": "9.3.1"
+      "version": "9.3.8"
     },
     "ui-sdk": {
       "computedHash": "68067a014d29174e27b80de46e3525dae8c5c9930a33d70b1a6aa9b6ddd50abd",

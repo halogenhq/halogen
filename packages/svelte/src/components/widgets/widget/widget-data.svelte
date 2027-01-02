@@ -32,7 +32,9 @@
         {#if framed}
             <Failed {prop} />
         {:else}
-            <SectionCard><SectionBody><Failed {prop} heading={widget.heading} /></SectionBody></SectionCard>
+            <SectionCard>
+                <SectionBody><Failed {prop} heading={widget.heading} /></SectionBody>
+            </SectionCard>
         {/if}
     {/snippet}
 </Deferred>

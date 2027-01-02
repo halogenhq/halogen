@@ -1,1 +1,1 @@
-import{ya as e}from"../assets/svelte-BsVf1Cz3.js";e();
+import{Da as e}from"../assets/svelte-BUkq9jUT.js";e();

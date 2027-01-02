@@ -247,7 +247,7 @@ Many parts have a `visibleFor` method that takes an ability. A user who is refus
 
 You may name any method of the policy, as [Authorization](authorization.md#field-authorization) shows. The assistant takes the name of a gate instead.
 
-Two features have a method of their own. `shareScreensFor` chooses who may share an [assistant screen](../ai-and-api/assistant-screens.md), and `activityLogPageFor` chooses who may open the [activity log](../resources/activity-log.md).
+Two features have methods of their own. `shareScreensFor` chooses who may share an [assistant screen](../ai-and-api/assistant-screens.md), and `activityLogPageFor` chooses who may open the [activity log](../resources/activity-log.md). `activityLogExportFor` chooses who may export it.
 
 ## Available methods
 

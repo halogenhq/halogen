@@ -218,7 +218,7 @@ Section::make('Customer')
 
 ## Arranging entries in columns
 
-By default, an infolist has two columns once it is at least 28rem wide, and one column below that. A short value, such as a text, an icon, an image or a progress bar, takes one column.
+By default, an infolist has up to four columns, as many as keep `14rem` each: one on a phone, two from `28rem`, three from `42rem` and four from `56rem`. A short value, such as a text, an icon, an image or a progress bar, takes one column.
 
 These take the full row, because they may be long:
 

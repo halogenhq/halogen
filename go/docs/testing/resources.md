@@ -176,7 +176,7 @@ func TestStaffCannotFeatureAProduct(t *testing.T) {
 
 ```
 
-If the list sends the version of each record, pass it on as the last argument, which `TableRecordVersion` reads from the list. To test [reordering](../tables/reordering.md), call `Reorder` with the keys in their new order. For a [tree](../tables/tree.md#testing-a-move), call `Move` with the record's new parent.
+If the list sends the version of each record, pass it on as the last argument, which `TableRecordVersion` reads from the list. Without one, the kit writes over any version. To test [reordering](../tables/reordering.md), call `Reorder` with the keys in their new order. For a [tree](../tables/tree.md#testing-a-move), call `Move` with the record's new parent.
 
 ### Testing rows from another source
 
@@ -521,7 +521,7 @@ Check that the file is on its disk, as this test does. The token alone doesn't p
 
 ### Testing a stale save
 
-Two people may edit the same order at once. To test this, keep the version from the first page, change the order, then save with the old version:
+Two people may edit the same order at once. To test this, keep `record.$version` from the first page, change the order, then save with that version, using `AtVersion`:
 
 ```go title="tests/conflict_test.go"
 import (
@@ -530,6 +530,7 @@ import (
 	"go.laravel.com/db"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/database/factories"
 	"shop/models"
@@ -544,8 +545,8 @@ func TestAStaleSaveKeepsTheOtherAddress(t *testing.T) {
 	const list = "/admin/orders"
 	edit := browser.Get(list + "/" + order.Number + "/edit").AssertOK()
 	input := halogentest.ReadFormPage(t, edit).Submitted()
-	input["version"] = edit.Prop[any]("record.version")
-	orders := halogentest.ResourceAt(list).SubmittedFrom(t, edit)
+	orders := halogentest.ResourceAt(list).SubmittedFrom(t, edit).
+		AtVersion(edit.Prop[schema.RecordVersion]("record.$version"))
 	input["shipping_country"] = "Japan"
 	orders.Update(t, browser, order.Number, input).AssertRedirect(list + "/" + order.Number + "/edit")
 
@@ -557,7 +558,7 @@ func TestAStaleSaveKeepsTheOtherAddress(t *testing.T) {
 
 ```
 
-The save must write nothing. The values that the other person saved are in `conflict.theirs`.
+The save must write nothing. The values that the other person saved are in `conflict.theirs`. Without a version, the kit saves over any version, as `If-Match: *` does.
 
 ### Filling the form from a link
 
@@ -692,7 +693,7 @@ func TestStaffReadTheCatalogWithoutChangingIt(t *testing.T) {
 		AssertCanSeeTableRecords(product.Slug).
 		AssertRecordForbidden(schema.RecordAbilityUpdate, product.Slug)
 	browser.Get(record + "/edit").AssertForbidden()
-	response := browser.From(list).PatchJSON(record, map[string]any{"name": "Renamed"})
+	response := browser.From(list).WithHeader("If-Match", "*").PatchJSON(record, map[string]any{"name": "Renamed"})
 	halogentest.AssertNotified(t, response, schema.StatusDanger, "Only an admin changes the catalog.")
 	stored := client.Find[models.Product](product.ID)
 	if stored.Name != product.Name {

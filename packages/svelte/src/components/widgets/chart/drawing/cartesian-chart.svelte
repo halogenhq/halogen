@@ -110,9 +110,11 @@
         {#each layout.lines as line (line)}
             <line
                 class="stroke-border/50"
-                {...shape.horizontal
-                    ? { x1: line, x2: line, y1: layout.plot.top, y2: plotEnd.y }
-                    : { x1: layout.plot.left, x2: plotEnd.x, y1: line, y2: line }}
+                {...
+                    shape.horizontal
+                        ? { x1: line, x2: line, y1: layout.plot.top, y2: plotEnd.y }
+                        : { x1: layout.plot.left, x2: plotEnd.x, y1: line, y2: line }
+                }
             />
         {/each}
         {#each beside as tick (tick.value)}
@@ -134,19 +136,21 @@
     {#if hover && isBars && !withTotals}
         <rect
             class="fill-muted"
-            {...shape.horizontal
-                ? {
-                      x: layout.plot.left,
-                      y: hover.y - layout.band / 2,
-                      width: layout.plot.width,
-                      height: layout.band,
-                  }
-                : {
-                      x: hover.x - layout.band / 2,
-                      y: layout.plot.top,
-                      width: layout.band,
-                      height: layout.plot.height,
-                  }}
+            {...
+                shape.horizontal
+                    ? {
+                          x: layout.plot.left,
+                          y: hover.y - layout.band / 2,
+                          width: layout.plot.width,
+                          height: layout.band,
+                      }
+                    : {
+                          x: hover.x - layout.band / 2,
+                          y: layout.plot.top,
+                          width: layout.band,
+                          height: layout.plot.height,
+                      }
+            }
         />
     {/if}
     {#if isBars}

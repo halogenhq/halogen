@@ -38,7 +38,7 @@ insets (py-2) when the heading alone would be shorter. -->
     {#if component.icon}
         <Icon name={component.icon} aria-hidden="true" />
     {:else if component.status}
-        {@const StatusIcon = statusIcons[component.status]}
+        {const StatusIcon = $derived(statusIcons[component.status])}
         <StatusIcon aria-hidden="true" />
     {/if}
     <AlertTitle role="heading" aria-level={3}>

@@ -258,7 +258,7 @@ table
 
 No page size can be larger than the limit. If you go below 100, set your own page sizes too.
 
-When your team selects a whole page, the table offers to select every record that matches the search and filters. The offer needs a total, and one within the limit. To remove it, use `select_current_page_only`:
+When your team selects a whole page, the table offers to select every record that matches the search and filters. The offer needs a total, and one within the limit. With a [queued action](../actions/queued-actions.md#queuing-a-selection), it goes up to 100,000 records. To remove it, use `select_current_page_only`:
 
 ```rs title="src/admin/resources/orders.rs"
 table

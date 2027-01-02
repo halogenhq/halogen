@@ -22,7 +22,7 @@
     {...props}
 >
     {#snippet children(state)}
-        {@const isRange = state.rangeStart || state.rangeEnd || state.inRange}
+        {const isRange = $derived(state.rangeStart || state.rangeEnd || state.inRange)}
         <span
             data-selected-single={state.selected && !isRange}
             data-range-start={state.rangeStart}

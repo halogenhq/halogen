@@ -53,7 +53,7 @@ You may also call the `without_time` method on a date and time picker:
 DateTimePicker::new(Product::sale_starts_at).without_time(),
 ```
 
-If the column holds a moment, Halogen saves midnight UTC of the chosen date, and the date reads the same in every time zone. A date column never shows a time, so you don't need this method there.
+If the column holds a moment, Halogen saves midnight UTC of the chosen date, and the date reads the same in every time zone. A record keeps the time that it has until someone chooses another date. A date column never shows a time, so you don't need this method there.
 
 ## Hiding the seconds
 

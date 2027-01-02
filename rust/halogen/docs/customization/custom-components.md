@@ -232,7 +232,8 @@ export default function StockStepper(field: CustomFieldProps<StockStepperProps, 
     aria-invalid={Boolean(field.error)}
     onblur={() => field.onBlur?.()}
     oninput={({ currentTarget: { valueAsNumber } }) =>
-        field.onChange(Number.isNaN(valueAsNumber) ? null : valueAsNumber)}
+        field.onChange(Number.isNaN(valueAsNumber) ? null : valueAsNumber)
+    }
 />
 ```
 
@@ -1128,6 +1129,12 @@ async fn check(
 
 Halogen always calls this method before it saves the record. If the field uses [live validation](../forms/validation.md), Halogen also calls it when the user changes the value and leaves the field. The error appears under the field. For an error about one item of a list, add its position to the name of the field.
 
+### Asking your policy
+
+Some changes may be for a few users only, such as removing a customer's signature. Keep the ability in your type as a `RelatedAbility`, which you make with `RelatedAbility::new(ability!(OrderPolicy::clear_signature))`. In `check`, call its `allows` method with the record, and refuse the value if it returns `false`.
+
+Then return the ability from `abilities`. The panel lists it with the others of the resource, and a [role](../users/authorization.md#answering-before-the-policies) can decide it.
+
 ### Noticing changes by someone else
 
 Halogen warns users when someone else changed the value while they were editing it. By default, it compares the whole value as JSON. If two different values may mean the same, return what to compare from `version`. Here, the order of the tags doesn't matter:
@@ -1182,7 +1189,9 @@ async fn labels(
 
 In your component, `options.search(text)` returns the options that match. `options.labels(values)` returns the options of the values that are already saved, for up to 50 values at a time.
 
-Each option has a value and a label. Add a line of text with `description`, and an image with `image`, which takes its URL. To know who searches, call `read.user::<User>()`.
+Each option has a value and a label. Add a line of text with `description`, and an image with `image`, which takes its URL. To send anything else your component draws, such as the size of a file, use `props`, which takes a value that turns into JSON. To know who searches, call `read.user::<User>()`.
+
+Everyone who finds an option may read its props, so leave out what they shouldn't see.
 
 ### Uploading files
 
@@ -1276,6 +1285,73 @@ Call `upload` in both methods:
 
 If the save fails after you stored the file, the database goes back to how it was, but your file is still on the disk. Delete it in `on_rollback`, which runs in that case. It never runs for a save without a transaction.
 
+### Uploading files in an action
+
+A component in the [modal of an action](../actions/modals.md) may upload files too. The value is a field of the action's input, and it holds the token. This action asks the customer to sign for an order, in a component that draws the signature box:
+
+```rs title="src/admin/actions/sign_for_delivery.rs"
+use halogen::custom::CustomField;
+use halogen::form::{FileRules, Upload};
+use halogen::{Action, ActionDefinition, ActionResult, Input};
+use laravel::auth::Access;
+use laravel::storage;
+use serde::{Deserialize, Serialize};
+
+use crate::models::{Order, OrderPolicy, User};
+
+/// The box that the customer signs in.
+pub struct SignatureBox;
+
+impl CustomField for SignatureBox {
+    const COMPONENT: &'static str = "SignatureBox";
+    type Props = ();
+    type Value = String;
+}
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct SignInput {
+    pub signature: String,
+}
+
+#[derive(Action)]
+pub struct SignForDelivery;
+
+impl Action for SignForDelivery {
+    type Model = Order;
+    type User = User;
+    type Input = SignInput;
+
+    fn definition(
+        definition: ActionDefinition<Order, SignInput>,
+    ) -> ActionDefinition<Order, SignInput> {
+        definition.schema([SignatureBox::new(SignInput::signature, ())
+            .uploads(FileRules::new().image().max_size(512))
+            .required()])
+    }
+
+    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+        Ok(OrderPolicy::ship(user, order))
+    }
+
+    async fn handle(
+        order: &mut Order,
+        _user: &User,
+        input: SignInput,
+    ) -> laravel::Result<ActionResult> {
+        let signature = Upload::take(&input.signature).await?;
+        let path = format!("signatures/{}.png", order.id);
+        storage::disk("local")?
+            .write_stream(&path, signature.read().await?.stream)
+            .await?;
+        Ok(ActionResult::success("Delivery signed."))
+    }
+}
+```
+
+`Upload::take` returns the file, and shows an error under the field if the token isn't valid. Store the file somewhere else, because Halogen deletes the uploaded copy once the action has run. If the action fails, the copy stays, and the user can run it again.
+
+An action can take files wherever it can have a [file upload](../actions/modals.md#uploading-files).
+
 ### Copying and importing the value
 
 When a user [replicates a record](../actions/built-in-actions.md), the copy doesn't have the value by default. To copy it, implement `replicate`:
@@ -1306,13 +1382,11 @@ async fn import(
     cell: &str,
     _check: &Check<'_>,
 ) -> laravel::Result<Vec<String>> {
-    let slugs = cell.split(',').map(str::trim);
-    Ok(slugs
-        .filter(|slug| !slug.is_empty())
-        .map(str::to_owned)
-        .collect())
+    Ok(split_list(cell, ","))
 }
 ```
+
+In this example, `split_list` splits the cell at each comma. An item in quotes may contain commas, as in `"Tea, coffee", Milk`.
 
 ### Checking your settings at startup
 
@@ -1368,6 +1442,7 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 | Entry | `TextEntry::related`, `ImageEntry::related`, `CustomEntry::related` | Show the value on the View page. |
 | Load and save | `load`, `save` | Read and write your table. |
 | Validation | `check` | Refuse a value. |
+| Ability | `RelatedAbility`, `abilities` | Ask the policy about the record. |
 | Version | `version` | Decide when two values are the same. |
 | Search | `SEARCHES`, `search`, `labels`, `RelatedOption` | Send options to the component, or tags to a tags input. |
 | Uploads | `uploads`, with `FileRules` | Accept files. |
@@ -1375,6 +1450,7 @@ These belong to a value that you [store in another table](#storing-a-value-in-an
 | Change | `Change::new` | Report the old and new value to the activity log. |
 | File rules | `accepted_file_types`, `max_size`, `min_size`, `image` | Limit the type and size of the files. |
 | Uploaded file | `Check::upload`, `Save::upload`, with `name` and `read` | Look at a file, or take it. |
+| File of an action | `Upload::take` | Take a file in the handler of an action. |
 | Undo | `Save::on_rollback` | Clean up when a save fails. |
 | Copy | `replicate` | Copy the value with its record. |
 | Import | `IMPORTS`, `import` | Read the value from a file's cell. |

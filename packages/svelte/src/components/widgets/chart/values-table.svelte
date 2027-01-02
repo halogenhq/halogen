@@ -21,7 +21,9 @@
 
 <Table>
     {#if caption}
-        <caption class="sr-only">{caption}</caption>
+        <caption class="sr-only">
+            {caption}
+        </caption>
     {/if}
     <TableHeader>
         <TableRow>

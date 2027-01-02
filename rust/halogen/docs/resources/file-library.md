@@ -180,6 +180,89 @@ impl halogen::ResourceHooks for FolderResource {
 
 `ignore_record` leaves the folder itself out of the tree, so that nobody puts a folder inside itself.
 
+## Adding several pictures at once
+
+After a photo shoot, your team may have twenty pictures to add. A [resource action](../actions/index.md#running-an-action-without-a-record) takes them all in one upload, and creates a record for each:
+
+```rs title="src/admin/actions/upload_pictures.rs"
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use halogen::action::ResourceAction;
+use halogen::form::{FileUpload, Hidden};
+use halogen::{Action, ActionDefinition, ActionResult, Input};
+use laravel::auth::Access;
+use laravel::db::Json;
+use laravel::model::create;
+use serde::{Deserialize, Serialize};
+
+use crate::models::User;
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct UploadPicturesInput {
+    pub pictures: Json<Vec<String>>,
+    /// The name that each file had on the user's computer, by its path.
+    #[serde(default)]
+    pub names: Json<BTreeMap<String, String>>,
+}
+
+/// Adds a record to the library for each picture.
+#[derive(Action)]
+pub struct UploadPictures;
+
+impl ResourceAction<AssetResource> for UploadPictures {
+    type Input = UploadPicturesInput;
+
+    fn definition(
+        definition: ActionDefinition<(), UploadPicturesInput>,
+    ) -> ActionDefinition<(), UploadPicturesInput> {
+        definition.schema((
+            FileUpload::new(UploadPicturesInput::pictures)
+                .image()
+                .disk("public")
+                .directory("library")
+                .required()
+                .max_files(20)
+                .store_file_names_in(UploadPicturesInput::names),
+            Hidden::new(UploadPicturesInput::names),
+        ))
+    }
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(AssetPolicy::create(user).into())
+    }
+
+    async fn handle(
+        _user: &User,
+        input: UploadPicturesInput,
+    ) -> laravel::Result<ActionResult> {
+        let count = input.pictures.0.len();
+        for file in input.pictures.0 {
+            let name = input.names.0.get(&file).unwrap_or(&file);
+            let title = Path::new(name).file_stem().unwrap_or_default();
+            let title = title.to_string_lossy().into_owned();
+            create!(Asset { title, file }).await?;
+        }
+        Ok(ActionResult::success(format!("Added {count} pictures.")))
+    }
+}
+```
+
+Each picture needs a title. `store_file_names_in` keeps the name that each file had on the user's computer, so `Summer sale.png` becomes "Summer sale". The hidden field holds the names.
+
+Add the action to the header of the list:
+
+```rs title="src/admin/resources/assets.rs"
+fn index_header_actions(
+    actions: Actions<AssetResource>,
+    _configuration: &(),
+) -> Actions<AssetResource> {
+    actions.add_resource_action::<UploadPictures>()
+}
+```
+
+The button only appears for someone who may create a picture. The action asks the policy below.
+
 ## Deciding who can change a file
 
 A change in the library reaches every record that uses the file. You may let the whole team add pictures, and only admins replace or delete them:
