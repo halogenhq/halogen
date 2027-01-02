@@ -150,7 +150,8 @@
                         defaultOpen={chip.isAdded}
                         onChange={(value) => change(chip.filter, value)}
                         onOpenChange={(opens) =>
-                            opens && (open = { filter: chip.filter.name, chip: chip.place, added: false })}
+                            opens && (open = { filter: chip.filter.name, chip: chip.place, added: false })
+                        }
                         onOpenChangeComplete={(opens) => !opens && close(chip.filter.name)}
                     >
                         {#snippet trigger({ props })}

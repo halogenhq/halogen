@@ -13,5 +13,5 @@
     {...props}
 >
     <EllipsisIcon />
-    <span class="sr-only"> More pages </span>
+    <span class="sr-only">More pages</span>
 </span>

@@ -34,7 +34,7 @@
 <div class="relative">
     {#if awaiting.length > 0}
         {#key awaiting.join(' ')}
-            {@const keys = awaiting}
+            {const keys = $derived(awaiting)}
             <LazyStatesLoader
                 {keys}
                 onLoaded={() => (asked = withAskedLazyStates(asked, props.records.data, keys, routeKey))}

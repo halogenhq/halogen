@@ -39,7 +39,9 @@
                 <DialogDescription>{t('auth.multi_factor.recovery_codes.description')}</DialogDescription>
             </DialogHeader>
             <ul class="grid grid-cols-2 gap-2 rounded-md bg-muted p-4 font-mono text-sm">
-                {#each codes as code (code)}<li><bdi>{code}</bdi></li>{/each}
+                {#each codes as code (code)}
+                    <li><bdi>{code}</bdi></li>
+                {/each}
             </ul>
             <DialogFooter>
                 <Button variant="outline" onclick={() => void copyText(codes.join('\n'), t)}>

@@ -50,7 +50,7 @@
 </script>
 
 {#snippet side(name: 'previous' | 'next', key: string | null, Icon: typeof ChevronLeftIcon)}
-    {@const url = links[name]}
+    {const url = $derived(links[name])}
     {#snippet link({ props, children, state }: any)}
         <Link
             {...props}

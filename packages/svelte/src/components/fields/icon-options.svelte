@@ -62,7 +62,7 @@
     />
 </InputGroup>
 {#if icons.found && icons.found.icons.length > 0}
-    {@const found = icons.found}
+    {const found = $derived(icons.found)}
     <!-- A search starts from the top. -->
     {#key found.search}
         <parts.Root

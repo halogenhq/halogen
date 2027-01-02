@@ -25,8 +25,10 @@
 {#each groups as group (sourceOf(group))}
     <CommandGroup heading={group.label}>
         {#each group.results as result (result.url)}
-            {@const value = `${RECORD_VALUE}${sourceOf(group)}:${result.url}`}
-            {@const details = (result.details ?? []).map((detail) => `${detail.label}: ${detail.value}`).join(' · ')}
+            {const value = $derived(`${RECORD_VALUE}${sourceOf(group)}:${result.url}`)}
+            {const details = $derived(
+                (result.details ?? []).map((detail) => `${detail.label}: ${detail.value}`).join(' · '),
+            )}
             <CommandRow {value} label={result.title} href={result.url} onSelect={() => visit(result.url)}>
                 <FileSearchIcon />
                 <span class="flex min-w-0 flex-1 flex-col">
@@ -53,8 +55,8 @@
             {/each}
         {/each}
         {#if group.allResultsUrl}
-            {@const url = group.allResultsUrl}
-            {@const label = t('global_search.all_results', { label: group.label })}
+            {const url = $derived(group.allResultsUrl)}
+            {const label = $derived(t('global_search.all_results', { label: group.label }))}
             <CommandRow value={`${RECORD_VALUE}${sourceOf(group)}:all`} {label} href={url} onSelect={() => visit(url)}>
                 <ListIcon />
                 <span class="min-w-0 flex-1 truncate">{label}</span>

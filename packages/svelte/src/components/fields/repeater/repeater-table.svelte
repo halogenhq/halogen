@@ -28,7 +28,7 @@
                     </TableHead>
                 {/if}
                 {#each component.table ?? [] as column, index (index)}
-                    {@const { width, minWidth } = columnSize(column, component, can)}
+                    {const { width, minWidth } = $derived(columnSize(column, component, can))}
                     <TableHead
                         class={cn(
                             column.alignment && ALIGNMENTS[column.alignment],

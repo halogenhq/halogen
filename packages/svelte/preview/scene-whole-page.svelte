@@ -18,10 +18,10 @@
 </script>
 
 {#await halogenPage(scenePage(scene).component) then module}
-    {@const Page = module.default}
-    {@const drawn = layoutOf(module)}
+    {const Page = $derived(module.default)}
+    {const drawn = $derived(layoutOf(module))}
     {#if drawn}
-        {@const [Layout, layout] = drawn}
+        {const [Layout, layout] = $derived(drawn)}
         <Layout {...layout}><Page {...page.props} /></Layout>
     {:else}
         <Page {...page.props} />

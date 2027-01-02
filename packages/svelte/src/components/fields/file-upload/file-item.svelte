@@ -49,11 +49,13 @@ opaque over the picture, on the surface the field shows. A space between them wo
     <ItemHeader class="relative">
         <FileThumbnail preview={item.preview} class="aspect-square size-auto w-full" />
         <!-- The card's line has no room for them. -->
-        {#if moves}<div
+        {#if moves}
+            <div
                 class="absolute end-1 bottom-1 flex items-center rounded-lg border bg-card p-0.5 shadow-xs in-data-halogen-modal:bg-popover in-data-halogen-sheet:bg-popover"
             >
                 {@render moves()}
-            </div>{/if}
+            </div>
+        {/if}
     </ItemHeader>
     {@render handle?.()}
     <ItemContent class="min-w-20">

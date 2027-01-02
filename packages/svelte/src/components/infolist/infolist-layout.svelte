@@ -40,7 +40,7 @@
 </script>
 
 {#if component.component === 'Section'}
-    {@const nested = { ...context, nested: true }}
+    {const nested = $derived({ ...context, nested: true })}
     <SectionLayout
         {component}
         invalid={false}
@@ -62,11 +62,11 @@
         {/if}
     </SectionLayout>
 {:else if component.component === 'Flex'}
-    {@const main = context.after && mainColumn([component], 'view')}
+    {const main = $derived(context.after && mainColumn([component], 'view'))}
     <FlexLayout {component}>
         {#each shownComponents(component.children, 'view') as child, index (index)}
-            {@const item = flexItem(component, child as { grow?: boolean | null })}
-            {@const after = child === main ? context.after : undefined}
+            {const item = $derived(flexItem(component, child as { grow?: boolean | null }))}
+            {const after = $derived(child === main ? context.after : undefined)}
             {#if isColumn(child)}
                 <div class={cn(item, flexColumn(component))}>
                     <InfolistItems components={child.children} columns={ONE} fallback="full" context={inner} />
@@ -85,7 +85,7 @@
         <InfolistGrid components={component.children} columns={component.columns} isOwn {context} />
     </FieldsetLayout>
 {:else if component.component === 'Tabs'}
-    {@const held = { ...context, nested: context.nested || (component.contained ?? true) }}
+    {const held = $derived({ ...context, nested: context.nested || (component.contained ?? true) })}
     <TabsLayout {component} tabs={tabsOf(component.children)}>
         {#snippet tab(shown: Tab)}
             <InfolistGrid components={shown.children} columns={shown.columns} context={held} />

@@ -13,10 +13,12 @@
     {...props}
 >
     <Separator class="absolute inset-0 top-1/2" />
-    {#if children}<span
+    {#if children}
+        <span
             class="relative mx-auto block w-fit bg-background px-2 text-muted-foreground"
             data-slot="field-separator-content"
         >
             {@render children?.()}
-        </span>{/if}
+        </span>
+    {/if}
 </div>

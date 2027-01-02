@@ -60,7 +60,7 @@
                         {#if index === crumbs.length - 1}
                             <BreadcrumbPage class="truncate">{crumb.title}</BreadcrumbPage>
                         {:else if crumb.href}
-                            {@const { href } = crumb}
+                            {const href = $derived(crumb.href)}
                             <BreadcrumbLink class="truncate">
                                 {#snippet render({ props })}
                                     <PanelLink {...props} {href}>{crumb.title}</PanelLink>
@@ -75,7 +75,7 @@
         </Breadcrumb>
     {/if}
     {#if back?.href}
-        {@const { href } = back}
+        {const href = $derived(back.href)}
         <!-- It gives way to the bar's buttons, which the button's own `shrink-0` wouldn't. A title without room for a word
         of it wraps out of the button's one line, which leaves the arrow. The cut takes a hit area too, so the button
         itself is a coarse pointer's target. -->

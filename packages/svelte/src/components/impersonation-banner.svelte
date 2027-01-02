@@ -22,7 +22,7 @@
 </script>
 
 {#if auth.current.impersonation && auth.current.user}
-    {@const { stopUrl } = auth.current.impersonation}
+    {const { stopUrl } = $derived(auth.current.impersonation)}
     <Banner tone="warning" class="rounded-none border-x-0 border-t-0 px-4 sm:px-6 print:hidden">
         {#snippet actions()}
             <Button type="button" variant="outline" size="sm" disabled={stopping} onclick={() => stop(stopUrl)}>

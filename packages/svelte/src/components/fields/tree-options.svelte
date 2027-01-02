@@ -20,6 +20,8 @@
             {item.label}
             <CheckIcon aria-hidden="true" class="ms-auto hidden size-4 group-data-[selected]/label:block" />
         </TreeItemLabel>
-        {#if item.children}<TreeGroup class="ps-4"><TreeOptions items={item.children} /></TreeGroup>{/if}
+        {#if item.children}
+            <TreeGroup class="ps-4"><TreeOptions items={item.children} /></TreeGroup>
+        {/if}
     </TreeItem>
 {/each}

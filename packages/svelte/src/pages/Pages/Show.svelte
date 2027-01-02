@@ -275,10 +275,18 @@
         {#if multiFactorAuthentication}
             <Suspense><MultiFactorAuthentication state={multiFactorAuthentication} aside={isProfile} /></Suspense>
         {/if}
-        {#if devices}<Suspense><Devices state={devices} /></Suspense>{/if}
-        {#if discussionMail}<Suspense><DiscussionMail state={discussionMail} /></Suspense>{/if}
-        {#if hasAiAccess}<Suspense><AiAccess /></Suspense>{/if}
-        {#if accountDeletion}<Suspense><AccountDeletion state={accountDeletion} /></Suspense>{/if}
+        {#if devices}
+            <Suspense><Devices state={devices} /></Suspense>
+        {/if}
+        {#if discussionMail}
+            <Suspense><DiscussionMail state={discussionMail} /></Suspense>
+        {/if}
+        {#if hasAiAccess}
+            <Suspense><AiAccess /></Suspense>
+        {/if}
+        {#if accountDeletion}
+            <Suspense><AccountDeletion state={accountDeletion} /></Suspense>
+        {/if}
         <!-- What follows the table shows with it, so that nothing moves as the table takes its placeholder. -->
         <Suspense>
             {#snippet fallback()}

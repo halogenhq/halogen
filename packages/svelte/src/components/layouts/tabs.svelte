@@ -6,7 +6,9 @@
 </script>
 
 {#if props.component.contained ?? true}
-    <SectionCard><SectionBody><TabsSet {...props} contained /></SectionBody></SectionCard>
+    <SectionCard>
+        <SectionBody><TabsSet {...props} contained /></SectionBody>
+    </SectionCard>
 {:else}
     <TabsSet {...props} />
 {/if}

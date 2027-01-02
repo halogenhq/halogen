@@ -16,6 +16,7 @@
         aria-label={t('table.selection.select_record', { title: row().title })}
         {checked}
         onCheckedChange={(next: boolean | 'indeterminate', details: { event?: Event }) =>
-            rows.selectRow(row().key, next === true, isShiftEvent(details.event))}
+            rows.selectRow(row().key, next === true, isShiftEvent(details.event))
+        }
     />
 {/if}

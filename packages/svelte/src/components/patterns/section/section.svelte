@@ -111,7 +111,9 @@
                             </svelte:element>
                         </CardTitle>
                     {/if}
-                    {#if description}<CardDescription><Content of={description} /></CardDescription>{/if}
+                    {#if description}
+                        <CardDescription><Content of={description} /></CardDescription>
+                    {/if}
                 </div>
                 {#if actions}<div class="flex shrink-0 items-center gap-2">{@render actions()}</div>{/if}
             </div>

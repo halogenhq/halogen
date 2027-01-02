@@ -106,7 +106,7 @@
         </Button>
     {/if}
     {#if acting}
-        {@const { id, title } = acting}
+        {const { id, title } = $derived(acting)}
         {#if renaming}
             <RenameDialog
                 {title}

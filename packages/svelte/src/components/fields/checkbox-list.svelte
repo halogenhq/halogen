@@ -67,7 +67,7 @@
 
 {#snippet selectAll(options: SelectOption[], buttonProps?: ComponentProps<typeof Button>)}
     {#if selectsAll(options)}
-        {@const keys = enabled(options)}
+        {const keys = $derived(enabled(options))}
         <Button
             type="button"
             variant="link"
@@ -109,8 +109,8 @@
     >
         {#if options.length > 0}<CheckboxOptions {...list} {options} from={0} />{/if}
         {#each groups as group, index (index)}
-            {@const headingId = `${id}-group-${index}`}
-            {@const buttonId = `${headingId}-all`}
+            {const headingId = $derived(`${id}-group-${index}`)}
+            {const buttonId = $derived(`${headingId}-all`)}
             <div class="flex flex-col gap-2">
                 <div class="flex items-baseline justify-between gap-4">
                     <p id={headingId} class="text-sm font-medium text-muted-foreground">{group.label}</p>

@@ -41,7 +41,7 @@
 <DropdownMenu {controller} presentation={sheet ? 'sheet' : 'popover'}>
     <DropdownMenuContent class="responsive-dialog data-[presentation=popover]:w-max! text-start" align="end">
         {#snippet children(menu)}
-            {@const target = opened(menu.payload)}
+            {const target = $derived(opened(menu.payload))}
             {#if target}
                 <CardMenuItems {...target} {sheet} {actions} {lanes} {laneOf} {canMove} {onMove} />
             {/if}

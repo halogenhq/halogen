@@ -18,4 +18,6 @@
         </TooltipTrigger>
         <TooltipContent side="inline-end">{badge.tooltip}</TooltipContent>
     </Tooltip>
-{:else}{badge.label}{/if}
+{:else}
+    {badge.label}
+{/if}

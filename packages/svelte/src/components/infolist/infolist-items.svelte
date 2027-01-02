@@ -51,7 +51,7 @@
 
 {#each shown as component, index (keyOf(component, index))}
     {#if isCustomEntry(component)}
-        {@const { className, style } = gridItem(columns, component, fallback)}
+        {const { className, style } = $derived(gridItem(columns, component, fallback))}
         <div class={cn('min-w-0', className)} style={styleOf(style)}>
             <EntryView
                 {component}
@@ -61,7 +61,7 @@
             />
         </div>
     {:else if isCustomLayout(component)}
-        {@const { className, style } = gridItem(columns, component, fallback)}
+        {const { className, style } = $derived(gridItem(columns, component, fallback))}
         <div class={cn('min-w-0', className)} style={styleOf(style)}>
             <!-- Each component it holds is a slot of its own, in a grid of one column. -->
             <CustomLayoutView {component} components={shownComponents(component.children, 'view')}>
@@ -75,11 +75,11 @@
     {:else if !isBuiltin(component)}
         <div class="col-span-full"><UnknownComponent name={component.component} /></div>
     {:else if isLayout(component)}
-        {@const { className, style } = gridItem(columns, placement(component), fallback)}
+        {const { className, style } = $derived(gridItem(columns, placement(component), fallback))}
         <div class={cn('min-w-0', className)} style={styleOf(style)}><InfolistLayout {component} {context} /></div>
     {:else if isEntry(component)}
-        {@const span = fallback === 'full' ? entrySpan(component) : fallback}
-        {@const { className, style } = gridItem(columns, placement(component), span)}
+        {const span = $derived(fallback === 'full' ? entrySpan(component) : fallback)}
+        {const { className, style } = $derived(gridItem(columns, placement(component), span))}
         <div class={cn('min-w-0', className, context.nested && isArticle(component) && ARTICLE)} style={styleOf(style)}>
             <EntryView
                 {component}
@@ -116,7 +116,7 @@
             </EntryView>
         </div>
     {:else if isStaticContent(component)}
-        {@const { className, style } = gridItem(columns, placement(component), fallback)}
+        {const { className, style } = $derived(gridItem(columns, placement(component), fallback))}
         <div class={cn('min-w-0', className)} style={styleOf(style)}><StaticContentView {component} /></div>
     {/if}
 {/each}

@@ -48,5 +48,7 @@
 {/if}
 {#if can.delete}<DeleteItemButton {heading} {confirm} onDelete={onRemove} />{/if}
 {#if can.buttons && inTable}
-    <div class={FOLDS.menu}><MovesMenu title={heading}><SortableMoves value={itemKey} /></MovesMenu></div>
+    <div class={FOLDS.menu}>
+        <MovesMenu title={heading}><SortableMoves value={itemKey} /></MovesMenu>
+    </div>
 {/if}

@@ -39,10 +39,10 @@
 <ChoiceGrid columns={gridColumns(component.columns ?? {})} direction={component.gridDirection} class="gap-3" {...props}>
     {#each options as option, index (option.value)}
         <!-- The first checkbox has the field's id, which a failed save focuses. -->
-        {@const id = from + index === 0 ? fieldId : `${fieldId}-${from + index}`}
-        {@const isChecked = checked.includes(option.value)}
-        {@const description = component.descriptions?.[option.value] ?? option.description}
-        {@const unavailable = disabled || disabledOptions.has(option.value) || (full && !isChecked)}
+        {const id = $derived(from + index === 0 ? fieldId : `${fieldId}-${from + index}`)}
+        {const isChecked = $derived(checked.includes(option.value))}
+        {const description = $derived(component.descriptions?.[option.value] ?? option.description)}
+        {const unavailable = $derived(disabled || disabledOptions.has(option.value) || (full && !isChecked))}
         {#snippet control()}
             <!-- A card has the ring. -->
             <Checkbox

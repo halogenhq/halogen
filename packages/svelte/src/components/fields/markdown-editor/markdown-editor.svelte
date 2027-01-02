@@ -140,7 +140,7 @@
                             label={t('forms.fields.editor.toolbar', { label: component.label })}
                         >
                             {#snippet tool(tool)}
-                                {@const { icon: Icon, label, keys } = TOOLS[tool]}
+                                {const { icon: Icon, label, keys } = $derived(TOOLS[tool])}
                                 {#if tool !== 'attachFiles' || target}
                                     <ToolButton label={t(label)} {keys} onRun={() => run(tool)}>
                                         <Icon aria-hidden="true" />
