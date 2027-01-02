@@ -434,7 +434,7 @@ ErrorNotification(
 
 Pass a status that means an error. You can't change `422`, because validation errors appear on the fields themselves. If an error already carries a message for the user, such as a policy's refusal, they see that message instead.
 
-If the session has expired, the message includes a **Log in** button. The user may log in and save again.
+If the session has expired, the message includes a **Log in** button. The user may log in and save again. If no answer comes, such as while your application restarts behind a proxy, a message says so and the user may try again.
 
 If you prefer a full error page when a save fails, use `WithoutErrorNotifications`:
 

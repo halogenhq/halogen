@@ -110,6 +110,10 @@ Your [access rule](index.md#panel-access) and your [policies](policies.md) then 
 
 If an address passes from one colleague to the next, the login of the second one fails, because the address still belongs to the first. Change the address of the old user, and the login works.
 
+## Logging out of a shared computer
+
+Logging out of the panel, or being [logged out as idle](login.md#idle-timeout), ends the login of the panel and not the one at your provider. On a computer that several people use, ask them to log out at the provider too. Otherwise "Continue with Acme" may log the next person in with the account of the last one.
+
 ## Removing someone
 
 When you disable an account at the provider, or take it out of its groups, the person can't log in again. If they are logged in at that moment, their session stays until it ends. By default, that is after 120 minutes without use, which you change with [`SESSION_LIFETIME`](../reference/configuration.md). A panel may also [log out idle users](login.md#idle-timeout) sooner.

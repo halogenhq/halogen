@@ -136,7 +136,7 @@ error[E0407]: method `before_safe` is not a member of trait `halogen::ResourceHo
 
 Some mistakes only show when the whole panel is put together, such as two resources with the same address. Halogen looks for these when the application starts. It also checks that a create form can't leave one of its required fields empty, and that every link between resources leads somewhere.
 
-If it finds a problem, the application doesn't start, and the message says what to change. [Error Messages](.md) lists them. A test runs the same check, so you find out before you deploy:
+If it finds a problem, the application doesn't start, and the message says [what to change](../reference/error-messages.md). A test runs the same check, so you find out before you deploy:
 
 ```rs title="tests/admin/panel_boots.rs"
 use laravel::testing::prelude::*;

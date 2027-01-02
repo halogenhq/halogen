@@ -156,9 +156,9 @@ If a policy hides a resource from you, its card is missing. In debug mode, the p
 
 ## Arranging the widgets
 
-Widgets sit in a grid of two columns. Stats and tables take the whole row, and a chart or a custom widget takes one column. If a chart is alone in its row, it fills the row.
+Stats and tables take the whole row. Charts and custom widgets share a row: two from `42rem`, and up to three from `64rem`. Halogen divides them so that every row is full. Of five charts, two share the first row and three the second, and four make two rows of two. The widths are those of the page beside the sidebar, not of the window.
 
-You may set the number of columns using the `Columns` or `ResponsiveColumns` method, and the width of a widget using `ColumnSpan`. In this example, the revenue takes two of three columns:
+You may set the number of columns yourself using the `Columns` or `ResponsiveColumns` method, and the width of a widget using `ColumnSpan`. In this example, the revenue takes two of three columns:
 
 ```go title="admin/dashboard.go" preview="A dashboard whose revenue chart is twice as wide as the doughnut of orders by status beside it."
 import (
@@ -184,6 +184,8 @@ func ShopDashboard() *halogen.Dashboard[models.User, struct{}] {
 ```
 
 Pass a number to `Columns`, such as `3`, for the most columns that the grid may have. Halogen uses fewer when they don't fit, because each column stays at least 14rem wide.
+
+With a number of your own, each widget keeps its column, and only a widget alone in its row fills it.
 
 For exact control, give a number for each size, as in this example, which has one column until there is room for three. The sizes measure the grid itself, not the screen.
 
@@ -352,6 +354,113 @@ Some features of a form need a record, so they don't work in filters. The panel 
 - a condition that depends on itself, such as two fields that hide each other
 
 File uploads don't work in filters either.
+
+### Choosing a period
+
+Instead of two dates, you may offer a few periods in a select, such as the last 7 or 30 days. The address holds the name of the period, so a saved link always covers the days up to today. First, write a type for the periods, and turn the choice into a first and a last day:
+
+```go title="admin/widgets/sales_filters.go"
+import (
+	"context"
+
+	"go.laravel.com/date"
+
+	"halogenhq.dev/halogen/i18n"
+)
+
+// Period is the days up to today that the dashboard covers.
+type Period string
+
+const (
+	PeriodWeek    Period = "week"
+	PeriodMonth   Period = "month"
+	PeriodQuarter Period = "quarter"
+)
+
+func (p Period) Label() string {
+	switch p {
+	case PeriodWeek:
+		return "Last 7 days"
+	case PeriodQuarter:
+		return "Last 90 days"
+	default:
+		return "Last 30 days"
+	}
+}
+
+type SalesFilters struct {
+	Period *Period `json:"period"`
+}
+
+// Days returns the first and the last day of the period: the last 30 days,
+// unless set.
+func (f *SalesFilters) Days(ctx context.Context) (date.Date, date.Date) {
+	days := 30
+	if f.Period != nil {
+		switch *f.Period {
+		case PeriodWeek:
+			days = 7
+		case PeriodQuarter:
+			days = 90
+		}
+	}
+	today := date.TodayIn(ctx, i18n.Timezone(ctx))
+
+	return today.AddDays(1 - days), today
+}
+
+```
+
+Then, show the periods in a select:
+
+```go title="admin/sales.go"
+return panels.NewDashboard[widgets.SalesFilters]("sales").
+	Title("Sales").
+	Filters(func(f *widgets.SalesFilters) *form.Form {
+		return form.New(
+			form.NewSelect(&f.Period).
+				EnumOptions(widgets.PeriodWeek, widgets.PeriodMonth, widgets.PeriodQuarter).
+				Label("Period").
+				Placeholder("Last 30 days"),
+		)
+	}).
+	Widgets(halogenwidgets.New(widgets.SalesOverview{}))
+```
+
+Finally, give the same two days to each figure. In this example, the [stat](stats.md#given-days) counts the orders of the period and compares them with as many days before, and the line shows each day:
+
+```go title="admin/widgets/sales_overview.go"
+
+// SalesOverview counts the orders of the period that the filters choose.
+type SalesOverview struct{}
+
+func (SalesOverview) Content(ctx context.Context, c *widgets.Context[models.User, SalesFilters]) (*widgets.StatsOverview, error) {
+	from, to := c.Filters().Days(ctx)
+	placed := func(o *models.Order) *time.Time { return &o.PlacedAt }
+	orders := c.Scope(model.Query[models.Order]())
+	days, err := widgets.NewTrend(orders, placed).
+		Per(schema.IntervalDay).
+		Between(from, to).
+		Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+	points := make([]float64, len(days))
+	for i, day := range days {
+		points[i] = day.Aggregate
+	}
+	stat, err := widgets.NewStatAggregate(orders).
+		CompareBetween(placed, from, to).
+		Label("Orders").
+		Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return widgets.NewStatsOverview(stat.Chart(points...)), nil
+}
+
+```
 
 ### Moving the filters into a dialog
 

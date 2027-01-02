@@ -130,7 +130,7 @@ func TestASelectionShipsItsOpenOrders(t *testing.T) {
 
 If an action runs without a record, use `CallResourceAction`. For an action in the header of a page, use `CallAction` with the page's address.
 
-Some actions [only run on the version that the user saw](../actions/index.md). Send this version with `CallActionAsShown`.
+Some actions [only run on the version that the user saw](../actions/index.md). Send this version with `CallActionAsShown`. `CallAction` runs the action over any version.
 
 ### Testing an action with a form
 
@@ -205,6 +205,8 @@ func TestTheButtonFillsTheCustomersCountry(t *testing.T) {
 ```
 
 To run it on the Edit form, add `Record` with the key. You may also check its message with `AssertNotification`, and the page that opens next with `AssertRedirect`.
+
+If the action [asks for input](../forms/form-actions.md#asking-for-input), give it with `Input`, by field.
 
 ### Checking the result
 

@@ -22,7 +22,7 @@ php artisan make:halogen-relation-manager Customer orders
 
 The command reads the related table, and fills in the form and the columns. Run your migrations first.
 
-A manager has its own `form` and `table`, which work like those of a resource. Add the manager to its owner by returning it from `relationManagers`, which the command does for you:
+A manager has its own `form` and `table`, which work like those of a resource. The owner's resource lists it by returning it from `relationManagers`, which the command does for you:
 
 ```php title="app/Admin/RelationManagers/CustomerOrders.php"
 use App\Models\Customer;
@@ -427,7 +427,9 @@ public function headerActions(Columns $product): array
 
 ### Attaching a record twice
 
-The select leaves out records that are already attached. In PHP, your team can't attach a record twice.
+The select leaves out records that are already attached, so your team links a record once.
+
+Sometimes two links to one record mean something of their own, such as two deliveries of one product. Give the join table an `id`, a model and a resource, and [create a relation manager](#creating-a-relation-manager) over the owner's one-to-many relationship to that model. Each link is then a record that your team creates, edits and deletes by itself.
 
 ### Storing details about the link
 
@@ -759,7 +761,7 @@ final class CustomerOrders extends RelationManager
 }
 ```
 
-The action asks the policy of the related model, as it does on the order's own list. An action on a row can't download a file here.
+The action asks the policy of the related model, as it does on the order's own list. An action that [makes a file](../actions/results-and-undo.md#kept-files) works here too.
 
 ### Linking a row to its page
 
@@ -868,7 +870,6 @@ These methods build a relation manager and place it on its owner's pages.
 | Associate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | Set and clear the owner's key. |
 | Owner's key | Read from the relationship | Name the columns that associating writes. |
 | Choices | `preload`, `searchColumns`, `queryUsing`, `pickFromTable` | Change how your team finds a record. |
-
 | Dialog | `slideOver`, `modalWidth` | Change the dialog's position and width. |
 | Link form | `joinRowForm` | Edit the columns of the join table. |
 | Link columns | `new Columns` | Show the columns of the join table. |

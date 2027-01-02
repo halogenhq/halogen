@@ -181,7 +181,7 @@ func PublicPhotosForm(p *models.Product) *form.Form {
 
 ```
 
-This only chooses the kind of URL. It doesn't change the permissions of the bucket.
+This only chooses the kind of URL. It doesn't change the permissions of the bucket. To show the bucket's images in the form, allow the disk in your [content security policy](../production/security.md#allowing-the-files-of-a-disk).
 
 The form shows a private file only to a user who may view the record that holds it. For [related records](repeater.md#editing-related-records) that the form edits, the policy of each one decides.
 

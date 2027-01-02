@@ -84,19 +84,51 @@ The assistant inside your panel still builds its [screens](assistant-screens.md)
 
 ## Customizing the server
 
+### Explaining your business to the apps
+
+An app can read your orders, but it doesn't know what "running low" means in your store. To explain such things, use the `instructions` method:
+
+```php title="app/Providers/AdminPanelProvider.php"
+use Halogen\Mcp\Mcp;
+
+return $panel->mcp(Mcp::make()->instructions('An order ships once it is paid. A product runs low under ten units in stock.'));
+```
+
+The server sends your text when an app connects, after Halogen's own sentences. Each app decides how its model uses it. Instructions guide the model, but they don't protect your data. To keep an app away from a field or an action, use [resource access](resource-access.md).
+
 ### Limiting how often apps may call
 
 By default, each user may make 120 calls per minute, and 30 of those may write or run an action. All of a user's apps share these limits. To change them, use the `rateLimit` and `writeRateLimit` methods:
 
 ```php title="app/Providers/AdminPanelProvider.php"
-use Halogen\Mcp\Mcp;
-
 return $panel->mcp(Mcp::make()->rateLimit(60)->writeRateLimit(20));
 ```
 
 An app that calls too often gets the error `rate_limited` and the number of seconds to wait. Asking which tools exist doesn't count.
 
-Two limits are fixed. One network may send 600 requests per minute, and a request may not be larger than 4 MiB.
+One network may send 600 requests per minute. If you let a user make more calls than that, one network may send as many as the user. A request may not be larger than 4 MiB, and you can't change that limit.
+
+### Following what apps do
+
+Each call of a tool writes a line to your log and sends the `AiToolCalled` [event](../reference/events.md#token-and-ai-app-events). It says which user and which app called, the tool, the resource, how many records it reached and [what came of it](../reference/events.md#tool-outcomes). It never holds what the app read. For example, this listener tells your team when an app reaches more than 20 orders in one call:
+
+```php title="app/Listeners/ReportLargeRead.php"
+use Halogen\Events\AiToolCalled;
+use Halogen\Schema\ActivityOriginKind;
+use Illuminate\Support\Facades\Log;
+
+final class ReportLargeRead
+{
+    public function handle(AiToolCalled $event): void
+    {
+        if ($event->origin?->kind === ActivityOriginKind::Mcp && $event->resource === 'orders' && $event->records > 20) {
+            Log::warning('An AI app reached many orders.', ['app' => $event->origin->client, 'user' => $event->actor, 'records' => $event->records]);
+        }
+    }
+}
+```
+
+The assistant inside your panel sends the same event, with the ID of its conversation in place of an app.
 
 ### Accepting calls from another website
 
@@ -188,7 +220,7 @@ An app gets the error `confirmation_unavailable` in these cases:
 - It can only open a page, and the panel has none for this change.
 - It uses a version of MCP older than `2026-07-28`.
 
-A few actions can't run from an app at all. An action that asks for the user's [password](../actions/modals.md) gives `password_confirmation_required`, and one that returns a download gives `unsupported`. Run those in the panel.
+A few actions can't run from an app at all. An action that asks for the user's [password](../actions/modals.md) gives `password_confirmation_required`. One that needs a file, or that returns a download without running on the queue, gives `unsupported`. Run those in the panel.
 
 ### Following a long action
 
@@ -279,6 +311,7 @@ You may check all of this in a [test](../testing/plugins-and-apis.md).
 | Server | `Panel::mcp`, `Mcp::make` | Adds the MCP server to the panel. |
 | Calls | `rateLimit` | Limits the calls of each user, 120 per minute by default. |
 | Writes | `writeRateLimit` | Limits writes and actions, 30 per minute by default. |
+| Instructions | `instructions` | Explains your business to the apps. |
 | Cards | `withoutScreens` | Leaves out `show-screen`, the tool that draws a card in the chat. |
 | Websites | `allowedOrigins` | Accepts calls from the pages of other websites. |
 | Actions | `action` | Opens an action of a page or the panel. |

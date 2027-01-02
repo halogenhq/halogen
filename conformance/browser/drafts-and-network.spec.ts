@@ -34,6 +34,8 @@ const discard = (page: Page) =>
 
 /** Deletes the post whose edit page is open, from the header's "More" menu, where destructive actions go apart. */
 async function deletePost(page: Page) {
+    // What the page still loads of the post would answer a 404.
+    await page.waitForLoadState('networkidle');
     await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'More' }).click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete post', exact: true }).click();
@@ -191,6 +193,8 @@ test("a create whose answer is lost isn't sent again by itself", async ({ page, 
     expect(creates).toBe(1);
     const link = await rows.getByRole('link').first().getAttribute('href');
     await page.goto(`/admin/forge/posts/${/posts\/(\d+)/.exec(link!)![1]}/edit`);
+    // The shared draft asks for its changes as the page opens, and a deleted post answers 404.
+    await page.waitForLoadState('networkidle');
     await deletePost(page);
 });
 

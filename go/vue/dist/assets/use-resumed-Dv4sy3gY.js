@@ -1,0 +1,1 @@
+import{Cr as e,ad as t,bo as n}from"./app-DJUUgV81.js";import{bn as r}from"./vue-DsQ-uCCU.js";function i(i,a,o){let s=e();r(e=>{let r=new URL(s.url,window.location.origin);if(!a()||!r.searchParams.has(i))return;o(),r.searchParams.delete(i);let c=!1;e(()=>c=!0),n().then(()=>{c||t.replace({url:r.pathname+r.search+r.hash,preserveScroll:!0,preserveState:!0})})})}export{i as t};

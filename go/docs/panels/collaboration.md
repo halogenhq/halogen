@@ -106,13 +106,13 @@ A discussion is a list of messages beside a record. Your team may ask a question
 
 ### Setting it up
 
-This command writes the migration of the table:
+This command writes the migrations of the tables:
 
 ```bash
 laravel halogen:install --discussions
 ```
 
-Run `laravel migrate`, then add the table to the panel. It needs the [notification bell](notifications.md#database) as well:
+Run `laravel migrate`, then add the messages to the panel. It needs the [notification bell](notifications.md#database) as well:
 
 ```go title="admin/panel.go"
 DatabaseNotifications(Notifications).
@@ -277,6 +277,24 @@ DiscussionMail(halogen.DiscussionReasonMention)
 
 There are two reasons: `halogen.DiscussionReasonMention` and `halogen.DiscussionReasonReply`.
 
+### Letting people mute
+
+A long thread may stop concerning someone who wrote in it once. Let your users choose what they hear, using `DiscussionMutes`:
+
+```go title="admin/panel.go"
+DatabaseNotifications(discussed.Notifications).
+Discussions(discussed.Discussions).
+DiscussionMail(halogen.DiscussionReasonMention, halogen.DiscussionReasonReply).
+DiscussionMutes(discussed.DiscussionMutes)
+```
+
+The [install command](#set-up-discussions) writes the table that stores their choices. If your panel has discussions without it, run the command again. It adds what is missing and leaves the rest as it is.
+
+Your users then have two choices:
+
+- **Mute a thread.** Someone who wrote in a thread finds **Mute thread** on its first message. They hear of no reply there until they unmute it. A mention still reaches them.
+- **Turn off the emails.** Their [profile](../users/profile.md) has a switch for the emails of this panel, and each email links to it. The notification bell still tells them.
+
 ### Testing
 
 You may check who was notified, and that the link leads to the record:
@@ -405,4 +423,5 @@ These methods turn on shared text and discussions, and decide who may take part.
 | Moderating | `ModerateDiscussion`, `ModerateDiscussionFor` | Decide who may change the messages of others. |
 | Mentions | `Search` | Choose the columns that find a colleague. |
 | Email | `DiscussionMail` | Send an email for mentions, replies or both. |
+| Muting | `DiscussionMutes` | Let people mute a thread and turn the emails off. |
 | Assistant | `ai.Access.DiscussionFields` | Let your team ask the assistant, and choose the columns that it reads. |

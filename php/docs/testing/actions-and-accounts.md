@@ -121,7 +121,7 @@ If an action runs without a record, use `callResourceAction`. For an action in t
 
 If your test names the class of an action that isn't on the resource or the page, it stops with a message that says where to add it.
 
-Some actions [only run on the version that the user saw](../actions/index.md). Send this version with `version`.
+Some actions [only run on the version that the user saw](../actions/index.md). Send this version with `version`. Without it, the test runs the action over any version.
 
 ### Testing an action with a form
 
@@ -182,6 +182,8 @@ it("fills the customer's country", function () {
 ```
 
 To run it on the Edit form, add `record` with the record. For the form of a page, use `callPageFormAction`.
+
+If the action [asks for input](../forms/form-actions.md#asking-for-input), pass it as `input`.
 
 ### Checking the result
 

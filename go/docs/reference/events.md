@@ -4,7 +4,7 @@ Look up each event a panel dispatches, what it holds and when your listener runs
 
 ## Introduction
 
-Halogen dispatches an event when someone saves a record, runs an action, logs in, changes how they log in or downloads an export. You may listen to these events with an ordinary [Laravel listener](https://laravel.com/go/docs/0.x/events).
+Halogen dispatches an event when someone saves a record, runs an action, logs in, changes how they log in or downloads an export, when a background action ends and when an AI app calls a tool. You may listen to these events with an ordinary [Laravel listener](https://laravel.com/go/docs/0.x/events).
 
 These events only cover work done through a panel, its API or an AI app. If your own code saves a model, Laravel dispatches the model's events instead.
 
@@ -105,7 +105,7 @@ This works in an action that runs on a record, alone or in a selection. See [rec
 
 ### Reading the origin
 
-The origin tells you whether the user clicked in the panel or let something else work for them:
+The origin tells you whether the user clicked in the panel, or who or what worked in their name:
 
 | Origin | The change came from |
 |---|---|
@@ -113,6 +113,7 @@ The origin tells you whether the user clicked in the panel or let something else
 | `schema.ActivityOriginKindMCP` | An AI app, with its name and the ID of its token. |
 | `schema.ActivityOriginKindAPI` | The HTTP API, with the client's name and the ID of its token. |
 | `schema.ActivityOriginKindAssistant` | The panel's assistant, with the ID of the conversation. |
+| `schema.ActivityOriginKindImpersonation` | The panel's own pages, while another user [acts as them](../users/impersonation.md). It has the ID of that other user. |
 
 You may read the origin anywhere in your code with `halogen.OriginOf(ctx)`. A queued job keeps the origin of the request that started it.
 
@@ -123,7 +124,7 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | Event | Sent when | Holds |
 |---|---|---|
 | `LoginFailed` | A login is refused, for the [reason it holds](#reading-why-a-login-failed). | `Login`, `Reason`, `IP` |
-| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `Actor`, `Factor`, `IP` |
+| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `Actor`, `Factor`, `IP`, `Repeated` |
 | `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `Actor`, `Factor`, `Enabled`, `IP` |
 | `RecoveryCodesRegenerated` | A user replaces their recovery codes. | `Actor`, `IP` |
 | `Lockout` | Too many attempts stopped a login. | `Login`, `IP` |
@@ -133,6 +134,7 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | `PasswordReset` | A user saves a new password from the link. | `Actor`, `IP` |
 | `PasswordChanged` | A user changes their password on their [profile](../users/profile.md). | `Actor`, `IP` |
 | `LoggedOutForInactivity` | The panel [logged out an idle user](../users/login.md#idle-timeout), once their browser opens a page again. | `Actor`, `IP` |
+| `LoginExpired` | The panel ended [a login that lasted too long](../users/login.md#login-lifetime), once the browser opens a page again. | `Actor`, `IP` |
 | `OtherDevicesLoggedOut` | A user [logs out their other devices](../users/profile.md#devices). | `Actor`, `IP` |
 | `AuthorizationDenied` | A user who is logged in tries something they may not do. | `Actor`, `Origin`, `Method`, `Path` |
 | `ExportDownloaded` | A user downloads an export. | `Resource`, `Actor`, `File` |
@@ -165,6 +167,8 @@ Someone who logs in with a passkey types no address. For them, the login is `pas
 
 `SecondFactorChanged` and `SecondFactorFailed` name the factor: `app`, `email` or `passkey`. After a wrong recovery code, it is `recovery_code`. A [factor of your own](../users/multi-factor-authentication.md) has the ID you gave it when it fails. Its own actions turn it on, so dispatch `SecondFactorChanged` there yourself.
 
+`Repeated` is true if the same login had a wrong answer before. To email the user about a failed second step, skip those, so that they get one email for each login.
+
 ### Account events
 
 These events cover changes to a user's own account. You find them in the `accounts` package. Each holds the panel and the user as `Actor`:
@@ -185,7 +189,7 @@ Each is logged with a message of its own, such as `Panel email changed`. `EmailC
 
 ### Token and AI app events
 
-These events cover [access tokens](../ai-and-api/access-tokens.md) and [connected apps](../ai-and-api/oauth.md). You find them in the `ai` package. None of them holds the token itself:
+These events cover [access tokens](../ai-and-api/access-tokens.md), [connected apps](../ai-and-api/oauth.md) and what an app or the [assistant](../ai-and-api/assistant.md) does in the panel. All but the last one are in the `ai` package. None of them holds the token itself:
 
 | Event | Sent when | Holds |
 |---|---|---|
@@ -195,8 +199,22 @@ These events cover [access tokens](../ai-and-api/access-tokens.md) and [connecte
 | `ClientRevoked` | Someone disconnects an app, or a password reset does. | `Actor`, `User`, `Client`, `Name`, `IP` |
 | `ScopeElevated` | A user gives an app more access than it had. | `Actor`, `Client`, `Name`, `Added`, `IP` |
 | `GrantRefused` | Halogen refuses a login from your [identity provider](../ai-and-api/oauth.md#enterprise). | `Issuer`, `Client`, `Reason`, `IP` |
+| `halogen.AIToolCalled` | An AI app or the assistant calls one of the panel's [tools](../ai-and-api/mcp-server.md#ai-tools). | `Actor`, `Origin`, `Tenant`, `Tool`, `Resource`, `Records`, `Outcome` |
 
-The token and the app are given by their IDs, and `Name` is what people call them. An app chooses its own name, so check the ID if you need to be sure. The `IP` is empty if your own code creates or revokes a token outside a request. When one user revokes the access of another, the actor is the one who did it. The last event is logged as a warning.
+The token and the app are given by their IDs, and `Name` is what people call them. An app chooses its own name, so check the ID if you need to be sure. The `IP` is empty if your own code creates or revokes a token outside a request. When one user revokes the access of another, the actor is the one who did it. A refused login is logged as a warning, and the others as information.
+
+### Reading what came of a tool's call
+
+The `Outcome` of a tool's call is one of these:
+
+| Outcome | What happened |
+|---|---|
+| `halogen.AIToolOutcomeAnswered` | The tool read or wrote, or its action runs in the queue. |
+| `halogen.AIToolOutcomeProposed` | The tool asks the user first, and wrote nothing. Once they say yes, the call sends a second event. |
+| `halogen.AIToolOutcomeRefused` | The user may not do it, the record doesn't exist, or a value isn't valid. |
+| `halogen.AIToolOutcomeFailed` | Your server had an error, which is reported. |
+
+The `Records` are how many the tool read or wrote, or asks to write. The event never holds what the app sent or what it read. A call that is stopped by the [rate limit](../ai-and-api/mcp-server.md#limiting-how-often-apps-may-call) sends none.
 
 ### Laravel's own events
 
@@ -211,6 +229,38 @@ Laravel dispatches its authentication events too, from the `auth` package. They 
 | Signs up | `Registered`, then `LoggedIn` |
 | Resets a password | `PasswordResetLinkSent` when the link is sent, then `PasswordReset` |
 | Acts as a colleague, or goes back | Nothing |
+
+## Queued action events
+
+A [queued action](../actions/queued-actions.md) goes on after the page is back, so these events tell you when its work begins and how it went. Use them to send an alert when a long run fails, or to keep a list of past runs:
+
+| Event | Sent when |
+|---|---|
+| `QueuedActionStarted` | The first job of the action begins, and its user may still use the panel. |
+| `QueuedActionEnded` | Every job has run, or the user cancelled the action. |
+
+An action that is cancelled before its first job, or whose user lost access while it waited, sends `QueuedActionEnded` alone. One that is refused because it [runs already](../actions/queued-actions.md#without-overlapping) sends neither.
+
+If the user is deleted before the action has ended, no `QueuedActionEnded` follows. If you keep a list of past runs, treat one that started long ago and has no end as stopped.
+
+Both events hold the same fields, and the second adds how the action ended:
+
+| Field | Holds |
+|---|---|
+| `Run` | The ID of the run, the same in both events. It is a ULID, so it also tells you when the user started the action. |
+| `Panel` | The panel's path. |
+| `Tenant` | The tenant, such as `Store:3`, or an empty string. |
+| `Resource` | The resource's slug, or an empty string for an action of a page. |
+| `Page` | The page's slug, for an action of a page. |
+| `Action`, `Label` | The action's name, and the label that the user saw. |
+| `Actor` | The key of the user who ran it. |
+| `Records` | How many records it runs on, or `0` for an action that takes none. |
+| `Succeeded` | In `QueuedActionEnded`, how many of them it ran on. The others were skipped or failed. |
+| `End` | In `QueuedActionEnded`, `QueuedActionEndFinished`, `QueuedActionEndFailed` or `QueuedActionEndCancelled`. |
+
+The [origin](#reading-the-origin) tells you where the user ran it. Both events hold it as `Origin`.
+
+An action has failed when the notification to its user is a red one. If it skipped some records and ran on the rest, it has finished. Neither event holds what the user typed in the action's dialog. If a listener fails, Halogen reports it and the action goes on.
 
 ## Realtime events
 

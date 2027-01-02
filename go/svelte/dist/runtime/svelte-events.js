@@ -1,1 +1,1 @@
-export{oi as on}from"../assets/svelte-BsVf1Cz3.js";
+export{di as on}from"../assets/svelte-BUkq9jUT.js";

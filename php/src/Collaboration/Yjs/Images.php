@@ -11,7 +11,7 @@ namespace Halogen\Collaboration\Yjs;
  */
 final class Images
 {
-    /** @var array<int, array<int, list<Block>>> The attributes that each client's clock is right before. */
+    /** @var array<int, array<int, array<int, non-empty-list<Block>>>> The attributes right after each clock of a block, by the client and the clock of the block. */
     private array $following = [];
 
     /** @var array<string, list<Block>> The first attributes set on each element under each name. */
@@ -25,7 +25,10 @@ final class Images
                     continue;
                 }
                 if ($block->origin !== null) {
-                    $this->following[$block->origin->client][$block->origin->clock][] = $block;
+                    $before = $state->find($block->origin);
+                    if ($before !== null) {
+                        $this->following[$before->client][$before->clock][$block->origin->clock][] = $block;
+                    }
                 } elseif ($block->parent instanceof BlockId && $block->key !== null) {
                     $this->first[self::name($block->parent, $block->key)][] = $block;
                 }
@@ -80,11 +83,26 @@ final class Images
         $current = null;
         $set = $this->first[self::name($element, $key)] ?? [];
         while ($set !== []) {
-            $current = array_reduce($set, fn (?Block $last, Block $block): Block => $last === null || $block->client >= $last->client ? $block : $last);
-            $set = $this->following[$current->client][$current->end() - 1] ?? [];
+            $current = self::last($set);
+            $following = $this->following[$current->client][$current->clock] ?? [];
+            ksort($following);
+            $set = [];
+            foreach ($following as $clock => $blocks) {
+                // What is left of the block was set at the same time as they were.
+                if ($clock === $current->end() - 1 || self::last($blocks)->client > $current->client) {
+                    $set = $blocks;
+                    break;
+                }
+            }
         }
 
         return $current;
+    }
+
+    /** @param  non-empty-list<Block>  $set */
+    private static function last(array $set): Block
+    {
+        return array_reduce($set, fn (Block $last, Block $block): Block => $block->client > $last->client ? $block : $last, $set[0]);
     }
 
     private static function value(Block $attribute): string

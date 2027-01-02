@@ -224,10 +224,10 @@ func TestADraftNeedsADescriptionToBePublished(t *testing.T) {
 	browser := client.ActingAs(&admin).Client
 	input := map[string]any{"name": draft.Name, "description": "", "status": "draft"}
 
-	browser.PatchJSON("/admin/products/"+draft.Slug+"?_button=publish", input).
+	browser.WithHeader("If-Match", "*").PatchJSON("/admin/products/"+draft.Slug+"?_button=publish", input).
 		AssertUnprocessable().AssertInvalid("description")
 	input["description"] = "Closed-back, 40 hours a charge."
-	browser.PatchJSON("/admin/products/"+draft.Slug+"?_button=publish", input).
+	browser.WithHeader("If-Match", "*").PatchJSON("/admin/products/"+draft.Slug+"?_button=publish", input).
 		AssertRedirect("/admin/products/" + draft.Slug + "/edit")
 
 	if stored := client.Find[models.Product](draft.ID); stored.Status != models.ProductStatusActive {

@@ -124,7 +124,9 @@ Halogen also checks the admin's own account on every request. If their password 
 
 ## Keeping a record
 
-Halogen dispatches an `ImpersonationStarted` event and an `ImpersonationStopped` event. Both hold the ID of the admin as `Actor` and of the colleague as `Impersonated`, and the [events page](../reference/events.md) lists their other fields. The [activity log](../resources/activity-log.md) also keeps who acted as whom.
+Halogen dispatches an `ImpersonationStarted` event and an `ImpersonationStopped` event. Both hold the ID of the admin as `Actor` and of the colleague as `Impersonated`, and the [events page](../reference/events.md) lists their other fields.
+
+The [activity log](../resources/activity-log.md) keeps who acted as whom. What the admin does as the colleague is in the log under both names, such as "Sam Rivera, by Minh Nguyen". In your own code, [the origin](../reference/events.md#reading-the-origin) of an event holds the admin's ID.
 
 Neither switch counts as a login, so neither the panel's own `LoggedIn` event nor Laravel's `auth.LoggedIn` is dispatched.
 

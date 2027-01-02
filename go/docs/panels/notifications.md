@@ -331,11 +331,11 @@ func OfferShipping(ctx context.Context, order *models.Order) error {
 
 Halogen checks that the user may run the action when they press the button, and shows its result. The action's rate limit applies too. The first message stays open unless you add `Close`.
 
-It runs at once, without a confirmation or a form, so only use it for actions that need neither.
+It runs at once, without a confirmation or a form, so only use it for actions that need neither. An action that [requires a version](../actions/results-and-undo.md#requiring-the-version-the-user-saw) doesn't work here either, because a message doesn't say which version the user saw. `RunURL` returns an error for it, and for an action with a form.
 
 ## Keeping notifications in the bell
 
-A bell in the top bar shows how many messages the user hasn't read. It opens a list where they can read, mark and remove them. A message's title links to the first page that its actions open. The list loads 20 messages at a time, the latest first.
+A bell in the top bar shows how many messages the user hasn't read. It opens a list where they can read, mark and remove them. The list loads 20 messages at a time, the latest first.
 
 The messages are in your database. To create the table, run this command:
 

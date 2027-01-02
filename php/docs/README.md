@@ -12,6 +12,7 @@ The docs of this version.
 ## Upgrade Guide
 
 - [Upgrade Guide](prologue/upgrade/index.md): Choose the guides you need, prepare your application and check each step before your users return.
+- [Upgrade to 0.11](prologue/upgrade/0-11.md): Move a panel from Halogen 0.10 to 0.11, with the code before and after each change.
 - [Upgrade to 0.10](prologue/upgrade/0-10.md): Move a panel from Halogen 0.9 to 0.10, with the code before and after each change.
 - [Upgrade to 0.9](prologue/upgrade/0-9.md): Move a panel from Halogen 0.8 to 0.9, with the code before and after each change.
 - [Upgrade to 0.8](prologue/upgrade/0-8.md): Move a panel from Halogen 0.7 to 0.8, with the code before and after each change.
@@ -150,7 +151,7 @@ The docs of this version.
 - [Actions](actions/index.md): Write an action, choose where its button goes, customize how it looks and decide who may run it.
 - [Built-in Actions](actions/built-in-actions.md): Use Halogen's own actions to view, edit, copy, delete, restore, import and export records.
 - [Modals](actions/modals.md): Ask your team to confirm an action, fill in a few fields or enter a password before it runs.
-- [Results & Undo](actions/results-and-undo.md): Tell your team what an action did, send them somewhere, give them a file or let them take it back.
+- [Results & Undo](actions/results-and-undo.md): Tell your team what an action did, send them somewhere, give them a file or a key, or let them take it back.
 - [Bulk Actions](actions/bulk-actions.md): Run an action on every record your team selects, and report which ones stayed behind.
 - [Queued Actions](actions/queued-actions.md): Run a long action in the background, show its progress and limit how often it may run.
 
@@ -230,7 +231,7 @@ The docs of this version.
 - [Method Names](reference/method-names.md): Learn how Halogen names its methods, so that you can guess the one you need.
 - [Databases](reference/databases.md): Look up how the panel searches, sorts and saves on PostgreSQL, MySQL, MariaDB and SQLite.
 - [Events](reference/events.md): Look up each event a panel dispatches, what it holds and when your listener runs.
-- [Error Messages](reference/error-messages.md): Find what a message means when your panel doesn't start or its test fails.
+- [Error Messages](reference/error-messages.md): Read the report of a panel that doesn't start, and the errors you see while you write its code.
 - [Filament Map](reference/filament-map.md): Look up a name you know from Filament and find the Halogen name for it.
 - [Glossary](reference/glossary.md): Look up a word that these docs use and find out what it means.
 

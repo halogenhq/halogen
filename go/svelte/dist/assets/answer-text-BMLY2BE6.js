@@ -1,0 +1,1 @@
+import{Ca as e,Qr as t,ar as o,ei as r,wa as i,za as a}from"./svelte-BUkq9jUT.js";import{n}from"./markdown-odAAO39c.js";import{E as s}from"./app-BRoWtslO.js";var c=r(`<div class="rich-content"></div>`);function l(r,l){i(l,!0);let u=s();var d=c();o(d,()=>n(l.source,u.current.path),!0),a(d),t(r,d),e()}export{l as default};

@@ -92,7 +92,9 @@ Register the page on the panel with `Pages`. It gets an address and an item in t
 
 For settings that your code reads in one call, use the [Settings plugin](https://halogenhq.dev/plugins/settings). It saves them in one table, and your team edits each group on a page.
 
-If you need something that fields can't do, such as scanning parcels, you may [draw the page yourself](#custom-pages).
+To scan a barcode into a field, or to open a record by its code, use the [Barcodes plugin](https://halogenhq.dev/plugins/barcodes). It also prints labels.
+
+If you need something that fields can't do, such as shipping an order with one scan, you may [draw the page yourself](#custom-pages).
 
 ## Building the form
 
@@ -214,7 +216,7 @@ VersionFunc(func(ctx context.Context, _ *models.User) (string, error) {
 
 If someone else saved in the meantime, Halogen writes nothing. The form takes over the other person's changes and asks the user to choose where both changed the same field.
 
-Halogen reads the version again inside a database transaction. Lock the row there, as this example does, so that a second save waits for the first. The form sends the version under the name `version`, so you can't have a field with that name.
+Halogen reads the version again inside a database transaction. Lock the row there, as this example does, so that a second save waits for the first.
 
 If you want every save on the panel to run in a transaction, turn on [database transactions](../reference/panel-methods.md).
 
@@ -816,6 +818,57 @@ Each framework has its own place for the function:
 - In Vue, you set it with `defineOptions`.
 - In Svelte, you export it from the `<script module>` block.
 - A custom element sends a `halogen-layout` event instead, to change its breadcrumbs.
+
+## Opening a page of plain HTML
+
+You may already have a page that needs nothing of the panel, such as a board for the screen in the warehouse. To show it inside the panel, write a [custom element](../customization/custom-elements.md), which needs no build. To keep it as it is, serve it from a route of your application:
+
+```go title="handlers/packing_board.go"
+import (
+	_ "embed"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"shop/policies"
+)
+
+//go:embed packing-board.html
+var packingBoard string
+
+// Web registers the board for the users who are logged in.
+func Web(route *routing.Router, _ *config.Config) {
+	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Get("/packing-board", PackingBoard)
+	})
+}
+
+// PackingBoard shows the board to everyone who may open the panel.
+func PackingBoard(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, policies.ViewPanel()); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.HTML(packingBoard)
+}
+
+```
+
+Your panel shares its users and sessions with your application, so someone who logged in to the panel opens this page without another login. The route asks for a login and then for the rule that opens the panel.
+
+Keep the address outside the panel's path, as in `/packing-board` and not `/admin/packing-board`. Unless a link opens in a new tab, the panel opens an address below its path as one of its own pages. Then [add a link](navigation.md#adding-your-own-links) to the sidebar.
+
+Pass the function to `Web` in your application's `Routes`. The [session middleware](https://laravel.com/go/docs/0.x/authentication#the-session-middleware) has to run on those routes, as in every new application. A guest goes to the route named `login`. If only the panel has a login page, they get a `401` response.
+
+:::warning
+This page has neither the panel's sidebar nor its [content security policy](../production/security.md#csp). A [second factor](../users/multi-factor-authentication.md) that the panel requires, a [verified email address](../users/registration.md#email-verification) and the [limit on idle users](../users/login.md#idle-timeout) don't protect it either.
+:::
+
+If the page needs them, add its route to [the panel's own routes](index.md#adding-your-own-routes) instead. Then its address is below the panel's path, so open its link with `OpenURLInNewTab`. The panel's policy applies to this page too, so an inline script or a `<style>` element needs [the nonce](../production/security.md#adding-a-script-or-style-of-your-own).
+
+A page of your own may also send its content bit by bit, for a long report for example. Laravel calls this a [streamed response](https://laravel.com/go/docs/0.x/responses#streamed-responses).
 
 ## Available methods
 

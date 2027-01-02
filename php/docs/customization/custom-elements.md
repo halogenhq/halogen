@@ -134,7 +134,7 @@ use Halogen\AssetModule;
 ]);
 ```
 
-When you create an element with a command, it writes the JavaScript file and prints the line to add to the panel. For each element that you add yourself, add its name to `components`, or to `pages` if it is a page.
+When you create an element with a command, it writes the JavaScript file and adds the module to the panel. For each element that you add yourself, add its name to `components`, or to `pages` if it is a page.
 
 ## Properties of each kind
 
@@ -150,6 +150,7 @@ The properties depend on the kind of element:
 | Widget | `props`, `widget` | |
 | Render hook | `props`, `recordKey` beside the buttons of a row, and `form` inside a form | |
 | Page | `props`, `pageTitle`, `maxContentWidth` | `halogen-layout`, to change the title or the breadcrumbs |
+| Any | | `halogen-visit`, to open a page of the panel |
 
 Every kind receives the data that you sent from the server as `props`.
 
@@ -161,6 +162,17 @@ this.dispatchEvent(new CustomEvent('halogen-layout', {
     detail: { title: 'Restock', breadcrumbs: [{ title: 'Products', href: '/admin/products' }] },
 }));
 ```
+
+Any element may open another page of the panel. Dispatch a `halogen-visit` event with its address:
+
+```js
+this.dispatchEvent(new CustomEvent('halogen-visit', {
+    bubbles: true,
+    detail: { url: '/admin/orders/1042' },
+}));
+```
+
+The page opens like a link in the panel. If a form on the page has unsaved changes, the panel asks the user first. The address must be a page of the panel, so open any other one yourself.
 
 `options` and `upload` work as they do in a custom component. See [searching for options](custom-components.md#searching-for-options) and [uploading files](custom-components.md#uploading-files).
 
@@ -275,7 +287,6 @@ The rules for a plain element apply here too, and Lit adds these:
 - Give a property of your own its first value in the constructor. A class field would hide the property from Lit.
 - Return `this` from `createRenderRoot`. Lit otherwise uses a shadow root, where neither the label nor the panel's styles reach your input.
 - Wrap the value of an input in `live`. Lit then compares it with what the user typed, and not with what it drew last.
-- Set a style through the property, as in `.style=${'width: 50%'}`. The panel's [content security policy](../production/security.md#csp) blocks `style` attributes, which `styleMap` also writes.
 
 An element with a library needs a build, because the panel doesn't share Lit with you. See [bundling a library](../plugins/build-a-plugin.md#bundling-a-library).
 
@@ -284,5 +295,7 @@ An element with a library needs a build, because the panel doesn't share Lit wit
 The panel's stylesheet applies to your element. Give a text input, such as one for a name, a number or a time, the `halogen-input` class, and it looks like the panel's own on every screen size.
 
 For everything else, you may use the [design tokens](design-tokens.md), such as `var(--border)`, which also follow dark mode.
+
+For a style that depends on a value, such as the width of a bar, set the `style` attribute. Lit's `styleMap` writes one too. The panel's [content security policy](../production/security.md#csp) allows it, but refuses a `<style>` element without the [page's nonce](../production/security.md#adding-a-script-or-style-of-your-own).
 
 To use Tailwind classes, [compile a stylesheet](themes.md#compiling-your-own-stylesheet) that reads your files. In a plugin, [ship your own CSS](../plugins/build-a-plugin.md#styling-the-plugin) with the module.

@@ -352,8 +352,10 @@ pub fn form(form: Form<Product>) -> Form<Product> {
 When your team edits a product, it may keep its own code.
 
 :::warning
-Also add a unique index to the column. Two people may save the same value at the same moment, and only the database can refuse the second one.
+Also add a unique index to the column. Two people may save the same value at the same moment, and only the database can refuse the second one. The form then shows the error under the field, as if the first save had come earlier.
 :::
+
+An index may also cover something that no field checks, such as two columns together. If it refuses a save, or the restore of a deleted record, nothing changes and the user reads that another record already has these values. In a panel with [tenants](../users/tenancy.md#checking-unique-values), the message only says that these values can't be saved, because the other record may belong to another tenant.
 
 You may compare with some of the records only, using `unique_where`. Here a category can't take the name of a top-level one:
 
@@ -373,6 +375,33 @@ pub fn form(form: Form<Category>) -> Form<Category> {
         )])
 }
 ```
+
+### Values of deleted records
+
+If your resource keeps a [trash](../resources/deleting-records.md), the records in it still count. A product in the trash keeps its SKU, so your team can restore it at any time. The error for a second product says that the SKU is taken. It doesn't mention the trash, since not everyone may see it.
+
+To let your team use the SKU of a deleted product again, leave the trash out using `unique_where`:
+
+```rs title="src/admin/resources/products.rs"
+use halogen::form::{Form, TextInput};
+
+use crate::models::Product;
+
+pub fn form(form: Form<Product>) -> Form<Product> {
+    form.components([TextInput::new(Product::sku)
+        .label("SKU")
+        .required()
+        .unique_where(|rule| rule.filter(Product::deleted_at.is_null()))])
+}
+```
+
+A unique index on the column counts the trash too, so it has to leave out the same records. On PostgreSQL and SQLite, replace it with a partial index:
+
+```sql
+create unique index products_sku_unique on products (sku) where deleted_at is null
+```
+
+MySQL and MariaDB have no partial indexes, so let deleted records keep their values there. Once another product has taken the SKU of a deleted one, the database refuses to restore the deleted one.
 
 ### Checking another table
 

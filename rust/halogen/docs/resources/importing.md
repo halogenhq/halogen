@@ -88,6 +88,21 @@ Every column needs a field in the resource's form, because the form validates th
 
 A CSV file may separate its values with commas, semicolons, tabs or bars. If a quoted value never closes, or text follows its closing quote, Halogen refuses the file before it writes a record. A quote inside a value without quotes is plain text, as in `5" pipe`.
 
+Halogen reads a CSV file as UTF-8, or as UTF-16 if it starts with a byte order mark. If the file is neither, Halogen reads it as Windows-1252, which Excel saves in Western Europe. If your files come from a program that uses another encoding, name it using `csv_encoding`:
+
+```rs title="src/admin/resources/customers.rs"
+fn import(action: ImportAction<Customer>) -> ImportAction<Customer> {
+    action
+        .columns([
+            ImportColumn::new(Customer::name).required_mapping(),
+            ImportColumn::new(Customer::email).required_mapping(),
+        ])
+        .csv_encoding("windows-1250")
+}
+```
+
+Use a name from the [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels), such as `windows-1250` for Polish, `windows-1258` for Vietnamese or `shift_jis` for Japanese. UTF-8 files still work, so one import can take both. If a file has a byte that the encoding doesn't know, Halogen refuses it.
+
 ### Reading Excel workbooks
 
 Your team may also upload an Excel workbook. Halogen reads its first sheet.
@@ -96,7 +111,7 @@ This needs the crate's `xlsx` feature, which is on by default.
 
 ## Matching the file's headers
 
-Halogen compares each header with the field's label and name, and fills in the matches it finds. Your team can correct them before the import starts. These methods help with that step:
+Halogen compares each header with the field's label and name, and fills in the matches it finds. Your team can correct them before the import starts. If the file has a header twice, an import that reads it asks your team to rename one. These methods help with that step:
 
 - `required_mapping` refuses to start until your team matches this field to one of the file's columns.
 - `guess` lists other headers that mean the same, such as "E-mail".
@@ -109,7 +124,7 @@ If the file starts with a title or a note, skip those rows using `header_offset`
 
 ## Updating existing records
 
-By default, each row creates a record. To update the records you have, name a column that identifies them using `resolve_record`. In the first example, a row with a known email updates that customer, and any other row creates one.
+By default, each row creates a record. To update the records you have, name a column that identifies them using `resolve_record`. In the first example, a row with a known email updates that customer, and any other row creates one. If several records have the same value, the row fails.
 
 :::warning
 Add a unique index to that column. Without it, two rows that run at the same time could create the same customer twice.
@@ -142,9 +157,17 @@ By default, a blank cell clears the field. Here, `ignore_blank_state` keeps the 
 
 ## Converting a cell
 
-Files often write a value in another way than your database does. You may convert the text of a cell using `cast_with`. In the previous example, it turns `1.299,50` into `1299.50` before the form validates it. Return `None` to treat the cell as blank.
+Halogen reads a cell the way your team writes it in the form:
 
-If a field takes a list, one cell holds all its items. Halogen splits the cell at each comma. You may set another separator using `separator`.
+- A toggle or a checkbox takes `yes`, `on`, `true` or `1`, and `no`, `off`, `false` or `0`, in any case.
+- A field with options takes the value that you save or the label that your team sees, in any case. If two options have that label, the row fails. A select that loads its options as your team types, or that lists [countries, currencies, languages or time zones](../forms/select.md#countries-currencies-languages-and-time-zones), takes the value alone.
+- A field that [saves its amount in cents](../forms/text-input.md#saving-amounts-in-cents) takes the amount itself. For $19.99, the file has `19.99`. An amount with too many decimals, such as `19.999`, fails its row.
+- A date and time, such as `2026-12-07 16:05`, is in the time zone of the person who imports the file, or in [the field's own](../forms/date-time-picker.md#timezone). A time with an offset, such as `2026-12-07T16:05:00+07:00`, keeps it.
+- A [key-value field](../forms/key-value.md) takes its pairs as JSON, such as `{"Color": "Red", "Size": "M"}`. Pairs in an order are a list, such as `[["Color", "Red"], ["Size", "M"]]`.
+
+If a file writes a value in another way, you may convert the text of a cell using `cast_with`. In the previous example, it turns `1.299,50` into `1299.50` before the form validates it. Return `None` to treat the cell as blank.
+
+If a field takes a list, one cell holds all its items. Halogen splits the cell at each comma. You may set another separator using `separator`. If an item contains the separator, put it in quotes, as in `"Tea, coffee", Milk`. An [export](exporting.md#calculating-a-value) writes such an item the same way.
 
 ### Finding a related record
 
@@ -157,11 +180,14 @@ fn import(action: ImportAction<Product>) -> ImportAction<Product> {
         ImportColumn::relationship(Product::category_id, Category::name)
             .label("Category")
             .fallback("Uncategorized"),
+        ImportColumn::belongs_to_many(Product::tags, Tag::name),
     ])
 }
 ```
 
-The form needs a [relationship select](../forms/relationship-select.md) for the category. If no category has that name, the row fails. In this example, `fallback` uses the "Uncategorized" category instead.
+The form needs a [relationship select](../forms/relationship-select.md) for the category. If no category has that name, or several do, the row fails. In this example, `fallback` uses the "Uncategorized" category when none has it.
+
+A product may also have several tags. `ImportColumn::belongs_to_many` reads their names from one cell, as in `Kitchen, Gifts`, and finds each of them the same way. The form needs a [select of several related records](../forms/relationship-select.md#many-to-many-relationships) for the tags. The product ends up with exactly the tags in the cell, and a blank cell removes them all unless you add `ignore_blank_state`.
 
 ### Filling a field that stores its own value
 
@@ -296,9 +322,11 @@ Halogen still checks each row. The user needs permission to create the record, o
 
 ## Understanding failed rows
 
-A row that fails doesn't stop the others. The notification offers a CSV of the failed rows, with the reason beside each one. Your team can correct that file and import it.
+A row that fails doesn't stop the others. The notification offers a CSV of the failed rows, with the reason beside each one. Your team can correct that file and import it. A single quote before a value such as `=1+1` keeps the spreadsheet from running it as a formula, and the import takes the quote off again.
 
-That file repeats the cells of the row. If a column holds private data, blank its cells using `sensitive`, as the first example does for the phone number. The header stays in the file.
+If your database refuses a row or a hook fails on it, the file only says that something went wrong with it. The error goes to your log.
+
+That file repeats the cells of the row, and a reason may quote one. If a column holds private data, leave it out of both using `sensitive`, as the first example does for the phone number. If the import requires that column, your team adds it to the file again.
 
 If the worker stops halfway, the notification offers **Try again**. A second attempt skips the rows that are already written, so none is written twice. If your team cancels an import, those rows stay.
 
@@ -328,7 +356,7 @@ fn import(action: ImportAction<Customer>) -> ImportAction<Customer> {
 
 
 
-Three other limits are fixed. A row may have 200 columns, and a cell may hold 32 KiB. A workbook may grow to ten times the file limit once it's unpacked.
+Two other limits are fixed. A row may have 200 columns. A workbook may grow to ten times the file limit once it's unpacked.
 
 ## Available methods
 
@@ -344,6 +372,7 @@ These methods map a file to your records and control how it's written.
 | Other headers | `guess` | List headers that mean the same. |
 | Required column | `required_mapping` | Refuse to start until this field has a column. |
 | Example | `example` | Add a value to the example file. |
+| Encoding | `csv_encoding` | Name the encoding of CSV files that aren't UTF-8. |
 | Skipped rows | `header_offset` | Skip rows before the header. |
 | Match | `resolve_record` | Find the record that a row updates. |
 | Updates only | `update_only` | Refuse rows that match nothing. |
@@ -351,9 +380,10 @@ These methods map a file to your records and control how it's written.
 | Lists | `separator` | Split a cell into items. |
 | Blank cells | `ignore_blank_state` | Keep the stored value. |
 | Related record | `ImportColumn::relationship`, `fallback` | Find a related record by its title. |
+| Several related records | `ImportColumn::belongs_to_many` | Find related records by their titles. |
 | Plugin's field | `ImportColumn::related_value` | Fill a field that has its own `RelatedValue`. |
 | Fixed value | `fill_on_create`, `fill_on_create_with` | Set a field on created records. |
 | Questions | `options` | Add fields to the dialog. |
-| Private column | `sensitive` | Blank a column in the file of failed rows. |
+| Private column | `sensitive` | Leave a column out of the file of failed rows. |
 | Limits | `max_bytes`, `max_rows`, `chunk_size` | Limit the file and the size of each job. |
 | Disk | `file_disk` | Choose where files are stored. |

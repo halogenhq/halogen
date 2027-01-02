@@ -63,7 +63,6 @@ You may queue an action on a record, a selection, a resource, a page or a dashbo
 
 A few things only work while the user waits. A queued action can't:
 
-- send a file to download
 - take an uploaded file
 - [change the row](results-and-undo.md#optimistic) before the server answers
 - offer [automatic undo](results-and-undo.md#undo)
@@ -74,7 +73,7 @@ The panel tells you at startup if you combine them.
 
 A queued action takes up to 100,000 selected records, whatever the [table's own limit](bulk-actions.md#limiting-the-selection) is. It runs on the records that were selected when it started.
 
-The table's limit still decides when the selection bar offers to select every matching record. If your list is longer than that, raise the limit so your team sees the offer.
+The selection bar then offers to select every matching record up to that number. Past the table's limit, the bulk actions that aren't queued are off, and their tooltips say how many records they take.
 
 How the work is split depends on the kind of bulk action:
 
@@ -85,6 +84,14 @@ How the work is split depends on the kind of bulk action:
 | [One call](bulk-actions.md#handling-the-selection-in-one-call) | One job that receives every allowed record |
 
 Each job is tried once. If it fails, it doesn't start again by itself.
+
+### Making a file
+
+A report over a whole year may take minutes to write. An action that [makes a file](results-and-undo.md#downloading-a-file) may run on the queue too. Call both `downloads` and `queued` in its definition.
+
+When the file is ready, the toast and the bell offer **Download**, or **Open** if the action [opens its file](results-and-undo.md#opening-a-file). The link works for the person who ran the action, as long as they may open the page it's on. If the action ran on one record and its [policy](../users/policies.md) has a `view`, they must also be allowed to view that record. After [a week](results-and-undo.md#kept-files), the link asks them to run the action again.
+
+For a selection, the action must [handle it in one call](bulk-actions.md#handling-the-selection-in-one-call), so that one job writes one file.
 
 ## Choosing a queue and a time limit
 
@@ -135,7 +142,7 @@ The whole job stops in these cases:
 
 If your code runs in several panels, call `is_panel` inside the job to find out which panel started it.
 
-A queued action sends the same [events](../reference/events.md) as one that runs right away.
+A queued action sends the same [events](../reference/events.md) as one that runs right away. Two more tell you [when it starts and how it ended](../reference/events.md#queued-action-events).
 
 ## Following and cancelling a run
 

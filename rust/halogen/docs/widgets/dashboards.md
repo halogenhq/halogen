@@ -169,9 +169,9 @@ If a policy hides a resource from you, its card is missing. In debug mode, the p
 
 ## Arranging the widgets
 
-Widgets sit in a grid of two columns. Stats and tables take the whole row, and a chart or a custom widget takes one column. If a chart is alone in its row, it fills the row.
+Stats and tables take the whole row. Charts and custom widgets share a row: two from `42rem`, and up to three from `64rem`. Halogen divides them so that every row is full. Of five charts, two share the first row and three the second, and four make two rows of two. The widths are those of the page beside the sidebar, not of the window.
 
-You may set the number of columns using the `columns` method, and the width of a widget using `column_span`. In this example, the revenue takes two of three columns:
+You may set the number of columns yourself using the `columns` method, and the width of a widget using `column_span`. In this example, the revenue takes two of three columns:
 
 ```rs title="src/admin/dashboard.rs" preview="A dashboard whose revenue chart is twice as wide as the doughnut of orders by status beside it."
 use halogen::widgets::{Columns, ContainerSize, Responsive, Widgets};
@@ -203,6 +203,8 @@ impl Dashboard for ShopDashboard {
 ```
 
 Pass a number to `columns`, such as `3`, for the most columns that the grid may have. Halogen uses fewer when they don't fit, because each column stays at least 14rem wide.
+
+With a number of your own, each widget keeps its column, and only a widget alone in its row fills it.
 
 For exact control, give a number for each size, as in this example, which has one column until there is room for three. The sizes measure the grid itself, not the screen.
 
@@ -374,6 +376,81 @@ Some features of a form need a record, so they don't work in filters. The panel 
 - a form action
 - a select that creates or edits options, or opens a table
 - a condition that depends on itself, such as two fields that hide each other
+
+### Choosing a period
+
+Instead of two dates, you may offer a few periods in a select, such as the last 7 or 30 days. The address holds the name of the period, so a saved link always covers the days up to today. First, write an enum for the periods, and turn the choice into a first and a last day:
+
+```rs title="src/admin/widgets/sales_filters.rs"
+use halogen::i18n::timezone;
+use halogen::{HasLabel, HasOptions};
+use laravel::time::{ToSpan, civil};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Serialize, Deserialize, HasLabel, HasOptions)]
+#[serde(rename_all = "snake_case")]
+pub enum Period {
+    #[label("Last 7 days")]
+    Week,
+    #[label("Last 30 days")]
+    Month,
+    #[label("Last 90 days")]
+    Quarter,
+}
+
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct SalesFilters {
+    pub period: Option<Period>,
+}
+
+impl SalesFilters {
+    /// The first and the last day of the period: the last 30 days, unless set.
+    pub fn days(&self) -> laravel::Result<(civil::Date, civil::Date)> {
+        let days = match self.period.unwrap_or(Period::Month) {
+            Period::Week => 7,
+            Period::Month => 30,
+            Period::Quarter => 90,
+        };
+        let today = laravel::now().with_time_zone(timezone()).date();
+        Ok((today.checked_sub((days - 1).days())?, today))
+    }
+}
+```
+
+Then, show the periods in a select:
+
+```rs title="src/admin/sales.rs"
+fn filters(form: Form<SalesFilters>) -> Form<SalesFilters> {
+    form.components((Select::new(SalesFilters::period)
+        .enum_options()
+        .label("Period")
+        .placeholder("Last 30 days"),))
+}
+```
+
+Finally, give the same two days to each figure. In this example, the [stat](stats.md#given-days) counts the orders of the period and compares them with as many days before, and the line shows each day:
+
+```rs title="src/admin/widgets/sales_overview.rs"
+async fn content(
+    context: &Context<'_, Self>,
+) -> laravel::Result<StatsOverviewWidget> {
+    let (from, to) = context.filters().days()?;
+    let orders = context.scope::<Order>(Order::query());
+    let days = Trend::of(orders.clone(), Order::placed_at)
+        .per(Interval::Day)
+        .between(from, to)
+        .count()
+        .await?;
+    let stat = Stat::of(orders)
+        .label("Orders")
+        .compare_between(Order::placed_at, from, to)
+        .count()
+        .await?
+        .chart(days.iter().map(|day| day.aggregate));
+
+    Ok(StatsOverviewWidget::new([stat]))
+}
+```
 
 ### Moving the filters into a dialog
 

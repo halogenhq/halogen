@@ -10,7 +10,7 @@ The installer writes the panel for you, and the panel's frontend is already buil
 
 ## Requirements
 
-Halogen runs on macOS, Linux and Windows. Halogen 0.9 needs:
+Halogen runs on macOS, Linux and Windows. Halogen 0.10 needs:
 
 - PHP 8.4 or later
 - Laravel 13.49 or a later 13 release
@@ -18,7 +18,7 @@ Halogen runs on macOS, Linux and Windows. Halogen 0.9 needs:
 
 Set the `DB_` variables of your `.env` to match your database.
 
-Stay on Laravel 13 while you use Halogen 0.9. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+Stay on Laravel 13 while you use Halogen 0.10. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 
 You don't need Node to run a panel. You need Node 26 or later only if you build frontend code of your own, or [render pages on the server](../production/performance.md#server-rendering).
 
@@ -242,7 +242,7 @@ php artisan halogen:doctor
 
 It names each problem and what to change. [Health Checks](../production/health-checks.md) explains the findings.
 
-- **The panel shows an error.** While `APP_DEBUG` is on, Halogen checks the panel on each request and lists every problem it finds. You may look a message up in [Error Messages](.md).
+- **The panel shows an error.** While `APP_DEBUG` is on, Halogen checks the panel on each request and lists every problem it finds, with what to change. [Error Messages](../reference/error-messages.md) shows how to read them.
 - **You can't sign in.** Check that `APP_ENV` is `local` and that the panel's rule admits the user.
 - **A record answers `404`.** Check the key in the address. If your panel has [tenants](../users/tenancy.md), check that the record belongs to the current one.
 - **Search fails on PostgreSQL.** Install the `unaccent` extension, as [Databases](../reference/databases.md) shows.
@@ -279,7 +279,7 @@ Write a migration that drops the tables of the features you turned on:
 | Saved views | `saved_views` |
 | Dashboard layouts | `dashboard_layouts` |
 | Imports | `halogen_import_rows` |
-| Discussions | `halogen_discussion_messages` |
+| Discussions | `halogen_discussion_mutes`, `halogen_discussion_messages` |
 | Shared drafts | `halogen_collaboration_drafts` |
 | Assistant | `halogen_screens`, `halogen_conversation_tokens`, `halogen_conversation_messages`, `halogen_conversations` |
 | Access tokens | `halogen_access_tokens` |

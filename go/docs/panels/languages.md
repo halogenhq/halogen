@@ -10,13 +10,61 @@ By default, a panel speaks English. You may choose another language using the `L
 Locale("vi")
 ```
 
-For any other language, you [supply the translations](#translations). Each person on your team may also have a language, a time zone and a number format of their own.
+For any other language, you [add the translations](#translations) with a command. [Some languages](#community-languages) come filled in by the community. Each person on your team may also have a language, a time zone and a number format of their own.
 
 Translating the panel is different from translating your records. If your store describes its products in several languages, read about [translatable fields](../forms/translatable-fields.md).
 
 ## Translating the panel
 
-You may add a language using the `Translations` method. It takes the language and the messages as JSON:
+To translate the panel into another language, run the [`halogen:lang`](../reference/commands.md#halogenlang) command with the code of the language, such as `es` or `pt_BR`:
+
+```sh
+laravel halogen:lang es
+```
+
+It adds all of Halogen's messages to a file in your `lang` directory. The key is the English text, as in every language file of Laravel. Spanish comes filled in, because the community has translated it. In a language that nobody has translated, each message is empty:
+
+```json {title="lang/es.json"}
+{
+    ":count records": {
+        "one": "1 registro",
+        "many": ":count de registros",
+        "other": ":count registros"
+    },
+    "Cancel": "Cancelar",
+    "Save": "Guardar"
+}
+```
+
+Fill in the empty messages, by hand or with a coding agent. Leave words that start with a colon, such as `:count`, as they are, because Halogen replaces them with a value. Then name the language with `Locale`, as you do for Vietnamese.
+
+The file is yours. The command never changes a translation that it finds there, so you may run it again after an upgrade to add the messages that Halogen gained.
+
+### Languages from the community
+
+Some languages have a translation that the community keeps. The command fills in its words, for the panel and for the official plugins that your application uses:
+
+| Language | Code | Reviewed by |
+|---|---|---|
+| Brazilian Portuguese | `pt_BR` | Nobody |
+| French | `fr` | Nobody |
+| German | `de` | Nobody |
+| Japanese | `ja` | Nobody |
+| Spanish | `es` | Nobody |
+
+Halogen's own languages are English and Vietnamese. Read a language that nobody has reviewed with care before your team uses it: a word may be wrong or sound odd in its place. A message that the translation lacks stays empty, and reads in English until you fill it in. For a language of one country, such as `es_MX`, you get the words of `es`.
+
+Run the command on the machine that builds your application. The words are in Halogen's source code, which the `go` command finds, and your binary leaves them out.
+
+### Correcting a word
+
+If a word is wrong, change it in your own file first. To correct it for everyone, open the language in [the `lang` directory](https://github.com/halogenhq/halogen/tree/main/lang) of Halogen's repository, edit the line on GitHub and propose the change as a pull request. Say where in the panel you saw it. A check makes sure that every placeholder and every plural form is still there.
+
+If you read the language well and have been through the whole file, add your GitHub name to `reviewers.json` beside it, and to the table above. To bring a language that isn't in the list, send a file in the same form.
+
+### Translating by key
+
+You may also pass messages to the panel itself, using the `Translations` method. It takes the language and the messages as JSON:
 
 ```go title="admin/panel.go"
 import (
@@ -45,21 +93,15 @@ func Panel() *halogen.Panel[models.User] {
 
 ```
 
-Each message has a key. The [list of messages](../shared/catalog-and-icons.md) shows all keys with their English text. Leave words that start with a colon, such as `:count`, as they are, because Halogen replaces them with a value.
+Here each message has a key of its own, so two messages with the same English text may have different translations. The [list of messages](../shared/catalog-and-icons.md) shows all keys with their English text. If your file in `lang` has the message too, the one you pass to `Translations` is used.
 
-A message that contains a number has one form for each case of the language. English and Spanish have `one` and `other`. Other languages may have more.
+A message that contains a number has one form for each case of the language. English has `one` and `other`. Other languages may have more, or `other` alone.
 
-If you'd rather translate the whole panel in one file, use the [`halogen:lang`](../reference/commands.md#halogenlang) command. It adds all of Halogen's messages to a file in your `lang` directory, with an empty translation for each:
-
-```sh
-laravel halogen:lang es
-```
-
-There the key is the English text, as in every language file of Laravel. Messages that you translated already stay as they are. If both have a message, the one you pass to `Translations` is used.
+A coding agent can fill this file for you. Ask it to translate each key, and to keep the words that start with a colon as they are. Then let someone who speaks the language read the panel.
 
 If a message is missing, the user sees it in English. If a key doesn't exist, the application doesn't start, so you notice a typing mistake.
 
-If a language of the panel has no messages at all, `halogen:doctor` tells you.
+If a language of the panel has no messages at all, the whole panel is in English. The [`halogen:doctor`](../production/health-checks.md#settings) command tells you. It also names each translation that lost a word such as `:count`.
 
 ### Languages written from right to left
 

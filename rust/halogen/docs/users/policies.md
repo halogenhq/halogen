@@ -266,7 +266,7 @@ Many parts have a `visible_for` method that takes an ability. A user who is refu
 - [Render hooks](../customization/render-hooks.md)
 - The [assistant](../ai-and-api/assistant.md)
 
-Two features have a method of their own. `share_screens_for` chooses who may share an [assistant screen](../ai-and-api/assistant-screens.md), and `activity_log_page` chooses who may open the [activity log](../resources/activity-log.md).
+Two features have methods of their own. `share_screens_for` chooses who may share an [assistant screen](../ai-and-api/assistant-screens.md), and `activity_log_page` chooses who may open the [activity log](../resources/activity-log.md). `activity_log_export` chooses who may export it.
 
 ## Available methods
 

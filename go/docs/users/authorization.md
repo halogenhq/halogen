@@ -435,7 +435,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 
 A name has two parts, `Owner::method`. The owner starts with a letter and has only letters, digits and underscores. The method is in snake case. If a name breaks these rules, the panel fails to boot.
 
-A plain function has no name, so a role can't grant it. A policy's owner is the model's name followed by `Policy`, and you may set another with the `Owner` field. A page with a form takes the name of the ability that you pass to it. If you pass a plain function, or want another name, call `AccessAbility` on the page. An action already has a name, such as `MarkAsShipped::authorize`.
+A plain function has no name, so a role can't grant it. A policy's owner is the model's name followed by `Policy`, and you may set another with the `Owner` field. A page with a form takes the name of the ability that you pass to it. If you pass a plain function, or want another name, call `AccessAbility` on the page. An action already has a name, such as `MarkAsShipped::authorize`. Actions of one generic type share that name, so give each its own with `AbilityOwner` in its definition.
 
 Two different checks can't share a name. If they do, the panel fails to boot. The message says which ones.
 

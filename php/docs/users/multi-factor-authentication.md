@@ -46,7 +46,7 @@ return new class extends Migration
             $table->unsignedBigInteger('app_authentication_last_step')->nullable();
             $table->text('app_authentication_recovery_codes')->nullable();
             $table->boolean('has_email_authentication')->default(false);
-            $table->json('passkeys')->nullable();
+            $table->json('halogen_passkeys')->nullable();
         });
     }
 };

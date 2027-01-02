@@ -115,6 +115,8 @@ Implement `action.Form` for the model that the form edits. The action has three 
 - `Authorize` decides who may run the action. It receives the record on the edit page and `nil` on the create page.
 - `Handle` does the work. Read a field using `Get` and change one using `Set`.
 
+The last type of an action that asks for nothing is `struct{}`.
+
 ```go title="admin/use_customer_country.go"
 import (
 	"context"
@@ -155,7 +157,7 @@ func (UseCustomerCountry) Authorize(ctx context.Context, user *models.User, orde
 }
 
 // Handle sets the shipping country to the chosen customer's.
-func (UseCustomerCountry) Handle(ctx context.Context, state *form.State, o *models.Order, _ *models.User) (*action.Result, error) {
+func (UseCustomerCountry) Handle(ctx context.Context, state *form.State, o *models.Order, _ *models.User, _ struct{}) (*action.Result, error) {
 	noCustomer := web.Errorf(http.StatusUnprocessableEntity, "Choose the customer first.")
 	id, chosen := state.Get(&o.CustomerID)
 	if !chosen {
@@ -209,6 +211,64 @@ func CustomerCountryForm(o *models.Order) *form.Form {
 
 Place each action once in a form. Halogen finds an action by its name, so the panel doesn't start if two of them have the same one.
 
+## Asking for input
+
+Some actions need an answer first. For example, your team may write a product code as a department and a number, which the shop puts together. Give the action fields using `Schema`, as you would for a [record action](../actions/modals.md#collecting-input). A click opens them in a modal:
+
+```go title="admin/compose_sku.go" preview="A Compose the SKU dialog over the form, with a Department and a Number input and a Fill in the SKU button."
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
+
+	"shop/models"
+	"shop/policies"
+)
+
+type ComposeSKUInput struct {
+	Department string `json:"department"`
+	Number     int32  `json:"number"`
+}
+
+// ComposeSKU builds a product code from its department and its number.
+type ComposeSKU struct{}
+
+func (ComposeSKU) Definition(d *action.Definition[models.Product, ComposeSKUInput]) *action.Definition[models.Product, ComposeSKUInput] {
+	return d.Label("Compose").Button().
+		ModalHeading("Compose the SKU").
+		ModalSubmitActionLabel("Fill in the SKU").
+		Schema(func(in *ComposeSKUInput) []form.Component {
+			return []form.Component{
+				form.NewTextInput(&in.Department).Required().MaxLength(3).Placeholder("AUD"),
+				form.NewTextInput(&in.Number).Required().MinValue(1).MaxValue(9999),
+			}
+		})
+}
+
+func (ComposeSKU) Authorize(ctx context.Context, user *models.User, _ *models.Product) error {
+	return policies.CreateProduct()(ctx, user)
+}
+
+func (ComposeSKU) Handle(_ context.Context, state *form.State, p *models.Product, _ *models.User, input ComposeSKUInput) (*action.Result, error) {
+	state.Set(&p.SKU, fmt.Sprintf("%s-%04d", strings.ToUpper(input.Department), input.Number))
+
+	return action.None(), nil
+}
+
+```
+
+The struct is the action's last type, and `Handle` receives it as the last argument. The server checks the values against the rules of the fields first. If one is wrong, its message shows in the modal. To refuse a value from `Handle`, return a `web.InputError` with a message for its field. Once the action has run, the modal closes and the form shows what changed.
+
+The fields work in the browser alone. You may use layouts, [conditions](conditional-fields.md) and [validation rules](validation.md), and a select with options that you list. The panel doesn't start if a field needs more:
+
+- A select that finds its options in the database or in another field, and an icon picker.
+- A file upload, a rich editor, and a Markdown editor whose toolbar attaches files.
+- A field with `AfterStateUpdated`, or a wizard step with `AfterValidation`.
+- A field or a layout that a policy shows, using `VisibleFor` or `EditableFor`.
+
 ## Asking for confirmation
 
 You may ask your team to confirm an action using `RequiresConfirmation`. To explain what will happen, use `ModalHeading` and `ModalDescription`.
@@ -247,7 +307,7 @@ func (NormalizeSKU) Authorize(_ context.Context, user *models.User, _ *models.Pr
 	return auth.Deny("Only an admin changes the catalog.")
 }
 
-func (NormalizeSKU) Handle(_ context.Context, state *form.State, p *models.Product, _ *models.User) (*action.Result, error) {
+func (NormalizeSKU) Handle(_ context.Context, state *form.State, p *models.Product, _ *models.User, _ struct{}) (*action.Result, error) {
 	if sku, ok := state.Get(&p.SKU); ok {
 		state.Set(&p.SKU, strings.ToUpper(sku))
 	}
@@ -274,7 +334,7 @@ func definition(d *action.Definition[models.Product, struct{}]) *action.Definiti
 
 ```
 
-A form action can't open a form of its own, have a keyboard shortcut, run on a queue, change a table row early or ask for a record's version. For any of these, use a [record action](../actions/modals.md).
+A form action can't open in a slide-over, have a second action in its modal's footer or a keyboard shortcut, run on a queue, change a table row early or ask for a record's version. For any of these, use a [record action](../actions/modals.md).
 
 ## Explaining why an action is unavailable
 
@@ -361,6 +421,7 @@ For the other methods of a button, see [actions](../actions/index.md).
 
 | Denial | `AuthorizationTooltip`, `AuthorizationNotification` | Explain a denial in a tooltip or notification. |
 | Denial message | `AuthorizationMessage` | Explain a denial that has no message. |
+| Input | `Schema` | Ask for values in a modal. |
 | Confirmation | `RequiresConfirmation`, `ModalHeading`, `ModalDescription` | Ask before making a change. |
 | Identity | `RequiresPasswordConfirmation` | Ask who is running the action. |
 | Frequency | `RateLimit` | Limit repeated runs. |

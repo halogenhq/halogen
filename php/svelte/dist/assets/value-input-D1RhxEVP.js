@@ -1,0 +1,1 @@
+import{Ca as e,Qr as t,ei as n,ji as r,jn as i,wa as a}from"./svelte-BUkq9jUT.js";import{V as o}from"./app-BRoWtslO.js";var s=n(`<input/>`);function c(n,c){a(c,!0);let l=o(r(()=>c.owner),`value-input`,()=>({id:c.value,value:c.value}));var u=s();i(u,e=>({...e}),[()=>l.slot()],void 0,void 0,void 0,!0),t(n,u),e()}export{c as t};

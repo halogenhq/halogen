@@ -76,7 +76,7 @@ If a resource of your panel lists the model, only users who may list its records
 
 If you leave out the model, the widget says "No data yet" until you give it your own figures.
 
-For a table of five records, pass `--table --resource OrderResource`, and leave out `--model` and `--path`. It shows the latest if the resource's table sorts by `created_at`.
+For a table of five records, pass `--table --model Order`. It shows the latest if the table of the model's resource sorts by `created_at`.
 
 If your panel has a [home of its own](dashboards.md), the command adds the widget there, unless you pass `--without-dashboard`. Otherwise, it prints the line for you to add. If it can't find your model, pass the file, such as `--path src/models/order.rs`. To replace a file that exists, add `--force`.
 

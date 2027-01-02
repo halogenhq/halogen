@@ -77,7 +77,7 @@ func OrderStatus(o *models.Order) *table.SelectColumn {
 
 ```
 
-A select then shows its value as plain text. The other controls stay in place, but the user can't change them. The server checks your function again and answers a refused change with a `403`.
+A select then shows its value as plain text. The other controls stay in place, but the user can't change them. The server checks your function again and answers a refused change with a `403`. It answers the same if the form hides or disables the field for that record.
 
 The same happens if a user may not update a record. In a [read-only table](layout.md#making-a-table-read-only), nobody can change a cell.
 
@@ -377,7 +377,7 @@ You can't add choices of your own to this select or disable some of them. If onl
 
 ## Text inputs
 
-A text input column changes text or a number. It saves when the user presses Enter or leaves the input. Escape brings back the old value:
+A text input column changes text or a number. It saves when the user presses `Enter` or leaves the input. `Enter` also goes to the same column of the next row, and `Shift+Enter` to the one above. `Escape` brings back the old value:
 
 ```go title="admin/products.go" preview="Products with a stock input in each row, followed by the word units."
 import (

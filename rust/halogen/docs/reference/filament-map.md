@@ -44,7 +44,7 @@ These examples show how a few common lines look:
 | `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, with `--column` or `--entry` for the last two |
 | `make:filament-theme` | `make:halogen-theme` |
 | The plugin skeleton | `make:halogen-plugin StockAlerts --crate` |
-| A package of icons | `make:halogen-icon-set Phosphor` |
+| A package of icons | [An icon set](../panels/appearance.md#icon-sets), in a package that you write |
 | Publishing the stubs | `halogen:stubs` |
 | `filament:check-translations` | Nothing to run. Halogen checks your translations when the application starts. |
 | `filament:optimize`, `filament:optimize-clear` | Nothing to run. The panel is part of your binary. |
@@ -418,7 +418,7 @@ These features of Halogen have no row above. Each has a page or a section of its
 | To | Use |
 |---|---|
 | Catch a wrong field type | The compiler, since a field takes a typed column |
-| Catch a mistake before anyone opens the panel | The [checks at startup](.md) |
+| Catch a mistake before anyone opens the panel | The [checks at startup](error-messages.md) |
 | Check your database and assets | [`halogen:doctor`](commands.md#halogendoctor) |
 | Choose what draws the panel | `renderer::<React>()`, `renderer::<Vue>()`, `renderer::<Svelte>()` |
 | Share a component without a framework | [Custom elements](../customization/custom-elements.md) |

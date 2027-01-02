@@ -446,6 +446,8 @@ TextEntry::new(Product::description)
 
 In both cases, the server removes any HTML that the [rich editor](../forms/rich-editor.md) doesn't allow before it sends the text.
 
+You may also place the entry [in a form](entries.md#using-an-entry-in-a-form), beside the field that edits the same text. It shows the text that is saved, so it follows your changes after you save them. If the field is [translatable](../forms/translatable-fields.md), the entry doesn't format the text.
+
 ### Showing images from a disk
 
 A rich editor saves its images on a disk and keeps their paths in the HTML. To show them, pass the editor's disk to `file_attachments_disk`:

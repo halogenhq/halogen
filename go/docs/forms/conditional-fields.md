@@ -336,6 +336,8 @@ func LockedMethodForm(o *models.Order) *form.Form {
 
 The server ignores a value sent for a disabled field, so the record keeps its own. On the create page, the column uses its default. If the column needs a value and has no default, set it in a [hook](../resources/lifecycle-hooks.md).
 
+A condition follows the values in the form, so someone who may change the status can open the field again. To keep a field from some users, [decide who may change it](fields.md#deciding-who-may-see-or-change-a-field) instead.
+
 ### Locking the whole form
 
 You may also call `DisabledWhen` on the form. In this example, nobody can edit an order that was delivered or cancelled:
@@ -737,7 +739,85 @@ Pass a pointer into the item to any method of the state, such as `Set` or `SetDi
 
 Only the fields that you set change. Everything else that your team typed stays as it is, even in the same item. If the user can't see or change a field of the items, setting it has no effect.
 
-Setting a field of an item runs neither the function of that field nor the one of the repeater. You can't add or remove an item this way. To replace the whole list of a JSON column, use `Set` with the column.
+Setting a field of an item runs neither the function of that field nor the one of the repeater. To replace the whole list of a JSON column, use `Set` with the column.
+
+### Adding and removing the items of a repeater
+
+Sometimes a choice decides which items belong in the list. In this example, choosing a customer starts the order at the products of their last one. The blank lines go first, and an order that has a product already stays as it is:
+
+```go title="admin/last_order.go"
+import (
+	"context"
+	"errors"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/form"
+
+	"shop/models"
+)
+
+// LastOrderForm starts an order at the lines of the customer's last one.
+func LastOrderForm(o *models.Order) *form.Form {
+	return form.New(
+		form.NewSelect(&o.CustomerID).
+			Relationship(&o.Customer, &o.Customer.Name).
+			Required().
+			AfterStateUpdated(func(ctx context.Context, state *form.State) error {
+				return repeatLastOrder(ctx, state, o)
+			}),
+		form.NewHasManyRepeater(&o.Items).Schema(func(i *models.OrderItem) []form.Component {
+			return []form.Component{
+				form.NewSelect(&i.ProductID).Relationship(&i.Product, &i.Product.Name).Required(),
+				form.NewTextInput(&i.Quantity).Required().Default(1),
+				form.NewTextInput(&i.UnitPrice).Prefix("$").Required(),
+			}
+		}),
+	)
+}
+
+func repeatLastOrder(ctx context.Context, state *form.State, o *models.Order) error {
+	customer, _ := state.Get(&o.CustomerID)
+	last, err := model.Query[models.Order]().
+		With("items").
+		WhereEq("customer_id", customer).
+		OrderByDesc("placed_at").
+		First(ctx)
+	if _, missing := errors.AsType[*db.NotFoundError](err); missing {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	for _, line := range state.Items(&o.Items) {
+		if line.ProductID == 0 {
+			state.RemoveItem(line)
+		}
+	}
+	if len(state.Items(&o.Items)) > 0 {
+		return nil
+	}
+	for _, item := range last.Items {
+		if line, ok := state.AddItem(&o.Items); ok {
+			state.Set(&line.ProductID, item.ProductID)
+			state.Set(&line.UnitPrice, item.UnitPrice)
+		}
+	}
+
+	return nil
+}
+
+```
+
+The `AddItem` method puts an item at the end of the list and returns a pointer to it. Its second result is `false` if the list already has its `MaxItems`. To remove an item, pass its pointer to `RemoveItem`.
+
+An item that you add starts at the defaults of its fields, like one that the user adds. That is why each line here has a quantity of 1. The items that stay keep what your team typed in them and any file that is still uploading. The cursor stays where it was, and a screen reader says how many items came and went.
+
+If someone edits the list before the answer arrives, Halogen leaves their list as it is. Nothing is saved until they submit the form. The save then checks the `MinItems` of the repeater and whether the user may create and delete the related records.
+
+You can add and remove items even if the repeater uses `WithoutAdding` or `WithoutDeleting`, which only remove the buttons. A repeater that the user can't change keeps its items.
 
 ### Filling a field in an action
 
@@ -971,5 +1051,6 @@ These methods belong to a live field and the form its function receives:
 | Timing | `Live`, `LiveOnBlur`, `LiveDebounced` | Send at each change, on leaving or after a pause. |
 | Values | `Get`, `Set` | Read or change a field. |
 | Items | `Items` | Read or change the items of a repeater. |
+| Number of items | `AddItem`, `RemoveItem` | Add or remove items. |
 | Appearance | `SetOptions`, `SetHidden`, `SetDisabled`, `SetRequired` | Change a field on the page. |
 | Page | `Operation` | Tell the create page from the edit page. |

@@ -1,0 +1,1 @@
+import{r}from"./rolldown-runtime-BLXQ4ufn.js";import{er as t,k as n}from"./app-CE63vT42.js";import{r as e}from"./react-C-0LP9pA.js";var i=r(e(),1);function a({className:r,...e}){return i.jsx(n,{variant:`outline`,className:t(`w-full justify-between border-input bg-transparent font-normal`,r),...e})}export{a as t};

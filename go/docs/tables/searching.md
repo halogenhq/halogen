@@ -270,7 +270,7 @@ The command palette and a [relationship select](../forms/relationship-select.md)
 
 ### Full-text search
 
-Full-text search looks for words and puts the best matches first, until the user sorts the table. On PostgreSQL it also knows the language, so "running" finds "run". You may set the language using `SearchLanguage`:
+Full-text search looks for words and puts the best matches first, until the user sorts the table. It finds a word by its start, so "head" finds "headphones" and "phones" doesn't. A quoted phrase, such as "head phones", matches whole words. On PostgreSQL the search also knows the language, so "running" finds "run". You may set the language using `SearchLanguage`:
 
 ```go title="admin/products.go"
 
@@ -284,7 +284,7 @@ func ProductsTable(p *models.Product) *table.Table {
 
 ```
 
-The default language is `english`, and only PostgreSQL uses it.
+The default language is `english`, and only PostgreSQL uses it. It compares the roots of words, and "plan" is the root of "planning". A search for "planning" therefore finds "planet" too, and the unfinished "plannin" finds neither. To compare words as your team types them, set the language to `simple`, here and in the index below.
 
 Next, create one index over all the text columns you search. Leave out any that use `WithoutSearchFolding`:
 

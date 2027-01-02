@@ -10,15 +10,15 @@ The installer writes the panel for you, and the panel's frontend is already buil
 
 ## Requirements
 
-Halogen runs on macOS, Linux and Windows. Halogen 0.9 needs:
+Halogen runs on macOS, Linux and Windows. Halogen 0.10 needs:
 
-- Go 1.27 or later
+- Go 1.27.5 or later
 - `go.laravel.com` v0.7.0 or a later 0.7 patch
 - PostgreSQL, MySQL, MariaDB or SQLite
 
 List the driver of your [database](../reference/databases.md) in `laravel.Options.Drivers`. The drivers are `postgres.Driver`, `mysql.Driver` for MySQL and MariaDB, and `sqlite.Driver`. Set `DATABASE_URL` to match, and start it with `mariadb://` for MariaDB.
 
-Each Halogen minor supports one Laravel minor, so stay on Laravel 0.7 while you use Halogen 0.9. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+Each Halogen minor supports one Laravel minor, so stay on Laravel 0.7 while you use Halogen 0.10. The [support policy](../prologue/support-policy.md) lists the versions that go together.
 
 You don't need Node to run a panel. You need Node 26 or later only if you build frontend code of your own, or [render pages on the server](../production/performance.md#server-rendering).
 
@@ -47,7 +47,7 @@ You may change the renderer later. You then write again only the components and 
 Add the module:
 
 ```sh
-go get halogenhq.dev/halogen@v0.10.0
+go get halogenhq.dev/halogen@v0.10.1
 ```
 
 Next, import `halogenhq.dev/halogen/console` in `bootstrap/app.go` and add `console.New[models.User]()` to `Packages`. This adds Halogen's commands, and tells them which model your users are. The model must implement `auth.Authenticatable`, as the starter's does. Then run the installer. Its `--renderer` option takes `react`, `vue` or `svelte`, and the command asks if you leave it out:
@@ -277,7 +277,7 @@ laravel halogen:doctor
 
 It names each problem and what to change. [Health Checks](../production/health-checks.md) explains the findings.
 
-- **The application doesn't start.** Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](.md).
+- **The application doesn't start.** Halogen checks the panel at boot and prints every problem it finds, with what to change. [Error Messages](../reference/error-messages.md) shows how to read them.
 - **You can't sign in.** Check that `APP_ENV` is `local` and that the panel's rule admits the user.
 - **A record answers `404`.** Check the key in the address. If your panel has [tenants](../users/tenancy.md), check that the record belongs to the current one.
 - **Search fails on PostgreSQL.** Install the `unaccent` extension, as [Databases](../reference/databases.md) shows.
@@ -314,7 +314,7 @@ Write a migration that drops the tables of the features you turned on:
 | Saved views | `saved_views` |
 | Dashboard layouts | `dashboard_layouts` |
 | Imports | `imported_rows` |
-| Discussions | `halogen_discussion_messages` |
+| Discussions | `halogen_discussion_mutes`, `halogen_discussion_messages` |
 | Shared drafts | `halogen_collaboration_drafts` |
 | Assistant | `halogen_screens`, `halogen_conversation_tokens`, `halogen_conversation_messages`, `halogen_conversations` |
 | Access tokens | `halogen_access_tokens` |

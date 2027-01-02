@@ -37,7 +37,7 @@ The database needs a password, so give the account a random one that you show to
 3. Send the invitation.
 4. Return the user.
 
-Save the email address in lowercase, so that `Ana@Example.com` and `ana@example.com` are one account.
+Save the email address in lowercase, so that `Ana@Example.com` and `ana@example.com` are one account. Then [ignore capitals on the login page](login.md#lowercase-login) as well, so that a colleague can type either one.
 
 If the email can't be queued, the account shouldn't stay either. Use a [transaction](../resources/lifecycle-hooks.md#rolling-back-a-failed-write) for both.
 
@@ -71,6 +71,14 @@ The colleague has no language in the panel yet, so the email is best in the lang
 If your panel asks for a [verified email address](registration.md#email-verification), it asks for it after their first login. A password reset doesn't count as a verification.
 
 If someone lost the invitation, they need no new one. "Forgot password?" on the login page opens the same page.
+
+## Adding someone who has an account
+
+With several stores, a colleague may already have an account in another one. They need no invitation and no second account, only a place in the store.
+
+If the users of a panel with [tenants](tenancy.md) belong to their stores, an admin only finds those of the current store. Do this in a panel without tenants instead, where you manage all stores. Give its resource for stores a list of each store's members, and [attach](../resources/managing-relationships.md#attaching-existing-records) the person there.
+
+This only adds the link. They keep their name, their role and their password, and the store is in their menu the next time they load a page.
 
 ## Inviting several people at once
 
