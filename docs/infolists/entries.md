@@ -261,11 +261,15 @@ Tables and exports don't run this function. To keep a value from a user there as
 :::
 
 :::rust
-If the user may not list a related resource, Halogen doesn't load its records. Read such a relationship using `try_loaded` in your function.
+Halogen leaves out the related records that the user may not see, such as those outside the related resource's `query`. Read a relationship using `try_loaded` in your function. The page fails if you read a record that isn't there.
 :::
 
 :::go
-If the user may not list a related resource, Halogen doesn't load its records. Expect a nil or empty relationship in your function.
+Halogen leaves out the related records that the user may not see, such as those outside the related resource's `Scope`. Expect a nil or empty relationship in your function. The page fails if you read a record that isn't there.
+:::
+
+:::php
+Halogen leaves out the related records that the user may not see, such as those outside the related resource's `query`. Expect `null` or an empty relationship in your function, as in `$order->customer?->name`. The page fails if you read a record that isn't there.
 :::
 
 ### Hiding a whole section
