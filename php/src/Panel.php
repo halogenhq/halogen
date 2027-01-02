@@ -1235,7 +1235,7 @@ final class Panel
     }
 
     /**
-     * Keeps the views that each user saves of a list, in the table of `php artisan vendor:publish --tag=halogen-saved-views-migrations`.
+     * Keeps the views that each user saves of a list, in the table of `php artisan halogen:install --saved-views`.
      * A policy's `shareViews` lets a user share them.
      */
     public function savedViews(): self
@@ -1247,7 +1247,7 @@ final class Panel
 
     /**
      * Lets each user move, add, remove and widen the widgets of a dashboard, and keeps their layout in the table of
-     * `php artisan vendor:publish --tag=halogen-dashboard-layouts-migrations`.
+     * `php artisan halogen:install --dashboard-layouts`.
      */
     public function dashboardLayouts(): self
     {

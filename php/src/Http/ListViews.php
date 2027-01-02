@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Console\InstallCommand;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -36,6 +37,16 @@ final readonly class ListViews
     private const int MAX_WIDTH = 960;
 
     public function __construct(private PanelDefinition $panel, private CurrentTenant $tenant, private ResourceAccess $access) {}
+
+    /** @return list<string> What the database lacks of them. */
+    public static function migrated(PanelDefinition $panel): array
+    {
+        $view = new SavedView;
+
+        return ! $panel->savesViews || $view->getConnection()->getSchemaBuilder()->hasTable($view->getTable()) ? [] : [
+            "The database has no table [{$view->getTable()}]: ".InstallCommand::publishing($panel, 'saved-views'),
+        ];
+    }
 
     public function isKept(ListTable $table): bool
     {

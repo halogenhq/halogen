@@ -8,19 +8,22 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('dashboard_layouts', function (Blueprint $table): void {
+        Schema::create('halogen_saved_views', function (Blueprint $table): void {
             $table->ulid('id')->primary();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('panel');
-            $table->string('dashboard');
-            $table->json('widgets');
+            $table->string('resource');
+            $table->string('name');
+            $table->json('state');
+            $table->boolean('shared')->default(false);
+            $table->boolean('is_default')->default(false);
             $table->timestamps();
-            $table->unique(['user_id', 'panel', 'dashboard']);
+            $table->index(['panel', 'resource', 'user_id']);
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('dashboard_layouts');
+        Schema::dropIfExists('halogen_saved_views');
     }
 };
