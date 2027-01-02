@@ -251,6 +251,14 @@ final class Declarations
                     Select::make($post->category)->nullable()->optionsUsing(fn (string $status, string $time): array => [], $post->status, $post->reading_time),
                 ]),
             ],
+            'choice-parents' => [
+                Form::make([
+                    Select::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published']),
+                    Radio::make($post->category)->nullable()->optionsUsing(fn (string $status): array => [], $post->status),
+                    CheckboxList::make($post->tags)->optionsUsing(fn (string $status, string $category): array => [], $post->status, $post->category),
+                    ToggleButtons::make($post->channels)->multiple()->optionsUsing(fn (string $status): array => [], $post->status),
+                ]),
+            ],
             'select-search-results' => [
                 Form::make([
                     Select::make($post->category)->nullable()->searchResultsUsing(fn (string $search): array => [])->optionLabelsUsing(fn (array $values): array => []),

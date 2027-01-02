@@ -2833,11 +2833,15 @@
                             "type": "array"
                         },
                         "options": {
-                            "description": "The options, in the order they are shown, before those of the groups. A relationship's, and those\nof `recordOptions`, are loaded from the field-options endpoint instead.",
+                            "description": "The options, in the order they are shown, before those of the groups. A relationship's, and those\nof `recordOptions` and `optionsFrom`, are loaded from the field-options endpoint instead.",
                             "items": {
                                 "$ref": "#/$defs/SelectOption"
                             },
                             "type": "array"
+                        },
+                        "optionsFrom": {
+                            "$ref": "#/$defs/OptionsFrom",
+                            "description": "The fields whose values the options depend on, which the renderer loads them for from the\nfield-options endpoint."
                         },
                         "recordOptions": {
                             "description": "Whether the options are those of a related value, which the server decides for each record and\nrequest: the field-options endpoint answers them as `CheckboxListOptions`, for the record that\n`?record=` names, or for a new one without it.",
@@ -7451,7 +7455,7 @@
                     "type": "array"
                 }
             ],
-            "description": "The fields whose values the options of a `Select` depend on: one field, sent to the\nfield-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their\norder."
+            "description": "The fields whose values the options of a choice field depend on: one field, sent to the\nfield-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their\norder."
         },
         "OptionsSource": {
             "description": "The codes of a standard that a `Select` offers. The renderer names each in the viewer's language\nand sorts them by name.",
@@ -8054,6 +8058,10 @@
                                 "$ref": "#/$defs/SelectOption"
                             },
                             "type": "array"
+                        },
+                        "optionsFrom": {
+                            "$ref": "#/$defs/OptionsFrom",
+                            "description": "The fields whose values the options depend on, which the renderer loads them for from the\nfield-options endpoint."
                         }
                     }
                 }
@@ -11474,6 +11482,10 @@
                                 "$ref": "#/$defs/SelectOption"
                             },
                             "type": "array"
+                        },
+                        "optionsFrom": {
+                            "$ref": "#/$defs/OptionsFrom",
+                            "description": "The fields whose values the options depend on, which the renderer loads them for from the\nfield-options endpoint."
                         },
                         "size": {
                             "$ref": "#/$defs/ActionSize",

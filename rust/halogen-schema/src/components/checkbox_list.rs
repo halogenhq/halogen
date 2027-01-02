@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{FieldBase, OptionGroup, Relationship, Responsive, SelectOption, is_false};
+use super::{FieldBase, OptionGroup, OptionsFrom, Relationship, Responsive, SelectOption, is_false};
 use crate::Icon;
 
 /// A choice of several options shown as checkboxes, or of several records of a related model. The
@@ -15,9 +15,12 @@ pub struct CheckboxList {
     #[serde(flatten)]
     pub field: FieldBase,
     /// The options, in the order they are shown, before those of the groups. A relationship's, and those
-    /// of `record_options`, are loaded from the field-options endpoint instead.
+    /// of `record_options` and `options_from`, are loaded from the field-options endpoint instead.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<SelectOption>,
+    /// The fields whose values the options depend on, which the renderer loads them for from the
+    /// field-options endpoint.
+    pub options_from: Option<OptionsFrom>,
     /// The options shown under a heading, after `options`, in the order they are shown.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub option_groups: Vec<OptionGroup>,

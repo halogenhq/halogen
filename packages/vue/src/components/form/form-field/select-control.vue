@@ -6,16 +6,11 @@ const SelectField = lazyPart(chunks.Select);
 </script>
 
 <script setup lang="ts">
-import {
-    optionParent,
-    siblingChoices,
-    type FieldComponent,
-    type OptionLabel,
-    type SelectOption,
-} from '@halogenhq/core';
+import { siblingChoices, type FieldComponent, type OptionLabel, type SelectOption } from '@halogenhq/core';
 import { computed } from 'vue';
 import type { ControlEmits, ControlProps } from '@/components/fields/props';
 import { useFormSelector } from '@/lib/use-form-store';
+import { useOptionParents } from '@/lib/use-option-parents';
 import type { FormContext } from './context';
 
 type Select = Extract<FieldComponent, { component: 'Select' }>;
@@ -33,18 +28,7 @@ const { component, patched, context, ...control } = defineProps<
 const emit = defineEmits<ControlEmits>();
 const { store } = context;
 
-const from = computed(() => {
-    const { optionsFrom } = component;
-    return typeof optionsFrom === 'string' ? [optionsFrom] : (optionsFrom ?? []);
-});
-const parents = useFormSelector(store, (form) => from.value.map((parent) => optionParent(form, parent).value));
-const parentValue = computed(() => {
-    if (typeof component.optionsFrom === 'string') return parents.value[0];
-    return component.optionsFrom ? parents.value : undefined;
-});
-const parentLabel = useFormSelector(store, (form) =>
-    from.value[0] === undefined ? undefined : optionParent(form, from.value[0]).label,
-);
+const { value: parentValue, label: parentLabel } = useOptionParents(store, () => component.optionsFrom);
 const taken = useFormSelector(store, (form) =>
     component.distinctSiblingOptions
         ? siblingChoices(

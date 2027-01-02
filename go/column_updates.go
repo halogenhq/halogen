@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -143,9 +144,15 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	}
 	checkCell := func(r *web.Request, record any) error {
 		if !offered {
-			var invalid validation.Errors
-			invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
-			return &web.InputError{Fields: invalid}
+			kept, err := holds(record, name, value)
+			if err != nil {
+				return err
+			}
+			if !kept {
+				var invalid validation.Errors
+				invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
+				return &web.InputError{Fields: invalid}
+			}
 		}
 		return pg.resource.checkSpan(r, record, sent.values)
 	}
@@ -198,6 +205,17 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	}
 
 	return columnRedirect(r, column)
+}
+
+// holds reports whether the record's column holds value already, which a cell keeps though it offers it no more.
+func holds(record any, column string, value jsontext.Value) (bool, error) {
+	attributes, err := wire.Record(record)
+	if err != nil {
+		return false, err
+	}
+	key := keyOf(value)
+
+	return key != "" && key == keyOf(attributes[column]), nil
 }
 
 func isChoice(ctx context.Context, column bind.Editable, encoded jsontext.Value) bool {

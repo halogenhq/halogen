@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
     BUILTINS,
     entrySpan,
+    isPresented,
     placement,
     shownFields,
     unreachable,
@@ -58,6 +59,15 @@ describe('unreachable', () => {
     it('names the built-in that a renderer has no case for', () => {
         const component = { component: 'Unknown' } as never;
         expect(() => unreachable(component)).toThrow('Unhandled built-in component {"component":"Unknown"}');
+    });
+});
+
+describe('isPresented', () => {
+    it("leaves a choice whose options other fields' values give to the field, which loads them", () => {
+        for (const component of ['CheckboxList', 'Radio', 'ToggleButtons'] as const) {
+            expect(isPresented(field(component, { options: [] }))).toBe(true);
+            expect(isPresented(field(component, { optionsFrom: 'country' }))).toBe(false);
+        }
     });
 });
 

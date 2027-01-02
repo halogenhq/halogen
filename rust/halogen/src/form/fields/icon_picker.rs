@@ -1,11 +1,8 @@
 use std::marker::PhantomData;
 
-use laravel::validation::{self, Message, Rule, RuleError, ValidationRule};
 use serde_json::Value;
 
-use crate::form::word;
-use crate::form::{DefaultWith, Field, FormValue, RuleKind, field};
-use crate::icon_nodes;
+use crate::form::{DefaultWith, Field, FormValue, field};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema::{self, Icon};
 
@@ -57,8 +54,8 @@ impl<M> IconPicker<M> {
         }
     }
 
-    /// Offers `icons` alone, in this order, and refuses any other. One may be an icon that the
-    /// panel's asset module registers.
+    /// Offers `icons` alone, in this order, and refuses any other but the one that the record holds.
+    /// One may be an icon that the panel's asset module registers.
     pub fn only(mut self, icons: impl IntoIterator<Item = Icon>) -> Self {
         self.spec.offer(icons.into_iter().collect());
         self
@@ -92,9 +89,8 @@ fn name(icon: Icon) -> Value {
 
 impl IconPickerSpec {
     fn offer(&mut self, only: Vec<Icon>) {
-        let offered = only.iter().copied().map(name).collect();
-        let rule = Rule::custom(Offered(offered));
-        self.field.rules_mut().replace(RuleKind::OneOf, rule);
+        let names = only.iter().filter_map(|icon| Some(name(*icon).as_str()?.to_owned()));
+        self.field.rules_mut().one_of_icons(names.collect());
         self.field.set_icons(only);
     }
 
@@ -108,37 +104,13 @@ impl IconPickerSpec {
 
 field!(IconPicker, IconPickerSpec);
 
-// The names that the picker offers, or none for every icon that something draws.
-#[derive(Debug, Clone)]
-struct Offered(Vec<Value>);
-
-impl ValidationRule for Offered {
-    async fn validate(&self, field: &validation::Field<'_>) -> Result<(), RuleError> {
-        let Some(value) = field.value.filter(|value| !value.is_null()) else {
-            return Ok(());
-        };
-        let is_offered = value.as_str().is_some_and(|name| match &*self.0 {
-            [] => icon_nodes::is_drawn(name),
-            only => only.iter().any(|icon| icon == name),
-        });
-        if is_offered {
-            return Ok(());
-        }
-        Err(field.reject(Message::new(word("validation.in").await)))
-    }
-
-    // The framework skips any other rule on a text of spaces.
-    fn implicit(&self) -> bool {
-        true
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use laravel::validation::ValidationError;
+    use laravel::validation::{Rule, ValidationError};
     use serde_json::{Map, json};
 
     use super::*;
+    use crate::form::fields::readers::{WRITER, save};
     use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
@@ -175,6 +147,15 @@ mod tests {
         assert!(accepts(picker(), json!("custom:forge-anvil")));
         assert!(!accepts(picker(), json!("newspaper")));
         assert_eq!(picker().spec.field.rules().len(), 1);
+    }
+
+    #[test]
+    fn an_edit_keeps_the_icon_that_its_record_holds() {
+        let form = Form::<Post>::new().components((IconPicker::new(Post::BODY).only([Icon::Mic]),));
+        let record = Map::from_iter([("body".to_owned(), json!("newspaper"))]);
+        assert!(save(&form, &WRITER, Some(&record), json!("newspaper")).is_ok());
+        assert!(save(&form, &WRITER, Some(&record), json!("coffee")).is_err());
+        assert!(save(&form, &WRITER, None, json!("newspaper")).is_err());
     }
 
     #[test]

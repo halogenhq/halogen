@@ -228,7 +228,7 @@ impl halogen::ResourceHooks for IssueResource {
                     // issue ends up, but can't choose it.
                     Radio::new(Issue::status)
                         .enum_options()
-                        .disabled_options_with(|status| status == "sent")
+                        .disabled_options_with(|status, _| status == "sent")
                         .inline()
                         .required()
                         .default(IssueStatus::Draft),

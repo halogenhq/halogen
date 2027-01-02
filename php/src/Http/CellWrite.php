@@ -67,15 +67,21 @@ final readonly class CellWrite
     }
 
     /**
+     * @param  Model  $record  The locked row, which keeps what it holds though the cell offers it no more.
      * @param  list<Field>  $seen
      * @param  array<mixed>  $values
      *
      * @throws ValidationException
      */
-    public function validate(array $seen, array $values): void
+    public function validate(Model $record, array $seen, array $values): void
     {
+        $value = $values[$this->name];
+        $stored = $record->getRawOriginal($this->name);
+        if (is_scalar($value) && is_scalar($stored) && (string) $value === (string) $stored) {
+            return;
+        }
         // A card moves to the columns of the board, whatever the cell of the same column offers.
-        if (! ($this->column?->takes($values[$this->name]) ?? false) && ! ($this->board?->takes($values[$this->name]) ?? false) && $this->calendar === null && ! $this->isOfTree) {
+        if (! ($this->column?->takes($value) ?? false) && ! ($this->board?->takes($value) ?? false) && $this->calendar === null && ! $this->isOfTree) {
             $field = array_find($seen, fn (Field $field): bool => $field->name() === $this->name);
 
             throw ValidationException::withMessages([$this->name => __('validation.in', ['attribute' => $field?->attribute() ?? $this->name])]);

@@ -54,6 +54,36 @@ pub mod boolean {
     }
 }
 
+pub mod dependent {
+    use crate::models::{Order, ShippingMethod};
+    //#region forms/checkbox-list/radio-dependent
+    use halogen::form::{Form, Radio, Select};
+
+    // A customer collects an order from the counter in New York.
+    async fn shipping_methods(
+        country: String,
+    ) -> laravel::Result<Vec<(ShippingMethod, &'static str)>> {
+        let mut methods = vec![
+            (ShippingMethod::Standard, "Standard"),
+            (ShippingMethod::Express, "Express"),
+        ];
+        if country == "United States" {
+            methods.push((ShippingMethod::Pickup, "Pickup"));
+        }
+        Ok(methods)
+    }
+
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            Select::new(Order::shipping_country)
+                .options([("Canada", "Canada"), ("United States", "United States")]),
+            Radio::new(Order::shipping_method)
+                .options_with(Order::shipping_country, shipping_methods),
+        ))
+    }
+    //#endregion forms/checkbox-list/radio-dependent
+}
+
 pub mod default {
     use crate::models::{Order, ShippingMethod};
     use halogen::form::{Form, Radio};
@@ -131,7 +161,7 @@ pub mod disabled_options {
             // The counter is closed while the shop moves, so no order is collected.
             Radio::new(Order::shipping_method)
                 .enum_options()
-                .disabled_options_with(|method: &str| method == "pickup"),
+                .disabled_options_with(|method, _| method == "pickup"),
             //#endregion forms/checkbox-list/radio-8
         ])
     }

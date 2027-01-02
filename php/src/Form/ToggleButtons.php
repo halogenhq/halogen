@@ -21,7 +21,7 @@ use Illuminate\Support\Collection;
 
 final class ToggleButtons extends Field
 {
-    use TakesColumns, TakesOptions, WithoutIcons;
+    use FollowsFields, TakesColumns, TakesOptions, WithoutIcons;
 
     /** @var array<Color|CustomColor> */
     private array $colors = [];
@@ -161,6 +161,7 @@ final class ToggleButtons extends Field
             multiple: $this->isMultiple ?: Absent::Property,
             nullable: $this->isNullable ?: Absent::Property,
             options: $this->shownOptions(),
+            optionsFrom: $this->parentNames(),
             size: $this->size ?? Absent::Property,
             tooltips: self::mapOf($this->tooltips),
         );
@@ -175,6 +176,7 @@ final class ToggleButtons extends Field
             ...$this->optionProblems(['colors' => $this->colors, 'icons' => $this->icons, 'tooltips' => $this->tooltips]),
             ...($this->hasHiddenButtonLabels && array_any($this->values(), $isUnnamed)
                 ? ['hides the labels of its buttons, which then need `icons()` and `tooltips()` for every option.'] : []),
+            ...($this->hasHiddenButtonLabels && $this->findsOptions() ? ['hides the labels of its buttons, and `optionsUsing()` gives no icon to show instead: drop `hiddenButtonLabels()`.'] : []),
         ];
     }
 

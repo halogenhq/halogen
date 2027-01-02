@@ -481,7 +481,6 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         return match (true) {
             $this->isLink => $this->listRules(),
             $this->isRelationship() => [],
-            $this->findsOptions() => [...($this->isMultiple ? $this->listRules() : $this->presence())],
             default => $this->optionRules(),
         };
     }
@@ -495,17 +494,9 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     }
 
     /** @internal */
-    public function choiceRules(SubmittedForm $form): array
-    {
-        return $this->findsOptions() ? [$this->found($form)] : [];
-    }
-
-    /** @internal */
     public function dehydrate(mixed $value): mixed
     {
-        $keys = is_array($value) ? array_values(array_unique(array_map(self::text(...), $value))) : $value;
-
-        return $this->isLink || $this->findsOptions() ? $keys : $this->dehydrateOption($value);
+        return $this->isLink && is_array($value) ? array_values(array_unique(array_map(self::text(...), $value))) : $this->dehydrateOption($value);
     }
 
     /** @internal */
@@ -581,6 +572,11 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
             $this->isBoolean => ['true', 'false'],
             default => array_keys($this->grouped()),
         };
+    }
+
+    private function offersRecords(): bool
+    {
+        return $this->isRelationship();
     }
 
     /** @return list<string|Closure> */

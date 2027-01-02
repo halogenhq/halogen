@@ -38,6 +38,35 @@ func Wrapping(o *models.Order) *form.Form {
 
 //#endregion forms/checkbox-list/radio-5
 
+//#region forms/checkbox-list/radio-dependent
+
+// methodsFor returns the methods for the order's country. A customer
+// collects an order from the counter in New York.
+func methodsFor(_ context.Context, parents []string) ([]schema.SelectOption, error) {
+	methods := []schema.SelectOption{
+		{Value: "standard", Label: "Standard"},
+		{Value: "express", Label: "Express"},
+	}
+	if parents[0] == "United States" {
+		methods = append(methods, schema.SelectOption{Value: "pickup", Label: "Pickup"})
+	}
+
+	return methods, nil
+}
+
+// ShippingByCountry offers the methods for the chosen country.
+func ShippingByCountry(o *models.Order) *form.Form {
+	return form.New(
+		form.NewSelect(&o.ShippingCountry).Options(
+			form.Option("Canada", "Canada"),
+			form.Option("United States", "United States"),
+		),
+		form.NewRadio(&o.ShippingMethod).OptionsFunc(methodsFor, &o.ShippingCountry),
+	)
+}
+
+//#endregion forms/checkbox-list/radio-dependent
+
 //#region forms/checkbox-list/radio-default
 
 // StandardFirst ships an order by the standard method unless told otherwise.

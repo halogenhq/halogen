@@ -131,3 +131,23 @@ func selectParents(t testing.TB) []conformance.Parts {
 		}))},
 	}
 }
+
+func choiceParents(t testing.TB) []conformance.Parts {
+	offering := func(option schema.SelectOption) func(context.Context, []string) ([]schema.SelectOption, error) {
+		return func(context.Context, []string) ([]schema.SelectOption, error) {
+			return []schema.SelectOption{option}, nil
+		}
+	}
+	rust := offering(schema.SelectOption{Value: "rust", Label: "Rust"})
+
+	return []conformance.Parts{
+		{Form: new(formOf(t, func(p *story) *form.Form {
+			return form.New(
+				form.NewSelect(&p.Status).Options(form.Option("draft", "Draft"), form.Option("published", "Published")),
+				form.NewRadio(&p.Category).OptionsFunc(rust, &p.Status),
+				form.NewCheckboxList(&p.Tags).OptionsFunc(rust, &p.Status, &p.Category),
+				form.NewToggleButtons(&p.Channels).Multiple().OptionsFunc(offering(schema.SelectOption{Value: "web", Label: "Website"}), &p.Status),
+			)
+		}))},
+	}
+}
