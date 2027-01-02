@@ -45,7 +45,7 @@ function clear() {
 <template>
     <InputGroup
         ref="group"
-        class="min-w-0 flex-1 basis-40 @max-3xs/list:basis-full group-data-inline-chips/toolbar:w-70 group-data-inline-chips/toolbar:flex-initial group-data-inline-chips/toolbar:basis-auto @md/list:max-w-sm"
+        class="min-w-0 flex-1 basis-40 @max-3xs/list:basis-full group-data-with-actions/toolbar:@max-xs/list:basis-full group-data-inline-chips/toolbar:w-70 group-data-inline-chips/toolbar:flex-initial group-data-inline-chips/toolbar:basis-auto @md/list:max-w-sm"
     >
         <InputGroupInput
             v-bind="$attrs"
