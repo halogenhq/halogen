@@ -2,9 +2,11 @@
 // and a save are refused, and the page keeps the form under one toast, which opens the login in a new tab. Once they log
 // in there, the same form saves, with the cookies that the login set. The page's realtime connection never reaches the
 // server, and its clock is the test's, so that the polls come when it says. The scenario deletes the post it creates.
+// Where a proxy in front of the panel asks for a login of its own, the browser loads the page that the user opens, which
+// shows it. Where the proxy lets each page through and refuses the requests, the toast shows in place of another load.
 import type { Request } from '@playwright/test';
 
-import { expect, logInThroughForm, STAFF, test, toast } from './support';
+import { expect, logInThroughForm, navigation, STAFF, staff, test, toast } from './support';
 
 const isPoll = (request: Request) =>
     request.method() === 'GET' && request.headers()['x-inertia-partial-data'] === 'unreadDatabaseNotificationsCount';
@@ -65,4 +67,39 @@ test('a form that outlives its session saves after a login in another tab', asyn
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete post', exact: true }).click();
     await page.waitForURL('/admin/forge/posts');
     await context.close();
+});
+
+test.describe('behind a proxy that asks for its own login', () => {
+    test.use({ storageState: staff('admin') });
+
+    test('a click leads to it, and a login that no page shows loads none again', async ({ page, errors }) => {
+        errors.allow(/status of 401/);
+        await page.goto('/admin/forge/posts');
+        await page.waitForLoadState('networkidle');
+        const open = (name: string) => navigation(page).getByRole('link', { name, exact: true }).click();
+        let asks = true;
+        let loads = 0;
+        await page.route('**/admin/forge/**', (route) => {
+            if (route.request().headers()['x-inertia']) {
+                return route.fulfill({ status: 401, contentType: 'text/html', body: '<h1>Unauthorized</h1>' });
+            }
+            if (!route.request().isNavigationRequest()) return route.continue();
+            loads++;
+            return asks
+                ? route.fulfill({ contentType: 'text/html', body: '<h1>Log in to the network</h1>' })
+                : route.continue();
+        });
+
+        await open('Categories');
+        await expect(page.getByRole('heading', { name: 'Log in to the network' })).toBeVisible();
+        await expect(page, 'at the page that the click opened').toHaveURL('/admin/forge/categories');
+        expect(loads).toBe(1);
+
+        asks = false;
+        await page.goto('/admin/forge/posts');
+        await open('Categories');
+        await expect(toast(page, 'Your session has ended'), 'a login that no page shows').toBeVisible();
+        await page.waitForLoadState('networkidle');
+        expect(loads, 'and that loads nothing anew').toBe(2);
+    });
 });
