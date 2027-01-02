@@ -2,13 +2,21 @@
 import { queuedRuns, type QueuedRun } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueuedRuns, RunningList } from '@/components/queued-runs';
 import { Toaster, toaster } from '@/components/toaster';
 import { english } from '@/test/catalog';
 
-const page = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
+const page = vi.hoisted(() => ({ props: {} as Record<string, unknown>, liveProps: {} }));
 const poll = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }));
+
+// The browser tells whether the socket is open.
+const socket = vi.hoisted(() => ({ isLost: false }));
+
+vi.mock('@halogenhq/core', async (original) => ({
+    ...(await original<typeof import('@halogenhq/core')>()),
+    isSocketLost: () => socket.isLost,
+}));
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
@@ -22,6 +30,7 @@ const run = (overrides: Partial<QueuedRun> = {}): QueuedRun => ({
     records: 250,
     progress: 40,
     isCancelled: false,
+    isWaiting: false,
     cancelUrl: '/admin/queued-runs/run-1',
     ...overrides,
 });
@@ -35,9 +44,10 @@ const App = () => (
     </>
 );
 
-function draw(runs: QueuedRun[], broadcasting?: unknown) {
+function draw(runs: QueuedRun[], isLive = false) {
+    page.liveProps = isLive ? { queuedRuns: {} } : {};
     const share = (next: QueuedRun[]) => {
-        page.props = { panel: { locale: 'en', catalogUrl: english, broadcasting }, queuedRuns: next };
+        page.props = { panel: { locale: 'en', catalogUrl: english }, queuedRuns: next };
     };
     share(runs);
     const { rerender } = render(<App />);
@@ -46,6 +56,15 @@ function draw(runs: QueuedRun[], broadcasting?: unknown) {
         rerender(<App />);
     };
 }
+
+beforeAll(() => {
+    // The `Toaster` reads the panel's messages from the visit that showed the page.
+    document.dispatchEvent(
+        new CustomEvent('inertia:navigate', {
+            detail: { page: { props: { panel: { locale: 'en', catalogUrl: english } } } },
+        }),
+    );
+});
 
 beforeEach(() => {
     sessionStorage.clear();
@@ -59,6 +78,7 @@ afterEach(() => {
     });
     cleanup();
     vi.clearAllMocks();
+    socket.isLost = false;
 });
 
 const toastOf = async (title: string) => {
@@ -101,14 +121,26 @@ describe('QueuedRuns', () => {
         expect(remove).toHaveBeenCalledOnce();
     });
 
-    it('polls while a run goes on in a panel that does not broadcast', () => {
+    it('says that a run waits for the queue', async () => {
+        draw([run({ progress: undefined, isWaiting: true })]);
+        const toast = await toastOf('Unsubscribe on 250 records');
+        expect(await toast.findByText('Waiting in the queue')).toBeTruthy();
+        const list = within(screen.getByRole('list', { name: 'Running in the background' }));
+        expect(list.getByText('Waiting in the queue')).toBeTruthy();
+    });
+
+    it('polls while a run goes on that no open socket brings', () => {
         draw([run()]);
         expect(poll.start).toHaveBeenCalled();
         cleanup();
         poll.start.mockClear();
-        draw([run()], { key: 'app' });
+        draw([run()], true);
         cleanup();
         draw([ended]);
         expect(poll.start).not.toHaveBeenCalled();
+        cleanup();
+        socket.isLost = true;
+        draw([run()], true);
+        expect(poll.start).toHaveBeenCalled();
     });
 });

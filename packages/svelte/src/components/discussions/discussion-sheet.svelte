@@ -42,7 +42,7 @@
     import { useTranslator } from '@/lib/i18n';
     import { usePanel } from '@/lib/panel-context.svelte';
     import { toast } from '@/lib/toast';
-    import { usePolling } from '@/lib/use-polling.svelte';
+    import { useIsLive, usePolling } from '@/lib/use-polling.svelte';
     import { useRememberedDraft } from '@/lib/use-remembered-draft.svelte';
     import { useSnapshot } from '@/lib/use-snapshot.svelte';
 
@@ -123,10 +123,11 @@
     });
 
     const interval = untrack(() => discussion.pollingInterval ?? 0) * 1000;
+    const live = useIsLive(() => ['discussion']);
     usePolling(
         interval,
         () => ({ only: ['discussion'] }),
-        () => interval > 0,
+        () => interval > 0 && !live.current,
     );
 
     async function older() {

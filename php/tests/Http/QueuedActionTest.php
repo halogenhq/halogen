@@ -92,8 +92,8 @@ it('runs a selection in jobs of a hundred records, and says how far it is', func
     packing($keys);
     expect(sentOrders())->toBe(0);
     [$run] = runsOf();
-    expect($run)->toMatchArray(['label' => 'Pack', 'records' => 250, 'progress' => 0, 'isCancelled' => false])
-        ->and($run)->not->toHaveKey('notification')->and($run['cancelUrl'])->toBe('/depot/forge/queued-runs/'.textOf($run['id']));
+    expect($run)->toMatchArray(['label' => 'Pack', 'records' => 250, 'isCancelled' => false, 'isWaiting' => true])
+        ->and($run)->not->toHaveKeys(['progress', 'notification'])->and($run['cancelUrl'])->toBe('/depot/forge/queued-runs/'.textOf($run['id']));
 
     workOnce();
     expect(sentOrders())->toBe(100)->and(runsOf()[0]['progress'])->toBe(33);
@@ -234,6 +234,20 @@ it('tells its user once, though the last job dies, fails and is handed out twice
     DB::table('jobs')->insert($copy);
     work();
     expect(told($editor)['title'])->toBe('Pack: done for 4')->and(DB::table('jobs')->count())->toBe(0);
+});
+
+it('waits for a worker of its queue until its first job begins', function () {
+    [$publication] = depot();
+    $keys = orders($publication, 150);
+    packing($keys, 'Ribbon', 'pack-together');
+    config(['app.debug' => false]);
+    expect(runsOf()[0])->toHaveKey('isWaiting', true)->and(runsOf()[0])->not->toHaveKey('progress')->and(runsOf()[0])->not->toHaveKey('workerCommand');
+    config(['app.debug' => true]);
+    expect(runsOf()[0]['workerCommand'] ?? null)->toBe('php artisan queue:work --queue=packing');
+    packing($keys);
+    expect(runsOf()[1])->toMatchArray(['isWaiting' => true, 'workerCommand' => 'php artisan queue:work']);
+    workOnce();
+    expect(runsOf()[1])->toMatchArray(['isWaiting' => false, 'progress' => 50])->and(runsOf()[1])->not->toHaveKey('workerCommand');
 });
 
 it('runs a whole selection in one job, and one that says how it went itself', function () {

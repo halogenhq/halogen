@@ -16,6 +16,7 @@ import {
     type BreadcrumbItem,
     type SubNavigationItem,
     type Width,
+    followOpening,
     paletteKeys,
 } from '@halogenhq/core';
 import { Head, usePage } from '@inertiajs/vue3';
@@ -133,7 +134,8 @@ onMounted(() =>
     watch(
         () => panel.value.broadcasting,
         (broadcasting) => {
-            if (broadcasting) void import('@/lib/realtime').then(({ realtime }) => realtime.connect(broadcasting));
+            if (broadcasting)
+                followOpening(import('@/lib/realtime').then(({ realtime }) => realtime.connect(broadcasting)));
         },
         { immediate: true },
     ),

@@ -146,6 +146,7 @@ impl QueuedExport {
     /// [`ResourceExports::queue_export`]: crate::resource::ResourceExports::queue_export
     pub async fn plan<U: PanelUser>(self, user: &U) -> laravel::Result<()> {
         let panel = self.workplace.authorize(user).await?;
+        followed::begin(&panel, &self.followed()).await;
         // An earlier try queued the batch.
         if followed::is_batched::<U>(&self.followed()).await? {
             return Ok(());

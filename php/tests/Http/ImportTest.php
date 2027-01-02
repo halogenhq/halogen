@@ -424,7 +424,7 @@ it('goes on after the rows that it wrote', function () {
     OrderResource::$fails = 'c@example.com';
     import("Reference,Email\nF-1,a@example.com\nF-2,b@example.com\nF-3,c@example.com\nF-4,d@example.com\nF-5,e@example.com");
     [$run] = runsOf();
-    expect($run)->toMatchArray(['label' => 'Import Orders', 'records' => 5, 'progress' => 0, 'isCancelled' => false])->and($run)->not->toHaveKey('notification');
+    expect($run)->toMatchArray(['label' => 'Import Orders', 'records' => 5, 'isCancelled' => false, 'isWaiting' => true])->and($run)->not->toHaveKeys(['progress', 'notification']);
     workOnce();
     expect(runsOf()[0]['progress'])->toBe(40);
     while (! isset(runsOf()[0]['notification'])) {
@@ -440,7 +440,7 @@ it('goes on after the rows that it wrote', function () {
     Order::query()->update(['note' => 'once']);
     OrderResource::$fails = null;
     resume($retryUrl)->assertRedirect('http://localhost/depot/forge/orders');
-    expect(runsOf()[0])->toMatchArray(['id' => $id, 'progress' => 60])->and(runsOf()[0])->not->toHaveKey('notification');
+    expect(runsOf()[0])->toMatchArray(['id' => $id, 'isWaiting' => true])->and(runsOf()[0])->not->toHaveKeys(['progress', 'notification']);
     // A second click while it goes on starts nothing.
     resume($retryUrl);
     expect(DB::table('job_batches')->count())->toBe(2)->and(runsOf())->toHaveCount(1);

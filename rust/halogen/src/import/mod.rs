@@ -50,7 +50,7 @@ use laravel::workflow::RunId;
 pub use workflow::{BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, is_run};
 pub(crate) use workflow::{ImportedRow, RECORD_LOCK_SECONDS, cancel, import_run, in_turn, list_key, record_lock};
 
-use crate::action::Input;
+use crate::action::{Input, followed};
 use crate::broadcast::gathered;
 use crate::dialog_options::{FromOptions, Options, OptionsForm};
 use crate::events::ImportEnd;
@@ -855,6 +855,7 @@ impl QueuedImport {
         if !resource.authorization().can(user, ResourceAbility::Import).await? {
             return Err(laravel::abort(403));
         }
+        followed::begin(&panel, &self.followed().await?).await;
         let related = panel.related_resources(resource);
         let options = importer.decode_options(&self.options)?;
         let reads = Cells::of(resource.schema().form_schema_for(&FieldAccess::default()));
@@ -902,7 +903,7 @@ impl QueuedImport {
         // a stop counts its rows once at most.
         let done = i64::try_from(lines.end - lines.start).unwrap_or(i64::MAX);
         laravel::cache::increment_or_add(&progress_key(&self.id), done, PROGRESS_LIFETIME).await?;
-        crate::action::followed::progressed(&panel, &self.owner, &self.id).await;
+        followed::progressed(&panel, &self.owner, &self.id).await;
         Ok(())
     }
 

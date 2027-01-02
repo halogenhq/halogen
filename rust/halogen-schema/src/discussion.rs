@@ -16,8 +16,8 @@ pub struct Discussion {
     /// Whether the user may post and reply: the policy's `discuss`, which defaults to `view`.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub can_post: bool,
-    /// How often the open sheet asks for new messages, in seconds, in a panel that doesn't broadcast:
-    /// none when the prop is live.
+    /// How often the open sheet asks for new messages, in seconds. A panel that broadcasts needs it only
+    /// while its socket isn't open.
     pub polling_interval: Option<u32>,
 }
 

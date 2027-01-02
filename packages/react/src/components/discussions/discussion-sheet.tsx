@@ -40,7 +40,7 @@ import { DiscussionComposer } from '@/components/discussions/discussion-composer
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
 import { EmptyState } from '@/components/patterns/empty-state';
 import { Button } from '@/components/patterns/button';
-import { usePolling } from '@/hooks/use-polling';
+import { useIsLive, usePolling } from '@/hooks/use-polling';
 import { useRememberedDraft } from '@/hooks/use-remembered-draft';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
@@ -129,7 +129,8 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
     }, [url, discussion, writes]);
 
     const interval = (discussion.pollingInterval ?? 0) * 1000;
-    usePolling(interval, () => ({ only: ['discussion'] }), interval > 0);
+    const isLive = useIsLive(['discussion']);
+    usePolling(interval, () => ({ only: ['discussion'] }), interval > 0 && !isLive);
 
     async function older() {
         if (!before) return;

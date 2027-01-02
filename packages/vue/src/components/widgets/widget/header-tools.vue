@@ -6,7 +6,7 @@ const ChartTools = lazyPart(() => import('@/components/widgets/chart/chart-tools
 </script>
 
 <script setup lang="ts">
-import { widgetProp, type Chart, type Widget } from '@halogenhq/core';
+import { widgetError, widgetProp, type Chart, type Widget } from '@halogenhq/core';
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import PartSuspense from '@/components/suspense.vue';
@@ -18,7 +18,10 @@ const withData = defineModel<boolean>('withData', { required: true });
 
 const page = usePage();
 const prop = computed(() => widgetProp(widget.name));
-const data = computed(() => page.props[prop.value] as Chart | undefined);
+const data = computed(() => {
+    const held = page.props[prop.value];
+    return widgetError(held) === undefined ? (held as Chart | undefined) : undefined;
+});
 </script>
 
 <template>

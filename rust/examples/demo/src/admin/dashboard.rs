@@ -130,7 +130,7 @@ impl Dashboard for AdminDashboard {
             })
             .add::<PostsByCategory>()
             // The queue's table follows the comments as they come in and as the moderators work through them, and holds its
-            // place as it loads. Where no Reverb server reaches the panel, it polls instead.
+            // place as it loads. While the panel's socket isn't open, it polls instead.
             .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)).placeholder_height(320))
             .add::<NextMeetup>()
             // The home page is the editor-in-chief's morning. The sidebar's Health item tells the admins what fails.

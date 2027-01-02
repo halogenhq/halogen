@@ -131,7 +131,7 @@ final readonly class ActionQueue
             $started,
         ), $chunks, array_keys($chunks));
         $users = $this->app->make(UserRuns::class);
-        $users->follow($run->origin, RunKind::Action, $run->id, $run->label, $run->records);
+        $users->follow($run->origin, RunKind::Action, $run->id, $run->label, $run->records, $own?->queue);
         try {
             $batch = Bus::batch($jobs)->name($run->name())->allowFailures()
                 ->progress(static fn () => app(RunProgress::class)->tell($run->origin, $run->id))
@@ -165,6 +165,7 @@ final readonly class ActionQueue
         try {
             $this->session->resume($run->origin, function (Resource $resource) use ($run, $keys, $versions, $input, $kept, $started): void {
                 if ($started !== null && Cache::add("halogen.queued-run:{$run->id}:started", true, ActionRun::LIFETIME)) {
+                    $this->app->make(UserRuns::class)->begin($run->origin, $run->id);
                     Dispatch::event($started);
                 }
                 if ($resource instanceof PageResource) {

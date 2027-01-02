@@ -13,6 +13,14 @@ import { page } from '@/test/page';
 
 const poll = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }));
 
+// The browser tells whether the socket is open.
+const socket = vi.hoisted(() => ({ isLost: false }));
+
+vi.mock('@halogenhq/core', async (original) => ({
+    ...(await original<typeof import('@halogenhq/core')>()),
+    isSocketLost: () => socket.isLost,
+}));
+
 vi.mock('@inertiajs/vue3', async (original) => ({
     ...(await original<typeof import('@inertiajs/vue3')>()),
     usePage: () => page,
@@ -25,13 +33,15 @@ const run = (overrides: Partial<QueuedRun> = {}): QueuedRun => ({
     records: 250,
     progress: 40,
     isCancelled: false,
+    isWaiting: false,
     cancelUrl: '/admin/queued-runs/run-1',
     ...overrides,
 });
 const ended = run({ cancelUrl: undefined, notification: { status: 'success', title: 'Unsubscribe: done for 250' } });
 
-async function show(runs: QueuedRun[], broadcasting: unknown = null) {
-    showPage('/admin', { panel: { broadcasting }, queuedRuns: runs });
+async function show(runs: QueuedRun[], isLive = false) {
+    showPage('/admin', { queuedRuns: runs });
+    Object.assign(page, { liveProps: isLive ? { queuedRuns: {} } : {} });
     await render(() => [h(QueuedRuns), h(RunningList), h(Toaster)]);
     await settle();
 }
@@ -61,6 +71,7 @@ afterEach(async () => {
     await settle();
     cleanup();
     vi.clearAllMocks();
+    socket.isLost = false;
 });
 
 const toastOf = async (title: string) => {
@@ -102,14 +113,26 @@ describe('QueuedRuns', () => {
         expect(remove).toHaveBeenCalledOnce();
     });
 
-    it('polls while a run goes on in a panel that does not broadcast', async () => {
+    it('says that a run waits for the queue', async () => {
+        await show([run({ progress: undefined, isWaiting: true })]);
+        const toast = await toastOf('Unsubscribe on 250 records');
+        expect(toast.getByText('Waiting in the queue')).toBeTruthy();
+        const list = within(screen.getByRole('list', { name: 'Running in the background' }));
+        expect(list.getByText('Waiting in the queue')).toBeTruthy();
+    });
+
+    it('polls while a run goes on that no open socket brings', async () => {
         await show([run()]);
         expect(poll.start).toHaveBeenCalled();
         cleanup();
         poll.start.mockClear();
-        await show([run()], { key: 'app' });
+        await show([run()], true);
         cleanup();
         await show([ended]);
         expect(poll.start).not.toHaveBeenCalled();
+        cleanup();
+        socket.isLost = true;
+        await show([run()], true);
+        expect(poll.start).toHaveBeenCalled();
     });
 });

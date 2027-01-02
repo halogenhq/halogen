@@ -154,6 +154,7 @@ export { storeAt } from './form-store';
 export { appliedFilters, initialValues, textValue, chosenOptionLabel, siblingChoices } from './form-values';
 export { iconLabel, keepIconNodes, keepPageIconNodes, reportUndrawnIcon } from './icon-nodes';
 export { hasLoadedProp } from './loaded-prop';
+export { widgetError } from './widget-error';
 export { clearLoginError, frameDraft } from './login';
 export { homeGroups, homeRecords, type HomeItem, type HomeRecord } from './home';
 export { isMember } from './member';
@@ -217,6 +218,7 @@ export {
     subscribeToDatabaseNotificationsOpen,
 } from './toast';
 export { type ToastNotification, toastOptions } from './toast-options';
+export { followOpening, hasLiveProp, isSocketLost, subscribeToSocket } from './socket';
 export { QUEUED_RUNS, RUNS_INTERVAL, cancelRun, isGoing, queuedRuns, runState, runTitle } from './queued-runs';
 export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-hooks';
 export { UNDO_ACTION } from './undo';

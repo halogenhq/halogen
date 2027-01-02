@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Cache;
  *
  * @internal
  *
- * @phpstan-type Followed array{id: string, kind: string, label: string, records: int, startedAt: int, batch: string|null, overAt: int|null, notification: array<string, mixed>|null, isCancelled?: bool, progress?: int|null}
+ * @phpstan-type Followed array{id: string, kind: string, label: string, records: int, startedAt: int, batch: string|null, overAt: int|null, notification: array<string, mixed>|null, isCancelled?: bool, progress?: int|null, isWaiting?: bool, queue?: string|null}
  */
 final readonly class UserRuns
 {
@@ -40,20 +40,36 @@ final readonly class UserRuns
 
     public function __construct(private PanelDefinition $panel, private CurrentTenant $tenant, private ImportReceipts $receipts, private RunProgress $progress) {}
 
-    /** Before the queue has it, as the `sync` connection runs it at once. `batched()` tells its batch. */
-    public function follow(Origin $at, RunKind $kind, string $id, string $label, int $records = 0): void
+    /**
+     * Before the queue has it, as the `sync` connection runs it at once. `batched()` tells its batch.
+     *
+     * @param  string|null  $queue  The one that the run names, or null for the connection's default.
+     */
+    public function follow(Origin $at, RunKind $kind, string $id, string $label, int $records = 0, ?string $queue = null): void
     {
         Cache::forget(self::toldKey($id));
         self::change(self::keyOf($at), fn (array $runs): array => [
             // An import that the user tries again keeps its ID.
             ...self::without($runs, $id),
-            ['id' => $id, 'kind' => $kind->value, 'label' => $label, 'records' => $records, 'startedAt' => now()->getTimestamp(), 'batch' => null, 'overAt' => null, 'notification' => null],
+            ['id' => $id, 'kind' => $kind->value, 'label' => $label, 'records' => $records, 'startedAt' => now()->getTimestamp(), 'batch' => null, 'overAt' => null, 'notification' => null, 'isWaiting' => true, 'queue' => $queue],
         ]);
     }
 
     public function batched(Origin $at, string $id, string $batch): void
     {
         self::change(self::keyOf($at), fn (array $runs): array => array_map(fn (array $run): array => $run['id'] === $id ? [...$run, 'batch' => $batch] : $run, $runs));
+    }
+
+    /** Tells the pages that the run's first job began. Each later job of it finds that it has. */
+    public function begin(Origin $at, string $id): void
+    {
+        $key = self::keyOf($at);
+        rescue(function () use ($at, $id, $key): void {
+            if (array_any(self::followed($key), fn (array $run): bool => $run['id'] === $id && self::isWaiting($run))) {
+                self::change($key, fn (array $runs): array => array_map(fn (array $run): array => $run['id'] === $id ? [...$run, 'isWaiting' => false] : $run, $runs));
+                $this->progress->tell($at, $id);
+            }
+        });
     }
 
     public function forget(Origin $at, string $id): void
@@ -152,16 +168,19 @@ final readonly class UserRuns
             ? $this->reached($run, $batch, $isOver)
             : ['isCancelled' => $run['isCancelled'] ?? false, 'progress' => $run['progress'] ?? null];
         $tenant = $this->tenant->get();
+        $isWaiting = self::isWaiting($run);
 
         $state = new QueuedRun(
             $run['id'],
             $isCancelled,
+            $isWaiting,
             $run['label'],
             $run['records'],
             $isOver || $isCancelled || $run['kind'] === RunKind::Export->value
                 ? Absent::Property
                 : route("halogen.{$this->panel->id}.queued-runs.destroy", [...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]), 'run' => $run['id']], absolute: false),
-            progress: $progress ?? Absent::Property,
+            progress: $isWaiting ? Absent::Property : $progress ?? Absent::Property,
+            workerCommand: $isWaiting && config()->boolean('app.debug') ? self::workerCommand($run) : Absent::Property,
         );
 
         return [...(array) $state->jsonSerialize(), ...($run['notification'] === null ? [] : ['notification' => $run['notification']])];
@@ -185,6 +204,22 @@ final readonly class UserRuns
             'isCancelled' => $batch !== null && $batch->cancelled() && ($kind === RunKind::Action || ! $batch->hasFailures()),
             'progress' => $part === null ? null : (int) min(100, floor($part * 100)),
         ];
+    }
+
+    /** @param Followed $run */
+    private static function isWaiting(array $run): bool
+    {
+        return $run['notification'] === null && ($run['isWaiting'] ?? false);
+    }
+
+    /**
+     * Of a worker that takes the run.
+     *
+     * @param  Followed  $run
+     */
+    private static function workerCommand(array $run): string
+    {
+        return 'php artisan queue:work'.(isset($run['queue']) ? " --queue={$run['queue']}" : '');
     }
 
     /** @param Followed $run */

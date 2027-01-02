@@ -20,6 +20,7 @@ use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Map;
 use Halogen\Schema\Widget as Schema;
+use Halogen\Schema\WidgetFailure;
 use Halogen\Support\StoredName;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Foundation\Application;
@@ -30,6 +31,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Traits\Localizable;
 use Inertia\DeferProp;
 use Inertia\Inertia;
+use Throwable;
 
 /**
  * The widgets of a page that its user sees, and the props that their data loads as.
@@ -105,8 +107,8 @@ final readonly class WidgetProps
             $own = is_array($own) ? $own : [];
             $asked = $context->picking(self::filter($widget, $own['filter'] ?? null), is_string($own['range'] ?? null) ? $own['range'] : null);
             $listeners = $this->live->ofWidget($placed, $widget);
-            $schemas[] = self::schema($placed, $widget, $asked, isLive: $listeners !== [], span: $spans[$widget->name()] ?? null);
-            $props["widget:{$widget->name()}"] = LivePages::live(self::prop($placed, $widget, fn (): mixed => $this->data($request, $placed, $widget, $asked)), $listeners);
+            $schemas[] = self::schema($placed, $widget, $asked, span: $spans[$widget->name()] ?? null);
+            $props["widget:{$widget->name()}"] = LivePages::live(self::prop($placed, $widget, fn (): mixed => self::explained(fn (): mixed => $this->data($request, $placed, $widget, $asked))), $listeners);
         }
 
         return [$schemas, $props];
@@ -172,10 +174,9 @@ final readonly class WidgetProps
      * @param  Placement<TFilters>  $placed
      * @param  Widget<TFilters>  $widget
      * @param  Context<TFilters>  $context
-     * @param  bool  $isLive  Whether it follows changes, and so needs no timer.
      * @param  'full'|int|null  $span  The width that the user chose.
      */
-    public static function schema(Placement $placed, Widget $widget, Context $context, bool $isLive = false, string|int|null $span = null): Schema
+    public static function schema(Placement $placed, Widget $widget, Context $context, string|int|null $span = null): Schema
     {
         return new Schema(
             component: $widget->component(),
@@ -185,7 +186,7 @@ final readonly class WidgetProps
             eager: $placed->isEager ?: Absent::Property,
             heading: $widget->heading($context) ?? Absent::Property,
             placeholderHeight: $placed->placeholderHeight ?? Absent::Property,
-            pollingInterval: $isLive || $placed->pollingSeconds === null ? Absent::Property : $placed->pollingSeconds * 1000,
+            pollingInterval: $placed->pollingSeconds === null ? Absent::Property : $placed->pollingSeconds * 1000,
             visibleFrom: $placed->visibleFrom ?? Absent::Property,
             whenVisible: ! $placed->isEager && $widget->isLoadedWhenVisible() ?: Absent::Property,
         );
@@ -206,6 +207,25 @@ final readonly class WidgetProps
             // A slow widget keeps no other waiting.
             default => Inertia::defer($data, $widget->name(), rescue: true),
         };
+    }
+
+    /**
+     * In debug mode the page says why a widget failed, in place of its data.
+     *
+     * @param  Closure(): mixed  $data
+     */
+    private static function explained(Closure $data): mixed
+    {
+        try {
+            return $data();
+        } catch (Throwable $failure) {
+            if (! config()->boolean('app.debug')) {
+                throw $failure;
+            }
+            report($failure);
+
+            return new WidgetFailure($failure->getMessage() ?: $failure::class);
+        }
     }
 
     /**

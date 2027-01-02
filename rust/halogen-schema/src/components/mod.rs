@@ -186,7 +186,7 @@ pub use tree_select::TreeSelect;
 pub use widget::{
     Chart, ChartDataset, ChartFilter, ChartFilterOption, ChartPoint, ChartType, Curve, Dashboard, DashboardLayout,
     DashboardLayoutWidget, DashboardLayoutWrite, FormattedValue, Interval, Stat, StatComparison, StatRange,
-    StatRangeError, StatsOverview, TableWidgetData, ValueFormat, Widget, WidgetEmptyState, WidgetLink,
+    StatRangeError, StatsOverview, TableWidgetData, ValueFormat, Widget, WidgetEmptyState, WidgetFailure, WidgetLink,
 };
 pub use wizard::{Step, Wizard};
 

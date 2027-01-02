@@ -1,4 +1,4 @@
-import { BAND_FOLDS_BELOW, type Chart, type Widget, widgetProp } from '@halogenhq/core';
+import { BAND_FOLDS_BELOW, type Chart, type Widget, widgetError, widgetProp } from '@halogenhq/core';
 import { Deferred, usePage } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -27,13 +27,19 @@ export function ListBand({ widget, counts }: { widget: Widget; counts: Slot }) {
     const id = useId();
     const title = useId();
     const prop = widgetProp(widget.name);
-    const data = usePage().props[prop] as Chart | undefined;
+    const held = usePage().props[prop];
+    const error = widgetError(held);
+    const data = error === undefined ? (held as Chart | undefined) : undefined;
     const loading = <Loading widget={widget} chartSize="band" />;
     const chart = (
         <Deferred data={prop} fallback={loading} rescue={<Failed prop={prop} />}>
-            <Suspense fallback={loading}>
-                <ChartWidget data={data as Chart} heading={widget.heading} size="band" withData={withData} />
-            </Suspense>
+            {error === undefined ? (
+                <Suspense fallback={loading}>
+                    <ChartWidget data={data as Chart} heading={widget.heading} size="band" withData={withData} />
+                </Suspense>
+            ) : (
+                <Failed prop={prop} error={error} />
+            )}
         </Deferred>
     );
     const headings = widget.heading ?? '';
