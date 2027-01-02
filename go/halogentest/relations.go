@@ -249,7 +249,7 @@ func ReadRelationManager(t testing.TB, response *webtest.Response, relation stri
 		t.Fatalf("expected the page %s to hold the table of the %s relation manager, %s", p.Component, relation, prop)
 	}
 	read := &RelationManagerTable{}
-	read.self, read.table = read, &table{t: t, name: "the " + relation + " relation manager"}
+	read.self, read.table = read, &table{t: t, name: "the " + relation + " relation manager", request: response.Request}
 	if err := json.Unmarshal(raw, &read.table.props); err != nil {
 		t.Fatalf("the table of the %s relation manager doesn't read: %v", relation, err)
 	}

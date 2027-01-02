@@ -138,6 +138,10 @@ var (
 	// a value that NewResource or halogen.NewStoreResource
 	// returned, in the panel whose ID is panel in the application of ctx.
 	TenantIsolationTargets func(ctx context.Context, panel string, resource any) (IsolationTargets, error)
+	// DeclaredActions returns the names of every action that the panel of r
+	// declares, whoever sees it, by the slug of what declares it, or nil for
+	// a request of no panel.
+	DeclaredActions func(r *web.Request) map[string][]string
 	// ImportRow writes one row of the import of the resource whose slug is
 	// resource, in the panel whose ID is panel and under the tenant whose
 	// route key is tenant, as user, a pointer to the panel's user, as a job
