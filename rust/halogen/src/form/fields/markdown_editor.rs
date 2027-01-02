@@ -174,8 +174,8 @@ impl<M> MarkdownEditor<M> {
         self
     }
 
-    /// Takes images of at most `kilobytes` kilobytes of 1,024 bytes. An upload request also stays
-    /// under the server's upload limit, 16 MB unless `LimitUploads` raises it.
+    /// Takes images of at most `kilobytes` kilobytes of 1,024 bytes. More than Laravel's
+    /// upload limit of 16 MB raises that limit for the panel's uploads.
     pub fn file_attachments_max_size(mut self, kilobytes: u32) -> Self {
         self.spec.attachments.rules.max_size = Some(kilobytes);
         self.spec.settle_attachments();

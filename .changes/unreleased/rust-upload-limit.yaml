@@ -1,0 +1,3 @@
+kind: Changed
+body: "In Rust, a file field whose `max_size` is over Laravel's upload limit of 16 MB raises that limit for the panel's uploads. The raised limit replaces a `LimitUploads` of the whole application there, so a field without a `max_size` that takes larger files needs one."
+time: 2027-01-02T09:05:10+07:00

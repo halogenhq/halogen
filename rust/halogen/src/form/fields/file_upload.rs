@@ -664,8 +664,8 @@ impl<M, V> FileUpload<M, V> {
         self
     }
 
-    /// Takes files of at most `kilobytes` kilobytes of 1,024 bytes. An upload request also stays
-    /// under the server's upload limit, 16 MB unless `LimitUploads` raises it.
+    /// Takes files of at most `kilobytes` kilobytes of 1,024 bytes. More than Laravel's
+    /// upload limit of 16 MB raises that limit for the panel's uploads.
     pub fn max_size(mut self, kilobytes: u32) -> Self {
         self.spec.upload_mut().rules.max_size = Some(kilobytes);
         self
@@ -1781,6 +1781,21 @@ pub(crate) fn takes_uploads(form: &FormSpec) -> bool {
         .any(|field| field.upload().is_some() || field.related_uploads().is_some())
 }
 
+/// The largest `max_size` of `fields` and of those in their items, in kilobytes.
+pub(crate) fn largest_upload<'a>(fields: impl IntoIterator<Item = &'a Field>) -> Option<u32> {
+    let fields: Vec<&Field> = fields.into_iter().collect();
+    let items = item_form_fields(fields.iter().copied());
+    fields
+        .into_iter()
+        .chain(items.into_iter().map(|(_, field)| field))
+        .filter_map(|field| file_rules(field)?.max_size)
+        .max()
+}
+
+fn file_rules(field: &Field) -> Option<&FileRules> {
+    field.upload().map(Upload::rules).or(field.related_uploads())
+}
+
 pub(crate) fn uploads(field: &Field) -> bool {
     field.upload().is_some()
         || field
@@ -1804,12 +1819,7 @@ pub(crate) fn upload_rules(
     })
     .filter(|(_, locked)| !locked)
     .ok_or_else(|| laravel::abort(403))?;
-    let mut rules = field
-        .upload()
-        .map(Upload::rules)
-        .or(field.related_uploads())
-        .cloned()
-        .unwrap_or_default();
+    let mut rules = file_rules(field).cloned().unwrap_or_default();
     rules.label = Some(field.field_rules().attribute(&field.label()));
     Ok(rules)
 }
@@ -2352,6 +2362,16 @@ mod tests {
         };
         assert_eq!(rules(&read_only, "gallery.image").unwrap_err().status(), 403);
         assert!(rules(&read_only, "body").is_ok());
+    }
+
+    #[test]
+    fn the_largest_upload_may_be_an_items() {
+        let form = Form::<Post>::new().components((
+            FileUpload::new(Post::BODY).max_size(512),
+            Repeater::new(Gallery)
+                .schema(|photo| photo.components((FileUpload::new(Photo::IMAGE).image().max_size(20_480),))),
+        ));
+        assert_eq!(largest_upload(form.fields()), Some(20_480));
     }
 
     #[test]

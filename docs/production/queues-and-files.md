@@ -322,7 +322,9 @@ By default, there is no limit on how much a user may have waiting to be saved. Y
 :rust[An upload above this limit gets a `422` response, and the form shows the reason. The size of one file is set [on its field](../forms/file-upload.md).]:go[An upload above this limit gets a `422` response, and the form shows the reason. The size of one file is set [on its field](../forms/file-upload.md).]:php[The size of one file is set [on its field](../forms/file-upload.md).]
 
 :::rust
-Laravel itself stops a request above 16 MB. If your team uploads larger files, raise that limit with Laravel's `LimitUploads` middleware.
+Laravel itself stops an upload above 16 MB. If a field has a larger `max_size`, Halogen raises that limit for the panel's uploads. It allows the largest `max_size` and 1 MB more, for the rest of the request.
+
+The raised limit also replaces one that you set for the whole application with Laravel's `LimitUploads` middleware. A field without a `max_size` shares it, so set a `max_size` on each field that takes larger files.
 :::
 
 :::go
