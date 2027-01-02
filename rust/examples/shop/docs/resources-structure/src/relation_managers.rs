@@ -70,6 +70,7 @@ pub mod declare_register_manager {
 pub mod act_on_the_owner {
     //#region resources/managing-relationships/owner-actions
     use halogen::relation_manager::HeaderActions;
+    use halogen::table::{Table, TextColumn};
     use halogen::{Action, ActionDefinition, ActionResult, CreateAction, UrlAction};
     use laravel::auth::Access;
 
@@ -112,9 +113,6 @@ pub mod act_on_the_owner {
         }
     }
 
-    //#endregion resources/managing-relationships/owner-actions
-    use halogen::table::{Table, TextColumn};
-
     #[halogen::relation_manager(
         relationship = Customer::orders,
         record_title_attribute = Order::number
@@ -124,7 +122,6 @@ pub mod act_on_the_owner {
             table.columns([TextColumn::new(Order::number).prefix("#")])
         }
 
-        //#region resources/managing-relationships/owner-actions
         fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
             actions
                 .add::<CreateAction>()
@@ -135,8 +132,8 @@ pub mod act_on_the_owner {
                     ),
                 )
         }
-        //#endregion resources/managing-relationships/owner-actions
     }
+    //#endregion resources/managing-relationships/owner-actions
 }
 
 pub mod attach_existing_records {
