@@ -22,7 +22,7 @@ final class EmailAuthentication
     /** For how long a code works. Four minutes, unless set. */
     public function codeExpiry(int $seconds): self
     {
-        $this->codeExpiry = $seconds > 0 ? $seconds : throw new InvalidArgumentException('An emailed code works for at least a second.');
+        $this->codeExpiry = $seconds > 0 ? $seconds : throw new InvalidArgumentException("An emailed code can't expire after {$seconds} seconds: give it one or more.");
 
         return $this;
     }
