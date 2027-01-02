@@ -72,8 +72,10 @@ final readonly class FormRules
     public function add(RuleSet $set, CheckedForm $form, array $fields, array $sent): array
     {
         $isStored = $form->operation === Operation::Edit;
+        $sent = array_intersect_key($sent, $fields);
+        $left = self::takeLeftEmpty($fields, $sent, $form->withheld);
 
-        return $this->level($set, $form, $fields, $sent, $form->stored, $isStored ? [$form->stored] : [], '', '', $isStored, $form->record?->getKey(), null, []);
+        return $this->level($set, $form, $fields, $sent, $left, $form->stored, $isStored ? [$form->stored] : [], '', '', $isStored, $form->record?->getKey(), null, []);
     }
 
     /** @return list<Closure> */
@@ -91,6 +93,7 @@ final readonly class FormRules
     /**
      * @param  array<string, Field>  $fields
      * @param  array<string, mixed>  $sent
+     * @param  list<string>  $left  The fields that `takeLeftEmpty()` took out of them.
      * @param  array<string, mixed>  $stored  What the record of these values holds.
      * @param  list<array<string, mixed>>  $kept  The values whose choices these may keep: an item's are those of any of its list's.
      * @param  mixed  $key  The key of that record, whose own value is no other's.
@@ -98,7 +101,7 @@ final readonly class FormRules
      * @param  array<string, list<mixed>>  $deleted  The keys of the records that the save deletes before it writes these, by class.
      * @return array<string, mixed>
      */
-    private function level(RuleSet $set, CheckedForm $form, array $fields, array $sent, array $stored, array $kept, string $path, string $place, bool $isStored, mixed $key, ?SubmittedForm $around, array $deleted): array
+    private function level(RuleSet $set, CheckedForm $form, array $fields, array $sent, array $left, array $stored, array $kept, string $path, string $place, bool $isStored, mixed $key, ?SubmittedForm $around, array $deleted): array
     {
         $sent = array_intersect_key($sent, $fields);
         foreach ($fields as $name => $field) {
@@ -125,7 +128,8 @@ final readonly class FormRules
                 continue;
             }
             $isRequired = $field->requiresOn($form->operation) || in_array($name, $states->required, true);
-            $keepsValue = $isStored && ! ($form->isWhole && $isRequired) && ! RecordForm::isCurrentPassword($field) && ! (in_array($name, $states->required, true) && blank($stored[$name] ?? null));
+            $keepsValue = in_array($name, $left, true)
+                || $isStored && ! ($form->as === SentForm::Whole && $isRequired) && ! RecordForm::isCurrentPassword($field) && ! (in_array($name, $states->required, true) && blank($stored[$name] ?? null));
             if ($field instanceof RichEditor && isset($sent[$name], $stored[$name])) {
                 $sent[$name] = $field->kept($sent[$name], $stored[$name]);
             }
@@ -177,6 +181,44 @@ final readonly class FormRules
     }
 
     /**
+     * Takes the fields out of the values that the user left as empty as the page showed them, though the record has a value
+     * that the page doesn't get. Like a password's, they keep it.
+     *
+     * @param  array<string, Field>  $fields
+     * @param  array<string, mixed>  $sent
+     * @param  list<string>  $withheld
+     * @return list<string>
+     */
+    private static function takeLeftEmpty(array $fields, array &$sent, array $withheld): array
+    {
+        $left = [];
+        foreach (array_intersect($withheld, array_keys($sent)) as $name) {
+            if ($fields[$name]->isTranslatable() && is_array($sent[$name])) {
+                $sent[$name] = array_filter($sent[$name], filled(...));
+            }
+            if ($fields[$name]->isEmptyOnPage($sent[$name])) {
+                unset($sent[$name]);
+                $left[] = $name;
+            }
+        }
+
+        return $left;
+    }
+
+    /**
+     * Whether the item is one of the join table's rows that the record has.
+     *
+     * @param  list<array<string, mixed>>  $kept
+     * @param  array<string, mixed>  $item
+     */
+    private static function isHeld(array $kept, array $item, string $name): bool
+    {
+        $key = $item[$name] ?? null;
+
+        return is_scalar($key) && array_any($kept, fn (array $one): bool => is_scalar($one[$name] ?? null) && (string) $one[$name] === (string) $key);
+    }
+
+    /**
      * Each item passes the rules of its fields over its own values.
      *
      * @param  array<array-key, mixed>  $items
@@ -208,7 +250,11 @@ final readonly class FormRules
             }
             $at = $itemForm->path($path, $index);
             $fields = self::writable($itemForm->fields, $form->operation, $itemForm->form->fields);
-            $values = $this->level($set, $form, $fields, $itemForm->values($item), $own ?? [], $kept, $at, $inner, $own !== null, $own === null ? null : $key, $around, $deleted);
+            $sent = array_intersect_key($itemForm->values($item), $fields);
+            $left = $form->as !== null && ($own !== null || $list instanceof Repeater && $list->isJoinTable && self::isHeld($kept, $sent, $itemForm->form->fields[0]->name()))
+                ? self::takeLeftEmpty($fields, $sent, RecordValues::hidden($fields))
+                : [];
+            $values = $this->level($set, $form, $fields, $sent, $left, $own ?? [], $kept, $at, $inner, $own !== null, $own === null ? null : $key, $around, $deleted);
             $items[$index] = $itemForm->with($item, $values);
             foreach ($fields as $name => $field) {
                 if (! $field->isDistinct || ! isset($set->rules[$at.$name])) {

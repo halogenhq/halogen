@@ -28,7 +28,8 @@ final readonly class CheckedForm
      * @param  array<string, list<string>>  $files  Those that each field may keep, by its place.
      * @param  list<string>|null  $only  The paths to check, or null for each.
      * @param  BoundAction|null  $action  The one whose modal the fields are of.
-     * @param  bool  $isWhole  Whether an update sends every field, so that a required one that it leaves out is missing.
+     * @param  SentForm|null  $as  What a page sends, or null for the values of a program, a cell or an import.
+     * @param  list<string>  $withheld  The fields that the page shows without the value that the record has.
      */
     public function __construct(
         public Resource $resource,
@@ -39,7 +40,8 @@ final readonly class CheckedForm
         public ?Model $record = null,
         public ?array $only = null,
         public ?BoundAction $action = null,
-        public bool $isWhole = false,
+        public ?SentForm $as = null,
+        public array $withheld = [],
     ) {
         $this->items = self::itemsOf($seen, $stored);
     }

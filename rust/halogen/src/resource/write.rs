@@ -18,6 +18,8 @@ pub struct Write {
     pub(crate) refusal: Option<(String, String)>,
     /// The name of the save button that sent the form, in place of its own save.
     pub(crate) button: Option<String>,
+    /// The paths of the fields that keep the value that their page didn't show.
+    pub(crate) kept: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,6 +49,7 @@ impl Write {
             check: None,
             refusal: None,
             button: None,
+            kept: Vec::new(),
         }
     }
 

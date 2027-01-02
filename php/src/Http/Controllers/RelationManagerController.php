@@ -19,6 +19,7 @@ use Halogen\Http\RecordValues;
 use Halogen\Http\RecordViews;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\ResourceAccess;
+use Halogen\Http\SentForm;
 use Halogen\Http\StaleRecord;
 use Halogen\Notification;
 use Halogen\PanelResources;
@@ -95,7 +96,7 @@ final readonly class RelationManagerController
     {
         try {
             $edit = ActionGroup::within($this->resource->resolveTable()->recordActions, EditAction::class)[0] ?? null;
-            $record = $this->writer->update($this->resource, $save->updated(), $request->request->all(), fn (): ?string => $save->version, write: $edit?->write, isWhole: true, button: $save->button);
+            $record = $this->writer->update($this->resource, $save->updated(), $request->request->all(), fn (): ?string => $save->version, write: $edit?->write, as: SentForm::Whole, button: $save->button);
         } catch (StaleRecord $stale) {
             $stale->flash();
 
