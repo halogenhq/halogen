@@ -775,7 +775,7 @@ pub mod read_the_address {
     #[derive(Serialize)]
     pub struct SalesYearProps {
         pub year: i16,
-        pub orders: i64,
+        pub orders: u64,
     }
 
     /// The orders of the year in its address, as `/admin/sales/2026`.

@@ -125,9 +125,8 @@ pub mod name_page {
             context: &Context<'_, Self>,
         ) -> laravel::Result<StatsOverviewWidget> {
             let slug = context.record_key().unwrap_or_default().to_owned();
-            let items = OrderItem::query().where_has(OrderItem::product, |product| {
-                product.filter(Product::slug.eq(slug))
-            });
+            let items =
+                OrderItem::query().has_where(OrderItem::product, Product::slug.eq(slug));
             Ok(StatsOverviewWidget::new([Stat::of(items)
                 .label("Units sold")
                 .sum(OrderItem::quantity)

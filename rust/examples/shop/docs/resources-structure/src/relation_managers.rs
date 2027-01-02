@@ -69,9 +69,11 @@ pub mod declare_register_manager {
 
 pub mod act_on_the_owner {
     //#region resources/managing-relationships/owner-actions
+    use halogen::action::{CreateAction, UrlAction};
+    use halogen::form::{DateTimePicker, Form, TextInput};
     use halogen::relation_manager::HeaderActions;
     use halogen::table::{Table, TextColumn};
-    use halogen::{Action, ActionDefinition, ActionResult, CreateAction, UrlAction};
+    use halogen::{Action, ActionDefinition, ActionResult};
     use laravel::auth::Access;
 
     use crate::models::{Customer, CustomerPolicy, Order, OrderStatus, User};
@@ -118,6 +120,15 @@ pub mod act_on_the_owner {
         record_title_attribute = Order::number
     )]
     impl halogen::RelationManagerHooks for CustomerOrdersRelationManager {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((
+                TextInput::new(Order::number).required().max_length(20),
+                TextInput::new(Order::total).required(),
+                TextInput::new(Order::shipping_country).required(),
+                DateTimePicker::new(Order::placed_at).required(),
+            ))
+        }
+
         fn table(table: Table<Order>) -> Table<Order> {
             table.columns([TextColumn::new(Order::number).prefix("#")])
         }
