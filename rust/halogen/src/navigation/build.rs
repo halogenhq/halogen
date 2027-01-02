@@ -122,7 +122,8 @@ async fn page_entry<U: PanelUser>(
             // A cluster's item is active on each of its members' pages.
             active_pattern: match page.as_cluster() {
                 Some(_) => format!("{url}/*"),
-                None => url.clone(),
+                None if page.slug().is_empty() => url.clone(),
+                None => format!("{url}*"),
             },
             url,
             icon: navigation.icon,

@@ -10,6 +10,7 @@ use halogen_react::React;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use panels::pages::declare_page_handlers::ScanToShipPage;
+use panels::pages::read_the_address::SalesYearPage;
 use panels::pages::read_the_request::PackingPage;
 
 fn with_the_station() -> Application {
@@ -61,6 +62,48 @@ async fn a_packer_ships_a_scanned_order(app: Application) -> laravel::Result<()>
         .json(HashMap::from([("number", &order.number)]))
         .await
         .assert_not_found();
+    Ok(())
+}
+
+fn with_the_sales_page() -> Application {
+    let module = AssetModule::embedded(
+        React,
+        "sales",
+        laravel::embed!("tests/fixtures/pages"),
+        "scan-to-ship.js",
+    )
+    .pages([SalesYearPage::COMPONENT]);
+    app::testing::create_with(
+        app::admin::panel()
+            .custom_page::<SalesYearPage>()
+            .asset_module(module),
+    )
+}
+
+#[laravel::test(app = with_the_sales_page)]
+async fn a_page_counts_the_orders_of_the_year_in_its_address(
+    app: Application,
+) -> laravel::Result<()> {
+    let staff = User::factory().staff().create().await?;
+    create!(Order::factory() {
+        placed_at: laravel::now()
+    })
+    .await?;
+
+    let year = laravel::now().year();
+    app.get(format!("/admin/sales/{year}"))
+        .acting_as(&staff)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("props.year", year)
+        .equals("props.orders", 1);
+    for missing in ["1999", "last"] {
+        app.get(format!("/admin/sales/{missing}"))
+            .acting_as(&staff)
+            .await
+            .assert_not_found();
+    }
     Ok(())
 }
 

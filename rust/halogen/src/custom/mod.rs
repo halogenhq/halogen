@@ -14,6 +14,7 @@
 mod components;
 mod handler;
 mod page;
+mod params;
 #[cfg(test)]
 mod tests;
 
@@ -25,6 +26,10 @@ pub(crate) use self::handler::handle;
 pub use self::handler::{PageHandler, PageHandlers};
 pub(crate) use self::page::RegisteredPage;
 pub use self::page::{CustomPage, PageQuery, show};
+pub use self::params::param;
+pub(crate) use self::params::{
+    KeepParams, address, address_problems, fixed_path, has_params, is_segment, params_in, slug_problems, switch_path,
+};
 /// A boxed future of a `laravel::Result<T>`, as `futures::future::BoxFuture<'a, laravel::Result<T>>`
 /// is, which a hook returns where its trait boxes it.
 pub use crate::resource::BoxFuture;

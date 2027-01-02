@@ -18,7 +18,7 @@ use crate::ai::admission::PER_NETWORK;
 use crate::api::handlers::not_allowed;
 use crate::cluster::InCluster;
 use crate::collaboration;
-use crate::custom::CustomPage;
+use crate::custom::{CustomPage, KeepParams};
 use crate::dashboard::Dashboard;
 use crate::file_details::{PDF_PATH, show_pdf};
 use crate::http::handlers::modal_forms::transfer_options::{self, Exports, Imports};
@@ -219,13 +219,19 @@ pub(crate) fn schema_page_routes<P: Page, I: PanelId>(route: &mut Router, path: 
 }
 
 pub(crate) fn custom_page_routes<P: CustomPage, I: PanelId>(route: &mut Router, path: &str, has_handlers: bool) {
-    route.get(path, crate::custom::show::<P, I>);
-    route
-        .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P, I>)
-        .middleware(HandlePrecognitiveRequests);
-    page_download_route::<P, I>(route, path);
-    if has_handlers {
-        route.post(&format!("{path}/{{handler}}"), crate::custom::handle::<P, I>);
+    let register = |route: &mut Router| {
+        route.get(path, crate::custom::show::<P, I>);
+        route
+            .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P, I>)
+            .middleware(HandlePrecognitiveRequests);
+        page_download_route::<P, I>(route, path);
+        if has_handlers {
+            route.post(&format!("{path}/{{handler}}"), crate::custom::handle::<P, I>);
+        }
+    };
+    match KeepParams::of(path) {
+        Some(keep) => route.middleware(keep).group(register),
+        None => register(route),
     }
 }
 
