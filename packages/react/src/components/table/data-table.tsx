@@ -1,8 +1,9 @@
-import { listUrl, recordTitle, resolveUrl, type ActionGroup, type Column } from '@halogenhq/core';
+import { listUrl, recordTitle, type ActionGroup, type Column } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { promotedFilters } from '@halogenhq/core/filters';
 import {
     carriedList,
+    chosenQuery,
     focusList,
     isBareList,
     isBlankList,
@@ -80,6 +81,8 @@ const DataTableBoard = lazyExport(() => import('@/components/table/data-table-bo
 const SavedViewsMenu = lazyExport(() => import('@/components/table/saved-views-menu'), 'SavedViewsMenu');
 // The calendar with its library and stylesheet.
 const DataTableCalendar = lazyExport(chunks.tableCalendar, 'DataTableCalendar');
+// The planner, with a library and a stylesheet of its own.
+const DataTablePlanner = lazyExport(chunks.tablePlanner, 'DataTablePlanner');
 // Only a list with translatable columns shows it.
 const ContentLocaleSwitcher = lazyExport(chunks.localeSwitcher, 'ContentLocaleSwitcher');
 
@@ -125,6 +128,7 @@ export function ListTable({
     query,
     groups,
     boardColumns,
+    plannerRows,
     recordParents,
     filterForms,
     filterIndicators,
@@ -151,6 +155,8 @@ export function ListTable({
     const narrow = phone || !!embedded?.isNarrow;
     const board = !embedded && query.layout === 'board' && boardColumns ? resource.table.board : undefined;
     const calendar = query.layout === 'calendar' ? resource.table.calendar : undefined;
+    const planner = query.layout === 'planner' && plannerRows ? resource.table.planner : undefined;
+    const inDays = !!calendar || !!planner;
     const cards = !!board || showsCards(resource, narrow);
     // A client-side table sorts and searches in the browser, and a list that scrolls infinitely joins its pages.
     const infinite = !!resource.table.infiniteScroll && !embedded;
@@ -167,9 +173,8 @@ export function ListTable({
         canExpand,
     });
     const { expands } = expansion;
-    // The server names the view that a calendar shows, which the address holds only when the user chose it.
-    const choseView = query.calendar === undefined || resolveUrl(url).searchParams.has('calendar');
-    const chosen = useMemo(() => (choseView ? query : { ...query, calendar: undefined }), [choseView, query]);
+    const isEmbedded = !!embedded;
+    const chosen = useMemo(() => chosenQuery(query, url, isEmbedded), [query, url, isEmbedded]);
     const carried = useMemo(() => (embedded ? undefined : carriedList(resource, query)), [embedded, resource, query]);
     const embeddedRows = embedded?.rows;
     const rules = useMemo(
@@ -207,7 +212,7 @@ export function ListTable({
     const inTableOrder = listsTableOrder(query, resource.table);
     const { ordered, nesting } = useRecordTree(
         records,
-        !embedded && !board && !calendar && inTableOrder ? (recordParents ?? null) : null,
+        !embedded && !board && !inDays && inTableOrder ? (recordParents ?? null) : null,
         rules,
         resource.recordRouteKeyName,
     );
@@ -240,7 +245,7 @@ export function ListTable({
     });
     // A reorderable table's rows move by their handles while the user reorders them, in the table's own order, which a
     // search, a filter or a sort ends.
-    const reorderable = !!resource.table.reorderable && !embedded && !cards && !calendar;
+    const reorderable = !!resource.table.reorderable && !embedded && !cards && !inDays;
     const [reorderingOn, setReordering] = useState(false);
     const isInOrder = inTableOrder && (!resource.table.tree || !!nesting);
     const reordering = reorderable && reorderingOn && isInOrder;
@@ -488,13 +493,34 @@ export function ListTable({
             />
         </Suspense>
     );
+    const plannerBody = planner && plannerRows && (
+        <Suspense fallback={<Skeleton aria-hidden="true" className="h-[70svh]" />}>
+            <DataTablePlanner
+                resource={resource}
+                base={base}
+                panelPath={panel.path}
+                planner={planner}
+                plannerRows={plannerRows}
+                records={records}
+                can={can}
+                recordUrls={recordUrls}
+                list={carried}
+                query={query}
+                rows={shownRows.map(stateOf)}
+                loading={loading}
+                createUrl={canCreate && !embedded && !editInModal ? `${base}/create` : null}
+                onVisit={session.visit}
+                onPreview={openPreview}
+            />
+        </Suspense>
+    );
     const body = infinite ? (
         <DataTableScroll props={RECORD_PROPS}>{rowsBody}</DataTableScroll>
     ) : (
-        calendarBody || boardBody || rowsBody
+        calendarBody || plannerBody || boardBody || rowsBody
     );
     const content =
-        toolbar && (cards || calendar) ? (
+        toolbar && (cards || inDays) ? (
             <>
                 {board && body}
                 <SelectionStrip
@@ -503,7 +529,7 @@ export function ListTable({
                     selectPage={
                         cards &&
                         !board &&
-                        !calendar &&
+                        !inDays &&
                         rows.length > 0 &&
                         selectable &&
                         embedded?.choosing?.multiple !== false ? (
@@ -620,7 +646,7 @@ export function ListTable({
                 </ListCardBand>
             )}
 
-            {!embedded?.withoutPagination && !infinite && !board && !calendar && (
+            {!embedded?.withoutPagination && !infinite && !board && !inDays && (
                 <DataTablePagination
                     records={paged}
                     resource={resource}

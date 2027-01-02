@@ -98,6 +98,13 @@ pub struct ResourcesIndexProps {
         with = "serde_with::rust::double_option"
     )]
     pub board_columns: Option<Option<Vec<BoardColumnRecords>>>,
+    /// The rows of the table's planner, in order, when the query lays the list out as one.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub planner_rows: Option<Option<Vec<PlannerRow>>>,
     /// The summaries of the page's records, for the columns that summarize their values: none for a table
     /// without any, and for a list with one page or one that scrolls on without pages.
     #[serde(
@@ -705,8 +712,8 @@ pub struct TableQuery {
     /// The content locale that a table with translatable columns shows, the page's `?locale=..`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
-    /// The layout in place of the rows, `?layout=board` or `?layout=calendar`, which the table must
-    /// offer.
+    /// The layout in place of the rows, `?layout=board`, `?layout=calendar` or `?layout=planner`, which
+    /// the table must offer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<ListLayout>,
     /// How many records each column of the board shows, by its value, `?limits[draft]=50`: one page
@@ -718,8 +725,11 @@ pub struct TableQuery {
     /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calendar: Option<CalendarView>,
-    /// The date that the calendar shows, `?date=2026-12-24`, or else today in the panel's time zone.
-    /// The other layouts have none.
+    /// What the planner shows, `?planner=week`, or else its default view. The other layouts have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub planner: Option<PlannerView>,
+    /// The date that the calendar or the planner shows, `?date=2026-12-24`, or else today in the
+    /// panel's time zone. The other layouts have none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
 }
@@ -830,6 +840,32 @@ pub struct BoardColumnRecords {
     pub total: u64,
 }
 
+/// A row of a planner for the user.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PlannerRow {
+    /// The key of the related record as text, or none for the row of the records without one.
+    #[serialize_always]
+    pub value: Option<String>,
+    /// The title of the related record that the row is of.
+    pub label: Option<String>,
+    /// The time that the row isn't free, which the planner shades and which refuses nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unavailable: Vec<UnavailableTime>,
+}
+
+/// A stretch of time in a row of a planner, whose moments are as its columns hold them: instants in
+/// UTC, wall times, or dates.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UnavailableTime {
+    /// When it starts.
+    pub start: String,
+    /// When it ends: the moment itself, or the last day for a planner of dates.
+    pub end: String,
+}
+
 /// A layout of a list's records in place of its rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -838,6 +874,8 @@ pub enum ListLayout {
     Board,
     /// The table's [`Calendar`](crate::Calendar).
     Calendar,
+    /// The table's [`Planner`](crate::Planner).
+    Planner,
 }
 
 /// What a calendar shows around its date.
@@ -853,6 +891,18 @@ pub enum CalendarView {
     Day,
     /// The date's month as a list, by day.
     Agenda,
+}
+
+/// What a planner shows across, around its date.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlannerView {
+    /// The hours of the date.
+    Day,
+    /// The days of the date's week.
+    Week,
+    /// The days of the date's month.
+    Month,
 }
 
 /// The records of one group on a page of a grouped list: they follow each other from `start`, and a

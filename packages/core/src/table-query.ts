@@ -1,8 +1,9 @@
-import type { FilterValue, Table, TableQuery } from './contract.gen';
+import type { FilterValue, ListLayout, Table, TableQuery } from './contract.gen';
 import { sameJson } from './json';
 import { RECORD_PROPS } from './record-props';
 import { groupParam } from './table-group';
 import { defaultLevels, sortParam } from './table-sort';
+import { resolveUrl } from './url';
 import { isBlankText } from './whitespace';
 
 // An `undefined` value sends none.
@@ -106,6 +107,7 @@ export function listParams(
         layout: query.layout,
         ...Object.fromEntries(Object.entries(query.limits ?? {}).map(([key, limit]) => [`limits[${key}]`, limit])),
         calendar: query.calendar,
+        planner: query.planner,
         date: query.date,
         page: query.page ?? undefined,
         per_page: query.perPage ?? undefined,
@@ -120,10 +122,24 @@ export function listParams(
     return cleared ? { ...data, 'filter[]': '' } : data;
 }
 
-// Where a layout stands, which another layout leaves behind: how far each column of a board loaded, or a calendar's view
-// and date.
+// Where a layout stands, which another layout leaves behind: how far each column of a board loaded, or the view and the
+// date of a calendar or a planner.
 export function withoutPlace(query: TableQuery): ListParams {
-    return { ...withoutLimits(query), calendar: undefined, date: undefined };
+    return { ...withoutLimits(query), calendar: undefined, planner: undefined, date: undefined };
+}
+
+// A calendar and a planner have an order of their own, and show no column.
+export function showsDays(layout: ListLayout | null | undefined): boolean {
+    return layout === 'calendar' || layout === 'planner';
+}
+
+// The list's query without the view that the server named for its calendar or its planner, which the address holds only
+// when the user chose it. The address of an embedded planner is the page's, so its view stays.
+export function chosenQuery(query: TableQuery, url: string, embedded: boolean): TableQuery {
+    const { searchParams } = resolveUrl(url);
+    const calendar = searchParams.has('calendar') ? query.calendar : undefined;
+    const planner = embedded || searchParams.has('planner') ? query.planner : undefined;
+    return calendar === query.calendar && planner === query.planner ? query : { ...query, calendar, planner };
 }
 
 // The pages of a board's records also leave behind how far its columns loaded.

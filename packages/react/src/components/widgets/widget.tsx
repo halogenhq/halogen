@@ -356,6 +356,7 @@ const Body = memo(function Body({
             );
         case 'TableWidget':
         case 'CalendarWidget':
+        case 'PlannerWidget':
             return (
                 <Suspense fallback={<Loading widget={widget} />}>
                     <TableWidget

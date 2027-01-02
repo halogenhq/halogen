@@ -23,6 +23,8 @@
         () => import('@/components/table/data-table-calendar.svelte'),
         'DataTableCalendar',
     );
+    // The planner, with a library and a stylesheet of its own.
+    const DataTablePlanner = lazyPart(() => import('@/components/table/data-table-planner.svelte'), 'DataTablePlanner');
     // Only a list with translatable columns shows it.
     const ContentLocaleSwitcher = lazyPart(
         () => import('@/components/form/content-locale-switcher.svelte'),
@@ -31,11 +33,12 @@
 </script>
 
 <script lang="ts">
-    import { listUrl, recordTitle, resolveUrl, type ActionGroup } from '@halogenhq/core';
+    import { listUrl, recordTitle, type ActionGroup } from '@halogenhq/core';
     import { actionsOf } from '@halogenhq/core/action-run';
     import { besideFrom, promotedFilters, sidebarSide } from '@halogenhq/core/filters';
     import {
         carriedList,
+        chosenQuery,
         focusList,
         isBareList,
         isBlankList,
@@ -111,6 +114,7 @@
         url = '',
         queryProps = [],
         boardColumns,
+        plannerRows,
         recordParents,
         savedViews,
         filterForms,
@@ -141,6 +145,8 @@
         !embedded && query.layout === 'board' && boardColumns ? (schema.board ?? undefined) : undefined,
     );
     const calendar = $derived(query.layout === 'calendar' ? (schema.calendar ?? undefined) : undefined);
+    const planner = $derived(query.layout === 'planner' && plannerRows ? (schema.planner ?? undefined) : undefined);
+    const inDays = $derived(!!calendar || !!planner);
     const cards = $derived(!!board || showsCards(resource.current, narrow));
     // A client-side table sorts and searches in the browser, and a list that scrolls infinitely joins its pages.
     const infinite = $derived(!!schema.infiniteScroll && !embedded);
@@ -166,9 +172,7 @@
         canExpand: (record) => canExpand?.(record) !== false,
     });
 
-    // The server names the view that a calendar shows, which the address holds only when the user chose it.
-    const choseView = $derived(query.calendar === undefined || resolveUrl(url).searchParams.has('calendar'));
-    const chosen = $derived(choseView ? query : { ...query, calendar: undefined });
+    const chosen = $derived(chosenQuery(query, url, isEmbedded));
     const carried = $derived(embedded ? undefined : carriedList(resource.current, query));
     const rules = $derived(
         rowRules({
@@ -230,7 +234,7 @@
 
     // A reorderable table's rows move by their handles while the user reorders them, in the table's own order, which a
     // search, a filter or a sort ends.
-    const reorderable = $derived(!!schema.reorderable && !embedded && !cards && !calendar);
+    const reorderable = $derived(!!schema.reorderable && !embedded && !cards && !inDays);
     let reorderingOn = $state(false);
     const inTableOrder = $derived(listsTableOrder(query, schema));
     const tree = useRecordTree({
@@ -238,7 +242,7 @@
             return records;
         },
         get parents() {
-            return !embedded && !board && !calendar && inTableOrder ? (recordParents ?? null) : null;
+            return !embedded && !board && !inDays && inTableOrder ? (recordParents ?? null) : null;
         },
         key: (record) => rules.key(record),
         get keyName() {
@@ -582,16 +586,17 @@
             states: toolbarStates,
         },
     });
-    // A board without records shows the empty state, and a calendar its days.
+    // A board without records shows the empty state, a calendar its days and a planner its rows.
     const boardShown = $derived(
-        !infinite && !calendar && board && boardColumns && listTable.rows.length > 0
+        !infinite && !inDays && board && boardColumns && listTable.rows.length > 0
             ? { board, columns: boardColumns }
             : undefined,
     );
     const calendarShown = $derived(infinite ? undefined : calendar);
+    const plannerShown = $derived(!infinite && planner && plannerRows ? { planner, plannerRows } : undefined);
     const states = $derived(listTable.shownRows.map(stateOf));
-    const strip = $derived(toolbar && (cards || !!calendar));
-    const selectsPage = $derived(cards && !board && !calendar && listTable.rows.length > 0 && choosesMany);
+    const strip = $derived(toolbar && (cards || inDays));
+    const selectsPage = $derived(cards && !board && !inDays && listTable.rows.length > 0 && choosesMany);
 </script>
 
 {#snippet savedViewsMenu()}
@@ -735,6 +740,26 @@
                         />
                         {#snippet fallback()}<Skeleton aria-hidden="true" class="h-[70svh]" />{/snippet}
                     </Suspense>
+                {:else if plannerShown}
+                    <Suspense>
+                        <DataTablePlanner
+                            {...plannerShown}
+                            resource={resource.current}
+                            {base}
+                            panelPath={panel.current.path}
+                            {records}
+                            {can}
+                            {recordUrls}
+                            list={carried}
+                            {query}
+                            rows={states}
+                            {loading}
+                            {createUrl}
+                            onVisit={session.visit}
+                            {onPreview}
+                        />
+                        {#snippet fallback()}<Skeleton aria-hidden="true" class="h-[70svh]" />{/snippet}
+                    </Suspense>
                 {:else if boardShown}
                     <Suspense>
                         <DataTableBoard
@@ -778,7 +803,7 @@
         </ListCardBand>
     {/if}
 
-    {#if !embedded?.withoutPagination && !infinite && !board && !calendar}
+    {#if !embedded?.withoutPagination && !infinite && !board && !inDays}
         <DataTablePagination
             records={listTable.paged}
             resource={resource.current}

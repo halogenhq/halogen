@@ -8,6 +8,7 @@ use App\Admin\ProductResource;
 use App\Admin\TagResource;
 use App\Enums\ProductStatus;
 use App\Enums\Role;
+use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
@@ -40,6 +41,26 @@ it('renames the slug of a tag with its name', function () {
 
     $this->panel()->resource(Hooks\TagResource::class)->update($tag, ['name' => 'Back in Stock'])->assertSaved();
     expect($tag->refresh()->slug)->toBe('back-in-stock');
+});
+
+it('keeps a category to one sale at a time', function () {
+    /** @var TestCase $this */
+    servesEach(Hooks\Overlap\ProductResource::class, CategoryResource::class);
+    Product::query()->update(['sale_starts_at' => null, 'sale_ends_at' => null]);
+    $kettle = Product::query()->firstOrFail();
+    $kettle->forceFill(['name' => 'Kettle', 'sale_starts_at' => '2026-11-10 12:00:00', 'sale_ends_at' => '2026-11-12 12:00:00'])->save();
+    $toaster = Product::query()->whereKeyNot($kettle->id)->firstOrFail();
+    $toaster->forceFill(['category_id' => $kettle->category_id])->save();
+    $sell = fn (Product $product, int $category, string $from, string $until) => $this->panel()->resource(Hooks\Overlap\ProductResource::class)
+        ->update($product, ['name' => $product->name, 'category_id' => (string) $category, 'sale_starts_at' => $from, 'sale_ends_at' => $until]);
+
+    $sell($toaster, $kettle->category_id, '2026-11-11T12:00:00Z', '2026-11-13T12:00:00Z')->assertInvalid(['sale_starts_at' => 'Kettle is on sale then.']);
+    expect($toaster->refresh()->sale_starts_at)->toBeNull();
+
+    // After the other sale, and the sale's own new dates.
+    $sell($toaster, $kettle->category_id, '2026-11-12T12:00:00Z', '2026-11-13T12:00:00Z')->assertSaved();
+    $sell($kettle, $kettle->category_id, '2026-11-09T12:00:00Z', '2026-11-11T12:00:00Z')->assertSaved();
+    $sell($toaster, Category::query()->whereKeyNot($kettle->category_id)->firstOrFail()->id, '2026-11-10T12:00:00Z', '2026-11-11T12:00:00Z')->assertSaved();
 });
 
 it('erases a customer and keeps the row', function (string $resource) {

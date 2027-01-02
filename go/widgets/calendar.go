@@ -35,7 +35,7 @@ func NewCalendarWidget[M any]() *CalendarWidget[M] {
 
 // View opens the calendar on view, in place of its default view.
 func (c *CalendarWidget[M]) View(view schema.CalendarView) *CalendarWidget[M] {
-	c.table.defaults.View = view
+	c.table.defaults.View = string(view)
 
 	return c
 }
@@ -68,7 +68,7 @@ func (c *CalendarWidget[M]) data(ctx context.Context, run bind.WidgetRun) (any, 
 	if err := errors.Join(c.table.problems...); err != nil {
 		return nil, fmt.Errorf("the calendar widget of %s: %w", reflect.TypeFor[M]().Name(), err)
 	}
-	c.table.defaults.Calendar = true
+	c.table.defaults.Layout = schema.ListLayoutCalendar
 
 	return c.table.data(ctx, run)
 }

@@ -13,22 +13,18 @@ import {
     selectedSlot,
     slotUrl,
     spanWords,
-    steppedDate,
     type CalendarSpan,
     type HeldRecord,
 } from '@halogenhq/core/calendar';
 import { nativeText } from '@halogenhq/core/date-time';
 import type { ListParams, RowState } from '@halogenhq/core/table';
 import { router } from '@inertiajs/vue3';
-import { ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue';
 import { announce } from '@ui-sdk/core';
 import { firstDayOfWeek } from '@ui-sdk/core/date';
 import { computed, shallowRef, useId, useTemplateRef, watch, watchPostEffect } from 'vue';
-import { Button } from '@/components/patterns/button';
-import { Segment, Segmented } from '@/components/patterns/segmented';
 import { useRows } from '@/components/table/data-table-cells';
 import { useIsOnCard } from '@/components/table/list-frame';
-import { ButtonGroup } from '@/components/ui/button-group';
+import PeriodBar from '@/components/table/period-bar.vue';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useLocale } from '@/lib/panel-context';
@@ -220,40 +216,14 @@ const options = computed((): CalendarOptions => ({
 <template>
     <!-- The list's band of a phone's selection stands right above. -->
     <div ref="frame" :class="cn('@container/calendar flex flex-col', isOnCard ? '[:not(.hidden)+&]:pt-3' : 'gap-3')">
-        <div :class="cn('flex flex-wrap items-center gap-x-3 gap-y-2', isOnCard && 'px-4 pb-3')">
-            <p aria-live="polite" class="me-auto text-base font-medium first-letter:uppercase">{{ title }}</p>
-            <ButtonGroup>
-                <Button
-                    variant="outline"
-                    size="icon"
-                    :aria-label="t('table.calendar.previous')"
-                    @click="emit('visit', { date: steppedDate(view, date, -1) })"
-                >
-                    <ChevronLeftIcon aria-hidden="true" class="rtl:rotate-180" />
-                </Button>
-                <Button variant="outline" @click="emit('visit', { date: undefined })">
-                    {{ t('table.calendar.today') }}
-                </Button>
-                <Button
-                    variant="outline"
-                    size="icon"
-                    :aria-label="t('table.calendar.next')"
-                    @click="emit('visit', { date: steppedDate(view, date, 1) })"
-                >
-                    <ChevronRightIcon aria-hidden="true" class="rtl:rotate-180" />
-                </Button>
-            </ButtonGroup>
-            <Segmented
-                :aria-label="t('table.calendar.view')"
-                class="@max-xl/calendar:w-full"
-                :value="view"
-                @update:value="(next) => emit('visit', { calendar: next })"
-            >
-                <Segment v-for="name in CALENDAR_VIEWS" :key="name" :value="name" class="@max-xl/calendar:flex-1">
-                    {{ t(`table.calendar.${name}`) }}
-                </Segment>
-            </Segmented>
-        </div>
+        <PeriodBar
+            :title="title"
+            :views="CALENDAR_VIEWS"
+            :view="view"
+            :date="date"
+            @visit="(changes) => emit('visit', changes)"
+            @view="(next) => emit('visit', { calendar: next })"
+        />
         <span :id="instructions" hidden>{{
             t(calendar.end ? 'table.calendar.instructions' : 'table.calendar.instructions_move')
         }}</span>

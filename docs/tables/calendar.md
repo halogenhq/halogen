@@ -121,6 +121,8 @@ A move saves the dates like an [editable column](editable-columns.md#saving-a-ch
 
 If the server refuses the move, the record goes back and the user reads why.
 
+To refuse a move onto days that another record takes, [compare it with the other records](../resources/lifecycle-hooks.md#comparing-with-other-records).
+
 ### Keeping records in place
 
 Some dates are facts, such as when an order was placed. To keep the records where they are, use :rust[`without_moves`]:go[`WithoutMoves`]:php[`withoutMoves`]:

@@ -43,6 +43,9 @@ func queryOf(ctx context.Context, queryString string, list *bind.Table) schema.T
 	if query.Layout == schema.ListLayoutCalendar {
 		list.Calendar.Shown(ctx, &query)
 	}
+	if query.Layout == schema.ListLayoutPlanner {
+		list.Planner.Shown(ctx, &query)
+	}
 	return query
 }
 

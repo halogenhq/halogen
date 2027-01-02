@@ -23,6 +23,7 @@ use Halogen\Schema\IconElement;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
+use Halogen\Schema\PlannerRow;
 use Halogen\Schema\RecordAbility;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordGroup;
@@ -159,12 +160,18 @@ final class RecordList
         }
         $links = app(RelatedCells::class)->of($this->resource, $this->table->columns, $this->models());
 
-        return array_map(function (Model $record, int $at) use ($byRecord, $links, $loaded): ResourceRecord {
+        $span = match ($this->asked->layout) {
+            ListLayout::Calendar => $this->table->calendar?->span,
+            ListLayout::Planner => $this->table->planner?->span,
+            default => null,
+        };
+
+        return array_map(function (Model $record, int $at) use ($byRecord, $links, $loaded, $span): ResourceRecord {
             $withheld = array_filter($byRecord, fn (Column $column): bool => ! $this->access->shows($this->resource, $column, $record));
 
             $color = $this->table->declared->recordColor === null ? null : ($this->table->declared->recordColor)($record);
 
-            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? [], $color instanceof Color || $color instanceof CustomColor ? $color : null, $this->table->carried(), $loaded[$at] ?? [], $this->asked->layout === ListLayout::Calendar ? $this->table->calendar?->colorOf($record) : null);
+            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? [], $color instanceof Color || $color instanceof CustomColor ? $color : null, $this->table->carried(), $loaded[$at] ?? [], $span?->colorOf($record));
         }, $this->models(), array_keys($this->models()));
     }
 
@@ -222,6 +229,13 @@ final class RecordList
         $this->read();
 
         return $this->boardColumns;
+    }
+
+    /** @return list<PlannerRow>|null The rows of the planner, or null for another layout. */
+    public function plannerRows(): ?array
+    {
+        return $this->table->planner === null || $this->asked->planner === null || $this->asked->date === null ? null
+            : app(BoardLanes::class)->rows($this->table->planner, $this->asked->planner, $this->asked->date);
     }
 
     /**
@@ -573,7 +587,7 @@ final class RecordList
         if ($this->asked->layout === ListLayout::Board && $this->table->board !== null) {
             return $this->onBoard($query, $this->table->board, $perPage);
         }
-        if ($this->asked->layout === ListLayout::Calendar) {
+        if ($this->asked->layout === ListLayout::Calendar || $this->asked->layout === ListLayout::Planner) {
             $most = $this->table->declared->maxSelectableRecords;
             $records = $this->ordered(clone $query)->limit($most)->get();
 

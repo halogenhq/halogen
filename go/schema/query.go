@@ -78,6 +78,8 @@ const (
 	ListLayoutBoard ListLayout = "board"
 	// The table's Calendar.
 	ListLayoutCalendar ListLayout = "calendar"
+	// The table's Planner.
+	ListLayoutPlanner ListLayout = "planner"
 )
 
 // CalendarView is what a calendar shows around its date.
@@ -93,6 +95,19 @@ const (
 	CalendarViewDay CalendarView = "day"
 	// The date's month as a list, by day.
 	CalendarViewAgenda CalendarView = "agenda"
+)
+
+// PlannerView is what a planner shows across, around its date.
+type PlannerView string
+
+// The values of PlannerView.
+const (
+	// The hours of the date.
+	PlannerViewDay PlannerView = "day"
+	// The days of the date's week.
+	PlannerViewWeek PlannerView = "week"
+	// The days of the date's month.
+	PlannerViewMonth PlannerView = "month"
 )
 
 // TableDensity is how much room a table's rows take.
@@ -136,11 +151,11 @@ type TableQuery struct {
 	// Calendar is what the calendar shows, `?calendar=week`, or else its default view. The other
 	// layouts have none.
 	Calendar CalendarView `json:"calendar,omitzero"`
-	// Date is the date that the calendar shows, `?date=2026-12-24`, or else today in the panel's time
-	// zone. The other layouts have none.
+	// Date is the date that the calendar or the planner shows, `?date=2026-12-24`, or else today in the
+	// panel's time zone. The other layouts have none.
 	Date string `json:"date,omitzero"`
-	// Layout is the layout in place of the rows, `?layout=board` or `?layout=calendar`, which the
-	// table must offer.
+	// Layout is the layout in place of the rows, `?layout=board`, `?layout=calendar` or
+	// `?layout=planner`, which the table must offer.
 	Layout ListLayout `json:"layout,omitzero"`
 	// Limits is how many records each column of the board shows, by its value, `?limits[draft]=50`:
 	// one page of the table's page size for a column without one. The column of the records without a
@@ -155,6 +170,9 @@ type TableQuery struct {
 	// PerPage is the page size that the query string asks for, `?per_page=..`, or the table's default
 	// for one that it doesn't offer; nil when it asks for none.
 	PerPage *int64 `json:"perPage"`
+	// Planner is what the planner shows, `?planner=week`, or else its default view. The other layouts
+	// have none.
+	Planner PlannerView `json:"planner,omitzero"`
 	// Search is the search, `?search=..`.
 	Search *string `json:"search"`
 	// SearchColumns is the searches of the columns that search on their own, by column name,

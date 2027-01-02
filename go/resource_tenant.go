@@ -273,6 +273,9 @@ func (r *resource) ownershipFieldProblems(tenants reflect.Type) []error {
 	if board := r.resolved.list.Board; board != nil && board.Column == owning {
 		problems = append(problems, fmt.Errorf("its table's Board moves records by %s, %s, which holds the record's tenant: group it by another column", owning, owner.describe()))
 	}
+	if planner := r.resolved.list.Planner; planner != nil && planner.Rows.Column == owning {
+		problems = append(problems, fmt.Errorf("its table's Planner has a row for each %s, %s, which holds the record's tenant: give it the rows of another relationship", owning, owner.describe()))
+	}
 	searched := slices.Contains(r.resolved.list.Searchable, owning)
 	for name, individual := range r.resolved.list.Individual {
 		if name == owning || slices.Contains(individual.Columns, owning) {

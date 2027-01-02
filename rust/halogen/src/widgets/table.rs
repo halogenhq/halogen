@@ -14,7 +14,9 @@ use crate::panel::AnyPanel;
 use crate::resource::pages::{offer_related, summarizes};
 use crate::resource::{Abilities, IndexRecords, ModelQuery, Narrow, Narrowing, TableQuery};
 use crate::resource_url::current_url;
-use crate::schema::props::{CalendarView, ColumnSummaries, ListLayout, RecordAbility, SortLevel, TableSummaries};
+use crate::schema::props::{
+    CalendarView, ColumnSummaries, ListLayout, PlannerRow, PlannerView, RecordAbility, SortLevel, TableSummaries,
+};
 use crate::schema::{self, ColumnSpan, Responsive};
 use crate::table::pagination::join_size;
 use crate::table::{FilterValue, SortDirection};
@@ -72,8 +74,13 @@ pub(crate) struct TableDefaults {
     paginated: bool,
     searchable: bool,
     with_actions: bool,
-    // The table's calendar in place of its rows, on this view unless the query string names one.
-    calendar: Option<Option<CalendarView>>,
+    layout: Option<WidgetLayout>,
+}
+
+// The table's layout in place of its rows, on this view unless the query string names one.
+pub(super) enum WidgetLayout {
+    Calendar(Option<CalendarView>),
+    Planner(Option<PlannerView>),
 }
 
 impl TableDefaults {
@@ -100,12 +107,12 @@ impl TableDefaults {
             paginated: true,
             searchable: true,
             with_actions: false,
-            calendar: None,
+            layout: None,
         }
     }
 
-    pub(super) fn on_calendar(mut self, view: Option<CalendarView>) -> Self {
-        self.calendar = Some(view);
+    pub(super) fn laid_out(mut self, layout: WidgetLayout) -> Self {
+        self.layout = Some(layout);
         self
     }
 }
@@ -126,7 +133,7 @@ impl<R: ModelResource> TableWidget<R> {
                 paginated: true,
                 searchable: true,
                 with_actions: false,
-                calendar: None,
+                layout: None,
             },
             resource: PhantomData,
         }
@@ -263,6 +270,8 @@ pub(crate) struct TablePage {
     record_urls: BTreeMap<String, Option<String>>,
     query: TableQuery,
     #[serde(skip_serializing_if = "Option::is_none")]
+    planner_rows: Option<Vec<PlannerRow>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) list_url: Option<String>,
     paginated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -325,16 +334,28 @@ pub(crate) async fn page<U: PanelUser>(
     if !defaults.searchable {
         leave_out_search(&mut schema.table, &mut asked);
     }
-    if let Some(view) = defaults.calendar {
-        if schema.table.calendar.is_none() {
+    if let Some(layout) = defaults.layout {
+        let (widget, offer, is_offered) = match layout {
+            WidgetLayout::Calendar(_) => ("CalendarWidget", "calendar", schema.table.calendar.is_some()),
+            WidgetLayout::Planner(_) => ("PlannerWidget", "planner", schema.table.planner.is_some()),
+        };
+        if !is_offered {
             return Err(laravel::Error::msg(format!(
-                "a `CalendarWidget` shows the calendar of the `{}` table, which has none, or none that the user sees: \
-                 give it one with `Table::calendar`",
+                "a `{widget}` shows the {offer} of the `{}` table, which has none, or none that the user sees: give it \
+                 one with `Table::{offer}`",
                 resource.identity().slug(),
             )));
         }
-        asked.layout = Some(ListLayout::Calendar);
-        asked.calendar = asked.calendar.or(view);
+        match layout {
+            WidgetLayout::Calendar(view) => {
+                asked.layout = Some(ListLayout::Calendar);
+                asked.calendar = asked.calendar.or(view);
+            }
+            WidgetLayout::Planner(view) => {
+                asked.layout = Some(ListLayout::Planner);
+                asked.planner = asked.planner.or(view);
+            }
+        }
     }
     if asked.tab.is_none() {
         asked.tab = defaults.tab;
@@ -371,6 +392,7 @@ pub(crate) async fn page<U: PanelUser>(
         record_actions,
         record_icon_nodes,
         record_urls,
+        planner_rows,
         page_summaries,
         all_summaries,
         ..
@@ -389,6 +411,7 @@ pub(crate) async fn page<U: PanelUser>(
         },
         record_icon_nodes,
         query,
+        planner_rows,
         list_url: None,
         paginated: defaults.paginated,
         summaries,

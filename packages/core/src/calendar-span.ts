@@ -39,7 +39,7 @@ export function spanOf(calendar: Calendar, record: ResourceRecord): CalendarSpan
 
 // The moment `step` later on the clock of the time zone, so that a move across a daylight saving change keeps the time
 // of day.
-function shifted(calendar: Calendar, value: string, step: CalendarStep, zone: string): string {
+export function shifted(calendar: Calendar, value: string, step: CalendarStep, zone: string): string {
     const { date, time } = partsOf(value, calendar, zone);
     if (date === null) return value;
     const at = new Date(`${date}T${time ?? MIDNIGHT}Z`);
@@ -130,9 +130,13 @@ export function takesDay(calendar: Calendar, span: CalendarSpan, day: string, zo
     return dayOf(span.start) <= day && day <= dayOf(span.end ?? span.start);
 }
 
+export function instantOf(calendar: Calendar, value: string): Date {
+    return new Date(calendar.withoutTimezone ? `${value.slice(0, 19)}Z` : value);
+}
+
 // As a screen reader hears where a record stands.
 export function spanWords(calendar: Calendar, { start, end }: CalendarSpan, zone: string, locale: string): string {
-    const at = (value: string) => new Date(calendar.withoutTimezone ? `${value.slice(0, 19)}Z` : value);
+    const at = (value: string) => instantOf(calendar, value);
     const format = new Intl.DateTimeFormat(locale, {
         dateStyle: 'full',
         ...(!calendar.withoutTime && { timeStyle: 'short' }),

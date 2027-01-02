@@ -44,7 +44,20 @@ pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
             .chain(&calendar.title)
             .cloned()
     });
-    unique(record_keys(schema).chain(columns).chain(board).chain(calendar))
+    let planner = schema.table.planner.iter().flat_map(|planner| {
+        [&planner.start, &planner.row]
+            .into_iter()
+            .chain(&planner.end)
+            .chain(&planner.title)
+            .cloned()
+    });
+    unique(
+        record_keys(schema)
+            .chain(columns)
+            .chain(board)
+            .chain(calendar)
+            .chain(planner),
+    )
 }
 
 /// The attributes that the edit and View pages receive of the record: its route key, its title, and

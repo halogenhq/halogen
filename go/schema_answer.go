@@ -81,6 +81,9 @@ func (t *userTable) sorted(query schema.TableQuery) schema.TableQuery {
 	if t.list.Calendar == nil && query.Layout == schema.ListLayoutCalendar {
 		query.Layout, query.Calendar, query.Date = "", "", ""
 	}
+	if t.list.Planner == nil && query.Layout == schema.ListLayoutPlanner {
+		query.Layout, query.Planner, query.Date = "", "", ""
+	}
 
 	return query
 }

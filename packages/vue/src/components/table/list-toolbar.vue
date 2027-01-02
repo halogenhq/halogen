@@ -7,7 +7,7 @@ const DataTableLive = lazyPart(() => import('@/components/table/data-table-live.
 const DataTablePolling = lazyPart(() => import('@/components/table/data-table-polling.vue'));
 // Only a list that promotes some of its filters shows them.
 const PromotedFilters = lazyPart(() => import('@/components/filters/promoted-filters.vue'));
-// Only a list with a board or a calendar shows it.
+// Only a list with another layout than its rows shows it.
 const ListLayoutSwitch = lazyPart(() => import('@/components/table/list-layout-switch.vue'));
 </script>
 
@@ -33,6 +33,7 @@ import {
     RECORD_PROPS,
     searchDebounce,
     searchPlaceholder,
+    showsDays,
     headingsSort,
     showsCards,
     type Selection,
@@ -168,22 +169,23 @@ const polling = computed(
     () => resource.table.pollingInterval ?? (live.value && !panel.value.broadcasting ? LIVE_POLLING : undefined),
 );
 // The Display button holds the sort, the group and the columns.
-// A calendar has its own order, and shows no column.
-const inCalendar = computed(() => query.layout === 'calendar');
+const inDays = computed(() => showsDays(query.layout));
 // A board's cards show the columns with a place on them, but for the one that its columns say.
 const board = computed(() => (query.layout === 'board' ? resource.table.board : undefined));
 const managesColumns = computed(
     () =>
-        !inCalendar.value &&
+        !inDays.value &&
         resource.table.columns.some(
             (column) => column.toggleable && (!board.value || (!!column.card && column.name !== board.value.column)),
         ),
 );
-const hasLayouts = computed(() => !embedded && !!(resource.table.board ?? resource.table.calendar));
+const hasLayouts = computed(
+    () => !embedded && !!(resource.table.board ?? resource.table.calendar ?? resource.table.planner),
+);
 const displaysMore = computed(
     () => (!query.layout && !!resource.table.groups?.length) || managesColumns.value || (narrow && on.hasViewsMenu),
 );
-const sorts = computed(() => !inCalendar.value && shownColumns.some((column) => column.sortable));
+const sorts = computed(() => !inDays.value && shownColumns.some((column) => column.sortable));
 const promoted = computed(() => promotedFilters(resource.table));
 const promotedBelow = computed(() => promoted.value.length > PROMOTED_BESIDE_SEARCH);
 const inlineFrom = computed(() => filtersInlineFrom(resource.table, beside));

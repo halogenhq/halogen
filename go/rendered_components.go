@@ -6,7 +6,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-var builtinWidgets = []string{"StatsOverviewWidget", "ChartWidget", "TableWidget", "CalendarWidget"}
+var builtinWidgets = []string{"StatsOverviewWidget", "ChartWidget", "TableWidget", "CalendarWidget", "PlannerWidget"}
 
 func (p *panel) renderedByManagersAndWidgets(booted map[*resource]bool) []renderedComponent {
 	var rendered []renderedComponent

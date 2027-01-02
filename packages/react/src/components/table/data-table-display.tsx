@@ -6,7 +6,7 @@ import {
     type Table,
     type TableDensity,
 } from '@halogenhq/core';
-import { defaultLevels, levelParam, sortChoices } from '@halogenhq/core/table';
+import { defaultLevels, levelParam, showsDays, sortChoices } from '@halogenhq/core/table';
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { ColumnManager } from '@/components/table/column-manager';
 import { ListLayoutSwitch } from '@/components/table/list-layout-switch';
@@ -39,7 +39,7 @@ type Props = {
 export function DataTableDisplay(props: Props) {
     const t = useTranslator();
     const { table } = props;
-    const sortable = props.layout !== 'calendar' && props.columns.some((column) => column.sortable);
+    const sortable = !showsDays(props.layout) && props.columns.some((column) => column.sortable);
     return (
         <div className="flex flex-col gap-4">
             <PopoverTitle className="text-base font-medium">{t('table.display')}</PopoverTitle>

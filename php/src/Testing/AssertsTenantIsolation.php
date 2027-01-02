@@ -140,7 +140,7 @@ trait AssertsTenantIsolation
         }
 
         $table = $this->resource->resolveTable();
-        $columns = [...array_filter($table->columns, fn (Column $column): bool => $column instanceof EditableColumn), ...array_filter([$table->board?->column, $table->calendar?->start])];
+        $columns = [...array_filter($table->columns, fn (Column $column): bool => $column instanceof EditableColumn), ...array_filter([$table->board?->column, $table->calendar?->span->start, $table->planner?->span->start])];
         foreach (array_unique(array_map(fn ($column): string => $column->name(), $columns)) as $column) {
             $this->isMissing("the cell [{$column}]", $this->panel->write('PATCH', $this->path("{$segment}/columns/{$column}"), ['value' => $forged[$column] ?? null], $this->path()));
         }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Filter, Table, TableQuery } from './contract.gen';
 import {
+    chosenQuery,
     isNarrowed,
     listParams,
     listsTableOrder,
@@ -8,7 +9,9 @@ import {
     querySearches,
     sameSearches,
     searchParams,
+    showsDays,
     withoutNamespace,
+    withoutPlace,
 } from './table-query';
 
 const table = { columns: [], filters: [], recordActions: [] } as unknown as Table;
@@ -55,6 +58,38 @@ describe('table query', () => {
             sort: '-title',
             'filter[status]': 'draft',
         });
+    });
+
+    it("keeps a planner's view and date, which another layout leaves behind", () => {
+        const planned: TableQuery = { ...query, layout: 'planner', planner: 'week', date: '2027-01-04' };
+        expect(listParams(table, planned, undefined, {}, {})).toEqual({
+            layout: 'planner',
+            planner: 'week',
+            date: '2027-01-04',
+        });
+        expect(listParams(table, planned, undefined, {}, { ...withoutPlace(planned), layout: 'calendar' })).toEqual({
+            layout: 'calendar',
+        });
+    });
+
+    it('carries the view of a calendar or a planner that the user chose, and not the one that the server named', () => {
+        const planned: TableQuery = { ...query, layout: 'planner', planner: 'week' };
+        expect(chosenQuery(planned, '/admin/visits?layout=planner', false).planner).toBeUndefined();
+        expect(chosenQuery(planned, '/admin/visits?layout=planner&planner=week', false)).toBe(planned);
+        expect(chosenQuery(planned, '', true)).toBe(planned);
+        const dated: TableQuery = { ...query, layout: 'calendar', calendar: 'week' };
+        expect(chosenQuery(dated, '/admin/visits?layout=calendar', false).calendar).toBeUndefined();
+        expect(chosenQuery(dated, '/admin/visits?calendar=week', false)).toBe(dated);
+        expect(chosenQuery(query, '', false)).toBe(query);
+    });
+
+    it('tells the layouts that show days', () => {
+        expect([undefined, 'board', 'calendar', 'planner'].map((layout) => showsDays(layout as never))).toEqual([
+            false,
+            false,
+            true,
+            true,
+        ]);
     });
 
     it('sends the open tab of a table with tabs alone', () => {

@@ -711,6 +711,8 @@ type Table struct {
 	Board *Board
 	// Calendar, when set, lays the list out on the days of a calendar.
 	Calendar *Calendar
+	// Planner, when set, lays the list out in a row for each related record.
+	Planner *Planner
 	// Reorder, when set, is the column that keeps the order that the user
 	// puts the records in.
 	Reorder *Reorder
@@ -1027,7 +1029,7 @@ func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []stri
 	if t.Tree != nil && out(t.Tree.Parent.Column) {
 		narrowed.Tree, narrowed.Reorder = nil, nil
 	}
-	narrowed.Calendar = t.Calendar.Without(out)
+	narrowed.Calendar, narrowed.Planner = t.Calendar.Without(out), t.Planner.Without(out)
 	narrowed.Summaries = maps.Clone(t.Summaries)
 	for _, name := range withheld {
 		delete(narrowed.Editable, name)
@@ -1127,6 +1129,7 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 		declared.Board = nil
 	}
 	declared.Calendar = ShownCalendar(declared.Calendar, func(name string) bool { return !shown(name) })
+	declared.Planner = ShownPlanner(declared.Planner, func(name string) bool { return !shown(name) })
 	if w.Flat {
 		declared.Tree, declared.Reorderable = nil, nil
 	}
@@ -1252,9 +1255,10 @@ type Editable struct {
 	DisabledOptions func(ctx context.Context) []string
 	Clears          bool
 	Disabled        func(record any) bool
-	// End is the column that a move on the calendar writes beside this one,
-	// "" for none.
-	End string
+	// End is the column that a move on the calendar or the planner writes
+	// beside this one, and Row the one that a move to another row of the
+	// planner does, "" for none.
+	End, Row string
 	// Label is the column's header, or Message its label in a
 	// request's language.
 	Label   string

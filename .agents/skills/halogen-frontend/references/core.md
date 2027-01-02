@@ -41,6 +41,7 @@ What `packages/core` exports and what a host registers.
 | `./rich-editor-collaboration` | A collaborative editor's shared document and carets, which load Yjs |
 | `./dashboard-layout` | Where a widget goes on a dashboard that its user arranges, the widths that it offers, and the writes |
 | `./board`, `./calendar` | Where a card or a record goes on a board and a calendar, and what the move writes, with a calendar's events, options and keys |
+| `./planner` | The whole planner: its rows, its days and hours, its shades, its look, its keys and what a move writes. `createPlannerGrid` drives the grid library through the `DrawPlanner` that the renderer gives it. `./planner.css` gives the library Halogen's tokens |
 | `./record-summaries` | The summaries that a client-side table adds up over the records that it holds |
 | `./action-run` | The actions of a page: their modal and their runs |
 | `./password-confirmation` | The question before an action that requires a confirmation: when to ask, and what the renderer's dialog shows |

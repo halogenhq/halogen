@@ -90,12 +90,12 @@ func TestACalendarColorsARecordOnItsDaysAlone(t *testing.T) {
 
 func TestACalendarThatHidesItsEndMovesNothing(t *testing.T) {
 	probe, s := bindProbe[session]()
-	bound, err := table.New(table.NewTextColumn(&s.Title)).Calendar(table.NewCalendar(&s.StartsAt).End(&s.EndsAt)).BindTable(probe, "")
+	bound, err := table.New(table.NewTextColumn(&s.Title)).Calendar(table.NewCalendar(&s.StartsAt).End(&s.EndsAt).ColorFunc(func(*session) schema.Color { return schema.ColorWarning })).BindTable(probe, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	isOut := func(name string) bool { return name == "ends_at" }
-	if shown := bound.Calendar.Without(isOut); shown.Start != "starts_at" || shown.End != "" || len(shown.Editable) != 0 {
+	if shown := bound.Calendar.Without(isOut); shown.Start != "starts_at" || shown.End != "" || len(shown.Editable) != 0 || shown.Color == nil {
 		t.Errorf("the calendar moves %v from %s to %q", shown.Editable, shown.Start, shown.End)
 	}
 	if got, err := json.Marshal(bind.ShownCalendar(bound.Schema.Calendar, isOut)); err != nil || string(got) != `{"start":"starts_at","withoutMoves":true}` {

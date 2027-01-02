@@ -15,7 +15,7 @@ import (
 // Unread returns what rawQuery, a query string without its ?, narrows the list
 // by that the table doesn't read and [ParseQuery] leaves out: a filter as
 // filters.status, a column's search as search_columns.email, and search, tab,
-// layout, calendar and date. A write on every record that a list matches
+// layout, calendar, planner and date. A write on every record that a list matches
 // refuses such a query, since what it leaves out would widen the selection.
 func (t *Table) Unread(ctx context.Context, rawQuery string) ([]string, error) {
 	unread := []string{}
@@ -45,6 +45,8 @@ func (t *Table) Unread(ctx context.Context, rawQuery string) ([]string, error) {
 			read = t.offers(schema.ListLayout(value))
 		case "calendar":
 			read = slices.Contains(calendarViews, schema.CalendarView(value))
+		case "planner":
+			read = slices.Contains(plannerViews, schema.PlannerView(value))
 		case "date":
 			_, err := date.Parse(value)
 			read = err == nil
@@ -116,7 +118,7 @@ func (t *Table) Kept(ctx context.Context, query schema.TableQuery) schema.TableQ
 		query.Search = nil
 	}
 	if query.Layout != "" && !t.offers(query.Layout) {
-		query.Layout, query.Limits, query.Calendar, query.Date = "", nil, "", ""
+		query.Layout, query.Limits, query.Calendar, query.Planner, query.Date = "", nil, "", "", ""
 	}
 	for name := range query.SearchColumns {
 		if _, individual := t.Individual[name]; !individual {
@@ -142,7 +144,8 @@ func (t *Table) IsSearchable() bool {
 }
 
 func (t *Table) offers(layout schema.ListLayout) bool {
-	return layout == schema.ListLayoutBoard && t.Board != nil || layout == schema.ListLayoutCalendar && t.Calendar != nil
+	return layout == schema.ListLayoutBoard && t.Board != nil || layout == schema.ListLayoutCalendar && t.Calendar != nil ||
+		layout == schema.ListLayoutPlanner && t.Planner != nil
 }
 
 func (t *Table) filterNamed(name string) (Filter, bool) {

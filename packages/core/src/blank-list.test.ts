@@ -33,6 +33,7 @@ describe('a blank list', () => {
         ['a filter', { filters: { status: 'draft' } }],
         ['a later cursor', { cursor: 'eyJpZCI6MTV9' }],
         ['the calendar, which shows its days', { layout: 'calendar' }],
+        ['the planner, which shows its rows', { layout: 'planner' }],
     ])('is none under %s', (_, asked) => {
         expect(isBlankList(resource, none, { ...query, ...asked })).toBe(false);
     });

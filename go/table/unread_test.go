@@ -56,6 +56,7 @@ func TestARunOnEveryMatchNamesWhatTheTableDoesntRead(t *testing.T) {
 		"search_columns[unknown]=5":                             {"search_columns.unknown"},
 		"layout=board":                                          {"layout"},
 		"calendar=year&date=someday":                            {"calendar", "date"},
+		"layout=planner&planner=agenda":                         {"layout", "planner"},
 		"filter[unknown]=1":                                     {"filters.unknown"},
 		"filter[featured]=maybe":                                {"filters.featured"},
 		"filter[featured]=%zz":                                  {"filters.featured"},

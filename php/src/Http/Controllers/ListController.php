@@ -64,7 +64,7 @@ final readonly class ListController
         return response()->json($entries->content($this->resource, $expansion, $found))->header('Cache-Control', 'no-store');
     }
 
-    /** Writes the column that a cell of the list, a card of its board or a day of its calendar does. */
+    /** Writes the column that a cell of the list, a card of its board, or a move on its calendar or its planner does. */
     public function updateColumn(Request $request, RecordWriter $writer, SavedRecord $saved, string $record, string $column): RedirectResponse
     {
         Failure::keepsStatus($request);

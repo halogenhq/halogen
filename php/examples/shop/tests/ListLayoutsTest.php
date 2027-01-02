@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Admin\CategoryResource;
 use App\Admin\ShippingRatesPage;
 use App\Enums\OrderStatus;
 use App\Enums\Role;
@@ -13,6 +14,7 @@ use Docs\Tables\Calendar;
 use Docs\Tables\ClientSide;
 use Docs\Tables\Editable;
 use Docs\Tables\EmptyList;
+use Docs\Tables\Planner;
 use Docs\Tables\Reordering;
 use Docs\Tables\Tabs;
 use Docs\Tables\Tree;
@@ -117,6 +119,21 @@ it('puts the calendar of the products on a dashboard, as its preview does', func
 
     foreach (['resource.table.columns', 'resource.table.calendar', 'query.layout', 'query.calendar'] as $part) {
         expect(data_get($data, $part))->toEqual(data_get($scene, $part));
+    }
+});
+
+it('puts the planner of the products in a list and on a dashboard, as its previews do', function () {
+    /** @var TestCase $this */
+    ServesPanel::serve(ServesPanel::panel()->resources([CategoryResource::class, Planner\ProductResource::class])->pages([Placed\EmptyDashboard::class])->widgets([Planner\SalesByCategory::class]));
+    ServesPanel::signIn(Role::Admin);
+    $table = decoded(get('/admin/products')->assertOk()->inertiaProps('resource.table'));
+    $list = data_get(decoded(json_decode((string) file_get_contents(scene('tables/planner/1')))), 'resource.table');
+    $data = decoded($this->panel()->widgetData(Planner\SalesByCategory::class));
+    $widget = data_get(decoded(json_decode((string) file_get_contents(scene('tables/planner/widget')))), 'data.preview');
+
+    expect(drawnAs($list, array_diff_key($table, ['locales' => true])))->toEqual($list);
+    foreach (['resource.table.columns', 'resource.table.planner', 'query.layout', 'query.planner'] as $part) {
+        expect(data_get($data, $part))->toEqual(data_get($widget, $part));
     }
 });
 

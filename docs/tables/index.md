@@ -79,6 +79,7 @@ A user only sees the records that the [resource's scope](../resources/index.md) 
 - If your team checks the same queue every day, give it a [tab](tabs-and-saved-views.md). Each person can also save a view.
 - [Group orders by customer](grouping.md) and total their values.
 - Show orders on a [board](board.md) by their status, or sales on a [calendar](calendar.md).
+- [Plan the sales of each category](planner.md) in a row of its own.
 - [Arrange products as cards](layout.md) or let your team [reorder records](reordering.md) by hand.
 - [Show categories under their parents](tree.md), and move them from one to another.
 - [Build a table from an API](custom-data.md). If the whole collection is small, the browser can search and sort it by itself.

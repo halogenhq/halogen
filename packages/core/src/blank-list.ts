@@ -5,7 +5,7 @@ import { shownTab } from './list-session';
 import { isNarrowed } from './table-query';
 
 // Whether the list shows no record and nothing that the reader chose may leave one out, such as a search, a filter, a tab
-// other than its first, a lens or a view. Its tools have nothing to work on. A board or a calendar has its own.
+// other than its first, a lens or a view. Its tools have nothing to work on. A board, a calendar or a planner has its own.
 export function isBareList(
     { lens, table }: Pick<Resource, 'lens' | 'table'>,
     records?: Records | null,
@@ -59,6 +59,7 @@ export function withoutTools(resource: Resource): Resource {
             groups: undefined,
             board: undefined,
             calendar: undefined,
+            planner: undefined,
         },
     };
 }

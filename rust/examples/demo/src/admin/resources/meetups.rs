@@ -15,7 +15,7 @@ use halogen::i18n::{Label, timezone};
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{
     Alignment, Calendar, ContainerSize, Count, DateStyle, FontWeight, IconColumn, IconSize, ImageColumn, Indicator,
-    ProgressColumn, QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
+    Planner, PlannerView, ProgressColumn, QueryFilter, Responsive, Sort, SortDirection, Table, TextColumn, TextSize,
 };
 use halogen::{Badge, Color, HasDescription, HasLabel, Icon, Status, SubNavigation, ability};
 use halogen_barcodes::{Barcode, BarcodeFormat};
@@ -78,6 +78,15 @@ pub async fn week_badge() -> laravel::Result<Option<Badge>> {
         .count()
         .await?;
     Ok((meetups > 0).then(|| Badge::new(meetups).tooltip("Meetups this week")))
+}
+
+// The talks keep the color of the calendar and the planner.
+fn kind_color(meetup: &Meetup) -> Option<Color> {
+    match meetup.kind {
+        MeetupKind::Talk => None,
+        MeetupKind::Workshop => Some(Color::Warning),
+        MeetupKind::Social => Some(Color::Success),
+    }
 }
 
 /// The meetups whose venue is in the square that reaches `km` to each side of the place.
@@ -627,11 +636,17 @@ impl halogen::ResourceHooks for MeetupResource {
                     .end(Meetup::ends_at)
                     .title(Meetup::title)
                     .color(Color::custom("chlorine"))
-                    .color_with(|meetup: &Meetup| match meetup.kind {
-                        MeetupKind::Talk => None,
-                        MeetupKind::Workshop => Some(Color::Warning),
-                        MeetupKind::Social => Some(Color::Success),
-                    }),
+                    .color_with(kind_color),
+            )
+            // Before they book a venue, they look at which nights of the month it is taken.
+            .planner(
+                Planner::new(Meetup::starts_at)
+                    .end(Meetup::ends_at)
+                    .relationship(Meetup::venue_id, Venue::name)
+                    .title(Meetup::title)
+                    .color(Color::custom("chlorine"))
+                    .color_with(kind_color)
+                    .default_view(PlannerView::Month),
             )
             // Those still to come, the soonest first, then the cancelled ones, then those past.
             .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc).order_with(

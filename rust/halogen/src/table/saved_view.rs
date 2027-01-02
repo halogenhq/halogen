@@ -3,10 +3,10 @@
 
 use std::collections::BTreeSet;
 
-use super::{Table, sort_param};
+use super::{Table, planner, sort_param};
 use crate::resource::TableQuery;
 use crate::schema;
-use crate::schema::props::{CalendarView, ListLayout, TableLayout};
+use crate::schema::props::{CalendarView, ListLayout, PlannerView, TableLayout};
 
 const MIN_COLUMN_WIDTH: u32 = 48;
 const MAX_COLUMN_WIDTH: u32 = 960;
@@ -56,6 +56,13 @@ pub(crate) fn view_query(raw: &str, query: &TableQuery, table: &schema::Table) -
             let default = table.calendar.as_ref().and_then(|calendar| calendar.default_view);
             if let Some(view) = query.calendar.filter(|view| *view != default.unwrap_or_default()) {
                 pairs.append_pair("calendar", view_name(view));
+            }
+        }
+        Some(ListLayout::Planner) => {
+            pairs.append_pair("layout", "planner");
+            let default = table.planner.as_ref().map(planner::default_view);
+            if let Some(view) = query.planner.filter(|view| Some(*view) != default) {
+                pairs.append_pair("planner", planner_view_name(view));
             }
         }
         None => {}
@@ -133,6 +140,14 @@ fn view_name(view: CalendarView) -> &'static str {
     }
 }
 
+fn planner_view_name(view: PlannerView) -> &'static str {
+    match view {
+        PlannerView::Day => "day",
+        PlannerView::Week => "week",
+        PlannerView::Month => "month",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -177,6 +192,20 @@ mod tests {
                 ..query(raw)
             }
         );
+    }
+
+    #[test]
+    fn a_planner_writes_the_view_that_isnt_its_default() {
+        let planned = schema::Table {
+            planner: Some(schema::Planner::default()),
+            ..table()
+        };
+        for (raw, kept) in [
+            ("layout=planner&planner=day&date=2027-01-04", "layout=planner"),
+            ("layout=planner&planner=week", "layout=planner&planner=week"),
+        ] {
+            assert_eq!(view_query(raw, &query(raw), &planned), kept, "{raw}");
+        }
     }
 
     #[test]

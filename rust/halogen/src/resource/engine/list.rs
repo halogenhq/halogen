@@ -24,7 +24,7 @@ use crate::macro_support::validate_filters;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, RecordAbility, TableQuery, UnreadQuery,
 };
-use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup, RecordParents};
+use crate::schema::props::{BoardColumnRecords, ColumnSummaries, PlannerRow, RecordGroup, RecordParents};
 use crate::schema::{self, CELL_STATES, SelectOption};
 use crate::table::columns::image_column::resolve_image_urls;
 use crate::table::source::source_page;
@@ -112,6 +112,7 @@ async fn paginate(
         record_versions: rows.record_versions,
         groups: listed.groups,
         board_columns: listed.board_columns,
+        planner_rows: listed.planner_rows,
         record_parents: listed.record_parents,
         page_summaries: listed.page_summaries,
         all_summaries: listed.all_summaries,
@@ -136,6 +137,7 @@ pub struct Listed {
     pub(crate) count: Option<(u64, bool)>,
     pub(crate) groups: Option<Vec<RecordGroup>>,
     pub(crate) board_columns: Option<Vec<BoardColumnRecords>>,
+    pub(crate) planner_rows: Option<Vec<PlannerRow>>,
     pub(crate) record_parents: Option<RecordParents>,
     pub(crate) page_summaries: Option<ColumnSummaries>,
     // A table widget's summaries of all its records, which a list's page reads after the page instead.
@@ -188,14 +190,19 @@ pub(super) async fn model_page(
         reachable: model.with_relations(source.scoped(), &loaded, &related),
         sort: Sort::of(model, table, query, related.clone())?,
     };
+    let planner = table.planner_of(query).filter(|_| narrowing.lays_out());
+    let planner_rows = match &planner {
+        Some(planner) => Some(planner.read_rows(lanes(engine, planner.rows()).await?, query).await?),
+        None => None,
+    };
     let (mut records, page, board_columns) = match table.board_of(query).filter(|_| narrowing.is_of_page()) {
         Some(board) => {
-            let lanes = lanes(engine, board).await?;
-            let (records, page, columns) = board::read(table, query, board, lanes, &listing).await?;
+            let lanes = lanes(engine, &board.lanes).await?;
+            let (records, page, columns) = board::read(table, query, &board.lanes, lanes, &listing).await?;
             (records, Page::Numbered(page), Some(columns))
         }
-        None if table.calendar_of(query).is_some() && narrowing.lays_out() => {
-            let (records, page) = calendar_page(table, &listing).await?;
+        None if narrowing.lays_out() && (planner.is_some() || table.calendar_of(query).is_some()) => {
+            let (records, page) = page_of_days(table, &listing).await?;
             (records, Page::Numbered(page), None)
         }
         None => {
@@ -247,6 +254,7 @@ pub(super) async fn model_page(
         count,
         groups,
         board_columns,
+        planner_rows,
         record_parents,
         page_summaries,
         all_summaries,
@@ -319,8 +327,9 @@ fn set_in_cells(rows: &mut [Value], column: &str, prop: &str, urls: Vec<Option<S
     }
 }
 
-// The records of the calendar's days, as many as a selection may hold, on one page of as many as there are.
-async fn calendar_page(table: &TableSpec, listing: &Listing<'_>) -> laravel::Result<(Records, Paginator<()>)> {
+// The records of the days that a calendar or a planner shows, as many as a selection may hold, on one page of as many as
+// there are.
+async fn page_of_days(table: &TableSpec, listing: &Listing<'_>) -> laravel::Result<(Records, Paginator<()>)> {
     let most = table.selection_limit();
     let records = listing.first(None, most).await?;
     let read = records.len() as u64;
@@ -449,6 +458,9 @@ fn row_attributes(
             || table
                 .shown_calendar()
                 .is_some_and(|calendar| calendar.columns().any(|column| column == name))
+            || table
+                .shown_planner()
+                .is_some_and(|planner| planner.columns().any(|column| column == name))
     };
     names.iter().copied().filter(|name| is_shown(name)).collect()
 }

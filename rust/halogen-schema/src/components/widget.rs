@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{ColumnSpan, ContainerSize, DateFormat, NumberFormat, Responsive, StatProgress, is_false};
-use crate::props::{RecordAbilities, RecordActionStates, RecordUrls, TableQuery, TableSummaries};
+use crate::props::{PlannerRow, RecordAbilities, RecordActionStates, RecordUrls, TableQuery, TableSummaries};
 use crate::{ActionItem, Color, Form, Icon, IconNodes, Resource, Version};
 
 /// A dashboard of the panel: its widgets, and the form of the filters that they read, which the
@@ -90,7 +90,7 @@ pub struct Widget {
     /// The widget's key, which names its page prop `widget:{name}`.
     pub name: String,
     /// The component that renders it: `StatsOverviewWidget`, `ChartWidget`, `TableWidget`,
-    /// `CalendarWidget`, or the name that the host's asset module registers a custom widget under.
+    /// `CalendarWidget`, `PlannerWidget`, or the name that the host's asset module registers a custom widget under.
     pub component: String,
     /// The widget's heading.
     pub heading: Option<String>,
@@ -139,8 +139,8 @@ pub struct WidgetLink {
     pub url: String,
 }
 
-/// The data of a `TableWidget`, and of a `CalendarWidget`, whose `query` lays the records out on the
-/// table's calendar: its resource's schema and a page of its records, as a relation
+/// The data of a `TableWidget`, and of a `CalendarWidget` or a `PlannerWidget`, whose `query` lays the
+/// records out on the table's calendar or planner: its resource's schema and a page of its records, as a relation
 /// manager's tab receives them, with the record actions that the widget offers, whether the table
 /// has a pager, and its columns' summaries.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -163,6 +163,9 @@ pub struct TableWidgetData {
     /// nested resource's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_urls: Option<RecordUrls>,
+    /// The rows of the planner that a `PlannerWidget` shows, in order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub planner_rows: Option<Vec<PlannerRow>>,
     /// The table's search, sort, filters, tab and page.
     pub query: TableQuery,
     /// The resource's list, without a query, which **Open the list** leads to with the table's own.

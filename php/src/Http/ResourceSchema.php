@@ -205,6 +205,7 @@ final readonly class ResourceSchema
             allPaginationPageOption: $declared->offersAllRecords ?: Absent::Property,
             board: $table->board?->toSchema() ?? Absent::Property,
             calendar: $table->calendar?->toSchema() ?? Absent::Property,
+            planner: $table->planner?->toSchema() ?? Absent::Property,
             clientSide: $declared->isClientSide && ! $isChoosing ?: Absent::Property,
             columnBorders: $declared->hasColumnBorders ?: Absent::Property,
             columnGroups: $declared->columnGroups($names) ?: Absent::Property,

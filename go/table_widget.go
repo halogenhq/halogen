@@ -109,13 +109,18 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 		declared.Table, r = unsearched(declared.Table), withoutSearch(r)
 	}
 	asked, _ := url.ParseQuery(r.URL.RawQuery)
-	if defaults.Calendar {
-		if declared.Table.Calendar == nil {
-			return schema.TableWidgetData{}, fmt.Errorf("halogen: a CalendarWidget shows the calendar of the %s table, which has none, or none that the user sees: give it one with the table's Calendar", resource.Labels().Slug)
+	if layout := string(defaults.Layout); layout != "" {
+		widget, method, offered := "CalendarWidget", "Calendar", declared.Table.Calendar != nil
+		if defaults.Layout == schema.ListLayoutPlanner {
+			widget, method, offered = "PlannerWidget", "Planner", declared.Table.Planner != nil
 		}
-		r = withQuery(r, "layout", string(schema.ListLayoutCalendar))
-		if defaults.View != "" && !asked.Has("calendar") {
-			r = withQuery(r, "calendar", string(defaults.View))
+		if !offered {
+			return schema.TableWidgetData{}, fmt.Errorf("halogen: a %s shows the %s of the %s table, which has none, or none that the user sees: give it one with the table's %s", widget, layout, resource.Labels().Slug, method)
+		}
+		r = withQuery(r, "layout", layout)
+		// Each layout's view goes by the layout's name.
+		if defaults.View != "" && !asked.Has(layout) {
+			r = withQuery(r, layout, defaults.View)
 		}
 	}
 	opened := r
@@ -165,6 +170,7 @@ func (p *panel) drawnTable(r *web.Request, resource *resource, declared schema.R
 		Records:       listing.Records,
 		Can:           schema.RecordAbilities{},
 		RecordActions: schema.RecordActionStates{},
+		PlannerRows:   listing.PlannerRows,
 		Query:         query,
 		Paginated:     !defaults.WithoutPagination,
 	}

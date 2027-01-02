@@ -18,7 +18,6 @@ use Halogen\Http\ResourceSchema;
 use Halogen\Http\SourceResource;
 use Halogen\PanelResources;
 use Halogen\Resource;
-use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
 use Halogen\Table\Pagination;
 use Illuminate\Database\Eloquent\Model;
@@ -26,7 +25,7 @@ use Illuminate\Http\Request;
 use LogicException;
 
 /**
- * The records of a table widget or of a calendar widget.
+ * The records of a table widget, of a calendar widget or of a planner widget.
  *
  * @internal
  */
@@ -62,7 +61,7 @@ final readonly class WidgetTables
 
         $table = $shown->columns === null ? $table : $table->named($shown->columns);
         $table = $shown->isSearchable ? $table : $table->withoutSearch();
-        $asked = ListQuery::read($request, $table, $namespace, $shown->opens, $shown->isCalendar ? ListLayout::Calendar : null);
+        $asked = ListQuery::read($request, $table, $namespace, $shown->opens, $shown->layout);
         $rows = $shown->hasRecordActions ? $this->actions->ofRows($resource) : BoundActions::none();
         $list = new RecordList(
             $resource,
@@ -81,7 +80,7 @@ final readonly class WidgetTables
         $hasList = $shown->narrow === null && $resource->hasPages() && $resource->parentResource() === null;
 
         return [
-            ...$this->shown($resource, $shown->isCalendar ? $table->asCalendar() : $table->asRows(), $list, $rows, $shown->isPaginated),
+            ...$this->shown($resource, $shown->layout === null ? $table->asRows() : $table->onLayout($shown->layout), $list, $rows, $shown->isPaginated),
             ...($hasList ? ['listUrl' => $this->resources->url($resource, 'index', isAbsolute: true)] : []),
         ];
     }
@@ -123,6 +122,7 @@ final readonly class WidgetTables
         return [
             'resource' => $this->schema->inWidget($resource, $table, $rows),
             'records' => $list->records(),
+            ...(($planned = $list->plannerRows()) === null ? [] : ['plannerRows' => $planned]),
             ...(($summaries = $list->tableSummaries()) === null ? [] : ['summaries' => $summaries]),
             'query' => $list->query(),
             'can' => $resource instanceof SourceResource ? new Map : $list->can(),

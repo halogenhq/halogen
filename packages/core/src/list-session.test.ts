@@ -128,6 +128,10 @@ describe('createListSession', () => {
         expect(visit.mock.lastCall?.[1]?.only).toContain('boardColumns');
         session.open('/admin/posts?tab=spam');
         expect(visit.mock.lastCall?.[1]?.only).not.toContain('boardColumns');
+
+        session.showLayout('planner');
+        expect(asked()[2].only).toContain('plannerRows');
+        expect(asked()[2].only).not.toContain('boardColumns');
     });
 
     it('tells while a visit loads', () => {

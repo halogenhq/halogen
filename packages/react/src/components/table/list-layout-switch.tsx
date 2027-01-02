@@ -1,5 +1,5 @@
 import type { ListLayout, Table } from '@halogenhq/core';
-import { CalendarDaysIcon, KanbanIcon, Rows3Icon } from 'lucide-react';
+import { CalendarDaysIcon, ChartNoAxesGanttIcon, KanbanIcon, Rows3Icon } from 'lucide-react';
 import { useId } from 'react';
 import { Segment, Segmented } from '@/components/patterns/segmented';
 import { NameTip } from '@/components/patterns/tip';
@@ -9,7 +9,7 @@ import { useTranslator } from '@/lib/i18n';
 const ROWS = 'rows';
 
 type Props = {
-    table: Pick<Table, 'board' | 'calendar'>;
+    table: Pick<Table, 'board' | 'calendar' | 'planner'>;
     // None for the rows.
     layout?: ListLayout;
     onLayout: (layout: ListLayout | undefined) => void;
@@ -29,6 +29,12 @@ export function ListLayoutSwitch({ table, layout, onLayout, compact = false }: P
             label: t('table.list_layout.calendar'),
             icon: CalendarDaysIcon,
             isOffered: !!table.calendar,
+        },
+        {
+            value: 'planner',
+            label: t('table.list_layout.planner'),
+            icon: ChartNoAxesGanttIcon,
+            isOffered: !!table.planner,
         },
     ].filter((choice) => choice.isOffered);
     return (

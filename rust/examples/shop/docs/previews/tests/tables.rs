@@ -1,5 +1,6 @@
 //! The preview scenes of docs/tables, but its text column's and text formatting's,
-//! which have targets of their own, and the calendar's widget, which is in widgets.rs.
+//! which have targets of their own, and the calendar's and the planner's widgets, which are in
+//! widgets.rs.
 
 mod common;
 mod preview;
@@ -19,6 +20,7 @@ fn main() -> ExitCode {
             region.starts_with("tables/")
                 && !region.starts_with("tables/text-column/")
                 && region != "tables/calendar/widget"
+                && region != "tables/planner/widget"
         },
         scenes(),
     )
@@ -100,6 +102,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/calendar/color", preview!(table: Product, ProductPolicy, tables::calendar::color_the_records::table)),
         ("tables/calendar/color-with", preview!(table: Product, ProductPolicy, tables::calendar::color_each_record::table)),
         ("tables/calendar/default-view", preview!(table: Order, OrderPolicy, tables::calendar::open_on_the_week::table)),
+        ("tables/planner/1", list_scene::<tables::planner::show_sales_by_category::ProductResource>()),
+        ("tables/planner/default-view", preview!(table: Product, ProductPolicy, tables::planner::open_on_the_month::table)),
+        ("tables/planner/hours", preview!(table: Product, ProductPolicy, tables::planner::show_the_opening_hours::table)),
+        ("tables/planner/unavailable", preview!(table: Product, ProductPolicy, tables::planner::shade_the_week_after_a_sale::table)),
         ("tables/index/2", list_scene::<tables::index::table_resource::ProductResource>()),
         ("tables/layout/3", preview!(table: Order, OrderPolicy, tables::layout::head_columns_together::table)),
         ("tables/layout/4", preview!(table: Order, OrderPolicy, tables::layout::let_users_arrange_columns::table)),

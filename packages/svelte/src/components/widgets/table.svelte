@@ -75,6 +75,7 @@
         recordActions={data.recordActions}
         recordUrls={data.recordUrls}
         query={data.query}
+        plannerRows={data.plannerRows}
         summaries={data.summaries}
         {embedded}
         headingEnd={list ? openList : undefined}

@@ -79,6 +79,7 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\IconSize;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\Operation;
+use Halogen\Schema\PlannerView;
 use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\Status;
@@ -88,6 +89,7 @@ use Halogen\Table\Count;
 use Halogen\Table\FormFilter;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Indicator;
+use Halogen\Table\Planner;
 use Halogen\Table\ProgressColumn;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Sort;
@@ -426,14 +428,11 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                         Indicator::make(__('Within :km km of :lat, :lng', ['km' => $near->km, 'lat' => $near->latitude, 'lng' => $near->longitude]))->removable(),
                     ]),
             ])
-            // Organisers spread the nights over the month, and drag one to the day that the venue has free.
-            ->calendar(Calendar::make($meetup->starts_at)->end($meetup->ends_at)->title($meetup->title)->color(new CustomColor('chlorine'))
-                // A workshop and a social, as their titles say, stand out from the talks.
-                ->colorUsing(fn (Meetup $meetup): ?Color => match ($meetup->kind) {
-                    MeetupKind::Talk => null,
-                    MeetupKind::Workshop => Color::Warning,
-                    MeetupKind::Social => Color::Success,
-                }))
+            // Organisers spread the nights over the month, and drag one to the day that the venue has free. A workshop and a
+            // social, as their titles say, stand out from the talks.
+            ->calendar(Calendar::make($meetup->starts_at)->end($meetup->ends_at)->title($meetup->title)->color(new CustomColor('chlorine'))->colorUsing(self::kindColor(...)))
+            // Before they book a venue, they look at which nights of the month it is taken.
+            ->planner(Planner::make($meetup->starts_at)->end($meetup->ends_at)->relationship($meetup->venue->name)->nullable()->title($meetup->title)->color(new CustomColor('chlorine'))->colorUsing(self::kindColor(...))->defaultView(PlannerView::Month))
             // By the city that hosts a meetup too, and by a talk on its agenda.
             ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
             ->defaultSortBy([Sort::using('next_occurrence', self::byNextOccurrence(...))])
@@ -452,6 +451,16 @@ final class MeetupResource extends Resource implements HasNavigationBadge
         $query->orderByRaw($isDescending ? 'starts_at < ? desc' : 'starts_at < ?', [now()])
             ->orderByRaw($isDescending ? 'cancelled_at is not null desc' : 'cancelled_at is not null')
             ->orderBy('starts_at', $direction);
+    }
+
+    // The talks keep the color of the calendar and the planner.
+    private static function kindColor(Meetup $meetup): ?Color
+    {
+        return match ($meetup->kind) {
+            MeetupKind::Talk => null,
+            MeetupKind::Workshop => Color::Warning,
+            MeetupKind::Social => Color::Success,
+        };
     }
 
     /**

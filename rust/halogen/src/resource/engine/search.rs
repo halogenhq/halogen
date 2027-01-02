@@ -2,7 +2,7 @@ use laravel::db::{self, Condition, Expr};
 use serde_json::Value;
 
 use super::ResourceEngine;
-use super::board::{lanes, on_board};
+use super::board::{lanes, on_lanes};
 use super::conditions::{condition, condition_among, relates_keys};
 use super::full_text::{Relevance, found, full_text_match, relevance};
 use super::model::ModelFacts;
@@ -54,10 +54,14 @@ pub(crate) async fn filtered(
         };
     }
     if let Some(board) = table.board_of(query) {
-        records = on_board(model, records, board, &lanes(engine, board).await?);
+        records = on_lanes(model, records, &board.lanes, &lanes(engine, &board.lanes).await?);
     }
     if let Some(calendar) = table.calendar_of(query) {
         records = records.filter_some(calendar.constraint(query).and_then(|days| condition(model, days)));
+    }
+    if let Some(planner) = table.planner_of(query) {
+        records = on_lanes(model, records, planner.rows(), &lanes(engine, planner.rows()).await?);
+        records = records.filter_some(planner.constraint(query).and_then(|days| condition(model, days)));
     }
     Ok((trashed_scope(model, records, trashed), capped))
 }

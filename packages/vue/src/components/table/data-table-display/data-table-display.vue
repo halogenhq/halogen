@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { defaultLayout, type SortLevel, type TableDensity } from '@halogenhq/core';
-import { defaultLevels, levelParam, sortChoices } from '@halogenhq/core/table';
+import { defaultLevels, levelParam, showsDays, sortChoices } from '@halogenhq/core/table';
 import { computed, useId } from 'vue';
 import { Segment, Segmented } from '@/components/patterns/segmented';
 import { ColumnManager } from '@/components/table/column-manager';
@@ -16,7 +16,7 @@ const { table, columns, sort, listLayout, group, columnManager, onSort, onGroup 
 defineSlots<{ viewsMenu?: () => unknown }>();
 const t = useTranslator();
 const density = useId();
-const isSortable = computed(() => listLayout !== 'calendar' && columns.some((column) => column.sortable));
+const isSortable = computed(() => !showsDays(listLayout) && columns.some((column) => column.sortable));
 // A sort of several levels that the headers made shows as a choice of its own.
 const sorts = computed(() => sortChoices(columns, sort, defaultLevels(table), t, table.columns));
 const levels = computed(() =>

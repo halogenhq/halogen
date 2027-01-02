@@ -163,7 +163,9 @@ final readonly class WidgetProps
 
         $resource = $this->resources->all()[$widget->resource()] ?? null;
 
-        return $resource !== null && $this->access->shares($resource) && (! $widget instanceof CalendarWidget || $this->tables->of($resource)->calendar !== null);
+        return $resource !== null && $this->access->shares($resource)
+            && (! $widget instanceof CalendarWidget || $this->tables->of($resource)->calendar !== null)
+            && (! $widget instanceof PlannerWidget || $this->tables->of($resource)->planner !== null);
     }
 
     /**

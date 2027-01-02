@@ -19,7 +19,8 @@
 //     [NewQuerySelectFilter] and [NewQueryTernaryFilter] over a query of the application's.
 //   - Tabs, sorts and groups of records: [NewTab], [NewNamedSort], [NewGroup] and [NewDateGroup].
 //   - Summaries: [NewSum], [NewAverage], [NewCount], [NewRange] and [NewCustomSummary].
-//   - Layout: [NewColumnGroup], [NewSplit], [NewStack], [NewPanel], [NewBoard] and [NewCalendar].
+//   - Layout: [NewColumnGroup], [NewSplit], [NewStack], [NewPanel], [NewBoard], [NewCalendar] and
+//     [NewPlanner].
 //   - Of the application's own: [NewCustomColumn] and [NewCustomFilter].
 package table
 
@@ -162,6 +163,7 @@ type Table struct {
 	nesting        nesting
 	board          *Board
 	calendar       *Calendar
+	planner        *Planner
 	countLimit     int
 	searchMode     schema.SearchMode
 	searchLanguage string
@@ -890,7 +892,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			Options: options, DisabledOptions: disabled, Labels: labels, Summaries: summaries, HostProps: props,
 		})
 	}
-	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), t.bindBoard(probe, &table), t.nesting.bind(probe, &table), t.bindCalendar(probe, &table), settled(&table), t.searchProblem(), t.cursorProblem(&table))
+	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), t.bindBoard(probe, &table), t.nesting.bind(probe, &table), t.bindCalendar(probe, &table), t.bindPlanner(probe, &table), settled(&table), t.searchProblem(), t.cursorProblem(&table))
 	problems = append(problems, t.searching(&table, slices.DeleteFunc(hidden, func(name string) bool { return slices.Contains(named, name) })))
 
 	return table, errors.Join(problems...)

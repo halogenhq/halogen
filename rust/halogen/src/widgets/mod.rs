@@ -18,6 +18,7 @@ mod aggregate;
 mod calendar;
 mod chart;
 pub(crate) mod filters;
+mod planner;
 mod stats;
 mod table;
 mod widget;
@@ -33,6 +34,7 @@ pub(crate) use aggregate::{
 pub use calendar::CalendarWidget;
 pub use chart::{ChartFilter, ChartWidget, Dataset};
 pub use halogen_macros::Widget;
+pub use planner::PlannerWidget;
 pub use stats::{EmptyState, Formatted, ListUrl, Stat, StatValue, StatsOverviewWidget};
 pub use table::{ModelQueryOf, TableWidget};
 pub(crate) use table::{TableDefaults, can_list, named_columns, page as table_page, urls_outside_the_list};
@@ -46,5 +48,5 @@ pub(crate) use widget::{
 };
 pub(crate) use widget::{LoneWidget, lone};
 
-pub use crate::schema::props::CalendarView;
+pub use crate::schema::props::{CalendarView, PlannerView};
 pub use crate::schema::{ChartType, Columns, ContainerSize, Curve, Interval, Responsive, StatRange};

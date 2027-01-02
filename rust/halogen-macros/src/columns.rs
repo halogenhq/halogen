@@ -518,8 +518,9 @@ impl<'ast> Visit<'ast> for Shown<'_> {
             }
             self.push_relations(relations.found);
         }
-        // A board and a calendar read the columns that lay their records out, whether a column shows them or not.
-        if (call.method == "board" || call.method == "calendar")
+        // A board, a calendar and a planner read the columns that lay their records out, whether a column shows them or
+        // not.
+        if (call.method == "board" || call.method == "calendar" || call.method == "planner")
             && let Some(layout) = call.args.first()
         {
             for column in layout_columns(&Finder::new(self.model), layout) {
@@ -576,7 +577,7 @@ fn layout_columns(finder: &Finder<'_>, layout: &Expr) -> Vec<Ident> {
     loop {
         match layout {
             Expr::MethodCall(call) => {
-                if call.method == "end" || call.method == "title" {
+                if call.method == "end" || call.method == "title" || call.method == "relationship" {
                     columns.extend(finder.column(call.args.first()).cloned());
                 }
                 layout = &call.receiver;
@@ -690,10 +691,22 @@ mod tests {
                             .title(Meetup::topic)
                             .without_moves(),
                     )
+                    .planner(Planner::new(Meetup::doors_at).relationship(Meetup::host_id, User::name))
             }
         );
         let shown = shown_columns(&model, &table);
-        assert_eq!(shown.columns, ["topic", "ends_at", "starts_at", "venue_id", "title"]);
+        assert_eq!(
+            shown.columns,
+            [
+                "host_id",
+                "doors_at",
+                "topic",
+                "ends_at",
+                "starts_at",
+                "venue_id",
+                "title"
+            ]
+        );
     }
 
     #[test]

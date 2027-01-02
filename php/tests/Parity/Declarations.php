@@ -94,6 +94,7 @@ use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\Operation;
 use Halogen\Schema\PanelLayout;
 use Halogen\Schema\PhoneFormat;
+use Halogen\Schema\PlannerView;
 use Halogen\Schema\RecordActionsPosition;
 use Halogen\Schema\RecordClick;
 use Halogen\Schema\SelectPosition;
@@ -121,6 +122,7 @@ use Halogen\Table\Group;
 use Halogen\Table\IconColumn;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\Panel;
+use Halogen\Table\Planner;
 use Halogen\Table\ProgressColumn;
 use Halogen\Table\QueryBuilder;
 use Halogen\Table\QueryFilter;
@@ -811,6 +813,10 @@ final class Declarations
                 self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->published_at)->title($post->title))),
                 self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->embargo_on)->defaultView(CalendarView::Agenda)->withoutMoves())),
                 self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->published_at)->title($post->title)->color(Color::Success))),
+            ],
+            'planner' => [
+                self::titled(fn (Table $table, Columns $post): Table => $table->planner(Planner::make($post->published_at)->relationship($post->author->name)->title($post->title)->hours('08:00', '18:00'))),
+                self::titled(fn (Table $table, Columns $post): Table => $table->planner(Planner::make($post->embargo_on)->relationship($post->author->name)->color(Color::Success)->defaultView(PlannerView::Month)->withoutMoves())),
             ],
             'reordering' => array_fill(0, 2, self::titled(fn (Table $table, Columns $post): Table => $table->reorderable($post->position))),
             'tree' => [

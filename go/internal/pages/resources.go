@@ -78,6 +78,7 @@ type ResourcesIndex struct {
 	IconNodes           *inertia.Prop                       `json:"iconNodes,omitzero"`
 	LazyStates          *inertia.Prop                       `json:"lazyStates,omitzero"`
 	PageSummaries       *inertia.Prop                       `json:"pageSummaries,omitzero"`
+	PlannerRows         *inertia.Prop                       `json:"plannerRows,omitzero"`
 	Query               *inertia.Prop                       `json:"query,omitzero"`
 	RecordActions       *inertia.Prop                       `json:"recordActions,omitzero"`
 	RecordIconNodes     *inertia.Prop                       `json:"recordIconNodes,omitzero"`

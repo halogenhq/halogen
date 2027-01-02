@@ -16,6 +16,7 @@ import type {
     OptionLabels,
     PageComponent,
     Paginator,
+    PlannerRow,
     RecordActionState,
     RecordGroup,
     RecordParents,
@@ -189,6 +190,10 @@ export interface SceneProps {
      * The columns of the records' board, in order.
      */
     boardColumns?: BoardColumnRecords[];
+    /**
+     * The rows of the records' planner, in order.
+     */
+    plannerRows?: PlannerRow[];
     /**
      * The parent of each record that has one, in a table that shows as a tree.
      */

@@ -18,50 +18,57 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// lanes returns the columns of board for the user on ctx. A relationship's are the related resource's records.
-func (r *resource) lanes(ctx context.Context, board *bind.Board) ([]bind.Lane, error) {
-	relationship := board.Editable.Relationship
+// lanes returns the columns of a board or the rows of a planner for the user on ctx. A relationship's are the related
+// resource's records.
+func (r *resource) lanes(ctx context.Context, column *bind.LaneColumn) ([]bind.Lane, error) {
+	relationship := column.Editable.Relationship
 	if relationship == nil {
-		return board.Lanes(nil), nil
+		return column.Lanes(nil), nil
 	}
 	panel, _ := ctx.Value(panelKey{}).(*panel)
 	if panel == nil {
-		return board.Lanes(nil), nil
+		return column.Lanes(nil), nil
 	}
 	related, ok := panel.resourceOf(relationship.Model)
 	if !ok {
-		return board.Lanes(nil), nil
+		return column.Lanes(nil), nil
 	}
 	if allowed, err := isAllowed(related.authorizeViewAny(ctx)); err != nil || !allowed {
-		return board.Lanes(nil), err
+		return column.Lanes(nil), err
 	}
 	if err := panel.refusesReached(ctx, related); web.StatusOf(err) == http.StatusPaymentRequired {
-		return board.Lanes(nil), nil
+		return column.Lanes(nil), nil
 	} else if err != nil {
 		return nil, err
 	}
 	first := pagination.Page{Number: 1, Size: optionsLimit}
-	if board.Limit != nil {
-		first.Size = *board.Limit
+	if column.Limit != nil {
+		first.Size = *column.Limit
 	}
 	found, err := relationship.Page(ctx, related.offered(ctx, ""), first)
 	if err != nil {
 		return nil, err
 	}
 
-	return board.Lanes(found.Items()), nil
+	return column.Lanes(found.Items()), nil
 }
 
-// onLayout keeps q to the records of the board or the calendar that query lays the list out as, so that a selection of
-// every match holds none that the layout leaves out.
+// onLayout keeps q to the records of the board, the calendar or the planner that query lays the list out as, so that a
+// selection of every match holds none that the layout leaves out.
 func (r *resource) onLayout(ctx context.Context, q rows.Rows, list *bind.Table, query schema.TableQuery) (rows.Rows, error) {
 	switch {
 	case query.Layout == schema.ListLayoutCalendar && list.Calendar != nil:
 		return list.Calendar.On(ctx, q, query), nil
+	case query.Layout == schema.ListLayoutPlanner && list.Planner != nil:
+		rows, err := r.lanes(ctx, &list.Planner.Rows)
+		if err != nil {
+			return nil, err
+		}
+		return list.Planner.On(ctx, q, rows, query), nil
 	case query.Layout != schema.ListLayoutBoard || list.Board == nil:
 		return q, nil
 	}
-	lanes, err := r.lanes(ctx, list.Board)
+	lanes, err := r.lanes(ctx, &list.Board.LaneColumn)
 	if err != nil {
 		return nil, err
 	}
@@ -69,8 +76,9 @@ func (r *resource) onLayout(ctx context.Context, q rows.Rows, list *bind.Table, 
 	return list.Board.On(ctx, q, lanes), nil
 }
 
-// calendarRecords returns the records of the calendar's days, as many as a selection may hold, with how many there are.
-func (r *resource) calendarRecords(ctx context.Context, list *bind.Table, listing bind.Listing) ([]any, int, error) {
+// recordsOfDays returns the records of the days that a calendar or a planner shows, as many as a selection may hold, with
+// how many there are.
+func (r *resource) recordsOfDays(ctx context.Context, list *bind.Table, listing bind.Listing) ([]any, int, error) {
 	most := int(list.Schema.MaxSelectableRecords)
 	items, err := listing.Get(ctx, 0, most)
 	if err != nil || len(items) < most {
@@ -81,11 +89,11 @@ func (r *resource) calendarRecords(ctx context.Context, list *bind.Table, listin
 	return items, max(total, most), err
 }
 
-// checkSpan fails when values would end current before it starts on the list's calendar. The form's own rules read the
-// values of the request alone, and a resize sends no start.
-func (r *resource) checkSpan(ctx context.Context, current any, values map[string]jsontext.Value) error {
-	calendar := r.resolved.list.Calendar
-	if calendar == nil || calendar.End == "" || values[calendar.Start] == nil && values[calendar.End] == nil {
+// checkSpan fails when a write of column would end current before it starts on the list's calendar or its planner. The
+// form's own rules read the values of the request alone, and a resize sends no start.
+func (r *resource) checkSpan(ctx context.Context, current any, column string, values map[string]jsontext.Value) error {
+	span, ok := r.resolved.list.SpanOf(column)
+	if !ok {
 		return nil
 	}
 	stored, err := wire.Record(current)
@@ -103,7 +111,7 @@ func (r *resource) checkSpan(ctx context.Context, current any, values map[string
 		}
 		return text
 	}
-	if !calendar.IsBackwards(moment(calendar.Start), moment(calendar.End)) {
+	if !span.IsBackwards(moment(span.Start), moment(span.End)) {
 		return nil
 	}
 	label := func(column string) string {
@@ -114,9 +122,9 @@ func (r *resource) checkSpan(ctx context.Context, current any, values map[string
 		}
 		return column
 	}
-	message := messages.Attribute(messages.Message(ctx, "validation.after_or_equal"), label(calendar.End))
+	message := messages.Attribute(messages.Message(ctx, "validation.after_or_equal"), label(span.End))
 	var invalid validation.Errors
-	invalid.Add(calendar.End, strings.ReplaceAll(message, ":date", label(calendar.Start)))
+	invalid.Add(span.End, strings.ReplaceAll(message, ":date", label(span.Start)))
 
 	return &web.InputError{Fields: invalid}
 }
@@ -124,7 +132,7 @@ func (r *resource) checkSpan(ctx context.Context, current any, values map[string
 // boardRecords returns the first records of each column of the list's board, one column after another, with how many
 // each holds.
 func (r *resource) boardRecords(ctx context.Context, list *bind.Table, listing bind.Listing, query schema.TableQuery) ([]any, []schema.BoardColumnRecords, error) {
-	lanes, err := r.lanes(ctx, list.Board)
+	lanes, err := r.lanes(ctx, &list.Board.LaneColumn)
 	if err != nil {
 		return nil, nil, err
 	}

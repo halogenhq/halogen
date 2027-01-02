@@ -62,6 +62,7 @@ const list = computed(() => widgetListUrl(data));
             :record-actions="data.recordActions"
             :record-urls="data.recordUrls"
             :query="data.query"
+            :planner-rows="data.plannerRows"
             :summaries="data.summaries"
             :embedded="embedded"
         >

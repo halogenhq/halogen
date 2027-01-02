@@ -57,6 +57,20 @@ Use the fields of `data.Record()` with `Get` and `Set`. The second value from `G
 An empty value is `null`. If the form has no value for a field, the array has no key for it, and the example leaves the order alone.
 :::
 
+### Comparing with other records
+
+Some rules depend on the other records. For example, your store runs one sale at a time in each category. The hooks may look for another sale on the same days and refuse the save with an error on the field:
+
+::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/overlap]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/resources/lifecycle-hooks/overlap/products.go#resources/lifecycle-hooks/overlap]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/app/Hooks/Overlap/ProductResource.php#resources/lifecycle-hooks/overlap]{meta='title="app/Admin/ProductResource.php"'}
+
+The lock matters. Without it, two people who save at the same moment both find the days free.:rust[ It lasts until the end of a [transaction](#rolling-back-a-failed-write), so the resource sets `database_transactions`.]:go[ It lasts until the end of a transaction, so call [`DatabaseTransactions`](#rolling-back-a-failed-write) on the panel too.]
+
+The rule holds wherever your team changes the dates: on the form, by a move on a [calendar](../tables/calendar.md#moving-records) or a [planner](../tables/planner.md#moving-records) and through the [HTTP API](../ai-and-api/http-api.md).
+
 ### Reading extra input
 
 Sometimes a form asks for something that you don't store, such as whether to email the customer a confirmation. This is called [extra input](../forms/fields.md).

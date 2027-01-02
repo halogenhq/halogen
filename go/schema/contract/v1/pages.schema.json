@@ -3422,6 +3422,16 @@
                             ],
                             "description": "The summaries of the page's records, for the columns that summarize their values: none for a table\nwithout any, for a list with one page or one that scrolls on without pages, and for a client-side\ntable, whose records the browser sums up."
                         },
+                        "plannerRows": {
+                            "description": "The rows of the table's planner, in order, when the query lays the list out as one.",
+                            "items": {
+                                "$ref": "./records.schema.json#/$defs/PlannerRow"
+                            },
+                            "type": [
+                                "array",
+                                "null"
+                            ]
+                        },
                         "query": {
                             "$ref": "./query.schema.json#/$defs/TableQuery",
                             "description": "The table's search, sort, group, filters, tab and page, absent where `records` is."

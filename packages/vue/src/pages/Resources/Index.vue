@@ -118,6 +118,7 @@ const List = () => {
         query,
         groups: list.groups,
         boardColumns: list.boardColumns,
+        plannerRows: list.plannerRows,
         recordParents: list.recordParents,
         pageSummaries: list.pageSummaries,
         allSummaries: list.allSummaries,

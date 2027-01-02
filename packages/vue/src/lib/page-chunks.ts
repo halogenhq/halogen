@@ -15,6 +15,7 @@ export const chunks = {
     chartDrawing: () => import('@/components/widgets/chart/chart-drawing.vue'),
     tableWidget: () => import('@/components/widgets/table.vue'),
     tableCalendar: () => import('@/components/table/data-table-calendar/data-table-calendar.vue'),
+    tablePlanner: () => import('@/components/table/data-table-planner/data-table-planner.vue'),
     screenTable: () => import('@/components/screens/screen-table.vue'),
     // A phone number, which brings every country's numbering plan.
     phoneNumber: () => import('@/components/phone-number.vue'),

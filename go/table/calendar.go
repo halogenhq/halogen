@@ -1,16 +1,11 @@
 package table
 
 import (
+	"cmp"
 	"errors"
-	"fmt"
-	"reflect"
-	"time"
-
-	"go.laravel.com/date"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -29,19 +24,14 @@ import (
 // when the write fails. A time that the user selects opens the create page
 // with the start and the end filled in.
 type Calendar struct {
-	site              callsite.Site
-	start, end, title any
-	color             schema.Color
-	colorOf           func(record any) schema.Color
-	colorModel        reflect.Type
-	view              schema.CalendarView
-	withoutMoves      bool
+	span
+	view schema.CalendarView
 }
 
 // NewCalendar returns a calendar of the records from the moment that start
 // holds, a column of instants or of dates.
 func NewCalendar[V any](start *V) *Calendar {
-	return &Calendar{site: callsite.Here(), start: start}
+	return &Calendar{span: span{site: callsite.Here(), layout: "Calendar", start: start}}
 }
 
 // End shows each record until the moment that end holds, of the start's
@@ -76,8 +66,7 @@ func (c *Calendar) Color(color schema.Color) *Calendar {
 // The list runs it on the server, for each record, and its rows keep their
 // look. Nobody reads a color alone, so the title says what it does.
 func (c *Calendar) ColorFunc[M any](color func(record *M) schema.Color) *Calendar {
-	c.colorModel = reflect.TypeFor[M]()
-	c.colorOf = func(record any) schema.Color { return color(rows.As[M](record)) }
+	c.colorBy(color)
 
 	return c
 }
@@ -117,63 +106,15 @@ func (c *Calendar) bind(probe *bind.Probe, table *bind.Table) error {
 	if table.Cursor {
 		return errors.New("its Calendar shows every record of its days at once: remove CursorPaginate or InfiniteScroll, or the Calendar")
 	}
-	start, days, err := moment(probe, c.start)
+	bound, title, err := c.span.bind(probe)
 	if err != nil {
 		return err
 	}
-	if c.colorOf != nil && c.colorModel != probe.Type() {
-		return fmt.Errorf("its Calendar's ColorFunc reads a *%s, but the table lists %s: write it over *%s", c.colorModel.Name(), probe.Model(), probe.Model())
+	table.Calendar = &bind.Calendar{Span: bound, View: cmp.Or(c.view, schema.CalendarViewMonth)}
+	table.Schema.Calendar = &schema.Calendar{
+		Start: bound.Start, End: bound.End, Title: title, Color: c.color, DefaultView: c.view,
+		WithoutMoves: onlyTrue(c.withoutMoves), WithoutTime: onlyTrue(bound.Days),
 	}
-	bound := &bind.Calendar{Start: start.Column, Days: days, View: c.view, Color: c.colorOf, Editable: map[string]bind.Editable{}}
-	shown := &schema.Calendar{Start: start.Column, Color: c.color, DefaultView: c.view}
-	if days {
-		shown.WithoutTime = new(true)
-	}
-	if bound.View == "" {
-		bound.View = schema.CalendarViewMonth
-	}
-	if c.withoutMoves {
-		shown.WithoutMoves = new(true)
-	} else {
-		bound.Editable[start.Column] = bind.Editable{Label: start.Label()}
-	}
-	if c.end != nil {
-		end, endDays, err := moment(probe, c.end)
-		if err != nil {
-			return err
-		}
-		if endDays != days {
-			return fmt.Errorf("its Calendar starts a record at %s and ends it at %s, one a date and the other an instant: give it two of a kind", start.Column, end.Column)
-		}
-		bound.End, shown.End = end.Column, end.Column
-		if !c.withoutMoves {
-			bound.Editable[end.Column] = bind.Editable{Label: end.Label()}
-		}
-	}
-	if c.title != nil {
-		title, err := probe.Resolve(c.title)
-		if err != nil {
-			return fmt.Errorf("its Calendar's title: %w", err)
-		}
-		shown.Title = title.Column
-	}
-	table.Calendar, table.Schema.Calendar = bound, shown
 
 	return nil
-}
-
-func moment(probe *bind.Probe, ptr any) (field bind.Field, days bool, err error) {
-	if field, err = probe.Resolve(ptr); err != nil {
-		return field, false, fmt.Errorf("its Calendar: %w", err)
-	}
-	held := field.Type
-	if held.Kind() == reflect.Pointer {
-		held = held.Elem()
-	}
-	days = held == reflect.TypeFor[date.Date]()
-	if !days && held != reflect.TypeFor[time.Time]() {
-		return field, false, fmt.Errorf("its Calendar reads the %s column, whose type %s is neither a time.Time nor a date.Date", field.Column, field.Type)
-	}
-
-	return field, days, nil
 }

@@ -2,7 +2,7 @@ use std::any::TypeId;
 
 use laravel::model::Model;
 
-use super::table::{ModelQueryOf, TableWidget};
+use super::table::{ModelQueryOf, TableWidget, WidgetLayout};
 use super::widget::{Data, DataKind, WidgetContent, sealed};
 use crate::ModelResource;
 use crate::schema::props::CalendarView;
@@ -86,6 +86,8 @@ impl<R: ModelResource> WidgetContent for CalendarWidget<R> {
     }
 
     fn into_data(self) -> laravel::Result<Data> {
-        Ok(Data(DataKind::Table(self.table.into_defaults().on_calendar(self.view))))
+        Ok(Data(DataKind::Table(
+            self.table.into_defaults().laid_out(WidgetLayout::Calendar(self.view)),
+        )))
     }
 }

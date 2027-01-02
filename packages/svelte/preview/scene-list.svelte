@@ -28,6 +28,7 @@
         query={list.query}
         groups={given?.groups}
         boardColumns={given?.boardColumns}
+        plannerRows={given?.plannerRows}
         recordParents={given?.recordParents}
         filterIndicators={given?.filterIndicators}
         summaries={given?.allSummaries && { page: given.pageSummaries, all: given.allSummaries }}

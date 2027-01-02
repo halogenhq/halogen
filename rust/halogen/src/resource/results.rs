@@ -10,7 +10,7 @@ use crate::entries::InfolistAccess;
 use crate::events::FieldChange;
 use crate::form::FieldAccess;
 use crate::schema;
-use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup, RecordParents};
+use crate::schema::props::{BoardColumnRecords, ColumnSummaries, PlannerRow, RecordGroup, RecordParents};
 use crate::version::etag;
 
 /// A page of the list, which [`ResourceReads::index`](super::ResourceReads::index) returns.
@@ -40,6 +40,8 @@ pub struct IndexRecords {
     /// The columns of the table's board, in order, when the query lays the list out as one, whose first
     /// records `records` holds.
     pub board_columns: Option<Vec<BoardColumnRecords>>,
+    /// The rows of the table's planner, in order, when the query lays the list out as one.
+    pub planner_rows: Option<Vec<PlannerRow>>,
     /// Which record each record stands under, when the table has a tree and the page holds every record
     /// in the table's own order.
     pub record_parents: Option<RecordParents>,

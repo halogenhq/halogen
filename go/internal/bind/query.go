@@ -36,10 +36,10 @@ func AskedText(text string) string {
 // filter[name][field], its filters' values, or else their defaults while
 // the query string sets none of them, which an empty filter[] does; tab,
 // one of its tabs, or else its default tab or its first; layout, a layout
-// that it offers, with its limits[value], or its calendar and date; page, or cursor
-// for a table that pages by cursor; per_page, one of its page sizes; and
-// total, what the list counted before. It ignores empty values, and leaves
-// out what the table doesn't allow.
+// that it offers, with its limits[value], its calendar and date, or its planner
+// and date; page, or cursor for a table that pages by cursor; per_page, one
+// of its page sizes; and total, what the list counted before. It ignores empty
+// values, and leaves out what the table doesn't allow.
 func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	query := schema.TableQuery{
 		Filters:       map[string]schema.FilterValue{},
@@ -50,6 +50,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	limits := map[string]int64{}
 	var tab, page, perPage, total, day string
 	var calendar schema.CalendarView
+	var planner schema.PlannerView
 	for pair := range strings.SplitSeq(rawQuery, "&") {
 		escapedKey, escapedValue, _ := strings.Cut(pair, "=")
 		key, err := url.QueryUnescape(escapedKey)
@@ -93,6 +94,8 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 			}
 		case "calendar":
 			calendar = schema.CalendarView(value)
+		case "planner":
+			planner = schema.PlannerView(value)
 		case "date":
 			day = value
 		default:
@@ -171,6 +174,13 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		if slices.Contains(calendarViews, calendar) {
 			query.Calendar = calendar
 		}
+	case query.Layout == schema.ListLayoutPlanner:
+		if !slices.Contains(plannerViews, planner) {
+			planner = ""
+		}
+		query.Planner = table.Planner.ViewOf(planner)
+	}
+	if query.Layout == schema.ListLayoutCalendar || query.Layout == schema.ListLayoutPlanner {
 		if parsed, err := date.Parse(day); err == nil {
 			query.Date = parsed.String()
 		}

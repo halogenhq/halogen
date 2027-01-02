@@ -214,12 +214,12 @@ A bulk run with `"all": true` takes the records of the list's query. It reads th
 | `sort`, `group`, `page`, `per_page`, `cursor`, `total`, `locale`, `limits` or a key that the table doesn't define | Runs, since none narrows the list |
 | A filter that the table doesn't have, or has and hides from the user | Refuses, with the same answer for both |
 | A filter's value that the filter doesn't read whole: an unknown option, alone or among others, a malformed date or number, a range without an end, a field that its form doesn't have, or more values or levels than it accepts | Refuses |
-| `tab` or `layout` that the list doesn't have, or a calendar's `calendar` or `date` that isn't one | Refuses |
+| `tab` or `layout` that the list doesn't have, or a `calendar`, a `planner` or a `date` that isn't one | Refuses |
 | `search` on a table that isn't searchable, or `search_columns` of a column that doesn't search on its own | Refuses |
 
 The run is authorized first and the query is checked next, before any record is read. The panel answers a refused query as it answers a selection of too many records: a redirect back to the list with the toast `bulk_actions.stale_list`. The HTTP API and the tools for AI answer with an invalid input that names each part, as in `/selection/filters/status`. In their JSON, `null` leaves a filter out and an empty list is a value that no filter reads. A run on `keys` ignores the query.
 
-Build the run from the page's `query` prop, which leaves out the filters that its list doesn't read. The exception is a filter whose options a host's search finds: only a run looks its options up. A renderer sends `filter[]=` when the prop has no filter, and the prop's `layout`, `calendar` and `date`.
+Build the run from the page's `query` prop, which leaves out the filters that its list doesn't read. The exception is a filter whose options a host's search finds: only a run looks its options up. A renderer sends `filter[]=` when the prop has no filter, and the prop's `layout`, `calendar`, `planner` and `date`.
 
 ### Fill a filter's form
 

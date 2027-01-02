@@ -456,7 +456,7 @@ Clicking a row opens the record's edit page, or its view page if the user may on
 
 After an action runs, the widget reloads and stays on the same page, sort and search. The badges in the menu are updated too.
 
-To show the records by date instead, [put the resource's calendar on the dashboard](../tables/calendar.md#putting-a-calendar-on-a-dashboard).
+To show the records by date instead, [put the resource's calendar on the dashboard](../tables/calendar.md#putting-a-calendar-on-a-dashboard). To show them in a row for each person or room, [use its planner](../tables/planner.md#putting-a-planner-on-a-dashboard).
 
 ### Choosing the columns
 

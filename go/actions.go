@@ -367,6 +367,9 @@ func (r *resource) managedProblems() error {
 	if r.resolved.list.Calendar != nil {
 		problems = append(problems, errors.New("its table has a Calendar, which a resource's list, its lenses and a CalendarWidget offer: remove it"))
 	}
+	if r.resolved.list.Planner != nil {
+		problems = append(problems, errors.New("its table has a Planner, which a resource's list, its lenses and a PlannerWidget offer: remove it"))
+	}
 	if r.resolved.list.Tree != nil {
 		problems = append(problems, errors.New("its table has a Tree, which needs every record of the related resource's scope: show the tree in the resource's own table"))
 	}

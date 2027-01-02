@@ -12,6 +12,7 @@ use Halogen\Schema\CalendarView;
 use Halogen\Schema\FilterValue;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
+use Halogen\Schema\PlannerView;
 use Halogen\Schema\SearchMode;
 use Halogen\Schema\SelectFilter;
 use Halogen\Schema\SortLevel;
@@ -78,6 +79,7 @@ final readonly class ListQuery
         public array $fields = [],
         public ?ListLayout $layout = null,
         public ?CalendarView $calendar = null,
+        public ?PlannerView $planner = null,
         public ?string $date = null,
         public array $limits = [],
         public ?int $total = null,
@@ -129,7 +131,8 @@ final readonly class ListQuery
             fields: self::fields($table, $asked['filter'] ?? null),
             layout: $layout,
             calendar: $layout === ListLayout::Calendar ? CalendarView::tryFrom(self::text($asked['calendar'] ?? null) ?? '') ?? CalendarView::tryFrom(self::text($opens['calendar'] ?? null) ?? '') ?? $table->calendar?->view() : null,
-            date: $layout === ListLayout::Calendar ? self::day($asked['date'] ?? null) : null,
+            planner: $layout === ListLayout::Planner ? $table->planner?->viewOf(PlannerView::tryFrom(self::text($asked['planner'] ?? null) ?? '') ?? PlannerView::tryFrom(self::text($opens['planner'] ?? null) ?? '')) : null,
+            date: $layout === ListLayout::Calendar || $layout === ListLayout::Planner ? self::day($asked['date'] ?? null) : null,
             limits: $layout === ListLayout::Board ? self::limits($asked['limits'] ?? null) : [],
             total: self::whole($asked['total'] ?? null),
             isByRelevance: $isByRelevance,
@@ -272,13 +275,13 @@ final readonly class ListQuery
     /** The first page alone. */
     public function first(): self
     {
-        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->locale, $this->group, $this->searchColumns, $this->fields, $this->layout, $this->calendar, $this->date, $this->limits, isByRelevance: $this->isByRelevance);
+        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->locale, $this->group, $this->searchColumns, $this->fields, $this->layout, $this->calendar, $this->planner, $this->date, $this->limits, isByRelevance: $this->isByRelevance);
     }
 
     /** What the server reads for the list's page: the browser searches the records of a client-side table itself. */
     public function ofPage(ListTable $table): self
     {
-        return ! $table->declared->isClientSide ? $this : new self($this->page, $this->perPage, null, $this->filters, $this->sort, $this->tab, $this->cursor, $this->sealed, $this->order, $this->locale, $this->group, [], $this->fields, $this->layout, $this->calendar, $this->date, $this->limits, total: $this->total);
+        return ! $table->declared->isClientSide ? $this : new self($this->page, $this->perPage, null, $this->filters, $this->sort, $this->tab, $this->cursor, $this->sealed, $this->order, $this->locale, $this->group, [], $this->fields, $this->layout, $this->calendar, $this->planner, $this->date, $this->limits, total: $this->total);
     }
 
     /**
@@ -298,6 +301,7 @@ final readonly class ListQuery
             && ($tab === null || array_any($table->tabs, fn (Tab $one): bool => $one->name === $tab))
             && (! self::holdsText($asked['layout'] ?? null) || self::layout($table, $asked['layout']) !== null)
             && (! self::holdsText($asked['calendar'] ?? null) || CalendarView::tryFrom(self::text($asked['calendar']) ?? '') !== null)
+            && (! self::holdsText($asked['planner'] ?? null) || PlannerView::tryFrom(self::text($asked['planner']) ?? '') !== null)
             && (! self::holdsText($asked['date'] ?? null) || self::text($asked['date']) === self::day($asked['date']))
             && is_array($searches)
             && array_all($searches, fn (mixed $value, int|string $name): bool => ! self::holdsText($value) || is_string($value) && mb_strlen($value) <= self::MAX_SEARCH && $table->searchedAlone((string) $name) !== [])
@@ -377,6 +381,7 @@ final readonly class ListQuery
             layout: $this->layout ?? Absent::Property,
             limits: $this->limits === [] ? Absent::Property : new Map($this->limits),
             locale: $this->locale ?? Absent::Property,
+            planner: $this->planner ?? Absent::Property,
         );
     }
 
@@ -385,6 +390,7 @@ final readonly class ListQuery
         return match ($layout = ListLayout::tryFrom(self::text($asked) ?? '')) {
             ListLayout::Board => $table->board === null ? null : $layout,
             ListLayout::Calendar => $table->calendar === null ? null : $layout,
+            ListLayout::Planner => $table->planner === null ? null : $layout,
             default => null,
         };
     }
@@ -465,6 +471,7 @@ final readonly class ListQuery
             ...(array_key_exists('group', $asked) && ($group === null || $read->group !== null) ? [['group', $read->group === null ? '' : $levels($read->group)]] : []),
             ...($read->layout === null ? [] : [['layout', $read->layout->value]]),
             ...($read->calendar === null || $read->calendar === $table->calendar?->view() ? [] : [['calendar', $read->calendar->value]]),
+            ...($read->planner === null || $read->planner === $table->planner?->viewOf(null) ? [] : [['planner', $read->planner->value]]),
             ...($read->perPage === null ? [] : [['per_page', (string) $read->perPage]]),
             ...($read->tab === null || $read->tab->name !== self::text($asked['tab'] ?? null) ? [] : [['tab', $read->tab->name]]),
             ...(array_key_exists('filter', $asked) ? ($filters === [] ? [['filter[]', '']] : $filters) : []),

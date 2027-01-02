@@ -53,6 +53,12 @@ pub fn table_problems(
              `calendar(..)`"
         ));
     }
+    if is_manager && table.planner.is_some() {
+        problems.push(format!(
+            "{owner} can't show a planner: a resource's list, its lenses and a `PlannerWidget` offer one. Remove \
+             `planner(..)`"
+        ));
+    }
     if is_manager && table.has_tree() {
         problems.push(format!(
             "{owner} can't show a tree, which needs every record of the related resource: show it in the resource's own \

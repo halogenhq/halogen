@@ -90,4 +90,11 @@ func (pg *resourcePages) listProps(table schema.Table, query schema.TableQuery, 
 		}
 		return schema.NewNullable(rows.listing.BoardColumns), nil
 	})
+	page.PlannerRows = loadedAfterPage(lazyLoaded, func(context.Context) (schema.Nullable[[]schema.PlannerRow], error) {
+		rows, err := read()
+		if err != nil || rows.listing.PlannerRows == nil {
+			return schema.Nullable[[]schema.PlannerRow]{}, err
+		}
+		return schema.NewNullable(rows.listing.PlannerRows), nil
+	})
 }

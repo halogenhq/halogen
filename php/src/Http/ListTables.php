@@ -89,6 +89,7 @@ final readonly class ListTables
             array_values(array_filter($table->groups, fn (Group $group): bool => $isOpen($group->column))),
             $table->board !== null && $isOpen($table->board->column) && ($table->board->title === null || $isOpen($table->board->title)) ? $table->board : null,
             $table->calendar?->shownTo($isOpen),
+            $table->planner?->shownTo($isOpen),
             $table->position !== null && ! $table->isReadOnly && $isOpen($table->position) && ($tree !== null || $table->parent === null) && $this->access->allows($resource, 'reorder'),
             $tree,
             $mode,

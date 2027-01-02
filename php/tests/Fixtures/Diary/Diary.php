@@ -15,6 +15,6 @@ final class Diary extends Dashboard
 
     public function widgets(): array
     {
-        return [Appointments::class, RepairMonth::class];
+        return [Appointments::class, RepairMonth::class, RepairRota::class];
     }
 }

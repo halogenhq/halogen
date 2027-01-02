@@ -51,8 +51,14 @@ struct MoveRule {
 }
 
 pub(crate) struct BoardSpec {
-    select: SelectColumnSpec,
+    pub(crate) lanes: LaneColumn,
     settings: Settings,
+}
+
+/// The column whose values part a list's records into the columns of a board or the rows of a planner.
+pub(crate) struct LaneColumn {
+    select: SelectColumnSpec,
+    typed: fn(&str) -> Option<Value>,
 }
 
 struct Settings {
@@ -61,15 +67,14 @@ struct Settings {
     colors: Vec<(String, Color)>,
     icons: Vec<(String, Icon)>,
     rule: Option<MoveRule>,
-    typed: fn(&str) -> Option<Value>,
 }
 
-/// A column of a board as a list's query reads it.
+/// A column of a board, or a row of a planner, as a list's query reads it.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Lane {
     /// The value's text, or none for the records without a value.
     pub(crate) value: Option<String>,
-    /// The related record's title, on a board by a relation.
+    /// The related record's title, on a board by a relation and on a planner.
     pub(crate) label: Option<String>,
 }
 
@@ -115,7 +120,6 @@ impl<M, V: FormValue> Board<M, V> {
                 colors: Vec::new(),
                 icons: Vec::new(),
                 rule: None,
-                typed: typed::<V>,
             },
         }
     }
@@ -226,17 +230,24 @@ fn text_of(value: impl Serialize) -> String {
 impl<M: 'static> Table<M> {
     /// Offers a [`Board`] of the records beside the table's rows, which the user chooses from the View
     /// button.
-    pub fn board<V: 'static>(mut self, board: Board<M, V>) -> Self {
+    pub fn board<V: FormValue>(mut self, board: Board<M, V>) -> Self {
         self.spec.board = Some(Arc::new(BoardSpec {
-            select: board.select.into_select(),
+            lanes: LaneColumn::new(board.select),
             settings: board.settings,
         }));
         self
     }
 }
 
-impl BoardSpec {
-    pub(crate) fn column(&self) -> &'static str {
+impl LaneColumn {
+    pub(super) fn new<M, V: FormValue>(select: SelectColumn<M, V>) -> Self {
+        Self {
+            select: select.into_select(),
+            typed: typed::<V>,
+        }
+    }
+
+    pub(crate) fn name(&self) -> &'static str {
         self.select.column().name()
     }
 
@@ -249,11 +260,51 @@ impl BoardSpec {
         self.select.relationship()
     }
 
+    pub(super) fn relationship_mut(&mut self) -> Option<&mut RecordOptions> {
+        self.select.relationship_mut()
+    }
+
+    /// The value that `text` writes, as the column's type encodes it.
+    pub(super) fn typed(&self, text: &str) -> Option<Value> {
+        (self.typed)(text)
+    }
+
+    /// The columns or the rows, whose related records are `related` where a relation gives them.
+    pub(crate) fn lanes(&self, related: Vec<schema::SelectOption>) -> Vec<Lane> {
+        let schema = self.select_schema();
+        let unset = schema.nullable.then_some(Lane {
+            value: None,
+            label: None,
+        });
+        let is_related = self.relationship().is_some();
+        let options = if is_related { related } else { schema.options };
+        let lanes = options.into_iter().map(|option| Lane {
+            value: Some(option.value),
+            label: is_related.then_some(option.label),
+        });
+        unset.into_iter().chain(lanes).collect()
+    }
+
+    /// What keeps the records of `lane` alone.
+    pub(crate) fn constraint(&self, lane: &Lane) -> Constraint {
+        match lane.value.as_deref() {
+            None => Constraint::IsNull(self.name()),
+            Some(value) => Constraint::Equals(self.name(), self.typed(value).unwrap_or(Value::Null)),
+        }
+    }
+}
+
+impl BoardSpec {
+    pub(crate) fn column(&self) -> &'static str {
+        self.lanes.name()
+    }
+
     fn to_schema(&self) -> schema::Board {
         let Settings { colors, icons, .. } = &self.settings;
         schema::Board {
             column: self.column().to_owned(),
             columns: self
+                .lanes
                 .select_schema()
                 .options
                 .into_iter()
@@ -273,30 +324,6 @@ impl BoardSpec {
         }
     }
 
-    /// The columns of the board, whose related records are `related` on a board by a relation.
-    pub(crate) fn lanes(&self, related: Vec<schema::SelectOption>) -> Vec<Lane> {
-        let schema = self.select_schema();
-        let unset = schema.nullable.then_some(Lane {
-            value: None,
-            label: None,
-        });
-        let is_related = self.relationship().is_some();
-        let options = if is_related { related } else { schema.options };
-        let lanes = options.into_iter().map(|option| Lane {
-            value: Some(option.value),
-            label: is_related.then_some(option.label),
-        });
-        unset.into_iter().chain(lanes).collect()
-    }
-
-    /// What keeps the records of `lane` alone.
-    pub(crate) fn constraint(&self, lane: &Lane) -> Constraint {
-        match lane.value.as_deref() {
-            None => Constraint::IsNull(self.column()),
-            Some(value) => Constraint::Equals(self.column(), (self.settings.typed)(value).unwrap_or(Value::Null)),
-        }
-    }
-
     /// What `can_move_with` says of a move of `record` from the column's value `from` to `to`.
     pub(crate) fn access(
         &self,
@@ -310,7 +337,7 @@ impl BoardSpec {
         };
         // A key may come as its text.
         let to = match to {
-            Value::String(text) => (self.settings.typed)(text).unwrap_or_else(|| to.clone()),
+            Value::String(text) => self.lanes.typed(text).unwrap_or_else(|| to.clone()),
             to => to.clone(),
         };
         if from == to {
@@ -418,11 +445,11 @@ mod tests {
     fn a_board_of_some_columns_leaves_the_others_out() {
         let spec = table(Board::new(Stage).columns([Status::InReview, Status::Draft]));
         let board = spec.shown_board().unwrap();
-        let lanes = board.lanes(Vec::new());
+        let lanes = board.lanes.lanes(Vec::new());
         let values: Vec<_> = lanes.iter().map(|lane| lane.value.as_deref()).collect();
         assert_eq!(values, [Some("in_review"), Some("draft")]);
         assert_eq!(
-            board.constraint(&lanes[0]),
+            board.lanes.constraint(&lanes[0]),
             Constraint::Equals("stage", json!("in_review"))
         );
     }
@@ -434,9 +461,9 @@ mod tests {
             .spec;
         let board = spec.shown_board().unwrap();
         assert!(board.to_schema().columns.is_empty());
-        let lanes = board.lanes(vec![schema::SelectOption::new("7", "Ann")]);
+        let lanes = board.lanes.lanes(vec![schema::SelectOption::new("7", "Ann")]);
         assert_eq!(lanes[0].label.as_deref(), Some("Ann"));
-        assert_eq!(board.constraint(&lanes[0]), Constraint::Equals("id", json!(7)));
+        assert_eq!(board.lanes.constraint(&lanes[0]), Constraint::Equals("id", json!(7)));
     }
 
     #[test]

@@ -198,6 +198,7 @@ pub(super) async fn list<U: PanelUser>(
             recordIconNodes => row_prop(|page| json(&page.record_icon_nodes)),
             groups => row_prop(|page| json(&page.groups)),
             boardColumns => row_prop(|page| json(&page.board_columns)),
+            plannerRows => row_prop(|page| json(&page.planner_rows)),
             pageSummaries => if summarized {
                 after_page(live(records_prop(page, |page| json(&page.page_summaries)), &listeners))
             } else {
@@ -354,6 +355,7 @@ async fn guest_list<U: PanelUser>(
         recordIconNodes => after_page(records_prop(page, |page| json(&page.record_icon_nodes))),
         groups => after_page(records_prop(page, |page| json(&page.groups))),
         boardColumns => after_page(records_prop(page, |page| json(&page.board_columns))),
+        plannerRows => after_page(records_prop(page, |page| json(&page.planner_rows))),
         pageSummaries => if summarized {
             after_page(records_prop(page, |page| json(&page.page_summaries)))
         } else {

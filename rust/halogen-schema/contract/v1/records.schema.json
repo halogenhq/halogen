@@ -329,6 +329,34 @@
                 }
             ]
         },
+        "PlannerRow": {
+            "additionalProperties": false,
+            "description": "A row of a planner for the user.",
+            "properties": {
+                "label": {
+                    "description": "The title of the related record that the row is of.",
+                    "type": "string"
+                },
+                "unavailable": {
+                    "description": "The time that the row isn't free, which the planner shades and which refuses nothing. Absent when there is none.",
+                    "items": {
+                        "$ref": "#/$defs/UnavailableTime"
+                    },
+                    "type": "array"
+                },
+                "value": {
+                    "description": "The key of the related record as text, or none for the row of the records without one.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "value"
+            ],
+            "type": "object"
+        },
         "RecordAbilities": {
             "additionalProperties": {
                 "items": {
@@ -547,7 +575,7 @@
                 },
                 "$layoutColor": {
                     "$ref": "./schema.schema.json#/$defs/Color",
-                    "description": "The color that the list's layout gives the record in place of its own `color`, on the row of a list that `?layout=calendar` lays out."
+                    "description": "The color that the list's layout gives the record in place of its own `color`, on the row of a list that `?layout=calendar` or `?layout=planner` lays out."
                 },
                 "$locales": {
                     "additionalProperties": {
@@ -608,6 +636,25 @@
                 "all"
             ],
             "additionalProperties": false
+        },
+        "UnavailableTime": {
+            "additionalProperties": false,
+            "description": "A stretch of time in a row of a planner, whose moments are as its columns hold them: instants in UTC, wall times, or dates.",
+            "properties": {
+                "end": {
+                    "description": "When it ends: the moment itself, or the last day for a planner of dates.",
+                    "type": "string"
+                },
+                "start": {
+                    "description": "When it starts.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "start",
+                "end"
+            ],
+            "type": "object"
         }
     }
 }

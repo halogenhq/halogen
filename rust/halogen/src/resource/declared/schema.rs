@@ -29,7 +29,6 @@ use crate::resource::{
 };
 use crate::schema::{self, BuiltinActionName};
 use crate::site::{Site, place};
-use crate::table::board::BoardSpec;
 use crate::table::columns::image_column::ListedImages;
 use crate::table::spec::TableSpec;
 use crate::widgets::WidgetConfiguration;
@@ -701,7 +700,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     }
 
     fn board_column(&self) -> Option<schema::SelectColumn> {
-        self.table().board.as_deref().map(BoardSpec::select_schema)
+        self.table().board.as_deref().map(|board| board.lanes.select_schema())
     }
 
     fn live_events(&self) -> &[LiveEvent] {

@@ -38,7 +38,7 @@ final readonly class LivePages
     private const int THROTTLE = 2_000;
 
     // The parts of a list that follow its records.
-    private const array ROWS = ['records', 'can', 'recordActions', 'recordIconNodes', 'bulkActions', 'recordVersions', 'recordUrls', 'groups', 'boardColumns', 'recordParents'];
+    private const array ROWS = ['records', 'can', 'recordActions', 'recordIconNodes', 'bulkActions', 'recordVersions', 'recordUrls', 'groups', 'boardColumns', 'plannerRows', 'recordParents'];
 
     private const array COUNTS = ['pageSummaries', 'allSummaries', 'searchCapped', 'tabCounts', 'actionBadges'];
 
@@ -72,7 +72,7 @@ final readonly class LivePages
     }
 
     /**
-     * The records of a table widget or a calendar widget, and those of the models that it is `live()` with, where the user may list them.
+     * The records of a table, a calendar or a planner widget, and those of the models that it is `live()` with, where the user may list them.
      *
      * @param  Placement<*>  $placed
      * @param  Widget<*>  $widget

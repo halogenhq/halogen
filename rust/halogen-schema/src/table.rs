@@ -211,6 +211,8 @@ pub struct Table {
     pub board: Option<Board>,
     /// The calendar that the list offers beside its rows, which `?layout=calendar` shows.
     pub calendar: Option<Calendar>,
+    /// The planner that the list offers beside its rows, which `?layout=planner` shows.
+    pub planner: Option<Planner>,
     /// The names of the list page's header actions that the empty state offers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub empty_state_actions: Vec<String>,
@@ -448,6 +450,54 @@ pub struct Calendar {
     /// Whether the columns hold wall times, which no time zone shifts.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_timezone: bool,
+}
+
+/// A layout that shows a table's records in a row for each related record, over the hours of a day or
+/// the days of a week or a month. A record that the user moves writes its columns through
+/// `PATCH {panel}/{resource}/{key}/columns/{start}`, with its new end beside the `value`, and the key of
+/// its new row, or null for the row without one, as the `row` when that changes. One that they resize
+/// goes through `PATCH {panel}/{resource}/{key}/columns/{end}`. The page's `plannerRows` holds the rows.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Planner {
+    /// The model's column that holds when a record starts, whose value each record carries.
+    pub start: String,
+    /// The model's column that holds when a record ends, which may be null: the moment itself, or the
+    /// last day for a column of dates.
+    pub end: Option<String>,
+    /// The model's column that holds the key of the related record whose row a record is in, whose value
+    /// each record carries.
+    pub row: String,
+    /// The model's column that names a record, in place of the resource's record title.
+    pub title: Option<String>,
+    /// The color of the records in the rows, `primary` unless set. A record with a `$layoutColor` has
+    /// that one.
+    pub color: Option<Color>,
+    /// The view that opens when the query names none: unless set, the day, or the week for columns of
+    /// dates, which have no day.
+    pub default_view: Option<crate::props::PlannerView>,
+    /// The hours that the day shows, which widen for a record outside them: the whole day unless set.
+    pub hours: Option<PlannerHours>,
+    /// Whether the records keep their place.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_moves: bool,
+    /// Whether the columns hold dates, which take whole days.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_time: bool,
+    /// Whether the columns hold wall times, which no time zone shifts.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_timezone: bool,
+}
+
+/// The hours of a day that a planner shows.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PlannerHours {
+    /// The time of the day that they start at, as in `08:00`.
+    pub from: String,
+    /// The time of the day that they end at, as in `18:00`, or `24:00` for the end of the day.
+    pub until: String,
 }
 
 /// How much room a table's rows take.

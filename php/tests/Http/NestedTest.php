@@ -362,7 +362,7 @@ it('writes a cell, moves a card and keeps an order under its own parent alone', 
 
 it('keeps cells, boards and orders to lists of their own', function (Closure $table) {
     managedLessons($table);
-    expect(faults([new CourseResource, new LessonResource]))->toContain(CourseLessons::class.'::table(): a relation manager has no cell that writes, no board, no calendar and no order of its own.');
+    expect(faults([new CourseResource, new LessonResource]))->toContain(CourseLessons::class.'::table(): a relation manager has no cell that writes, no board, no calendar, no planner and no order of its own.');
 
     $forge = academy('chief');
     $course = course($forge);

@@ -34,13 +34,17 @@ func (r *resource) editableColumn(ctx context.Context, name string) (bind.Editab
 	if board := table.list.Board; !ok && board != nil && board.Column == name {
 		column, ok = board.Editable, true
 	}
-	if calendar := table.list.Calendar; calendar != nil {
-		if moved, moves := calendar.Editable[name]; moves && !ok {
+	for _, span := range table.list.Spans() {
+		moved, moves := span.Editable[name]
+		if moves && !ok {
 			column, ok = moved, true
 		}
-		if ok && name == calendar.Start {
-			column.End = calendar.End
+		if moves && name == span.Start && column.End == "" {
+			column.End = span.End
 		}
+	}
+	if planner := table.list.Planner; planner != nil && name == planner.Start && len(planner.Editable) > 0 {
+		column.Row = planner.Rows.Column
 	}
 	column.InfiniteScroll = optional.Value(table.settings.InfiniteScroll)
 
@@ -63,12 +67,24 @@ func (r *resource) editableProblems() []error {
 		problems = append(problems, fmt.Errorf("its table's Board writes %s through the form's field of the same column, which the form must have and its edit page write: add the field, or remove the Board", board.Column))
 	}
 	if calendar := r.resolved.list.Calendar; calendar != nil {
-		for _, name := range slices.Sorted(maps.Keys(calendar.Editable)) {
-			if !slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool {
-				return input.Field.Column == name && input.Writes(schema.OperationEdit)
-			}) {
-				problems = append(problems, fmt.Errorf("its table's Calendar writes %s through the form's field of the same column, which the form must have and its edit page write: add the field, or keep the records at their time with WithoutMoves", name))
-			}
+		problems = append(problems, r.moveProblems("Calendar", calendar.Editable)...)
+	}
+	if planner := r.resolved.list.Planner; planner != nil && len(planner.Editable) > 0 {
+		written := maps.Clone(planner.Editable)
+		written[planner.Rows.Column] = planner.Rows.Editable
+		problems = append(problems, r.moveProblems("Planner", written)...)
+	}
+
+	return problems
+}
+
+func (r *resource) moveProblems(layout string, written map[string]bind.Editable) []error {
+	var problems []error
+	for _, name := range slices.Sorted(maps.Keys(written)) {
+		if !slices.ContainsFunc(r.resolved.inputs, func(input bind.Input) bool {
+			return input.Field.Column == name && input.Writes(schema.OperationEdit) && writesChoice(written[name], input)
+		}) {
+			problems = append(problems, fmt.Errorf("its table's %s writes %s through the form's field of the same column, which the form must have and its edit page write: add the field, or keep the records in place with WithoutMoves", layout, name))
 		}
 	}
 
@@ -120,20 +136,32 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 		value = jsontext.Value("null")
 	}
 	sent := write{kind: writeCell, values: map[string]jsontext.Value{name: value}}
-	// A record that moves on the calendar takes its end along.
+	// A record that moves on the calendar or the planner takes its end along.
 	if end, ok := cell["end"]; ok && column.End != "" {
 		if access.IsLocked(column.End) {
 			return web.Abort(http.StatusForbidden)
 		}
 		sent.values[column.End] = end
 	}
+	// One that moves to another row of the planner takes the row's key, which the form's field checks.
+	if row, ok := cell["row"]; ok && column.Row != "" {
+		if access.IsLocked(column.Row) {
+			return web.Abort(http.StatusForbidden)
+		}
+		sent.values[column.Row] = row
+	}
 	offered := !column.Choice || isChoice(r, column, value)
 	// The board's rule answers before the version does.
 	authorizeMove := func(r *web.Request, record any) error {
-		if board := pg.resource.resolved.list.Board; offered && board != nil && board.Column == name && board.CanMove != nil {
-			return board.CanMove(r, record, value)
+		board := pg.resource.resolved.list.Board
+		if !offered || board == nil || board.CanMove == nil {
+			return nil
 		}
-		return nil
+		to, moves := sent.values[board.Column]
+		if !moves {
+			return nil
+		}
+		return board.CanMove(r, record, to)
 	}
 	if err := authorizeMove(r, record); err != nil {
 		return web.Fail(err)
@@ -147,7 +175,7 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 			invalid.Add(name, messages.Attribute(messages.Message(r, "validation.in"), strings.ToLower(column.LabelIn(r))))
 			return &web.InputError{Fields: invalid}
 		}
-		return pg.resource.checkSpan(r, record, sent.values)
+		return pg.resource.checkSpan(r, record, name, sent.values)
 	}
 	// The record stays locked from the cell's check to its save, so that a
 	// save that came first and disabled the cell stops this one.

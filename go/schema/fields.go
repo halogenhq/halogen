@@ -46,8 +46,8 @@ const CellStates = "$cells"
 // gives the record, which tints the row and the card. No model column can be named so.
 const RecordColor = "$color"
 
-// LayoutColor is the key of a row of a list laid out as a calendar that holds the [Color] that the
-// calendar gives the record. No model column can be named so.
+// LayoutColor is the key of a row of a list laid out as a calendar or a planner that holds the [Color]
+// that the layout gives the record. No model column can be named so.
 const LayoutColor = "$layoutColor"
 
 // Checkbox is a box that the user checks or unchecks, which writes `true` or `false`.

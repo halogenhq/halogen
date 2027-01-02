@@ -8,4 +8,5 @@ enum ListLayout: string
 {
     case Board = 'board';
     case Calendar = 'calendar';
+    case Planner = 'planner';
 }
