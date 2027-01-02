@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/table"
 
 	shop "shop/admin"
 	"shop/database/factories"
@@ -62,8 +63,11 @@ func TestTheLinksLeadToTheirPanelsPages(t *testing.T) {
 func TestACategoryLeadsToItsProducts(t *testing.T) {
 	products := shop.Products()
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		categories := shop.Categories().Table(func(c *models.Category) *table.Table {
+			return filtered.CategoryTable(products)(c).Reorderable(&c.Position)
+		})
 		panel := shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(shop.Notifications).
-			Resources(shop.Orders(), shop.Customers(), shop.OrderItems(), products, shop.Categories().Table(filtered.CategoryTable(products)), shop.Tags())
+			Resources(shop.Orders(), shop.Customers(), shop.OrderItems(), products, categories, shop.Tags())
 		options.Packages = []laravel.Package{panel}
 	}))
 	user := client.Create(factories.User)

@@ -546,7 +546,7 @@ func (d *dashboard) show(r *web.Request, panel *panel) *web.Response {
 	}
 	page := pages.Dashboard{
 		Dashboard:    schema.NewNullable(declared),
-		ActionBadges: actionBadges(d.boundActions, states),
+		ActionBadges: actionBadges(r, d.boundActions, states),
 		ActionStates: states,
 		Filters:      schema.NewNullable(values),
 		FilterErrors: schema.NewNullable(errs),

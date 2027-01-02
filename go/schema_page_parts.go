@@ -342,7 +342,7 @@ func (pg *schemaPage) showParts(p *panel, r *web.Request, data any, operation sc
 	if page.HeaderActions, err = headerSchema(r, pg.boundHeader, props.ActionStates); err != nil {
 		return nil, err
 	}
-	props.ActionBadges = actionBadges(pg.boundHeader, props.ActionStates)
+	props.ActionBadges = actionBadges(r, pg.boundHeader, props.ActionStates)
 	if props.FormActions, err = pg.formActionStates(r, operation); err != nil {
 		return nil, err
 	}

@@ -67,6 +67,11 @@ func pageValues(ctx context.Context) map[string]string {
 	return values
 }
 
+// withPageValues returns ctx with values: a prop loads once the handler is done, with a context that has none of them.
+func withPageValues(ctx context.Context, values map[string]string) context.Context {
+	return context.WithValue(ctx, pageValuesKey{}, values)
+}
+
 func valueName(segment string) (string, bool) {
 	name, opens := strings.CutPrefix(segment, "{")
 	name, closes := strings.CutSuffix(name, "}")
@@ -143,7 +148,7 @@ func (c *customPage) atAddress(handler web.Handler) web.Handler {
 			values[name] = r.PathValue(name)
 		}
 
-		return handler(r.WithContext(context.WithValue(r, pageValuesKey{}, values)))
+		return handler(r.WithContext(withPageValues(r, values)))
 	}
 }
 

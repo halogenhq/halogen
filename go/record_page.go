@@ -422,7 +422,7 @@ func (f recordFrame) actionRecord(ctx context.Context, record any) (*schema.Acti
 	}
 	labels := f.resource.Labels().In(ctx)
 
-	return &schema.ActionRecord{Resource: labels.Slug, Key: f.key, Title: title, ModelLabel: labels.ModelLabel}, nil
+	return &schema.ActionRecord{Resource: labels.Slug, Key: f.key, Title: cmp.Or(title, f.key), ModelLabel: labels.ModelLabel}, nil
 }
 
 func (pg *resourcePages) recordPage(r *web.Request, record, slug string, update bool) *web.Response {

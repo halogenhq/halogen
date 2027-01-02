@@ -1108,7 +1108,7 @@ func TestARecordPagesHeaderRunsTheRecordsActions(t *testing.T) {
 		AssertProp("actionRecord.title", "hanoi.png").
 		AssertProp("actionRecord.modelLabel", "clipping").
 		AssertProp("headerWidgets.0.name", "clipping-key")
-	if data := halogentest.StatsOverviewData[clippingKey](t, opened); len(data.Stats) != 1 || data.Stats[0].Label != "view" || fmt.Sprint(data.Stats[0].Value) != "hanoi.png" {
+	if data := halogentest.StatsOverviewData[clippingKey](t, opened); len(data.Stats) != 1 || data.Stats[0].Label != "view" || string(data.Stats[0].Value) != `"hanoi.png"` {
 		t.Errorf("the widget above the page has %+v", data.Stats)
 	}
 	shown := reader.Get(page).AssertOK().AssertPropMissing("page.subheading")

@@ -508,9 +508,9 @@ func (c *customPage) show(p *panel, r *web.Request) *web.Response {
 	p.enterPage(r, schema.PageComponent(c.component))
 	page := pages.NewHostPage(c.component)
 	page.Title, page.MaxContentWidth, page.HeaderActions, page.ActionStates = c.title(r), width, header, states
-	page.ActionBadges = actionBadges(c.bound, states)
+	page.ActionBadges = actionBadges(r, c.bound, states)
 	page.Props = inertia.Lazy(func(ctx context.Context) (any, error) {
-		return c.props(r.WithContext(ctx))
+		return c.props(r.WithContext(withPageValues(ctx, pageValues(r))))
 	})
 	if page.Breadcrumbs, err = c.crumbs(r, p); err != nil {
 		return web.Fail(err)

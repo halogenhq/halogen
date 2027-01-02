@@ -93,7 +93,8 @@ func TestADateFilterOfAQueryKeepsTheOrdersOfTheChosenPeriod(t *testing.T) {
 		orders := shop.Orders().Table(func(o *models.Order) *table.Table {
 			return table.New(table.NewTextColumn(&o.Number)).Filters(datefilter.CustomerSinceFilter())
 		})
-		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(orders, shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
+		panel := shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).DatabaseNotifications(shop.Notifications)).
+			Resources(orders, shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))

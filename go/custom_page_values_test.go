@@ -111,7 +111,7 @@ func TestACustomPageReadsTheValueInItsAddress(t *testing.T) {
 	page := as(1).Get("/admin/tally/7").AssertOK().
 		AssertInertia("Tally").
 		AssertProp("title", "Lot 7").
-		AssertProp("props", map[string]any{"lot": 7, "weighUrl": "/admin/tally/7/weigh", "nextUrl": "/admin/tally/8"}).
+		AssertProp("props", map[string]any{"lot": 7, "weighUrl": "http://example.com/admin/tally/7/weigh", "nextUrl": "http://example.com/admin/tally/8"}).
 		AssertProp("breadcrumbs", []any{map[string]any{"title": "Tally", "url": "/admin/tally"}, map[string]any{"title": "Lot 7"}})
 	items := page.Prop[[]schema.NavigationGroup]("panel.navigation")
 	if len(items) != 1 || len(items[0].Items) != 1 || items[0].Items[0].ActivePattern != "/admin/tally*" {
@@ -158,8 +158,8 @@ func TestACustomPageWithAValueKeepsToItsCluster(t *testing.T) {
 	))
 
 	as(1).Get("/admin/desk/tally/7").AssertOK().
-		AssertProp("props.nextUrl", "/admin/desk/tally/8").
-		AssertProp("props.weighUrl", "/admin/desk/tally/7/weigh").
+		AssertProp("props.nextUrl", "http://example.com/admin/desk/tally/8").
+		AssertProp("props.weighUrl", "http://example.com/admin/desk/tally/7/weigh").
 		AssertProp("breadcrumbs", []any{
 			map[string]any{"title": "Desk", "url": "/admin/desk"}, map[string]any{"title": "Tally", "url": "/admin/desk/tally"}, map[string]any{"title": "Lot 7"},
 		}).

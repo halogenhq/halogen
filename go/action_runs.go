@@ -242,7 +242,7 @@ func (pg *resourcePages) actionState(r *web.Request, action *bind.Action, record
 
 // The badges that the page's actions read for its user, which load after it shows: none without an action that reads one
 // and has a state.
-func actionBadges(items []bind.ActionItem, states map[string]schema.RecordActionState) *inertia.Prop {
+func actionBadges(r *web.Request, items []bind.ActionItem, states map[string]schema.RecordActionState) *inertia.Prop {
 	actions := slices.DeleteFunc(bind.Actions(items), func(action *bind.Action) bool {
 		_, shown := states[action.Schema.Name]
 		return !shown || action.CountBadge == nil
@@ -252,6 +252,7 @@ func actionBadges(items []bind.ActionItem, states map[string]schema.RecordAction
 	}
 
 	return inertia.Defer(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
+		ctx = withPageValues(ctx, pageValues(r))
 		badges := map[string]schema.NavigationBadge{}
 		for _, action := range actions {
 			if badge := shownBadge(ctx, action.CountBadge); badge != nil {
@@ -264,7 +265,7 @@ func actionBadges(items []bind.ActionItem, states map[string]schema.RecordAction
 }
 
 // A record page's states are lazy, so they are read here only for a header that has an action with a badge to load.
-func recordPageBadges(items []bind.ActionItem, states func() (map[string]schema.RecordActionState, error)) (*inertia.Prop, error) {
+func recordPageBadges(r *web.Request, items []bind.ActionItem, states func() (map[string]schema.RecordActionState, error)) (*inertia.Prop, error) {
 	if !slices.ContainsFunc(bind.Actions(items), func(action *bind.Action) bool { return action.CountBadge != nil }) {
 		return nil, nil
 	}
@@ -273,7 +274,7 @@ func recordPageBadges(items []bind.ActionItem, states func() (map[string]schema.
 		return nil, err
 	}
 
-	return actionBadges(items, shown), nil
+	return actionBadges(r, items, shown), nil
 }
 
 // An action that the policy denies is hidden, unless it shows the denial's message as a tooltip or a toast.

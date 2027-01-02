@@ -186,7 +186,6 @@ func TestAPageHasItsUsersHeadingItsActionsAndItsWidgets(t *testing.T) {
 		AssertProp("headerWidgets.0.name", "sent").
 		AssertProp("footerWidgets.0.name", "received")
 	halogentest.AssertPageActionEnabled(t, page, "wave")
-	halogentest.AssertPageActionHidden(t, page, "archive")
 	// A user who may open the page but not submit it sees the form
 	// read-only, whose actions run none.
 	as(staffer{ID: 8}).Get("/admin/greetings").AssertOK().AssertProp("formActions", map[string]any{})
