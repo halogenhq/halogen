@@ -1807,7 +1807,7 @@
                             "items": {
                                 "$ref": "./schema.schema.json#/$defs/Breadcrumb"
                             },
-                            "description": "A cluster's page's breadcrumbs: the cluster and the page."
+                            "description": "The breadcrumbs of a page in a cluster, or of one whose address holds a value: the cluster, the pages at\nthe addresses before each value that the user may open, and the page."
                         },
                         "subNavigation": {
                             "type": "array",

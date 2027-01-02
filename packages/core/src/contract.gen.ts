@@ -4312,7 +4312,8 @@ export type HostPageProps = SharedProps & {
         [k: string]: RecordActionState;
     };
     /**
-     * A cluster's page's breadcrumbs: the cluster and the page.
+     * The breadcrumbs of a page in a cluster, or of one whose address holds a value: the cluster, the pages at
+     * the addresses before each value that the user may open, and the page.
      */
     breadcrumbs?: Breadcrumb[];
     /**
