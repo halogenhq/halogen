@@ -89,7 +89,10 @@ final readonly class ResourceAccess
             $holder = $resource->parentResource();
 
             if ($record === null || $holder === null) {
-                return $this->answers->inspect($asked, $resource->abilityModel() ?? []);
+                // Whether the user may open a page with a value is a question of each of its URLs.
+                return $resource->hasValues() && $resource->values() === [] && ! $this->isOpen
+                    ? Response::deny()
+                    : $this->answers->inspect($asked, self::subject($resource, null));
             }
             $answer = $this->ofRecord($holder, $record, $asked);
             $locked = $ability === 'update' && $answer->allowed() ? $holder->formLocked($record) : null;
@@ -328,7 +331,7 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     private function lets(Resource $resource, ?string $ability, ?Model $record): bool
     {
-        $record ??= $resource instanceof PageResource ? $resource->parentRecord() : null;
+        $record ??= $resource instanceof PageResource ? $resource->record() : null;
 
         return $ability === null || $this->isOpen || ($record !== null || ! $this->takesRecord($resource, $ability))
             && $this->answers->inspect($ability, self::subject($resource, $record))->allowed();
@@ -360,7 +363,21 @@ final readonly class ResourceAccess
             return $resource->page->abilityModel() ?? [];
         }
 
-        return $record ?? ($resource instanceof PageResource ? $resource->abilityModel() ?? [] : $resource->model());
+        return $record ?? ($resource instanceof PageResource ? $resource->record() ?? $resource->abilityModel() ?? [] : $resource->model());
+    }
+
+    /**
+     * What the ability of a page's action is asked about: the page's record, where the action names its model.
+     *
+     * @param  Resource<*>  $resource
+     * @param  class-string<Model>|null  $model
+     * @return Model|class-string<Model>|array{}
+     */
+    private static function ofPage(Resource $resource, ?string $model): Model|string|array
+    {
+        $record = $resource instanceof PageResource ? $resource->record() : null;
+
+        return $model !== null && $record instanceof $model ? $record : $model ?? [];
     }
 
     /** @return list<string> */
@@ -483,7 +500,7 @@ final readonly class ResourceAccess
             $shown instanceof ExportAction, $shown instanceof ExportBulkAction => $this->exports($resource),
             $shown instanceof ImportAction => $this->imports($resource, $resource->resolveImporter()),
             $action->handler instanceof FormAction => $this->mayRun($resource, $action->handler->ability(), $record),
-            $action->handler instanceof PageAction => $this->answers->inspect($action->handler->ability(), $action->handler->abilityModel() ?? []),
+            $action->handler instanceof PageAction => $this->answers->inspect($action->handler->ability(), self::ofPage($resource, $action->handler->abilityModel())),
             $action->handler !== null => $this->answers->inspect($action->handler->ability(), self::subject($resource, $record)),
             $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->answers->inspect($shown->ability, $shown->abilityModel ?? self::subject($resource, $record)),
             $action->isBuiltin('replicate') => $this->replicates($resource, $record),

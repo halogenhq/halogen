@@ -61,6 +61,9 @@ pub(crate) fn resource_problems(
     ] {
         problems.extend(clashes(&format!("{name}'s {page}"), [&actions[..]], &taken));
     }
+    for (place, actions) in &headers.others {
+        problems.extend(clashes(&format!("{name}'s {place}"), [&actions[..]], &[]));
+    }
     problems
 }
 
@@ -236,6 +239,7 @@ mod tests {
                 action("search", [KeyBinding::primary(Key::K)]),
                 action("save", [KeyBinding::primary(Key::S)]),
             ],
+            others: Vec::new(),
         };
         assert_eq!(
             resource_problems("PostResource", &table, &headers, true),

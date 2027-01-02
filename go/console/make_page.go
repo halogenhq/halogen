@@ -17,18 +17,20 @@ import (
 	"halogenhq.dev/halogen"
 )
 
-// makePageCommand is make:halogen-page, which writes a page of the panel: a schema
-// page by default, whose form lays out fields, entries and layouts, with
-// --form one whose form its mount fills and its submit saves, with
-// --read-only one whose entries show what its mount reads, the account
-// pages (--profile, --registration) and a tenant's (--tenant-registration,
-// --tenant-profile), or with --custom a custom page, which a component of
-// the application's asset module renders with typed props, for the panel's
-// renderer or with --element as a custom element. A schema, form or
-// read-only page comes with its test.
+// makePageCommand is make:halogen-page, which writes a page of the panel: a
+// schema page by default, whose form lays out fields, entries and layouts,
+// with --form one whose form its mount fills and its submit saves, with
+// --read-only one whose entries show what its mount reads, with --record a
+// page of a model's record beside its View and edit pages, the account pages
+// (--profile, --registration) and a tenant's (--tenant-registration,
+// --tenant-profile), or with --custom a custom page, which a component of the
+// application's asset module renders with typed props, for the panel's
+// renderer or with --element as a custom element. A schema, form or read-only
+// page comes with its test.
 type makePageCommand struct {
 	dir                string
 	model              string
+	record             string
 	custom             bool
 	element            bool
 	form               bool
@@ -55,6 +57,7 @@ func (*makePageCommand) Arguments() []laravel.Argument {
 func (m *makePageCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&m.form, "form", false, "Make a schema page whose form its mount fills and its submit saves")
 	flags.BoolVar(&m.readOnly, "read-only", false, "Make a read-only schema page, whose entries show what its mount reads")
+	flags.StringVar(&m.record, "record", "", "Make a page of a record of this model, such as Order, beside its View and edit pages")
 	flags.BoolVar(&m.custom, "custom", false, "Make a custom page, which a component of the asset module renders with typed props")
 	flags.BoolVar(&m.element, "element", false, "With --custom, write the page's component as a custom element, which every renderer hosts")
 	flags.BoolVar(&m.profile, "profile", false, "Make the logged-in user's profile, which leads the user menu")
@@ -67,7 +70,7 @@ func (m *makePageCommand) Flags(flags *flag.FlagSet) {
 
 func (m *makePageCommand) kind() string {
 	kinds := map[string]bool{
-		"form": m.form, "read-only": m.readOnly, "custom": m.custom, "profile": m.profile,
+		"form": m.form, "read-only": m.readOnly, "record": m.record != "", "custom": m.custom, "profile": m.profile,
 		"registration": m.registration, "tenant-registration": m.tenantRegistration, "tenant-profile": m.tenantProfile,
 	}
 	chosen := "schema"
@@ -90,7 +93,7 @@ func (m *makePageCommand) Run(ctx context.Context, c *console.Console) error {
 	tenant := kind == "tenant-registration" || kind == "tenant-profile"
 	switch {
 	case kind == "":
-		return console.Usagef("make:halogen-page writes one kind of page: pass one of --form, --read-only, --custom, --profile, --registration, --tenant-registration and --tenant-profile, or none for a schema page")
+		return console.Usagef("make:halogen-page writes one kind of page: pass one of --form, --read-only, --record, --custom, --profile, --registration, --tenant-registration and --tenant-profile, or none for a schema page")
 	case m.element && kind != "custom":
 		return console.Usagef("--element writes a custom page's component: pass --custom")
 	case m.model != "" && !tenant:
@@ -130,6 +133,19 @@ func (m *makePageCommand) Run(ctx context.Context, c *console.Console) error {
 		models, _ := readModels(filepath.Join(base, "models"))
 		data["TenantKey"] = modelKey(models, model)
 	}
+	if kind == "record" {
+		if !token.IsExported(m.record) || !token.IsIdentifier(m.record) {
+			return console.Usagef("--record %q isn't an exported Go name: name the model of the record, such as Order", m.record)
+		}
+		models, err := readModels(filepath.Join(base, "models"))
+		if err != nil {
+			return err
+		}
+		if _, ok := models[m.record]; !ok {
+			return fmt.Errorf("the models package declares no %s struct", m.record)
+		}
+		data["Record"], data["RecordLabel"] = m.record, strings.ToLower(str.Headline(m.record))
+	}
 	stem := filepath.Join(m.dir, fileStem(name, "page"))
 	file := stem + ".go"
 	if kind == "custom" {
@@ -139,6 +155,7 @@ func (m *makePageCommand) Run(ctx context.Context, c *console.Console) error {
 		"schema":              "page.go.stub",
 		"form":                "page.form.go.stub",
 		"read-only":           "page.read_only.go.stub",
+		"record":              "page.record.go.stub",
 		"profile":             "page.profile.go.stub",
 		"registration":        "page.registration.go.stub",
 		"tenant-registration": "page.tenant_registration.go.stub",
@@ -161,6 +178,11 @@ func (m *makePageCommand) Run(ctx context.Context, c *console.Console) error {
 			return err
 		}
 		c.Successf("Created `%s`, which opens the page.", filepath.ToSlash(test))
+	}
+	if kind == "record" {
+		listed := fmt.Sprintf("panels.NewSubNavigation[models.%s]().View().Edit().Page(%sPage())", m.record, name)
+
+		return line{method: "RecordSubNavigation", item: listed, isSingle: true}.addToResource(c, base, m.dir, m.record)
 	}
 	setter := map[string]string{"profile": "Profile", "registration": "Registration", "tenant-registration": "TenantRegistration", "tenant-profile": "TenantProfile"}[kind]
 	if setter == "" {

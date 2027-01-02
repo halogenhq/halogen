@@ -272,6 +272,37 @@ pub trait Page: PanelPage {
     }
 }
 
+pub(super) fn placed_widget_problems<U>(
+    name: &str,
+    header: &[WidgetConfiguration<U>],
+    footer: &[WidgetConfiguration<U>],
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    for widget in header {
+        if footer.iter().any(|below| below.name() == widget.name()) {
+            problems.push(format!(
+                "{name} shows the widget `{}` in both its header and its footer, whose data would share one prop",
+                widget.name(),
+            ));
+        }
+    }
+    for widget in header.iter().chain(footer) {
+        if !widget.pages().is_empty() {
+            problems.push(format!(
+                "{name}'s widget `{}` is placed on a resource's page with `on`, but a page shows each of its \
+                 widgets: leave `on` to a resource's header and footer widgets",
+                widget.name(),
+            ));
+        }
+    }
+    problems.extend(crate::widgets::hidden_by_default_problems(
+        name,
+        header.iter().chain(footer),
+        "a dashboard",
+    ));
+    problems
+}
+
 pub(crate) struct Registered<P: Page> {
     path: String,
     options: PageOptions<P::User>,
@@ -308,28 +339,7 @@ impl<P: Page> Registered<P> {
 
     pub(crate) fn problems(&self, name: &str) -> Vec<String> {
         let mut problems = Vec::new();
-        for widget in &self.header_widgets {
-            if self.footer_widgets.iter().any(|below| below.name() == widget.name()) {
-                problems.push(format!(
-                    "{name} shows the widget `{}` in both its header and its footer, whose data would share one prop",
-                    widget.name(),
-                ));
-            }
-        }
-        for widget in self.header_widgets.iter().chain(&self.footer_widgets) {
-            if !widget.pages().is_empty() {
-                problems.push(format!(
-                    "{name}'s widget `{}` is placed on a resource's page with `on`, but a page shows each of its \
-                     widgets: leave `on` to a resource's header and footer widgets",
-                    widget.name(),
-                ));
-            }
-        }
-        problems.extend(crate::widgets::hidden_by_default_problems(
-            name,
-            self.header_widgets.iter().chain(&self.footer_widgets),
-            "a dashboard",
-        ));
+        problems.extend(placed_widget_problems(name, &self.header_widgets, &self.footer_widgets));
         if let Some(table) = P::table() {
             problems.extend(table.problems(&format!("{name}'s table")));
         }

@@ -910,6 +910,19 @@ type PageError struct {
 	Status int `json:"status"`
 }
 
+// ActionRecord is the record that the actions of a record page's header run on, at its resource's own
+// URLs.
+type ActionRecord struct {
+	// Key is the record's route key.
+	Key string `json:"key"`
+	// ModelLabel is what one record of the resource is called, which Delete's confirmation names.
+	ModelLabel string `json:"modelLabel"`
+	// Resource is the resource's slug, which a nested resource's starts with its parent record's path.
+	Resource string `json:"resource"`
+	// Title is the record's title.
+	Title string `json:"title"`
+}
+
 // PagesShowProps is the props of a schema page, `Halogen/Pages/Show`.
 type PagesShowProps struct {
 	SharedProps
@@ -920,6 +933,9 @@ type PagesShowProps struct {
 	// the page loads after it shows: an action with nothing to show has none. Absent when no action
 	// that the user sees has such a badge.
 	ActionBadges map[string]NavigationBadge `json:"actionBadges,omitzero"`
+	// ActionRecord is the record that the header's actions run on, when a record page shows any.
+	// Without it they run on no record, at the page's own URL.
+	ActionRecord *ActionRecord `json:"actionRecord,omitzero"`
 	// ActionStates is what each action in the page's header is for the user, by name: the header hides an
 	// action without a state, and shows a disabled one with its tooltip.
 	ActionStates map[string]RecordActionState `json:"actionStates,omitzero"`
@@ -1070,6 +1086,10 @@ type RelationManagerTable struct {
 	FilterIndicators map[string][]FilterIndicator `json:"filterIndicators,omitzero"`
 	// Groups is the groups of the page's records, in order, when the query groups them.
 	Groups []RecordGroup `json:"groups,omitzero"`
+	// HeaderActionStates is what each of the header's actions that run on the owner is for the user, by
+	// name, at the owner's own URLs. An action without a state is the manager's own. Absent when the
+	// header shows none.
+	HeaderActionStates map[string]RecordActionState `json:"headerActionStates,omitzero"`
 	// OptionLabels is the labels of the records that the create modal's relationship selects start
 	// with.
 	OptionLabels OptionLabels `json:"optionLabels"`

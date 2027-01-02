@@ -7494,7 +7494,7 @@
                     "description": "The page's form, of fields, entries and layouts."
                 },
                 "headerActions": {
-                    "description": "The actions in the page's header that the user sees, which run on no record.",
+                    "description": "The actions in the page's header that the user sees, which run on no record, or on the record of a record page\nas `actionRecord` names it.",
                     "items": {
                         "$ref": "#/$defs/ActionItem"
                     },

@@ -7,9 +7,8 @@ use app::admin::actions::{Publish, PublishInput};
 use app::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
 use app::admin::resources::StaffResource;
 use app::models::{Category, Post, Role, Stage, Tag, User, UserPolicy};
-use halogen::Status;
 use halogen::action::{
-    Actions, AssociateAction, BulkActions, DeleteAction, DissociateAction, DissociateBulkAction, EditAction,
+    Actions, AssociateAction, BulkActions, DeleteAction, DissociateAction, DissociateBulkAction, EditAction, UrlAction,
 };
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::form::{Form, TextInput};
@@ -17,8 +16,12 @@ use halogen::relation_manager::{HeaderActions, RelationManagers};
 use halogen::table::{SortDirection, Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, FieldPath, TestRelationManager};
+use halogen::{Action, ActionDefinition, ActionResult, Input, Status};
+use laravel::auth::Access;
 use laravel::event;
+use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::support::{draft, forge, staff};
@@ -956,7 +959,10 @@ impl halogen::RelationManagerHooks for LockedReviewsRelationManager {
     }
 
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
-        actions.add::<AssociateAction>()
+        actions
+            .add_owner_action::<Remind>()
+            .add::<AssociateAction>()
+            .add_owner_url(UrlAction::new("Write to").url_with(|user: &User| format!("mailto:{}", user.email)))
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
@@ -965,6 +971,34 @@ impl halogen::RelationManagerHooks for LockedReviewsRelationManager {
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.add::<DissociateBulkAction>()
+    }
+}
+
+#[derive(Input, Serialize, Deserialize)]
+struct RemindInput {
+    note: String,
+}
+
+/// Leaves the reviewer a note, which their bio keeps.
+#[derive(Action)]
+struct Remind;
+
+impl Action for Remind {
+    type Model = User;
+    type User = User;
+    type Input = RemindInput;
+
+    fn definition(definition: ActionDefinition<User, RemindInput>) -> ActionDefinition<User, RemindInput> {
+        definition.schema((TextInput::new(RemindInput::note).required(),))
+    }
+
+    async fn authorize(user: &User, reviewer: &User) -> laravel::Result<Access> {
+        Ok(UserPolicy::update(user, reviewer))
+    }
+
+    async fn handle(reviewer: &mut User, _user: &User, input: RemindInput) -> laravel::Result<ActionResult> {
+        reviewer.update().bio(Some(input.note)).await?;
+        Ok(ActionResult::success("Reminded"))
     }
 }
 
@@ -979,7 +1013,7 @@ impl halogen::ResourceHooks for ReviewerResource {
     }
 
     fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
-        managers.add::<LockedReviewsRelationManager>()
+        managers.add_with::<LockedReviewsRelationManager>(|manager| manager.eager())
     }
 }
 
@@ -991,6 +1025,59 @@ fn with_locked_reviews() -> Application {
             providers.add(app::write::panel());
         })
         .create()
+}
+
+#[laravel::test(app = with_locked_reviews)]
+async fn a_managers_header_runs_the_owners_actions_under_their_own_policy(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
+    let panel = app.halogen::<User>().tenant(&forge);
+    let shown = async |request: TestRequest, user: &User| {
+        let page = request.acting_as_past_challenge(user).await.assert_halogen();
+        let manager = page
+            .prop("relationManager:reviewed_posts")
+            .expect("the eager manager")
+            .clone();
+        let header = manager["resource"]["table"]["headerActions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|action| action["name"].as_str().unwrap_or_default().to_owned())
+            .collect::<Vec<_>>();
+        (header, manager["headerActionStates"].clone())
+    };
+
+    let (header, states) = shown(panel.edit::<ReviewerResource>(author.id), &editor).await;
+    assert_eq!(header, ["remind", "associate", "write-to"]);
+    assert_eq!(
+        states,
+        json!({ "remind": {}, "write-to": { "url": format!("mailto:{}", author.email) } }),
+    );
+    // The View page's manager only reads, and the owner's policy answers as in the page's own header.
+    let (header, _) = shown(panel.show::<ReviewerResource>(author.id), &editor).await;
+    assert_eq!(header, ["remind", "write-to"]);
+    let (header, _) = shown(panel.show::<ReviewerResource>(editor.id), &author).await;
+    assert_eq!(header, ["write-to"]);
+
+    let remind = |key: i64, note: &str| {
+        panel.call_action::<ReviewerResource, Remind>(key, RemindInput { note: note.to_owned() })
+    };
+    remind(author.id, "Two reviews wait for you")
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+    let reminded = User::find_or_fail(author.id).await?;
+    assert_eq!(reminded.bio.as_deref(), Some("Two reviews wait for you"));
+    remind(editor.id, "Mine")
+        .acting_as_past_challenge(&author)
+        .await
+        .assert_forbidden();
+    remind(author.id + 1000, "Nobody")
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_not_found();
+    Ok(())
 }
 
 #[laravel::test(app = with_locked_reviews)]

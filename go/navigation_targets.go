@@ -110,11 +110,11 @@ func (s *panelShell) targets(base string, resources []*resource, sidebar func(*s
 		})
 	}
 	page := func(page navigationPage, badge func(ctx context.Context) (*schema.NavigationBadge, error)) navigationTarget {
-		name, group := page.sidebarPlace()
+		name, place := page.sidebarPlace()
 
-		return navigationTarget{value: page, name: name, group: group, own: true, entry: func(ctx context.Context) (navigationEntry, bool, error) {
+		return navigationTarget{value: page, name: name, group: place.group, parent: place.parent, own: true, entry: func(ctx context.Context) (navigationEntry, bool, error) {
 			entry, ok, err := page.navigationEntry(ctx, base)
-			entry.target, entry.badge = page, badge
+			entry.target, entry.parent, entry.badge = page, place.parent, badge
 
 			return entry, ok, err
 		}}
@@ -372,9 +372,18 @@ func sameTarget(a, b any) bool {
 	return kind == reflect.TypeOf(b) && kind.Comparable() && a == b
 }
 
+func parentOf(parent navigation.Parent) any {
+	return engineOf(parent.BindParentItem().Member)
+}
+
 func targetName(target any) string {
 	if resource, ok := runtimeOf(target); ok {
 		return "the " + resource.Labels().Slug + " resource"
+	}
+	if page, ok := engineOf(target).(navigationPage); ok {
+		name, _ := page.sidebarPlace()
+
+		return name
 	}
 
 	return fmt.Sprintf("a %T", target)

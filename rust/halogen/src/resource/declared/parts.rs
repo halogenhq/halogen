@@ -109,14 +109,7 @@ impl<U: Send + Sync + 'static> ResourceParts<U> {
         for lens in &self.lenses {
             lens.table.list_abilities(list);
         }
-        for actions in [
-            &self.record_actions,
-            &self.index_actions,
-            &self.create_actions,
-            &self.edit_actions,
-            &self.view_actions,
-            &self.hidden_actions,
-        ] {
+        for actions in self.action_lists().chain([&self.hidden_actions]) {
             actions.list_abilities(list);
         }
         self.toolbar_actions.list_abilities(list);
@@ -134,18 +127,50 @@ impl<U: Send + Sync + 'static> ResourceParts<U> {
         }
     }
 
-    /// The forms of the modals of the actions that it places, their footer actions' included, by the
-    /// action's name.
-    pub fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
-        let mut forms = self.toolbar_actions.modal_forms();
-        for actions in [
+    /// The lists of the actions that show on a record: a row's, those of the headers of its edit and View pages, and
+    /// those that its other pages and its relation managers' headers show.
+    pub(crate) fn lists_on_record(&self) -> impl Iterator<Item = &ActionsSpec<U>> {
+        [&self.record_actions, &self.edit_actions, &self.view_actions]
+            .into_iter()
+            .chain(self.placed_lists().map(|(_, actions)| actions))
+    }
+
+    /// The lists of the actions that it shows, but the toolbar's.
+    pub(crate) fn action_lists(&self) -> impl Iterator<Item = &ActionsSpec<U>> {
+        [
             &self.record_actions,
             &self.index_actions,
             &self.create_actions,
             &self.edit_actions,
             &self.view_actions,
-            &self.hidden_actions,
-        ] {
+        ]
+        .into_iter()
+        .chain(self.placed_lists().map(|(_, actions)| actions))
+    }
+
+    /// The actions in the headers of its record pages and its relation managers, each with what its boot problems call
+    /// the place.
+    pub(crate) fn placed_lists(&self) -> impl Iterator<Item = (String, &ActionsSpec<U>)> {
+        let pages = self.sub_navigation.iter().filter_map(|page| {
+            Some((
+                format!("record page `{}`", page.record_page()?.slug()),
+                page.header_actions()?,
+            ))
+        });
+        pages.chain(self.relation_managers.iter().filter_map(|registered| {
+            let manager = registered.manager();
+            Some((
+                format!("relation manager `{}`", manager.relationship()),
+                manager.owner_actions()?,
+            ))
+        }))
+    }
+
+    /// The forms of the modals of the actions that it places, their footer actions' included, by the
+    /// action's name.
+    pub fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
+        let mut forms = self.toolbar_actions.modal_forms();
+        for actions in self.action_lists().chain([&self.hidden_actions]) {
             forms.extend(actions.modal_forms());
         }
         for action in [BuiltinActionName::Export, BuiltinActionName::Import] {

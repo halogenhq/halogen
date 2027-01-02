@@ -70,6 +70,7 @@ defineOptions({
         page,
         breadcrumbs,
         actionStates,
+        actionRecord,
         discussion,
         isProfile,
         aiAccess,
@@ -88,7 +89,11 @@ defineOptions({
                     ? suspended(() =>
                           h(
                               PageHeaderActions,
-                              { actions: page.headerActions ?? [], states: actionStates ?? {} },
+                              {
+                                  actions: page.headerActions ?? [],
+                                  states: actionStates ?? {},
+                                  record: actionRecord,
+                              },
                               discussion ? { controls: () => discussionControl(discussion) } : {},
                           ),
                       )

@@ -320,6 +320,12 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 	assertHolds(t, read(t, base, "public/halogen/pages/map.js"), "customElements.define('app-map-page', Map);")
 	assertHolds(t, read(t, base, "public/halogen/elements.js"), "registerHalogenElement('Map', 'app-map-page', () => import('./pages/map.js'));")
 
+	client.Command("make:halogen-page Shipping --record Order").AssertFailed().AssertErrorOutputContains("the models package declares no Order struct")
+	client.Command("make:halogen-page Roster --record Team").AssertSuccessful().
+		AssertErrorOutputContains("Set it with `.RecordSubNavigation(panels.NewSubNavigation[models.Team]().View().Edit().Page(RosterPage()))` on the team resource.")
+	assertHolds(t, read(t, base, "admin/roster.go"), "returns the Roster page of each team,", `panels.NewRecordPage[Roster, models.Team]("Roster")`, "MountFunc(func(context.Context, *models.User, *models.Team) (*Roster, error) {")
+	client.Command("make:halogen-page Other --form --record Team").AssertFailed().AssertErrorOutputContains("one kind of page")
+
 	client.Command("make:halogen-page Other --form --read-only").AssertFailed().AssertErrorOutputContains("one kind of page")
 	client.Command("make:halogen-page Other --element").AssertFailed().AssertErrorOutputContains("pass --custom")
 	client.Command("make:halogen-page Other --model Team").AssertFailed().AssertErrorOutputContains("tenant page's model")
@@ -423,7 +429,7 @@ func TestTheResourcesAndActionsThatTheGeneratorsWriteCompile(t *testing.T) {
 	client.Command("make:halogen-widget PostsPerDay --chart --model BlogPost").AssertSuccessful()
 	client.Command("make:halogen-widget Both --chart --model BlogPost --model Tag").AssertFailed()
 	for _, registered := range []string{
-		"relation-manager BlogPost Tags", "exporter BlogPost --xlsx", "importer BlogPost", "page Newsletter --form", "page Profile --profile",
+		"relation-manager BlogPost Tags", "exporter BlogPost --xlsx", "importer BlogPost", "page Newsletter --form", "page Listing --record BlogPost", "page Profile --profile",
 		"page Calendar --custom --element", "component Rating --element", "plugin Redirects --element", "theme",
 	} {
 		client.Command("make:halogen-" + registered).AssertSuccessful().

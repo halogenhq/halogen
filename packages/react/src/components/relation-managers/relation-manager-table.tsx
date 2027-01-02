@@ -1,5 +1,6 @@
 import {
     builtinName,
+    listOf,
     recordKey,
     recordUrl,
     type Action,
@@ -13,6 +14,7 @@ import {
     type ResourceRecord,
     managerProp,
 } from '@halogenhq/core';
+import { managerHeaderRun, recordActionRun } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { startingLocale } from '@halogenhq/core/content-locales';
 import { recordsTotal } from '@halogenhq/core/table';
@@ -69,7 +71,9 @@ function ManagerTable({ name, owner, record, heading, table }: Props & { table: 
     const { panel } = page.props;
     const t = useTranslator();
     const resource = table.resource;
-    const url = `${recordUrl(`${panel.path}/${owner.slug}`, owner, record)}/relations/${encodeURIComponent(name)}`;
+    const ownersUrl = `${panel.path}/${owner.slug}`;
+    const ownerUrl = recordUrl(ownersUrl, owner, record);
+    const url = `${ownerUrl}/relations/${encodeURIComponent(name)}`;
     const prop = managerProp(name);
     // The translatable columns show the page's content locale, so a switch that leaves the page's props as they are, as
     // the edit form's does, reloads the table in it.
@@ -135,12 +139,34 @@ function ManagerTable({ name, owner, record, heading, table }: Props & { table: 
         if (builtin === 'export') return void exchange.exportSelection({ action, count: total ?? undefined });
         exchange.run(action, trigger);
     };
+    // An action of the owner may change anything on its page, which the run reloads whole.
+    const ownerRunner = useActionRunner({
+        slug: owner.slug,
+        resourceUrl: ownersUrl,
+        uploads: { resource: owner.slug },
+    });
+    const owned = recordActionRun(
+        {
+            items: header,
+            states: table.headerActionStates ?? {},
+            resource: owner,
+            record,
+            recordUrl: ownerUrl,
+            list: listOf(page.url),
+            resourceUrl: ownersUrl,
+            runner: ownerRunner,
+        },
+        t,
+        toast,
+    );
+    const bar = managerHeaderRun(actionsOf(header), owned, {
+        run,
+        running: actionsOf(header).find(exchange.isRunning)?.name,
+    });
     const actions = header.length > 0 && (
         <HeaderActionBar
             items={header.filter((item) => item !== create)}
-            states={Object.fromEntries(actionsOf(header).map((action) => [action.name, {}]))}
-            running={actionsOf(header).find(exchange.isRunning)?.name}
-            run={run}
+            {...bar}
             choice="none"
             primary={
                 create && (
@@ -204,6 +230,7 @@ function ManagerTable({ name, owner, record, heading, table }: Props & { table: 
                 }}
             />
             {rowRunner.modal}
+            {ownerRunner.modal}
             {exchange.dialog}
             {opened && (
                 <RelationManagerForm

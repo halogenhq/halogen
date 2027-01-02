@@ -387,6 +387,24 @@ Your list replaces the default buttons, so name each one you want to keep. This 
 
 :rust[The action is the one from the order's own list, because it names the model and not a table.]:go[An action's own permission applies to each related record.]:php[The action asks the policy of the related model, as it does on the order's own list.] An action that [makes a file](../actions/results-and-undo.md#kept-files) works here too.
 
+### Acting on the owner
+
+A button above the table may act on the owner instead, such as one that cancels all the open orders of a customer. :rust[Add an action of the owner's model with `add_owner_action`, and a link with `add_owner_url`:]:go[Pass an action or a link of the owner's model to `HeaderActions`:]:php[List an action or a link that takes the owner in `headerActions`:]
+
+::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/owner-actions]{meta='title="src/admin/relation_managers/orders.rs"'}
+
+::include[../../go/examples/shop/docs/resources/relation-managers/owner-actions/orders.go#resources/managing-relationships/owner-actions]{meta='title="admin/customer_orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Relations/Header/CancelOpenOrders.php#resources/managing-relationships/owner-actions]{meta='title="app/Admin/Actions/CancelOpenOrders.php"'}
+
+::include[../../php/examples/shop/docs/app/Relations/Header/CustomerOrders.php#resources/managing-relationships/owner-actions]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
+
+The action receives the customer and asks the customer's policy, not the orders'. It shows on the View page too, where the manager itself is read-only. When it has run, the whole page reloads.
+
+:::go
+A manager over a [nested resource](nested-resources.md) has no buttons of the owner.
+:::
+
 ### Linking a row to its page
 
 If the related records have pages of their own, you may send a click on a row there. Use :rust[`record_url_with`]:go[`RecordURLFunc`]:php[`recordUrlUsing`] on the manager's table, as [on a list](../tables/layout.md#choosing-what-a-click-does).
@@ -465,6 +483,7 @@ These methods build a relation manager and place it on its owner's pages.
 | Form tab | `combine_with_form_tabs` | `CombineRelationManagersWithFormTabs` | `hasCombinedRelationManagers` | Make the form the first tab. |
 | Record title | `record_title_attribute` | `RecordTitleAttribute` | `recordTitle` | Name a related record in selects and messages. |
 | Buttons | `header_actions`, `record_actions`, `toolbar_actions` | `HeaderActions`, `RecordActions`, `ToolbarActions` | `headerActions`, `recordActions`, `toolbarActions` | Choose the buttons in each place. |
+| Owner's buttons | `add_owner_action`, `add_owner_url` | `HeaderActions` | `headerActions` | Act on the owner from above the table. |
 | Attach | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | `AttachAction`, `DetachAction`, `DetachBulkAction` | Add and remove many-to-many links. |
 | Associate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | Set and clear the owner's key. |
 | Owner's key | `foreign_key`, `morph_to` | Read from the model | Read from the relationship | Name the columns that associating writes. |

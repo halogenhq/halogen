@@ -495,6 +495,7 @@ php artisan make:halogen-page StoreSettings --form
 | `--form` | A page with a form to save. |
 | `--read-only` | A page that shows values and saves nothing. |
 | `--custom` | A page [drawn by your own component](../panels/custom-pages.md#custom-pages). Add `--element` to draw it with a custom element. |
+| :rust[`--record Order`]:go[`--record Order`]:php[`--record=Order`] | A page of [one record](../resources/record-pages.md) of the model:rust[. Add `--form` to save it.]:go[, with a form to save.]:php[. Add `--form` to save it.] |
 | `--profile` | A [profile page](../users/profile.md) of your own. |
 | `--registration` | A [sign-up page](../users/registration.md) of your own. |
 | `--tenant-registration` | A page to [open a new store](../users/tenant-domains-and-billing.md#register-a-store). |

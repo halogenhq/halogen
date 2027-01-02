@@ -295,10 +295,13 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
                 let (shell, switch_path) = (
                     self.0.clone(),
                     match route {
-                        Some(route) => crate::tenancy::switch_path(
-                            route.uri(),
-                            request.uri().path(),
-                            self.0.tenancy.domain.as_ref().map(|_| self.0.path.as_ref()),
+                        Some(route) => crate::custom::switch_path(
+                            &self.0,
+                            crate::tenancy::switch_path(
+                                route.uri(),
+                                request.uri().path(),
+                                self.0.tenancy.domain.as_ref().map(|_| self.0.path.as_ref()),
+                            ),
                         ),
                         None => String::new(),
                     },

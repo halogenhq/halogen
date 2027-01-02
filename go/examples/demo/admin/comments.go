@@ -164,7 +164,7 @@ func commentTitle(ctx context.Context, comment *models.Comment) string {
 }
 
 // PostComments moderates a single thread under its post.
-func PostComments() *halogen.RelationManager[models.Post, models.Comment, models.User] {
+func PostComments(comments *Resource[models.Comment]) *halogen.RelationManager[models.Post, models.Comment, models.User] {
 	return panels.NewRelationManager(func(p *models.Post) *[]models.Comment { return &p.Comments }).
 		Title("Comments").
 		Icon(schema.IconMessageSquare).RecordTitleAttribute(func(c *models.Comment) *string { return &c.AuthorName }).
@@ -179,7 +179,7 @@ func PostComments() *halogen.RelationManager[models.Post, models.Comment, models
 				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().Sortable(),
 			).Filters(table.NewSelectFilter(&c.Status).EnumOptions(moderation...))
 		}).
-		HeaderActions().RecordActions(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{}), action.NewDeleteAction()).ToolbarActions()
+		HeaderActions(addComment(comments)).RecordActions(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{}), action.NewDeleteAction()).ToolbarActions()
 }
 
 type moderate struct{}

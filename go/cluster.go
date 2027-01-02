@@ -341,13 +341,6 @@ func (p *panel) clusterProblems() []error {
 		if resource.isNested() {
 			problems = append(problems, resource.site.At(fmt.Errorf("halogen: the %s panel's %s resource is nested under a parent's records and joins the cluster %q: its pages live under its parent record, so let its parent join the cluster instead", p.id, resource.Labels().Slug, c.title)))
 		}
-		name := "the " + resource.Labels().Slug + " resource"
-		if parent := resource.navigation.parent; parent != nil {
-			problems = append(problems, resource.site.At(fmt.Errorf("halogen: %s joins the %s panel's cluster %q, whose sub-navigation doesn't nest: drop its parent, %s", name, p.id, c.title, targetName(parent))))
-		}
-		if resource.navigation.active != "" {
-			problems = append(problems, resource.site.At(fmt.Errorf("halogen: %s joins the %s panel's cluster %q, whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon", name, p.id, c.title)))
-		}
 	}
 	for _, member := range p.clusterMembers() {
 		c := clusterOf(member)
@@ -355,14 +348,24 @@ func (p *panel) clusterProblems() []error {
 			continue
 		}
 		var name string
-		var group i18n.Label
+		var place pagePlacement
 		switch member := member.(type) {
 		case *resource:
-			name, group = "the "+member.Labels().Slug+" resource", member.navigationPlace().Group
+			name = "the " + member.Labels().Slug + " resource"
+			place = pagePlacement{site: member.site, group: member.navigation.group, active: member.navigation.active}
+			if parent := member.navigation.parent; parent != nil {
+				place.parent = parent
+			}
 		case navigationPage:
-			name, group = member.sidebarPlace()
+			name, place = member.sidebarPlace()
 		}
-		if group.English() != "" {
+		if place.parent != nil {
+			problems = append(problems, place.site.At(fmt.Errorf("halogen: %s joins the %s panel's cluster %q, whose sub-navigation doesn't nest: drop its parent, %s", name, p.id, c.title, targetName(place.parent))))
+		}
+		if place.active != "" {
+			problems = append(problems, place.site.At(fmt.Errorf("halogen: %s joins the %s panel's cluster %q, whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon", name, p.id, c.title)))
+		}
+		if group := place.group; group.English() != "" {
 			problems = append(problems, fmt.Errorf("halogen: %s joins the %s panel's cluster %q and the navigation group %q: a member of a cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the group to the cluster instead", name, p.id, c.title, group.English()))
 		}
 	}

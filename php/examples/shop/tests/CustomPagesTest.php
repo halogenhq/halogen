@@ -21,6 +21,7 @@ use Docs\CustomPages\Report;
 use Docs\CustomPages\Settings;
 use Docs\CustomPages\Store;
 use Docs\CustomPages\Texts;
+use Docs\CustomPages\Value;
 use Docs\CustomPages\Version;
 use Docs\CustomPages\Widgets;
 use Docs\Policies\OrderPolicy;
@@ -39,11 +40,11 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 
-/** @param class-string<PanelPage> $page */
-function open(string $page): void
+/** @param class-string<PanelPage> ...$pages */
+function open(string ...$pages): void
 {
-    ServesPanel::serve(ServesPanel::panel()->resources([ProductResource::class, CategoryResource::class, TagResource::class])->pages([$page])
-        ->assetModules([AssetModule::make('/build/halogen-extensions/extensions.js')->pages(['ScanToShip'])]));
+    ServesPanel::serve(ServesPanel::panel()->resources([ProductResource::class, CategoryResource::class, TagResource::class])->pages(array_values($pages))
+        ->assetModules([AssetModule::make('/build/halogen-extensions/extensions.js')->pages(['SalesYear', 'ScanToShip'])]));
 }
 
 beforeEach(function () {
@@ -183,6 +184,20 @@ it('reads how far back the list goes from the address', function () {
     $numbers = fn (string $query): array => array_column(get("/admin/scan-to-ship{$query}")->assertOk()->inertiaProps('props.shipped'), 'number');
 
     expect($numbers(''))->not->toContain($order->number)->and($numbers('?hours=24'))->toContain($order->number);
+});
+
+it('counts the orders of the year in the address, which the dashboard links to', function () {
+    open(Value\SalesYearPage::class, Value\SalesDashboard::class);
+    ServesPanel::signIn(Role::Staff);
+    $year = now()->year;
+
+    $link = get('/admin/sales')->assertOk()->inertiaProps('actionStates.this-year-s-sales.url');
+    assert(is_string($link));
+    expect($link)->toEndWith("/admin/sales/{$year}");
+    expect(get($link)->assertOk()->inertiaProps('props'))->toBe(['year' => $year, 'orders' => Order::query()->whereYear('placed_at', $year)->count()]);
+    foreach (['1999', (string) ($year + 1), 'last'] as $missing) {
+        get("/admin/sales/{$missing}")->assertNotFound();
+    }
 });
 
 it('opens a page of HTML beside the panel for who logged in to the panel', function () {

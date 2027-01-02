@@ -18,7 +18,7 @@ import type {
 import type { BreadcrumbItem } from './types';
 
 // The key that the record's URLs and the list page's `can` props use.
-export function recordKey(resource: Resource, record: ResourceRecord) {
+export function recordKey(resource: Pick<Resource, 'recordRouteKeyName'>, record: ResourceRecord) {
     return String(record[resource.recordRouteKeyName]);
 }
 
@@ -32,7 +32,7 @@ export function listUrl(panelPath: string, resource: Resource) {
 
 // The route key is one path segment however it reads.
 /** @internal */
-export function recordUrl(base: string, resource: Resource, record: ResourceRecord) {
+export function recordUrl(base: string, resource: Pick<Resource, 'recordRouteKeyName'>, record: ResourceRecord) {
     return `${base}/${encodeURIComponent(recordKey(resource, record))}`;
 }
 
@@ -44,7 +44,10 @@ export function breadcrumbItems(breadcrumbs: readonly Breadcrumb[] | null | unde
 
 // The record's own `$title`, or else its `recordTitleAttribute`, or the route key when the resource names none or the
 // record comes without it, as a form that keeps the title's field from its user sends it.
-export function recordTitle(resource: Resource, record: ResourceRecord) {
+export function recordTitle(
+    resource: Pick<Resource, 'recordRouteKeyName' | 'recordTitleAttribute'>,
+    record: ResourceRecord,
+) {
     const attribute = resource.recordTitleAttribute;
     const isNamed = attribute != null && record[attribute] !== undefined;
     return record.$title ?? String(record[isNamed ? attribute : resource.recordRouteKeyName] ?? '');

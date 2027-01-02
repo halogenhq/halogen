@@ -153,6 +153,20 @@ pub struct PageError {
     pub message: String,
 }
 
+/// The record that the actions of a record page's header run on, at its resource's own URLs.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ActionRecord {
+    /// The resource's slug, which a nested resource's starts with its parent record's path.
+    pub resource: String,
+    /// The record's route key.
+    pub key: String,
+    /// The record's title.
+    pub title: String,
+    /// What one record of the resource is called, which Delete's confirmation names.
+    pub model_label: String,
+}
+
 /// The props of a schema page, `Halogen/Pages/Show`.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -171,6 +185,9 @@ pub struct PagesShowProps {
     /// after it shows: an action with nothing to show has none. Absent when no action that the user
     /// sees has such a badge.
     pub action_badges: Option<BTreeMap<String, NavigationBadge>>,
+    /// The record that the header's actions run on, when a record page shows any. Without it they run on
+    /// no record, at the page's own URL.
+    pub action_record: Option<ActionRecord>,
     /// The data that the page's `mount` gives its form, with only the form's fields and its entries'
     /// states, or none when it mounts nothing.
     #[serde(

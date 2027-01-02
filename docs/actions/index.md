@@ -127,6 +127,14 @@ You may add actions to the header of a [dashboard or page](../panels/custom-page
 
 The user needs access to both the page and the action.
 
+The header may also have a link, such as one to your store. :rust[Add a `PageUrlAction` with `add_url`:]:go[Use `action.NewPageURLAction`:]:php[Use a `UrlAction` with a fixed address:]
+
+::include[../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/page-link]{meta='title="src/admin/dashboard.rs"'}
+
+::include[../../go/examples/shop/docs/actions/placing-actions/pagelink/dashboard.go#actions/placing-actions/page-link]{meta='title="admin/dashboard.go"'}
+
+::include[../../php/examples/shop/docs/app/Actions/PackingDashboard.php#actions/placing-actions/page-link]{meta='title="app/Admin/Dashboards/PackingDashboard.php"'}
+
 ### Adding an action to the user menu
 
 An action in the [user menu](../panels/navigation.md) runs for the person who is signed in. For example, you may let your team change their own name:
@@ -156,6 +164,8 @@ Each place on a resource has its own method. Calling one replaces the default li
 | Edit page | `edit_header_actions` | `EditHeaderActions` | `editHeaderActions` | **View** and **Delete**. **View** stays out if the record's [tabs](../resources/record-pages.md) lead there |
 | View page | `view_header_actions` | `ViewHeaderActions` | `viewHeaderActions` | **Edit**, unless the record's tabs lead there |
 | Dashboard or page | `header_actions` | `HeaderActions` | `headerActions` | Nothing |
+| [Page of a record](../resources/record-pages.md#adding-header-actions) | `header_actions` | `HeaderActions` | `headerActions` | Nothing |
+| [Relation manager](../resources/managing-relationships.md#acting-on-the-owner) | `header_actions` | `HeaderActions` | `headerActions` | **Create**, and the buttons to attach or associate |
 
 :::rust
 Use `add` for an action as you wrote it and `add_with` to change it in one place. The row and headers take `Actions`, the toolbar takes `BulkActions` and a page takes `PageActions`.
@@ -589,5 +599,6 @@ This table lists the methods on this page. An action also has methods for its [m
 | Menu | `dropdown_placement`, `max_height` | `DropdownPlacement`, `MaxHeight` | `dropdownPlacement`, `maxHeight` | Choose where a menu opens and how tall it is. |
 | Record link | `UrlAction`, `add_url`, `url_with` | `NewURLAction`, `URLFunc` | `UrlAction`, `urlUsing` | Open an address built from the record. |
 | List link | `ResourceUrlAction`, `add_resource_url` | `NewResourceURLAction` | `UrlAction`, `url` | Open an address from a list's header. |
+| Page link | `PageUrlAction`, `add_url` | `NewPageURLAction` | `UrlAction`, `url` | Open an address from the header of a page or a dashboard. |
 | Link options | `visible_for`, `open_url_in_new_tab` | `VisibleFor`, `OpenURLInNewTab` | `visibleFor`, `openUrlInNewTab` | Check a policy first or open another tab. |
 | Link beside a value | `suffix_url_action` | `SuffixURLAction` | `suffixAction` | Put a link at the end of an entry. |

@@ -363,7 +363,7 @@ func (pg *resourcePages) developmentInputs(ctx context.Context, declared schema.
 	if schemas.Filters, err = (exposed{panel: pg.panel, resource: res}).filterSchemas(res.listIn(ctx), declared.Table.Filters, everyone); err != nil {
 		return schemas, err
 	}
-	for _, place := range []actionPlace{placeRecord, placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar} {
+	for place := range places {
 		for _, action := range bind.Actions(pg.placed(place)) {
 			modal, err := bind.Adjust(ctx, forEveryone(action.Adjustments), schema.Form{Components: action.Schema.Schema})
 			if err != nil {

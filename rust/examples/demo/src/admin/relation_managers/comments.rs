@@ -4,14 +4,14 @@ use halogen::form::{Form, MarkdownEditor, TextInput};
 use halogen::relation_manager::HeaderActions;
 use halogen::table::{SelectFilter, Table, TextColumn};
 
-use crate::admin::actions::{Approve, MarkAsSpam};
+use crate::admin::actions::{Approve, MarkAsSpam, add_comment};
 use crate::models::{Comment, Post};
 
 /// A post's comments, on the post's Comments page: the moderators work through one post's thread
 /// there, approving or marking each comment as spam, as the comment queue does across every post.
 /// The page is the post's, which every member of staff may view, and `CommentPolicy` decides who
-/// moderates. A moderator files a comment from the post's View page, on the comments' create page,
-/// which asks for the reader's email, so the thread's header creates none.
+/// moderates. A moderator files a comment on the comments' create page, which asks for the reader's
+/// email: the thread's header links to it, as the post's View page does, and creates none itself.
 #[halogen::relation_manager(
     relationship = Post::comments,
     title = "Comments",
@@ -48,7 +48,7 @@ impl halogen::RelationManagerHooks for CommentsRelationManager {
     }
 
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
-        actions
+        actions.add_owner_url(add_comment())
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

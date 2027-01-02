@@ -7,8 +7,10 @@ use laravel::inertia::Props;
 use serde_json::{Map, Value};
 
 use super::form::field_problems;
+use super::schema::placed_widget_problems;
 use super::{MountedRecord, denial, mounted_record, object, record_page_path, transaction, unique_in};
-use crate::action::{ActionResult, Input, form_action};
+use crate::action::actions::ActionsSpec;
+use crate::action::{ActionResult, Actions, Input, form_action};
 use crate::form::options::{
     FieldOptions, OptionsQuery, form_option_labels, form_options, has_option_labels, related_models, related_resources,
 };
@@ -24,8 +26,10 @@ use crate::model_type::ModelType;
 use crate::panel::AnyPanel;
 use crate::resource::engine::record_files::FileHolders;
 use crate::resource::{BoxFuture, Conflict, ErasedRecord, Write, outside_trash};
-use crate::schema::{self, Icon, Width};
+use crate::schema::props::ActionRecord;
+use crate::schema::{self, BuiltinActionName, Icon, Width};
 use crate::version::{ExpectedVersion, VersionMissing};
+use crate::widgets::{WidgetConfiguration, Widgets};
 use crate::{ModelResource, PanelUser, RecordAbility, Resource};
 
 /// A page of one record of a resource, such as a post's SEO preview or the contact details of a
@@ -159,6 +163,41 @@ pub trait RecordPage: Send + Sync + 'static {
         Self::title().text()
     }
 
+    /// The text under the page's heading for `user` on `record`: none by default.
+    fn subheading(
+        user: &<Self::Resource as ModelResource>::User,
+        record: &<Self::Resource as ModelResource>::Model,
+        data: &Self::Data,
+    ) -> Option<String> {
+        let _ = (user, record, data);
+        None
+    }
+
+    /// The actions in the page's header, built on `actions`, which run on the record as those of the
+    /// View page's header do: `actions.add::<ResendLabel>()`, where `ResendLabel` is an
+    /// [`Action`](crate::Action) of the record's model, or a link with
+    /// [`add_url`](crate::action::Actions::add_url). Each asks its own policy, whatever the page's
+    /// [`authorize`](Self::authorize) says. None by default.
+    fn header_actions(actions: Actions<Self::Resource>) -> Actions<Self::Resource> {
+        actions
+    }
+
+    /// The widgets above the page's content, built on `widgets`, which read the record as those of its
+    /// View page do. None by default.
+    fn header_widgets(
+        widgets: Widgets<<Self::Resource as ModelResource>::User>,
+    ) -> Widgets<<Self::Resource as ModelResource>::User> {
+        widgets
+    }
+
+    /// The widgets below the page's content, as [`header_widgets`](Self::header_widgets) are above it.
+    /// None by default.
+    fn footer_widgets(
+        widgets: Widgets<<Self::Resource as ModelResource>::User>,
+    ) -> Widgets<<Self::Resource as ModelResource>::User> {
+        widgets
+    }
+
     /// The label of the form's submit button for `user` on `record`, which says what submitting does, such as "Save the
     /// count": "Save changes" by default.
     fn submit_label(
@@ -194,6 +233,7 @@ pub(crate) enum Submitted {
 
 pub(crate) struct RecordFrame {
     pub slug: String,
+    pub key: String,
     pub breadcrumbs: Vec<schema::Breadcrumb>,
     pub sub_navigation: Vec<schema::SubNavigationItem>,
     pub sub_navigation_badges: Option<laravel::inertia::Prop>,
@@ -220,6 +260,7 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
         &'a self,
         panel: &'a AnyPanel<U>,
         user: &'a U,
+        resource: &'a dyn Resource<U>,
         record: ErasedRecord<'static>,
         version: Option<String>,
         frame: RecordFrame,
@@ -249,10 +290,19 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
     fn related_models(&self) -> Vec<(&'static str, ModelType)>;
 
     fn form(&self) -> &FormSpec;
+
+    fn header_actions(&self) -> &ActionsSpec<U>;
+
+    fn header_widgets(&self) -> &[WidgetConfiguration<U>];
+
+    fn footer_widgets(&self) -> &[WidgetConfiguration<U>];
 }
 
 pub(crate) struct RegisteredRecordPage<P: RecordPage> {
     form: FormSpec,
+    actions: ActionsSpec<User<P>>,
+    header_widgets: Vec<WidgetConfiguration<User<P>>>,
+    footer_widgets: Vec<WidgetConfiguration<User<P>>>,
     page: PhantomData<fn() -> P>,
 }
 
@@ -263,6 +313,9 @@ where
     pub(super) fn new() -> Self {
         Self {
             form: P::components(Form::new()).into(),
+            actions: P::header_actions(Actions::new()).into(),
+            header_widgets: P::header_widgets(Widgets::new()).into_vec(),
+            footer_widgets: P::footer_widgets(Widgets::new()).into_vec(),
             page: PhantomData,
         }
     }
@@ -271,15 +324,18 @@ where
         &self,
         panel: &AnyPanel<User<P>>,
         user: &User<P>,
-        record: Model<P>,
+        resource: &dyn Resource<User<P>>,
+        erased: ErasedRecord<'static>,
         version: Option<String>,
         frame: RecordFrame,
     ) -> laravel::Result<Props> {
-        P::authorize(user, &record).await?.authorize()?;
+        let record: &Model<P> = erased.downcast_ref()?;
+        P::authorize(user, record).await?.authorize()?;
+        let header = resource.actions().header_on(user, &self.actions, &erased).await?;
         let (form, access) = self.form.schema_for(user).await?;
-        let data = P::mount(user, &record).await?;
+        let data = P::mount(user, record).await?;
         let submit_denial = if P::HAS_SUBMIT {
-            denial(submit_access::<P>(user, &record).await?)
+            denial(submit_access::<P>(user, record).await?)
         } else {
             None
         };
@@ -288,13 +344,13 @@ where
         let schema = schema::Page {
             v: schema::Version,
             slug: frame.slug,
-            title: P::heading(user, &record, &data),
-            subheading: None,
+            title: P::heading(user, record, &data),
+            subheading: P::subheading(user, record, &data),
             form,
             submit,
-            submit_label: P::submit_label(user, &record, &data),
+            submit_label: P::submit_label(user, record, &data),
             submit_denial,
-            header_actions: Vec::new(),
+            header_actions: header.actions,
             max_content_width: P::MAX_CONTENT_WIDTH,
         };
         let MountedRecord {
@@ -313,18 +369,32 @@ where
             shown.insert(schema::RECORD_VERSION.into(), version.into());
         }
         let mut props = Props::new()
-            .with("iconNodes", icon_nodes::of(&(&schema, &frame.sub_navigation)))
-            .with("page", schema)
+            .with(
+                "iconNodes",
+                icon_nodes::of(&(&schema, &header.states, &frame.sub_navigation)),
+            )
             .with("record", shown)
             .with("fileUrls", file_urls)
             .with("downloadUrls", download_urls)
             .with("entryUrls", entry_urls)
             .with("formActions", Map::new())
             .with("isProfile", false)
-            .with("headerWidgets", Vec::<Value>::new())
-            .with("footerWidgets", Vec::<Value>::new())
             .with("breadcrumbs", frame.breadcrumbs)
             .with("subNavigation", frame.sub_navigation);
+        if !schema.header_actions.is_empty() {
+            let identity = resource.identity();
+            props = props.with("actionStates", header.states).with(
+                "actionRecord",
+                ActionRecord {
+                    resource: identity.slug().to_owned(),
+                    key: frame.key,
+                    title: identity.record_title(&erased)?,
+                    model_label: identity.model_label(),
+                },
+            );
+            props.extend(header.badges.prop());
+        }
+        props.insert("page", schema);
         if let Some(labels) = option_labels {
             props.insert("optionLabels", labels);
         }
@@ -516,6 +586,20 @@ where
             ));
         }
         problems.extend(field_problems(&name, &self.form));
+        for builtin in [BuiltinActionName::Export, BuiltinActionName::Import] {
+            if self.actions.has_builtin(builtin) {
+                problems.push(format!(
+                    "{name}'s `header_actions` shows the {0}, which only the list's header and the table's toolbar can \
+                     show: move `add_{0}()` to `index_header_actions` or `toolbar_actions`",
+                    builtin.as_str(),
+                ));
+            }
+        }
+        problems.extend(placed_widget_problems(
+            &name,
+            &self.header_widgets,
+            &self.footer_widgets,
+        ));
         problems
     }
 
@@ -530,11 +614,12 @@ where
         &'a self,
         panel: &'a AnyPanel<User<P>>,
         user: &'a User<P>,
+        resource: &'a dyn Resource<User<P>>,
         record: ErasedRecord<'static>,
         version: Option<String>,
         frame: RecordFrame,
     ) -> BoxFuture<'a, Props> {
-        Box::pin(async move { self.props(panel, user, record.downcast()?, version, frame).await })
+        Box::pin(self.props(panel, user, resource, record, version, frame))
     }
 
     fn update<'a>(
@@ -583,5 +668,17 @@ where
 
     fn form(&self) -> &FormSpec {
         &self.form
+    }
+
+    fn header_actions(&self) -> &ActionsSpec<User<P>> {
+        &self.actions
+    }
+
+    fn header_widgets(&self) -> &[WidgetConfiguration<User<P>>] {
+        &self.header_widgets
+    }
+
+    fn footer_widgets(&self) -> &[WidgetConfiguration<User<P>>] {
+        &self.footer_widgets
     }
 }

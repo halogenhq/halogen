@@ -352,7 +352,7 @@ func (r *resource) exposureProblems(at bind.Interface, exposure *bind.Exposure) 
 	}
 	bulk := func(action *bind.Action) bool { return action.Kind == bind.ActionBulk }
 	exposure.Actions, exposure.BulkActions = slices.Clone(exposure.Actions), slices.Clone(exposure.BulkActions)
-	singles := placed(single, placeRecord, placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar)
+	singles := placed(single, placeRecord, placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placePageHeaders, placeManagerHeaders, placeToolbar)
 	resolve(exposure.Actions, singles,
 		"its %s access opens the %s action, which the resource doesn't run: show it in its RecordActions, a page's header actions or its ToolbarActions")
 	exposure.ActionTools = slices.Clone(exposure.ActionTools)
@@ -376,7 +376,7 @@ func (r *resource) exposureProblems(at bind.Interface, exposure *bind.Exposure) 
 		"its %s access opens the %s bulk action, which the resource doesn't run: show it in its ToolbarActions")
 	if exposure.Deletes {
 		deletes := bind.ActionRef{Name: string(bind.BuiltinDelete)}
-		if _, ok := deletes.Find(placed(single, placeRecord, placeEditHeader, placeViewHeader)); !ok {
+		if _, ok := deletes.Find(placed(single, placesOnRecord...)); !ok {
 			problems = append(problems, fmt.Errorf("its %s access opens deleting a record, which the resource doesn't run: show action.NewDeleteAction in its RecordActions or a record page's header actions", at))
 		}
 	}

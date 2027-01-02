@@ -23,10 +23,14 @@ final readonly class NestedResources
      *
      * @param  TResource  $resource
      * @param  string  $key  The parent's in the URL. One in the trash takes no visit.
+     * @param  string|null  $above  That of the parent's own parent, for a page of a nested resource's record.
      * @return TResource
      */
-    public function under(Resource $resource, string $key): Resource
+    public function under(Resource $resource, string $key, ?string $above = null): Resource
     {
+        if ($above !== null && $resource->parentResource() !== null) {
+            $resource = $resource->inside($this->under($resource->parentResource(), $above));
+        }
         $parent = $resource->parentResource() ?? throw new LogicException($resource::class.' is under no other resource.');
         $record = RecordQuery::ofRoute($parent, $key, isInTrash: false)->firstOrFail();
         $this->access->authorize($parent, 'view', $record);
@@ -59,21 +63,36 @@ final readonly class NestedResources
     private function find(array $resources, string $path): ?Resource
     {
         foreach ($resources as $resource) {
-            $parent = $resource->parentResource();
-            if ($parent === null) {
-                if ($resource->path() === $path) {
-                    return $resource;
-                }
-
-                continue;
-            }
-            [$start, $end] = ["{$parent->path()}/", "/{$resource->slug()}"];
-            $key = str_starts_with($path, $start) && str_ends_with($path, $end) ? substr($path, strlen($start), -strlen($end)) : '';
-            if ($key !== '' && ! str_contains($key, '/')) {
-                return $this->under($resource, rawurldecode($key));
+            $keys = self::keys($resource, $path);
+            if ($keys !== null) {
+                return $keys === [] ? $resource : $this->under($resource, ...$keys);
             }
         }
 
         return null;
+    }
+
+    /**
+     * The keys that the path has for the resource's parents, from the nearest. Null where the path is another's.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<string>|null
+     */
+    private static function keys(Resource $resource, string $path): ?array
+    {
+        $parent = $resource->parentResource();
+        if ($parent === null) {
+            return $resource->path() === $path ? [] : null;
+        }
+        $end = "/{$resource->slug()}";
+        if (! str_ends_with($path, $end)) {
+            return null;
+        }
+        $record = substr($path, 0, -strlen($end));
+        $at = (int) strrpos($record, '/');
+        $key = substr($record, $at + 1);
+        $above = $key === '' ? null : self::keys($parent, substr($record, 0, $at));
+
+        return $above === null ? null : [rawurldecode($key), ...$above];
     }
 }

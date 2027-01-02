@@ -24,7 +24,7 @@ use crate::PolicyAbility;
 use crate::RecordLink;
 use crate::ResourcePage;
 use crate::action::run::RunInput;
-use crate::action::{ActionResult, BulkCheck, BulkOutcome, QueuedRun};
+use crate::action::{ActionResult, ActionsSpec, BulkCheck, BulkOutcome, QueuedRun};
 use crate::activity_log::ActivityReach;
 use crate::ai::Scope;
 use crate::broadcast::LiveEvent;
@@ -1428,6 +1428,15 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         after: &'a ErasedRecord<'a>,
         page: Vec<FieldChange>,
     ) -> BoxFuture<'a, ()>;
+
+    /// The record actions `actions`, which a page of `record` shows beside its edit and View pages, as
+    /// `user` sees them: a [`RecordPage`](crate::RecordPage)'s header.
+    fn header_on<'a>(
+        &'a self,
+        user: &'a U,
+        actions: &'a ActionsSpec<U>,
+        record: &'a ErasedRecord<'a>,
+    ) -> BoxFuture<'a, PageHeader>;
 
     /// Dispatches the event of a run of `action` whose changes the panel can't compare, but those that
     /// the action reported, an action that the panel added to the resource or a form action: an

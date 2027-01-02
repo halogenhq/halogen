@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Academy;
 
+use Halogen\Action\ActionGroup;
+use Halogen\Action\EditAction;
+use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
@@ -13,6 +16,16 @@ use Halogen\RecordPage;
 class OutlinePage extends RecordPage
 {
     protected string $data = Invite::class;
+
+    public function headerActions(): array
+    {
+        return [
+            EditAction::make(),
+            ActionGroup::make([Pin::class, Close::class])->label('More'),
+            Announce::class,
+            UrlAction::make('Read')->urlUsing(fn (Course $course): string => "https://example.com/courses/{$course->id}"),
+        ];
+    }
 
     public function headerWidgets(): array
     {

@@ -316,6 +316,7 @@ Show.layout = (props: Props & SharedProps): PageLayout => [
                     <PageHeaderActions
                         actions={props.page.headerActions ?? []}
                         states={props.actionStates ?? {}}
+                        record={props.actionRecord}
                         controls={
                             props.discussion && (
                                 <Suspense fallback={<DiscussionPlaceholder />}>

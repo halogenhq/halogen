@@ -64,6 +64,35 @@
             ],
             "type": "object"
         },
+        "ActionRecord": {
+            "additionalProperties": false,
+            "description": "The record that the actions of a record page's header run on, at its resource's own URLs.",
+            "properties": {
+                "key": {
+                    "description": "The record's route key.",
+                    "type": "string"
+                },
+                "modelLabel": {
+                    "description": "What one record of the resource is called, which Delete's confirmation names.",
+                    "type": "string"
+                },
+                "resource": {
+                    "description": "The resource's slug, which a nested resource's starts with its parent record's path.",
+                    "type": "string"
+                },
+                "title": {
+                    "description": "The record's title.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "resource",
+                "key",
+                "title",
+                "modelLabel"
+            ],
+            "type": "object"
+        },
         "ActivityChange": {
             "additionalProperties": false,
             "description": "A field that an entry changed, as the viewer may see it now, what a relation manager attached and detached, or what an action reported that it changed beyond the record's columns.",
@@ -1778,7 +1807,7 @@
                             "items": {
                                 "$ref": "./schema.schema.json#/$defs/Breadcrumb"
                             },
-                            "description": "A cluster's page's breadcrumbs: the cluster and the page."
+                            "description": "The breadcrumbs of a page in a cluster, or of one whose address holds a value: the cluster, the pages at\nthe addresses before each value that the user may open, and the page."
                         },
                         "subNavigation": {
                             "type": "array",
@@ -2516,6 +2545,10 @@
                             "description": "The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it\nshows: an action with nothing to show has none. Absent when no action that the user sees has such a\nbadge.",
                             "type": "object"
                         },
+                        "actionRecord": {
+                            "$ref": "#/$defs/ActionRecord",
+                            "description": "The record that the header's actions run on, when a record page shows any. Without it they run on no\nrecord, at the page's own URL."
+                        },
                         "actionStates": {
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/RecordActionState"
@@ -2961,6 +2994,13 @@
                         "$ref": "./records.schema.json#/$defs/RecordGroup"
                     },
                     "type": "array"
+                },
+                "headerActionStates": {
+                    "additionalProperties": {
+                        "$ref": "./schema.schema.json#/$defs/RecordActionState"
+                    },
+                    "description": "What each of the header's actions that run on the owner is for the user, by name, at the owner's own\nURLs. An action without a state is the manager's own. Absent when the header shows none.",
+                    "type": "object"
                 },
                 "optionLabels": {
                     "$ref": "./schema.schema.json#/$defs/OptionLabels",

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Halogen\Http\Middleware;
 
 use Closure;
+use Halogen\Http\PageResource;
 use Halogen\Http\ResourceAccess;
 use Halogen\PanelResources;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -27,7 +29,15 @@ final readonly class AuthorizePage
     {
         // A record's page has the record that the URL named by then.
         $bound = $request->route('resource');
-        $this->access->authorize($this->resources->get(is_string($bound) ? $bound : $page), 'viewAny');
+        $resource = $this->resources->get(is_string($bound) ? $bound : $page);
+        $route = $request->route();
+        if ($resource instanceof PageResource && $resource->hasValues() && $route instanceof Route) {
+            $resource = $resource->at($request);
+            $route->setParameter('resource', $this->resources->bind($resource));
+            // A test's next request, or a long-lived server's, may have other values on the same route.
+            $route->flushController();
+        }
+        $this->access->authorize($resource, 'viewAny');
 
         return $next($request);
     }

@@ -1262,6 +1262,14 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 self.parts.table.filter_forms()
             }
 
+            fn owner_actions(&self) -> ::core::option::Option<&::halogen::macro_support::ActionsSpec<#user>> {
+                ::core::option::Option::Some(self.header_actions.owner_actions())
+            }
+
+            fn header_order(&self) -> &[::std::string::String] {
+                self.header_actions.order()
+            }
+
             fn link_actions(&self) -> ::std::vec::Vec<&'static str> {
                 ::halogen::macro_support::link_actions(
                     self.header_actions.contains(::halogen::relation_manager::ManagerAction::Attach),

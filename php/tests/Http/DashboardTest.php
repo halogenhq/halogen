@@ -129,7 +129,7 @@ it('keeps the page from those whom its ability refuses', function () {
 
 it('runs an action of the header under its own ability', function () {
     actingAs(user('editor'));
-    expect(dashboard('/admin/reports')['actionStates'])->toBe([]);
+    expect(dashboard('/admin/reports')['actionStates'])->toBe(['archive' => ['url' => 'http://localhost/admin/desk?section=news']]);
     from('/admin/reports')->post('/admin/reports/actions/clear-reports')->assertForbidden();
     Session::flush();
     actingAs(user('admin', 'bob@example.com'));

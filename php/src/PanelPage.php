@@ -33,7 +33,7 @@ abstract class PanelPage
         return null;
     }
 
-    /** The page's place in the panel's URLs. */
+    /** The page's place in the panel's URLs. A custom page's may hold values after its first segment, as in `providers/{id}`. */
     public function slug(): string
     {
         return ClassAttributes::of($this, Slug::class)->slug ?? $this->name()->id();
@@ -75,7 +75,7 @@ abstract class PanelPage
     /**
      * The page's URL in the panel of the request, under its tenant.
      *
-     * @param  array<string, mixed>  $query
+     * @param  array<string, mixed>  $query  With the values that a custom page's slug holds.
      * @param  string|null  $panel  The ID of another panel that has the page.
      */
     final public static function url(array $query = [], ?string $panel = null): string

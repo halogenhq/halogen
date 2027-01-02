@@ -30,7 +30,7 @@ abstract class HasDefinition
      *
      * @param  Closure(Definition<TModel, TInput>): Definition<TModel, TInput>  $configure
      */
-    final public static function using(Closure $configure): Item
+    final public static function using(Closure $configure): Configured
     {
         return new Configured(static::class, $configure);
     }

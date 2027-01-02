@@ -309,7 +309,7 @@ fn page_names(krate: &Crate, page: &str) -> Result<Names, String> {
 }
 
 /// The panel's user, which the resource's or page's `user` argument names, or else `crate::models::User`.
-fn user(krate: &Crate, declared: &Declared) -> Named {
+pub(super) fn user(krate: &Crate, declared: &Declared) -> Named {
     Named::new(krate, declared.argument("user").unwrap_or("User"), "crate::models")
 }
 

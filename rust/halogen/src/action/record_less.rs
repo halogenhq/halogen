@@ -18,11 +18,12 @@ use super::run::{
     validated_with_files,
 };
 use super::uploads::Taking;
-use super::url::{ResourceUrlAction, UserUrlFn};
+use super::url::{PageUrlAction, ResourceUrlAction, UserUrlFn, UserUrlSpec};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, PendingQueue, RateLimit};
 use crate::form::{FormSpec, UploadTarget};
 use crate::http::precognition::Precognition;
 use crate::macro_support::hooked;
+use crate::page::PanelPage;
 use crate::panel::{AbilityList, Decider};
 use crate::resource::{BoxAbility, BoxFuture, ErasedRecord, ModelResource, RecordFn};
 use crate::schema::{self, BuiltinActionName};
@@ -155,29 +156,38 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         Self::builtin(name).localized_schema()
     }
 
-    pub(super) fn url<R: ModelResource<User = U>>(action: ResourceUrlAction<R>) -> Self {
-        assert_not_builtin(TypeId::of::<ResourceUrlAction<R>>(), &action.name);
-        let source = Cow::Owned(action.source());
-        let parts = action.into_parts();
-        let url = parts.url.unwrap_or_else(|| {
+    pub(super) fn resource_url<R: ModelResource<User = U>>(action: ResourceUrlAction<R>) -> Self {
+        let mut action = Self::url::<ResourceUrlAction<R>>(action.into_spec(), "ResourceUrlAction");
+        action.schema.resource_action = true;
+        action
+    }
+
+    pub(super) fn page_url<P: PanelPage<User = U>>(action: PageUrlAction<P>) -> Self {
+        Self::url::<PageUrlAction<P>>(action.into_spec(), "PageUrlAction")
+    }
+
+    fn url<A: 'static>(spec: UserUrlSpec<U>, kind: &str) -> Self {
+        assert_not_builtin(TypeId::of::<A>(), &spec.name);
+        let (schema, words, source) = (spec.to_schema(), spec.words(), spec.source(kind));
+        let url = spec.url.unwrap_or_else(|| {
             panic!(
                 "the URL action `{}` has no URL: give it one with `.url_with(|user| ..)`",
-                parts.schema.name
+                schema.name
             )
         });
         Self {
-            schema: parts.schema,
-            source,
-            words: parts.words,
+            schema,
+            source: Cow::Owned(source),
+            words,
             visible: None,
             disabled: None,
             authorization: Authorization::default(),
             rate_limit: None,
-            count_badge: parts.count_badge,
+            count_badge: spec.count_badge,
             form: None,
             runner: None,
             url: Some(url),
-            ability: parts.ability,
+            ability: spec.ability,
             destructive: false,
             without_database_transactions: false,
             answers: Answers::default(),

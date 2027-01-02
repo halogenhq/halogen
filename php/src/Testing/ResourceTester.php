@@ -189,7 +189,7 @@ final class ResourceTester
     {
         $answer = $this->panel->write('POST', $this->path(WireNames::segment($record).'/actions/'.WireNames::action($action)), $input, $this->list(), $version);
 
-        return $this->ran($answer, $action, ActionKind::Record, 'on a record: add it to recordActions(), viewHeaderActions() or editHeaderActions()');
+        return $this->ran($answer, $action, ActionKind::Record, 'on a record: add it to recordActions(), viewHeaderActions(), editHeaderActions() or the headerActions() of a record page');
     }
 
     /**

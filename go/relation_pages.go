@@ -149,7 +149,7 @@ func (pg *resourcePages) bindForms(r *web.Request) (*managed, error) {
 
 func offersTransfer(builtin bind.Builtin) func(mp *managed) bool {
 	return func(mp *managed) bool {
-		_, header := findAction(mp.headerActions(), string(builtin))
+		_, header := ownHeaderAction(mp.headerActions(), string(builtin))
 		return header || offersBulkAction(string(builtin))(mp)
 	}
 }
@@ -310,7 +310,11 @@ func (mp *managed) table(r *web.Request) (schema.RelationManagerTable, error) {
 		return schema.RelationManagerTable{}, err
 	}
 	declared.Table.Filters = withoutTrashedFilters(declared.Table.Filters)
-	if declared.Table.HeaderActions, err = mp.headerSchema(r); err != nil {
+	owners, err := mp.ownerStates(r)
+	if err != nil {
+		return schema.RelationManagerTable{}, err
+	}
+	if declared.Table.HeaderActions, err = mp.headerSchema(r, owners); err != nil {
 		return schema.RelationManagerTable{}, err
 	}
 	if mp.readOnly {
@@ -346,6 +350,8 @@ func (mp *managed) table(r *web.Request) (schema.RelationManagerTable, error) {
 		RecordActions:    schema.RecordActionStates{},
 		BulkActions:      schema.BulkActionNames{},
 		Query:            query,
+
+		HeaderActionStates: owners,
 	}
 	if summarizes(declared.Table) {
 		all, err := resource.allSummaries(r, query)
@@ -395,7 +401,11 @@ func (mp *managed) table(r *web.Request) (schema.RelationManagerTable, error) {
 	if err := reading.completeRows(r, listing); err != nil {
 		return schema.RelationManagerTable{}, err
 	}
-	table.RecordIconNodes = recordIconNodes(listing.CellIcons, table.RecordActions)
+	named := slices.Clone(listing.CellIcons)
+	for _, state := range owners {
+		named = append(named, state.Icon)
+	}
+	table.RecordIconNodes = recordIconNodes(named, table.RecordActions)
 	table.Resource.IconNodes = icons.Of(table.Resource)
 	versions, err := mp.recordVersions(r, listing.Rows, table.BulkActions, !mp.readOnly && hasEditableCells(declared.Table))
 	if err != nil {
@@ -458,9 +468,31 @@ func (mp *managed) headerActions() []bind.ActionItem {
 	return mp.manager.headerActions()
 }
 
+// An action on the owner runs at the owner's URLs, so it is none of the manager's, whatever its name.
+func ownHeaderAction(items []bind.ActionItem, name string) (*bind.Action, bool) {
+	return findAction(slices.DeleteFunc(slices.Clone(items), func(item bind.ActionItem) bool { return item.Action.OnOwner }), name)
+}
+
+func (mp *managed) ownerStates(r *web.Request) (map[string]schema.RecordActionState, error) {
+	actions := mp.manager.ownerActions()
+	if len(actions) == 0 {
+		return nil, nil
+	}
+	states, err := (&resourcePages{panel: mp.panel, resource: mp.managedBy.resource}).reading().actionStates(r, actions, mp.owner)
+	if len(states) == 0 {
+		return nil, err
+	}
+
+	return states, err
+}
+
 func (mp *managed) header(r *web.Request) ([]bind.ActionItem, error) {
 	var offered []bind.ActionItem
 	for _, item := range mp.headerActions() {
+		if item.Action.OnOwner {
+			offered = append(offered, item)
+			continue
+		}
 		switch item.Action.Builtin {
 		case bind.BuiltinCreate:
 			allowed, err := mp.canCreate(r)
@@ -485,11 +517,15 @@ func (mp *managed) header(r *web.Request) ([]bind.ActionItem, error) {
 	return offered, nil
 }
 
-func (mp *managed) headerSchema(r *web.Request) ([]schema.ActionItem, error) {
+func (mp *managed) headerSchema(r *web.Request, states map[string]schema.RecordActionState) ([]schema.ActionItem, error) {
 	offered, err := mp.header(r)
 	if err != nil {
 		return nil, err
 	}
+	offered = slices.DeleteFunc(offered, func(item bind.ActionItem) bool {
+		_, shown := states[item.Action.Schema.Name]
+		return item.Action.OnOwner && !shown
+	})
 	shown, err := actionSchema(r, offered)
 	if err != nil {
 		return nil, err
@@ -534,7 +570,7 @@ func (mp *managed) offersHeader(r *web.Request, name string) (*bind.Action, erro
 	if err != nil {
 		return nil, err
 	}
-	action, ok := findAction(offered, name)
+	action, ok := ownHeaderAction(offered, name)
 	if !ok {
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
@@ -976,7 +1012,7 @@ func (pg *resourcePages) authorizeKey(ctx context.Context, builtin bind.Builtin)
 }
 
 func (mp *managed) linking(r *web.Request) (*bind.Action, error) {
-	action, ok := findAction(mp.headerActions(), r.PathValue("action"))
+	action, ok := ownHeaderAction(mp.headerActions(), r.PathValue("action"))
 	if !ok || action.Picker == nil {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}

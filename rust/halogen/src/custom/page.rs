@@ -6,15 +6,16 @@ use laravel::http::{Query, QueryInput, Request};
 use laravel::inertia::{self, props};
 use laravel::prelude::Inject;
 use laravel::routing::Router;
-use laravel::url;
+use laravel::url::{self, RouteParam};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::handler::{PageHandlers, Run};
+use super::params;
 use crate::action::PageActions;
 use crate::activity_log::timeline::RunLabel;
 use crate::cluster::ClusterInfo;
-use crate::form::{FileRules, FormSpec, Operation};
+use crate::form::{FileRules, FormSpec, Operation, takes_uploads};
 use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::icon_nodes;
@@ -70,6 +71,10 @@ use crate::{Admin, Panel, PanelId};
 /// other parameters with `router.reload({ only: ['props'], data: { month } })`. Its
 /// [`PageHandler`](super::PageHandler)s take typed `POST`s at `{panel}/{slug}/{handler}`, as when the
 /// user drags a meetup to another day, and its [`url`](Self::url) is its typed URL.
+///
+/// A segment of its slug after the first may be a parameter, as in `providers/{id}`, whose value
+/// [`param`](super::param) reads. Such a page has no item in the sidebar, other pages link to it with
+/// [`url_to`](Self::url_to), and its breadcrumbs start with the page at `providers`.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a custom page",
     label = "no `impl halogen::custom::CustomPage` for this type",
@@ -158,6 +163,19 @@ pub trait CustomPage: PanelPage {
         Self::url_in::<Admin>()
     }
 
+    /// The page's absolute URL with the values of its slug's parameters, as
+    /// `ProviderPage::url_to([("id", provider.id)])` for a page at `providers/{id}`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no panel registers the page, and when a parameter has no value.
+    fn url_to(params: impl IntoIterator<Item = (&'static str, impl RouteParam)>) -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        Self::url_to_in::<Admin>(params)
+    }
+
     /// The page's absolute URL in the panel `W`, which registers it at a slug of its own with
     /// [`Panel::custom_page_with`](crate::Panel::custom_page_with), as `CalendarPage::url_in::<Write>()`.
     ///
@@ -169,6 +187,25 @@ pub trait CustomPage: PanelPage {
         Self: Sized,
     {
         url::route(show::<Self, W>, crate::tenancy::route_params_in::<W>())
+    }
+
+    /// The page's absolute URL in the panel `W`, as [`url_to`](Self::url_to) is in the admin panel.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel `W` doesn't register the page, and when a parameter has no value.
+    fn url_to_in<W: PanelId>(
+        params: impl IntoIterator<Item = (&'static str, impl RouteParam)>,
+    ) -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        let params = params.into_iter().map(|(name, value)| (name, value.to_route_param()));
+        let params: Vec<_> = crate::tenancy::route_params_in::<W>()
+            .into_iter()
+            .chain(params)
+            .collect();
+        url::route(show::<Self, W>, params)
     }
 }
 
@@ -226,6 +263,58 @@ impl<P: CustomPage> RegisteredPage<P> {
     fn title(&self) -> Label {
         self.options.title_or(P::title)
     }
+
+    pub(crate) fn problems(&self, name: &str) -> Vec<String> {
+        if !params::has_params(&self.path) {
+            return Vec::new();
+        }
+        let mut problems = params::slug_problems(name, &self.path);
+        let own = match AnyPage::cluster(self) {
+            Some(cluster) => self.path.strip_prefix(&cluster.path("")).unwrap_or(&self.path),
+            None => &self.path,
+        };
+        if own.starts_with('{') {
+            problems.push(format!(
+                "{name}'s slug `{own}` starts with a parameter, which would take the place of the paths beside it: start \
+                 it with a fixed segment, as in `providers/{{id}}`"
+            ));
+        }
+        let navigation = navigation::<P>().map(|navigation| self.options.navigation(navigation));
+        let has_item = self.options.has_badge()
+            || navigation.is_some_and(|item| {
+                item.icon.is_some()
+                    || item.active_icon.is_some()
+                    || item.group.is_some()
+                    || item.sort.is_some()
+                    || item.parent.is_some()
+            });
+        if has_item {
+            problems.push(format!(
+                "{name}'s slug `{}` has a parameter, which an item in the sidebar has no value for: leave out its icon, \
+                 group, sort, parent and badge",
+                self.path,
+            ));
+        }
+        for action in self.declared_actions().into_iter().filter(|action| action.queued) {
+            problems.push(format!(
+                "{name}'s action `{}` runs on the queue, whose jobs have no address to read the page's parameters from: \
+                 drop its `queued()`",
+                action.name,
+            ));
+        }
+        for (action, _) in self
+            .actions
+            .modal_forms()
+            .into_iter()
+            .filter(|(_, form)| takes_uploads(form))
+        {
+            problems.push(format!(
+                "{name}'s action `{action}` uploads files in its modal, which name a page and none of its parameters: \
+                 drop its file fields"
+            ));
+        }
+        problems
+    }
 }
 
 pub(super) fn authorize<P: CustomPage>(user: &P::User) -> BoxFuture<'_, Access> {
@@ -269,7 +358,9 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
     }
 
     fn navigation(&self) -> Option<Navigation> {
-        navigation::<P>().map(|navigation| self.options.navigation(navigation))
+        navigation::<P>()
+            .filter(|_| !params::has_params(&self.path))
+            .map(|navigation| self.options.navigation(navigation))
     }
 
     fn navigation_badge<'a>(&'a self, user: &'a P::User) -> Option<BoxFuture<'a, Option<Badge>>> {
@@ -354,7 +445,7 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
 /// content's width, the actions in its header that the user may see, as `headerActions`, and the
 /// props that the page gives the user for the query string's parameters, which a partial reload of
 /// `props` asks for alone. A page of a cluster starts its breadcrumbs with the cluster's and shows
-/// the cluster's sub-navigation.
+/// the cluster's sub-navigation, and one whose slug has parameters shows the pages before each.
 pub async fn show<P: CustomPage, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
@@ -367,15 +458,25 @@ pub async fn show<P: CustomPage, I: PanelId>(
         .downcast_ref::<RegisteredPage<P>>()
         .map_or_else(P::title, RegisteredPage::title)
         .text();
+    let item = params::fixed_path(page.slug());
     let cluster = match page.cluster() {
-        Some(cluster) => Some(crate::cluster::page_props(panel.shared(), &user, cluster, page.slug(), &title).await?),
+        Some(cluster) => Some(crate::cluster::page_props(panel.shared(), &user, cluster, item, &title).await?),
         None => None,
     };
+    let before = params::breadcrumbs(panel.shared(), &user, page.slug()).await?;
+    let breadcrumbs: Option<Vec<schema::Breadcrumb>> = (!before.is_empty()).then(|| {
+        let cluster = page.cluster().map(|cluster| cluster.breadcrumb(panel.shared()));
+        let own = schema::Breadcrumb {
+            title: title.clone(),
+            url: None,
+        };
+        cluster.into_iter().chain(before).chain([own]).collect()
+    });
     let header = actions.header_for(&user).await?;
     let query = P::Query::read(&request).await?;
     let icon_nodes = icon_nodes::prop(
         icon_nodes::of(&(&header.actions, &header.states)),
-        crate::cluster::icon_nodes(panel.shared(), &user, page.cluster(), page.slug()),
+        crate::cluster::icon_nodes(panel.shared(), &user, page.cluster(), item),
     );
     let mut props = props! {
         title => title,
@@ -387,6 +488,9 @@ pub async fn show<P: CustomPage, I: PanelId>(
     };
     props.extend(header.badges.prop());
     props.extend(cluster.into_iter().flatten());
+    if let Some(breadcrumbs) = breadcrumbs {
+        props.insert("breadcrumbs", breadcrumbs);
+    }
     render_hook::enter(P::COMPONENT);
     Ok(inertia::render(P::COMPONENT, props).without_ssr())
 }

@@ -287,6 +287,8 @@ Then, add the action in the :rust[`header_actions`]:go[`HeaderActions`]:php[`hea
 
 The user confirms before the action runs, because it calls :rust[`requires_confirmation`]:go[`RequiresConfirmation`]:php[`requiresConfirmation`]. Halogen also checks that they may open the dashboard and run the action.
 
+A button that only opens an address [needs no action](../actions/index.md#adding-an-action-to-a-page).
+
 ## Adding widgets from the panel [#panel-widgets]
 
 Sometimes a widget comes from outside the dashboard, such as from a [plugin](../plugins/index.md). You may add it to the panel using :rust[`widget`, or `widget_with` to set options]:go[the `Widgets` method]:php[its `widgets` method]:
@@ -570,7 +572,7 @@ These methods describe the page.
 | Widgets | `widgets` | `Widgets` | `widgets` | Lists the widgets, in order. |
 | Access | `authorize` | `VisibleFor` | `ability`, `abilityModel` | Decides who may open the page. |
 | Name of the check | `OWNER` | | | Lets `authorize_with` answer the check. |
-| Link | | `URL`, `URLIn` | `url` | Returns the address of the page. |
+| Link | `url`, `url_in` | `URL`, `URLIn` | `url` | Returns the address of the page. |
 | Menu name | `navigation_label` | `NavigationLabel` | `navigationLabel` | Sets another name in the menu. |
 | Menu icon | `NAVIGATION_ICON` | `NavigationIcon` | `#[Navigation]`, `navigationIcon` | Sets the icon. |
 | Open icon | `NAVIGATION_ACTIVE_ICON` | | `navigationActiveIcon` | Sets the icon while the page is open. |
