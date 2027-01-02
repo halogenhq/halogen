@@ -80,9 +80,9 @@ pub trait CustomPage: PanelPage {
     /// What the page component receives as `props`.
     type Props: Serialize + Send;
 
-    /// The page's parameters in the query string, which [`props`](Self::props) receives: `()` for
-    /// none, or `laravel::http::Query<T>` of a `#[laravel::query]` struct, whose fields with a
-    /// fallback fall back to it when the query string leaves them out or holds what they can't read.
+    /// What [`props`](Self::props) receives of the request: `()` for nothing, `laravel::http::Query<T>` of a
+    /// `#[laravel::query]` struct for the query string, whose fields with a fallback fall back to it when the query
+    /// string leaves them out or holds what they can't read, or a type of your own that implements [`PageQuery`].
     type Query: PageQuery;
 
     /// The name that the asset module registers the page component under, as in
@@ -172,9 +172,10 @@ pub trait CustomPage: PanelPage {
     }
 }
 
-/// The parameters of a [`CustomPage`] in the query string.
+/// What a [`CustomPage`]'s [`props`](CustomPage::props) read of the request: its query string, or its session and
+/// headers in an implementation of the application's own.
 pub trait PageQuery: Send + Sized + 'static {
-    /// Reads the parameters from `request`'s query string.
+    /// Reads `request` before the page's props, which load after the panel's middleware has ended.
     fn read(request: &Request) -> impl Future<Output = laravel::Result<Self>> + Send;
 }
 
