@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\OrderStatus;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
@@ -68,6 +69,7 @@ return [
         // #region infolists/icon-entry/of-record
         // An open order with a note shows a red speech bubble.
         IconEntry::enum($order->status)
+            ->icons(OrderStatus::icons())
             ->iconUsing(fn (Order $order): ?Icon => $order->status->isOpen() && $order->notes !== null ? Icon::MessageSquare : null)
             ->colorUsing(fn (Order $order): ?Color => $order->status->isOpen() && $order->notes !== null ? Color::Danger : null),
         // #endregion infolists/icon-entry/of-record

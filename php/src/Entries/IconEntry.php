@@ -100,7 +100,7 @@ final class IconEntry extends Entry
         return [
             ...parent::problems(),
             ...$this->enumProblems(),
-            ...($this->isOfEnum && $this->labels !== [] && $this->icons === [] ? ['shows an enum whose cases have no icon: implement Halogen\HasIcon on it, or call icons().'] : []),
+            ...($this->isOfEnum && $this->labels !== [] && $this->icons === [] && $this->iconOnRecord === null ? ['shows an enum whose cases have no icon: implement Halogen\HasIcon on it, or call icons().'] : []),
         ];
     }
 
