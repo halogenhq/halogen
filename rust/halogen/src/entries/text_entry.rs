@@ -629,13 +629,47 @@ impl<M, V, S> TextEntry<M, V, S> {
         self
     }
 
+    /// Divides the number by `divisor` before it shows, as `divide_by(1000)` for a weight in grams that
+    /// reads in kilograms.
+    ///
+    /// # Panics
+    ///
+    /// When `divisor` is 0, or the entry has [`minor_units`](Self::minor_units), so that the panel fails
+    /// to boot.
+    #[track_caller]
+    pub fn divide_by(mut self, divisor: u32) -> Self
+    where
+        V: Numeric,
+    {
+        assert!(divisor > 0, "the `{}` entry can't divide by 0", self.spec.entry.name());
+        self.spec.builtin.numeric.get_or_insert_default().divide_by = Some(divisor);
+        self.spec.check_scale();
+        self
+    }
+
     /// Reads the amount in the minor unit of its currency, as one stored in cents: 500 shows as $5.00
     /// in US dollars and as ¥500 in yen. An amount without a currency shows as it is.
+    ///
+    /// # Panics
+    ///
+    /// When the entry has a [`divide_by`](Self::divide_by), so that the panel fails to boot.
+    #[track_caller]
     pub fn minor_units(mut self) -> Self
     where
         V: Numeric,
     {
         self.spec.builtin.numeric.get_or_insert_default().minor_units = true;
+        self.spec.check_scale();
+        self
+    }
+
+    /// Shows the number in its short form, as in "1.2K" or "₫12M", for a number whose size reads
+    /// better than its digits.
+    pub fn compact(mut self) -> Self
+    where
+        V: Numeric,
+    {
+        self.spec.builtin.numeric.get_or_insert_default().compact = true;
         self
     }
 
@@ -961,6 +995,16 @@ impl<M, V, S> TextEntry<M, V, S> {
 }
 
 impl TextEntrySpec {
+    #[track_caller]
+    fn check_scale(&self) {
+        let is_twice = |numeric: &schema::NumberFormat| numeric.minor_units && numeric.divide_by.is_some();
+        assert!(
+            !self.builtin.numeric.as_ref().is_some_and(is_twice),
+            "the `{}` entry has `minor_units` and `divide_by`, which both divide the amount: keep one of the two",
+            self.entry.name(),
+        );
+    }
+
     async fn fill(&self, html: &mut String, private_files: PrivateFiles) -> laravel::Result<()> {
         if let Some(storage) = &self.attachments {
             match private_files {
@@ -1325,6 +1369,24 @@ mod tests {
             (&tags["bulleted"], &tags["limitList"], tags.get("list")),
             (&json!(true), &json!(2), None)
         );
+    }
+
+    #[test]
+    fn a_number_is_divided_and_shortened() {
+        let views = schema(&TextEntry::new(Post::VIEWS).divide_by(1000).compact());
+        assert_eq!(views["numeric"], json!({ "divideBy": 1000, "compact": true }));
+    }
+
+    #[test]
+    #[should_panic(expected = "the `views` entry can't divide by 0")]
+    fn a_divisor_of_0_is_refused() {
+        let _ = TextEntry::new(Post::VIEWS).divide_by(0);
+    }
+
+    #[test]
+    #[should_panic(expected = "the `views` entry has `minor_units` and `divide_by`, which both divide the amount")]
+    fn an_amount_is_divided_once() {
+        let _ = TextEntry::new(Post::VIEWS).minor_units().divide_by(100);
     }
 
     #[test]

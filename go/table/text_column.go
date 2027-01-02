@@ -373,17 +373,6 @@ func (c *TextColumn) Placeholder[T i18n.Words](placeholder T) *TextColumn {
 	return c
 }
 
-// DivideBy divides the value by divisor before it shows, as 100 for an
-// amount stored in cents.
-func (c *TextColumn) DivideBy(divisor int64) *TextColumn {
-	if divisor <= 0 {
-		c.problems = append(c.problems, fmt.Errorf("a column can't divide by %d", divisor))
-	}
-	textformat.Number(&c.formatter).DivideBy = new(divisor)
-
-	return c
-}
-
 // MoneyFunc shows the number as an amount of the currency that currency
 // returns for each record, an ISO 4217 code such as "JPY", in any case, in
 // place of Money's, which shows where it returns "". An amount without either,
@@ -397,13 +386,6 @@ func (c *TextColumn) MoneyFunc[M any](currency func(record *M) string) *TextColu
 	c.cells.over(reflect.TypeFor[M](), "MoneyFunc")
 	c.cells.currency = textformat.CurrencyOf(currency)
 	textformat.Number(&c.formatter)
-
-	return c
-}
-
-// Compact shows the number in its short form, as in "1.2K".
-func (c *TextColumn) Compact() *TextColumn {
-	textformat.Number(&c.formatter).Compact = new(true)
 
 	return c
 }

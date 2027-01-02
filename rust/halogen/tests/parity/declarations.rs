@@ -2264,6 +2264,14 @@ fn entry_presentation() -> Vec<Built> {
                 ))
                 .to_schema(),
         ),
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((
+                    TextEntry::new(Post::fee).money("USD").divide_by(100),
+                    TextEntry::new(Post::reading_time).compact(),
+                ))
+                .to_schema(),
+        ),
     ]
 }
 

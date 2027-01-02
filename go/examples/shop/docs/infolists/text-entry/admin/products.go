@@ -172,3 +172,15 @@ func TranslatedSummaryInfolist(p *models.Product) *entries.Infolist {
 		//#endregion infolists/text-entry/translated
 	)
 }
+
+// DozensInfolist counts the stock in dozens.
+func DozensInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/divided
+		entries.NewTextEntry(&p.Stock).
+			Numeric(1).
+			DivideBy(12).
+			Suffix(" dozen"),
+		//#endregion infolists/text-entry/divided
+	)
+}

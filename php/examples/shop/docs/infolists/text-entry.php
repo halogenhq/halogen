@@ -93,6 +93,11 @@ return [
         TextEntry::make($product->price)->numeric(2),
         // #endregion infolists/text-entry/24
     ]),
+    'infolists/text-entry/divided' => Infolist::make([
+        // #region infolists/text-entry/divided
+        TextEntry::make($product->stock)->numeric(1)->divideBy(12)->suffix(' dozen'),
+        // #endregion infolists/text-entry/divided
+    ]),
     'infolists/text-entry/25' => Infolist::make([
         // #region infolists/text-entry/25
         TextEntry::make($order->total)->money('USD'),

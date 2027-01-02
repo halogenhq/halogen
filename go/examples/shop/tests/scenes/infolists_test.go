@@ -40,6 +40,7 @@ func TestInfolistSamplesWithoutPreviewsBoot(t *testing.T) {
 		"infolists/text-entry/21":              orderInfolist(textentry.PlacedAgoTooltipInfolist),
 		"infolists/text-entry/color-of-record": productInfolist(textentry.StockColorInfolist),
 		"infolists/text-entry/date-tooltips":   orderInfolist(textentry.DateTooltipsInfolist),
+		"infolists/text-entry/divided":         productInfolist(textentry.DozensInfolist),
 		"infolists/text-entry/icon-of-record":  orderInfolist(textentry.NoteIconInfolist),
 	} {
 		t.Run(id, func(t *testing.T) {

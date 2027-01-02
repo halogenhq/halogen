@@ -409,5 +409,11 @@ func entryPresentation(t testing.TB) []conformance.Parts {
 					IconFunc(func(*article) schema.Icon { return "pin" }),
 			)
 		}))},
+		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+			return entries.New(
+				entries.NewTextEntry(&s.Fee).Money("USD").DivideBy(100),
+				entries.NewTextEntry(&s.ReadingTime).Compact(),
+			)
+		}))},
 	}
 }

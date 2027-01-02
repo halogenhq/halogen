@@ -80,6 +80,10 @@ final class Infolists
                     TextEntry::make($post->fee)->tooltip('Before tax')->tooltipUsing(fn (): null => null),
                     IconEntry::boolean($post->featured)->colorUsing(fn (): Color => Color::Warning)->iconUsing(fn (): Icon => Icon::Pin),
                 ]),
+                Infolist::make([
+                    TextEntry::make($post->fee)->money('USD')->divideBy(100),
+                    TextEntry::make($post->reading_time)->compact(),
+                ]),
             ],
             'text-entry' => [
                 Infolist::make([

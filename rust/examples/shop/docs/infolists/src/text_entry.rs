@@ -782,3 +782,18 @@ pub mod aggregates {
         }
     }
 }
+
+pub mod divided {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+        infolist.components([
+            //#region infolists/text-entry/divided
+            TextEntry::new(Product::stock)
+                .numeric(1)
+                .divide_by(12)
+                .suffix(" dozen"),
+            //#endregion infolists/text-entry/divided
+        ])
+    }
+}

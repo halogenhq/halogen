@@ -407,6 +407,48 @@
                     "text": "Yes"
                 }
             ]
+        },
+        {
+            "name": "a divided amount and a short number",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2,
+                    "2xl": 3,
+                    "4xl": 4
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "name": "fee",
+                        "label": "Fee",
+                        "numeric": {
+                            "currency": "USD",
+                            "divideBy": 100
+                        }
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "reading_time",
+                        "label": "Reading time",
+                        "numeric": {
+                            "compact": true
+                        }
+                    }
+                ]
+            },
+            "record": {
+                "fee": 125050,
+                "reading_time": 12000
+            },
+            "expect": [
+                {
+                    "text": "$1,250.50"
+                },
+                {
+                    "text": "12K"
+                }
+            ]
         }
     ]
 }
