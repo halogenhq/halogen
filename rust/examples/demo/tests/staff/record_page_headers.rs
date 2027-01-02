@@ -10,6 +10,7 @@ use halogen::testing::prelude::*;
 use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget, Widgets};
 use halogen::{Action, ActionDefinition, ActionResult, Input, SubNavigation};
 use laravel::auth::Access;
+use laravel::db::Builder;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
