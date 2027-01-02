@@ -234,6 +234,11 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
         Vec::new()
     }
 
+    // The form of a schema page.
+    fn form(&self) -> Option<&FormSpec> {
+        None
+    }
+
     // The forms of the header actions' modals, by the action's name.
     fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
         Vec::new()

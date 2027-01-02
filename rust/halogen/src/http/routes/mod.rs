@@ -43,6 +43,7 @@ use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
 use crate::navigation::SIDEBAR_COOKIE;
 use crate::page::{AnyPage, Page, PanelPage};
+use crate::panel::files::upload_limit;
 use crate::public_file::PublicFile;
 use crate::renderer::namespace;
 use crate::rich_content;
@@ -456,6 +457,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .map(Importer::max_bytes);
     let import_uploads = largest_import.max().unwrap_or(MAX_BYTES).saturating_add(1 << 20);
     let import_uploads = LimitUploads::bytes(usize::try_from(import_uploads).unwrap_or(usize::MAX));
+    let upload_limit = upload_limit(panel);
 
     if let Some(mcp) = &panel.ai.mcp {
         mcp_routes::<U, I>(route, panel.url_prefix(), mcp_middleware(mcp));
@@ -616,6 +618,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                 let panel_pages = |route: &mut Router, pages: &[Arc<dyn AnyPage<U>>]| {
                     account_routes::<U, I>(
                         route,
+                        upload_limit,
                         changes_password,
                         logs_out_devices,
                         has_database_notifications,
@@ -705,6 +708,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                         route.middleware(identify.clone()).group(|route| {
                             account_routes::<U, I>(
                                 route,
+                                upload_limit,
                                 changes_password,
                                 logs_out_devices,
                                 has_database_notifications,
@@ -772,17 +776,21 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
 
 fn account_routes<U: PanelUser, I: PanelId>(
     route: &mut Router,
+    upload_limit: Option<LimitUploads>,
     changes_password: bool,
     logs_out_devices: bool,
     has_database_notifications: bool,
     ai: AiRoutes,
 ) {
-    // A file field's own size is under the application's upload limit.
-    route
+    let uploads = route
         .post("/uploads", uploads::store::<U, I>)
         .middleware(uploads::AuthorizeUpload::<U, I>::new())
         .without_middleware::<LimitUploads>()
         .without_middleware::<WriteSession>();
+    // The application's own limit holds without one.
+    if let Some(limit) = upload_limit {
+        uploads.middleware(limit);
+    }
     route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
     route.post("/queued-runs/files", action_files::store::<U, I>);
     route

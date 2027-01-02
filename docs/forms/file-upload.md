@@ -160,7 +160,7 @@ The :rust[`min_size` and `max_size`]:go[`MinSize` and `MaxSize`]:php[`minSize` a
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/sizes]{meta='title="app/Admin/ProductResource.php"'}
 
 :::rust
-The upload also has to fit your server's own limit. In Laravel, this is 16 MB unless you raise it with `LimitUploads`.
+If you don't set a maximum, an upload may be up to 16 MB. A larger `max_size` [raises this limit](../production/queues-and-files.md#limiting-uploads) for you, but a proxy in front of your application may have a limit of its own.
 :::
 
 :::go

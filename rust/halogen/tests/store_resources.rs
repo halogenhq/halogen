@@ -183,7 +183,10 @@ impl halogen::StoreHooks for ImageResource {
     fn form(form: Form<Image>) -> Form<Image> {
         form.components((
             TextInput::new(Image::name).required(),
-            FileUpload::new(Image::original).disk("local").directory("originals"),
+            FileUpload::new(Image::original)
+                .disk("local")
+                .directory("originals")
+                .max_size(20 * 1024),
         ))
     }
 
@@ -1343,6 +1346,20 @@ async fn an_image_whose_listener_fails_is_saved_with_its_files(app: Application)
     let original = original.expect("the store holds the original");
     assert!(original.starts_with("originals/"), "{original}");
     local.assert_exists(&original).await;
+}
+
+#[laravel::test(app = create)]
+async fn an_upload_may_pass_laravels_limit_up_to_its_fields_max_size(app: Application) {
+    storage::fake("local").unwrap();
+    hold(&app, &["cover.jpg"]).await;
+    let upload = |megabytes: usize| {
+        app.post("/admin/uploads?resource=media&record=cover.jpg&field=original")
+            .acting_as(&EDITOR)
+            .header("accept", "application/json")
+            .attach("file", Attachment::from_data(vec![0; megabytes << 20], "scan.raw"))
+    };
+    upload(20).await.assert_ok();
+    upload(21).await.assert_status(413);
 }
 
 /// The library's images as prints, which a program may ask for, but whose print only the panel's pages download.

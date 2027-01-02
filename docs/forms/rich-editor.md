@@ -174,11 +174,11 @@ You may choose the types using :rust[`file_attachments_accepted_file_types`]:go[
 ::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/attachment-limits]{meta='title="app/Admin/ProductResource.php"'}
 
 :::rust
-The upload also has to fit your server's own limit. In Laravel, this is 16 MB unless you raise it with `LimitUploads`.
+A size above 16 MB also [raises Laravel's own limit](../production/queues-and-files.md#limiting-uploads) on an upload.
 :::
 
 :::go
-The upload also has to fit your server's own limit on the size of a request.
+A size above 16 MB also raises Laravel's own limit on an upload.
 :::
 
 :::php
