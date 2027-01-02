@@ -29,6 +29,8 @@ use Halogen\Navigation\SubNavigationPage;
 use Halogen\Page as PanelPage;
 use Halogen\RecordPage;
 use Halogen\Relations\ManagedResource;
+use Halogen\Relations\RegisteredManager;
+use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Table\Lens;
@@ -79,6 +81,12 @@ final readonly class ResourceActions
     private function ofRecordPage(Resource $resource, RecordPage $page): BoundActions
     {
         return BoundActions::of($page->headerActions(), $resource->model(), $this->container);
+    }
+
+    /** Those over a manager's table that run on its owner. */
+    public function ofOwner(ManagedResource $resource): BoundActions
+    {
+        return BoundActions::of($resource->registered->ownerActions(), $resource->holder->model(), $this->container);
     }
 
     /**
@@ -261,7 +269,7 @@ final readonly class ResourceActions
     }
 
     /**
-     * The headers of the pages that a record has.
+     * The headers of the pages that a record has, and of the managers on them.
      *
      * @param  \Halogen\Resource<*>  $resource
      * @return list<Closure(): BoundActions>
@@ -279,6 +287,11 @@ final readonly class ResourceActions
 
                 return $this->ofRecordPage($resource, $page);
             }, array_values($own)),
+            fn (): BoundActions => BoundActions::of(
+                array_merge([], ...array_map(fn (RegisteredManager $one): array => $one->ownerActions(), $this->container->make(RelationManagers::class)->of($resource))),
+                $resource->model(),
+                $this->container,
+            ),
         ];
     }
 

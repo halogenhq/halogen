@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Admin\PostResource;
+use App\Admin\RelationManagers\PostComments;
 use App\Enums\Role;
 use App\Models\Category;
 use App\Models\Meetup;
@@ -326,6 +327,15 @@ it('shares a preview from the page that shows how search engines list the post',
 
     $post->forceFill(['published' => true])->save();
     get("/admin/forge/posts/{$post->id}/seo-preview")->assertInertia(fn (AssertableInertia $page) => $page->missing('actionStates.share-preview')->etc());
+});
+
+it("adds a comment from the header of a post's comments", function () {
+    $post = Post::query()->firstOrFail();
+    actingAs(persona(Role::Editor));
+
+    /** @var TestCase $this */
+    $comments = $this->panel(tenant: magazine())->resource(PostResource::class)->relationManager(PostComments::class, $post)->page();
+    expect($comments->prop('relationManager:comments.headerActionStates.add-comment.url'))->toEndWith("/admin/forge/comments/create?fill%5Bpost_id%5D={$post->id}");
 });
 
 it('puts the stage and the own posts beside the search of the posts', function () {

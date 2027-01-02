@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Action\ActionGroup;
 use Halogen\Action\BuiltinAction;
 use Halogen\Action\CreateAction;
+use Halogen\Action\Item;
 use Halogen\Action\LinkAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -109,7 +110,7 @@ final class ManagedResource extends Resource
 
     public function indexHeaderActions(): array
     {
-        $actions = $this->registered->manager->resolveHeaderActions($this->registered->owner, $this->model);
+        $actions = array_values(array_filter($this->registered->headerActions(), fn (Item|string $item): bool => $item instanceof Item && ! RegisteredManager::isOfOwner($item)));
 
         return $this->isReadOnly ? ActionGroup::filter($actions, BuiltinAction::isOnReadOnly(...)) : $actions;
     }

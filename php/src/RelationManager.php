@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Action\Action;
 use Halogen\Action\AssociateAction;
 use Halogen\Action\AttachAction;
+use Halogen\Action\Configured;
 use Halogen\Action\CreateAction;
 use Halogen\Action\ExportAction;
+use Halogen\Action\HasDefinition;
 use Halogen\Action\ImportAction;
+use Halogen\Action\Item;
+use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -130,10 +135,11 @@ abstract class RelationManager
     }
 
     /**
-     * What stands over the table, in place of Create.
+     * What stands over the table, in place of Create: the actions of the related records, and an `Action` or a `UrlAction` of
+     * the owner, which its own policy decides on and a read-only manager shows too.
      *
      * @param  Columns<TRelated>  $columns
-     * @return list<CreateAction|AttachAction|AssociateAction|ExportAction|ImportAction>|null
+     * @return list<CreateAction|AttachAction|AssociateAction|ExportAction|ImportAction|UrlAction|Configured|class-string<Action<*, *>>>|null
      */
     public function headerActions(Columns $columns): ?array
     {
@@ -188,7 +194,7 @@ abstract class RelationManager
      * @internal
      *
      * @param  class-string<TRelated>  $related
-     * @return list<CreateAction|AttachAction|AssociateAction|ExportAction|ImportAction>
+     * @return list<Item|class-string<HasDefinition<*, *>>>
      */
     final public function resolveHeaderActions(string $owner, string $related): array
     {
