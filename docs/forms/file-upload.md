@@ -131,6 +131,12 @@ The form shows a private file only to a user who may view the record that holds 
 Until someone saves the form, an upload waits on your application's default disk. This disk must be private, or uploads fail. You may choose another one using the panel's `filesDisk` method.
 :::
 
+### Using files that you already have
+
+Your table may already hold the names of files, such as `chair.jpg`. The form shows a file if its column holds the path from the root of the disk. If your column holds the name alone, add a disk to your configuration whose root is the folder of the files, and pass it to :rust[`disk`]:go[`Disk`]:php[`disk`]. Leave out :rust[`directory`]:go[`Directory`]:php[`directory`], so the files that your team uploads go to the same folder.
+
+A file upload can't use a column that holds whole URLs, such as those of an image service. Edit it with a [text input](text-input.md#asking-for-an-email-address-phone-number-or-url) and show it in an [image column](../tables/image-column.md#reading-files-from-a-disk) without a disk.
+
 ## Limiting what your team may upload
 
 ### File types
