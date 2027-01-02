@@ -39,7 +39,7 @@ To change the heading or choose who may see the photos, see [columns](columns.md
 
 A [file upload](../forms/file-upload.md) saves a path on a disk, and Halogen turns it into a URL. Pass the same disk to :rust[`disk`]:go[`Disk`]:php[`disk`]. If the values are already URLs, leave it out.
 
-:rust[By default, files on the `public` disk have public URLs.]:go[By default, files on the `public` disk have public URLs.]:php[By default, files on a disk whose `visibility` is `public` in `config/filesystems.php` have public URLs.] On other disks, Halogen signs URLs that last 30 minutes, and only sends them for records the user may view.
+:rust[By default, files on the `public` disk have public URLs.]:go[By default, files on the `public` disk have public URLs.]:php[By default, files on a disk whose `visibility` is `public` in `config/filesystems.php` have public URLs.] On other disks, Halogen signs URLs that last 30 minutes, and only sends them for records the user may view.:php[ The `public` disk needs the link that `php artisan storage:link` creates, or the photos are broken.]
 
 If you keep public photos on another disk, you may ask for public URLs using :rust[`visibility`]:go[`Visibility`]:php[`visibility`]:
 

@@ -113,6 +113,7 @@ impl<R: ModelResource> Actions<R> {
     /// that it isn't, or when the action's modal can't be submitted: its fields' conditions read one
     /// another in a cycle, or a field is `unique` without the column that `unique_in` names, since an
     /// action's input has no table of its own to check against.
+    #[track_caller]
     pub fn add<A>(self) -> Self
     where
         A: ActionOf<R, Model = R::Model, User = R::User>,
@@ -127,6 +128,7 @@ impl<R: ModelResource> Actions<R> {
     ///
     /// As [`add`](Self::add) does, and when the definition opens a page in a modal for an action
     /// other than `ViewAction`.
+    #[track_caller]
     pub fn add_with<A>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self
     where
         A: ActionOf<R, Model = R::Model, User = R::User>,
@@ -141,6 +143,7 @@ impl<R: ModelResource> Actions<R> {
     /// # Panics
     ///
     /// When the resource has an action of the same name, or when `action` has no URL.
+    #[track_caller]
     pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
         let action = RecordAction::from_url(action.into_spec());
         self.spec.add(None, Entry::Action(Box::new(action)));
@@ -152,6 +155,7 @@ impl<R: ModelResource> Actions<R> {
     /// # Panics
     ///
     /// When the resource has an action of the same name as one of the group's.
+    #[track_caller]
     pub fn group(mut self, group: ActionGroup<R>) -> Self {
         self.spec.add(None, Entry::Group(Box::new(group.spec)));
         self
@@ -176,6 +180,7 @@ impl<R: ModelResource> Actions<R> {
     ///
     /// As [`add`](Self::add) does, when an action of the same name shows in `P` already, and when
     /// `actions` adds an action for another panel with a nested `in_panel`.
+    #[track_caller]
     pub fn in_panel<P: PanelId>(mut self, actions: impl FnOnce(Self) -> Self) -> Self {
         let panel = PanelKey::of::<P>();
         for (inner, entry) in actions(Self::new()).spec.entries {
@@ -190,6 +195,7 @@ impl<R: ModelResource> Actions<R> {
     /// # Panics
     ///
     /// As [`add`](Self::add) does.
+    #[track_caller]
     pub fn add_resource_action<A: ResourceAction<R>>(self) -> Self {
         self.add_record_less(RecordLessAction::resource::<A, R>())
     }
@@ -200,6 +206,7 @@ impl<R: ModelResource> Actions<R> {
     /// # Panics
     ///
     /// When the resource has an action of the same name, or when `action` has no URL.
+    #[track_caller]
     pub fn add_resource_url(self, action: ResourceUrlAction<R>) -> Self {
         self.add_record_less(RecordLessAction::url(action))
     }
@@ -212,6 +219,7 @@ impl<R: ModelResource> Actions<R> {
     /// # Panics
     ///
     /// When the place shows the export already.
+    #[track_caller]
     pub fn add_export(self) -> Self {
         self.add_export_with(|definition| definition)
     }
@@ -222,6 +230,7 @@ impl<R: ModelResource> Actions<R> {
     /// # Panics
     ///
     /// When the place shows the export already.
+    #[track_caller]
     pub fn add_export_with(self, configure: impl FnOnce(ActionDefinition<()>) -> ActionDefinition<()>) -> Self {
         self.add_record_less(RecordLessAction::builtin_with(BuiltinActionName::Export, configure))
     }
@@ -233,6 +242,7 @@ impl<R: ModelResource> Actions<R> {
     /// # Panics
     ///
     /// When the place shows the import already.
+    #[track_caller]
     pub fn add_import(self) -> Self {
         self.add_import_with(|definition| definition)
     }
@@ -243,10 +253,12 @@ impl<R: ModelResource> Actions<R> {
     /// # Panics
     ///
     /// When the place shows the import already.
+    #[track_caller]
     pub fn add_import_with(self, configure: impl FnOnce(ActionDefinition<()>) -> ActionDefinition<()>) -> Self {
         self.add_record_less(RecordLessAction::builtin_with(BuiltinActionName::Import, configure))
     }
 
+    #[track_caller]
     fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {
         self.spec.add(None, Entry::RecordLess(Box::new(action)));
         self
@@ -267,6 +279,7 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         }
     }
 
+    #[track_caller]
     fn add(&mut self, panel: Option<PanelKey>, entry: Entry<U>) {
         for id in entry.ids() {
             assert_new("action", self.ids_in(panel), id);
@@ -608,6 +621,7 @@ pub(crate) fn overlaps(first: Option<PanelKey>, second: Option<PanelKey>) -> boo
     first.is_none() || second.is_none() || first == second
 }
 
+#[track_caller]
 pub(crate) fn assert_same_panel(inner: Option<PanelKey>, panel: PanelKey) {
     if let Some(inner) = inner.filter(|inner| *inner != panel) {
         panic!(

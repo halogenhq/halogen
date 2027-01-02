@@ -100,6 +100,7 @@ func (p *Panel[U]) DatabaseNotificationsPollingInterval(interval time.Duration) 
 // WithoutDatabaseNotificationsPolling reloads the unread count of the users'
 // notifications only with each page, never on a timer.
 func (p *Panel[U]) WithoutDatabaseNotificationsPolling() *Panel[U] {
+	p.engine.checks.setsBeside("WithoutDatabaseNotificationsPolling")
 	p.engine.notifications.withoutPolling = true
 
 	return p

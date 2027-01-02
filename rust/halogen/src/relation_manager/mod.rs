@@ -457,6 +457,7 @@ impl<R: ModelResource> RelationManagers<R> {
     /// # Panics
     ///
     /// When the resource has a manager of the same relation.
+    #[track_caller]
     pub fn add<M>(self) -> Self
     where
         M: ManagesRelation<R::User> + OwnedBy<R::Model> + Default,
@@ -469,6 +470,7 @@ impl<R: ModelResource> RelationManagers<R> {
     /// # Panics
     ///
     /// As [`add`](Self::add) does.
+    #[track_caller]
     pub fn add_with<M>(self, configure: impl FnOnce(RelationManager<R::User>) -> RelationManager<R::User>) -> Self
     where
         M: ManagesRelation<R::User> + OwnedBy<R::Model> + Default,
@@ -483,6 +485,7 @@ impl<R: ModelResource> RelationManagers<R> {
     /// # Panics
     ///
     /// As [`add`](Self::add) does.
+    #[track_caller]
     pub fn resource<N>(self) -> Self
     where
         N: NestedResource<Parent = R, User = R::User> + Resource<R::User>,
@@ -498,6 +501,7 @@ impl<R: ModelResource> RelationManagers<R> {
     /// # Panics
     ///
     /// As [`add`](Self::add) does.
+    #[track_caller]
     pub fn resource_with<N>(self, configure: impl FnOnce(RelationManager<R::User>) -> RelationManager<R::User>) -> Self
     where
         N: NestedResource<Parent = R, User = R::User> + Resource<R::User>,
@@ -514,8 +518,13 @@ impl<R: ModelResource> RelationManagers<R> {
     /// # Panics
     ///
     /// As [`add`](Self::add) does, for each of them.
+    #[track_caller]
     pub fn group(self, group: RelationGroup<R>) -> Self {
-        group.managers.into_iter().fold(self, Self::push)
+        let mut managers = self;
+        for manager in group.managers {
+            managers = managers.push(manager);
+        }
+        managers
     }
 
     /// Shows the managers' tabs after a first tab of the form, in one row, rather than under the
@@ -525,6 +534,7 @@ impl<R: ModelResource> RelationManagers<R> {
         self
     }
 
+    #[track_caller]
     fn push(mut self, manager: RelationManager<R::User>) -> Self {
         let name = manager.manager.relationship();
         assert!(
@@ -955,6 +965,7 @@ impl<M: ModelResource> HeaderActions<M> {
     /// # Panics
     ///
     /// When the header has it already.
+    #[track_caller]
     pub fn add<A: ManagerHeaderAction>(self) -> Self {
         self.add_with::<A>(|modal| modal)
     }
@@ -966,6 +977,7 @@ impl<M: ModelResource> HeaderActions<M> {
     ///
     /// When the header has it already, and when the modal of `CreateAction` sets what to pick, which only
     /// `AttachAction` and `AssociateAction` pick.
+    #[track_caller]
     pub fn add_with<A: ManagerHeaderAction>(
         self,
         configure: impl FnOnce(ManagerModal<M::Model>) -> ManagerModal<M::Model>,
@@ -995,6 +1007,7 @@ impl<M: ModelResource> HeaderActions<M> {
     /// # Panics
     ///
     /// When the header shows the export already.
+    #[track_caller]
     pub fn add_export(self) -> Self {
         self.push(ManagerAction::Export, Modal::default())
     }
@@ -1005,10 +1018,12 @@ impl<M: ModelResource> HeaderActions<M> {
     /// # Panics
     ///
     /// When the header shows the import already.
+    #[track_caller]
     pub fn add_import(self) -> Self {
         self.push(ManagerAction::Import, Modal::default())
     }
 
+    #[track_caller]
     fn push(mut self, action: ManagerAction, modal: Modal) -> Self {
         assert!(!self.contains(action), "the action `{}` is added twice", action.name());
         self.0.push(HeaderAction { action, modal });

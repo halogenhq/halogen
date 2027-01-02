@@ -18,7 +18,9 @@ The :rust[`before_delete`]:go[`BeforeDelete`]:php[`beforeDelete`] hook can check
 The [policy](../users/policies.md) decides who may delete a customer at all. The hook then decides whether this customer can go. On a resource that [keeps deleted records](deleting-records.md), it runs as a record goes to the trash, and [hooks of its own](#trash) run around a restore and a permanent delete.:php[ A `409` keeps the user on the page and shows them your message.]
 
 :::php
-Put `#[\Override]` above each hook, as the examples here do. If you misspell its name, PHP stops with an error. Without it, Halogen never runs the method and nothing tells you.
+Put `#[\Override]` above each hook, as the examples here do. If you misspell its name, PHP stops with an error. Without it, Halogen never runs the method, and only [`halogen:doctor`](../production/health-checks.md#your-own-choices) says so.
+
+The names of Filament's hooks, such as `mutateFormDataBeforeCreate`, stop the panel with an error that names Halogen's.
 :::
 
 ## Changing the values a form shows

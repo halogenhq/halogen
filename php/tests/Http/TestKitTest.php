@@ -10,6 +10,7 @@ use Halogen\Schema\Color;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\RecordAbility;
 use Halogen\Schema\Status as ToastStatus;
+use Halogen\Testing\HalogenPage;
 use Halogen\Tests\DeskTestCase;
 use Halogen\Tests\Fixtures\Desk\Assign;
 use Halogen\Tests\Fixtures\Desk\Publish;
@@ -51,6 +52,14 @@ it('reads a list as the user sees it', function () {
         ->assertHeaderActionHidden(Assign::class);
     $stories->show($rust)->assertHeaderActionVisible(Publish::class)->assertHeaderActionVisible('preview');
     expect(fn () => $stories->show($rust)->assertHeaderActionHidden('preview'))->toThrow(ExpectationFailedException::class, 'should not have the header action [preview]');
+    foreach ([
+        fn (HalogenPage $page) => $page->assertRecordActionHidden('publsh', $rust),
+        fn (HalogenPage $page) => $page->assertBulkActionHidden('publsh'),
+        fn (HalogenPage $page) => $page->assertBulkActionNotAllowed('publsh', $rust),
+        fn (HalogenPage $page) => $page->assertHeaderActionHidden(UrlAction::make('Publsh')),
+    ] as $hides) {
+        expect(fn () => $hides($stories->index()))->toThrow(ExpectationFailedException::class, 'resource declares no action publsh: it has');
+    }
     expect(fn () => $stories->index()->assertPageActionHidden(Assign::class))->toThrow(ExpectationFailedException::class, 'use assertHeaderActionVisible()');
     $stories->search('rust')->index()->assertCanSeeTableRecords($rust)->assertCanNotSeeTableRecords($go);
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Console\InstallCommand;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -43,7 +44,7 @@ final readonly class ListViews
         $view = new SavedView;
 
         return ! $panel->savesViews || $view->getConnection()->getSchemaBuilder()->hasTable($view->getTable()) ? [] : [
-            "The database has no table [{$view->getTable()}]: run `php artisan vendor:publish --tag=halogen-saved-views-migrations`, then `php artisan migrate`.",
+            "The database has no table [{$view->getTable()}]: ".InstallCommand::publishing($panel, 'saved-views'),
         ];
     }
 

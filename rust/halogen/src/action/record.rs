@@ -140,6 +140,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
 
     // `R` is the resource that a built-in checks and writes through. An `Action` runs the same with any, so a footer's is
     // `()`.
+    #[track_caller]
     pub(super) fn new<A, R>(
         configure: impl FnOnce(ActionDefinition<A::Model, A::Input>) -> ActionDefinition<A::Model, A::Input>,
     ) -> Self
@@ -156,6 +157,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         Self::defined(declared, configure(A::definition(ActionDefinition::new())).spec)
     }
 
+    #[track_caller]
     fn defined(declared: Declared<U>, mut definition: ActionSpec) -> Self {
         let Declared { name, action, .. } = declared;
         assert_not_builtin(action, name);
@@ -243,6 +245,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         }
     }
 
+    #[track_caller]
     pub(super) fn from_url(action: UrlActionSpec) -> Self {
         assert_not_builtin(TypeId::of::<UrlActionSpec>(), &action.name);
         let schema = action.to_schema();

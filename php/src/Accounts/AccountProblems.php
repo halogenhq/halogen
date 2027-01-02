@@ -32,7 +32,7 @@ final class AccountProblems
         $problems = self::guard($panel);
         if ($accounts->resetsPasswords()) {
             if ($lacks(CanResetPassword::class)) {
-                $problems[] = "passwordReset(): {$user} doesn't implement ".CanResetPassword::class.'.';
+                $problems[] = "passwordReset() mails a link that {$user} can't take: implement ".CanResetPassword::class.' on it.';
             }
             try {
                 PasswordResets::brokerOf($panel);
@@ -41,7 +41,7 @@ final class AccountProblems
             }
         }
         if (($accounts->resetsPasswords() || $accounts->verifiesEmail) && is_a($user, Model::class, true) && ! method_exists($user, 'routeNotificationFor')) {
-            $problems[] = "passwordReset() and emailVerification() mail the user, and {$user} doesn't use ".Notifiable::class.'.';
+            $problems[] = "passwordReset() and emailVerification() mail the user, and {$user} doesn't use ".Notifiable::class.': add the trait.';
         }
         $factors = $accounts->multiFactor;
         if ($factors !== null) {
@@ -49,18 +49,18 @@ final class AccountProblems
                 $problems[] = "multiFactorAuthentication(): {$user} doesn't use ".MultiFactorAuthenticatable::class.', whose columns hold the second factors.';
             }
             if ($factors->email !== null && ! method_exists($user, 'routeNotificationFor')) {
-                $problems[] = "multiFactorAuthentication() mails the user a code, and {$user} doesn't use ".Notifiable::class.'.';
+                $problems[] = "multiFactorAuthentication() mails the user a code, and {$user} doesn't use ".Notifiable::class.': add the trait.';
             }
             $problems = [...$problems, ...array_filter([$factors->hasPasskeys ? RelyingParty::problem() : null]), ...self::providers($factors)];
         }
         if ($accounts->verifiesEmail && $lacks(MustVerifyEmail::class)) {
-            $problems[] = "emailVerification(): {$user} doesn't implement ".MustVerifyEmail::class.', so it would let everyone in.';
+            $problems[] = "emailVerification(): {$user} doesn't implement ".MustVerifyEmail::class.', so it would let everyone in. Implement it.';
         }
         if ($accounts->verifiesEmailChanges && $lacks(MustVerifyEmail::class)) {
-            $problems[] = "emailChangeVerification(): {$user} doesn't implement ".MustVerifyEmail::class.', which marks the new address as verified.';
+            $problems[] = "emailChangeVerification(): {$user} doesn't implement ".MustVerifyEmail::class.', which marks the new address as verified. Implement it.';
         }
         if ($accounts->impersonates && $lacks(HasImpersonation::class)) {
-            $problems[] = "impersonation(): {$user} doesn't implement ".HasImpersonation::class.', which says who may act as whom.';
+            $problems[] = "impersonation(): {$user} doesn't implement ".HasImpersonation::class.', which says who may act as whom. Implement it.';
         }
         if ($accounts->admitsGuests && $panel->tenant !== null) {
             $problems[] = "guestAccess(): the [{$panel->id}] panel has tenants, and a guest belongs to no tenant.";

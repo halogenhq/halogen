@@ -106,6 +106,7 @@ final class Declarations
         $check->resources->tenant($resource);
         $check->resources->nesting($resource);
         $check->resources->version($resource);
+        array_push($check->problems, ...HookNames::problems($resource));
         if (($resource->autosave() ?? 1) < 1) {
             $check->problems[] = $resource::class.'::autosave() needs a second at least.';
         }

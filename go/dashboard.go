@@ -312,7 +312,7 @@ func (d *dashboard) boot() error {
 			case input.StateUpdated != nil:
 				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state, so remove it", input.Field.Column)))
 			case upload.TakesUploads(input):
-				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't upload files, as %s does", input.Field.Column)))
+				problems = append(problems, input.Site.At(fmt.Errorf("its filters can't upload files, as %s does: remove that field", input.Field.Column)))
 			}
 		}
 		problems = append(problems, narrowingProblems(form.Inputs, d.user)...)

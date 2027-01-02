@@ -37,6 +37,14 @@ Buttons in other places have their own checks:
 - In the header of a page or a dashboard, use :rust[`assert_page_action_visible`]:go[`AssertPageActionVisible`]:php[`assertPageActionVisible`] or :rust[`assert_page_action_hidden`]:go[`AssertPageActionHidden`]:php[`assertPageActionHidden`]. To check whether the button works, use :rust[`assert_page_action_enabled`]:go[`AssertPageActionEnabled`]:php[`assertPageActionEnabled`] or :rust[`assert_page_action_disabled`]:go[`AssertPageActionDisabled`]:php[`assertPageActionDisabled`].
 - Above the selected rows, use :rust[`assert_bulk_action_visible`]:go[`AssertBulkActionVisible`]:php[`assertBulkActionVisible`] or :rust[`assert_bulk_action_hidden`]:go[`AssertBulkActionHidden`]:php[`assertBulkActionHidden`].:go[ For a single row, use `AssertBulkActionAllowed` or `AssertBulkActionNotAllowed`.]:php[ For a single row, use `assertBulkActionAllowed` or `assertBulkActionNotAllowed`.]
 
+:::go
+Each of them takes the action's name, such as `mark-as-shipped`. An assertion that an action is hidden also fails for a name that no part of the panel has, so a renamed action can't leave a test that checks nothing.
+:::
+
+:::php
+Each of them takes the action's class or its name. An assertion that an action is hidden also fails for a name that no part of the panel has, so a renamed action can't leave a test that checks nothing.
+:::
+
 :rust[Check the text of any button with `assert_action_has_label`, and its color with `assert_action_has_color`.]:go[Check the text of any button with `AssertActionHasLabel`. To read everything about a button on a row, use `RecordActionState`.]:php[Check the text of any button with `assertActionHasLabel`, and its color with `assertActionHasColor`.]
 
 ### Running an action on many records

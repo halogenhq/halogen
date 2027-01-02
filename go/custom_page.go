@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/signature"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
@@ -286,6 +287,9 @@ func (c *CustomPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *CustomP
 	var own *users.Named
 	if authorize, ok := any(handler).(handlerAuthorizer[U]); ok {
 		own = users.NamedAs(bind.AuthorizeName(bind.TypeOf(handler)), authorize.Authorize)
+	} else if problem := signature.Mismatch[handlerAuthorizer[U]](handler, "Authorize(ctx context.Context, user *"+reflect.TypeFor[U]().String()+") error"); problem != "" {
+		c.engine.problems = append(c.engine.problems, fmt.Errorf("its handler %s has %s", name, problem))
+		return c
 	}
 	c.engine.handlers = append(c.engine.handlers, pageHandler{name: name, authorize: own, run: func(r *web.Request) (any, error) {
 		if own != nil {

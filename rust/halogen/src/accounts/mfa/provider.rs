@@ -109,6 +109,7 @@ impl<U: PanelUser> MultiFactorAuthenticationProviderActions<U> {
     /// When `A` takes a built-in action's name, or its modal can't be submitted, as the user menu
     /// refuses it.
     #[must_use]
+    #[track_caller]
     pub fn add<A: PanelAction<U>>(mut self) -> Self {
         self.actions
             .push(AnyPanelAction::new::<A>().requires_password_confirmation());

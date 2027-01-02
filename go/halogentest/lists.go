@@ -146,6 +146,7 @@ func (l *listAssertions[Self]) AssertRecordActionHidden(key any, name string) Se
 	if _, ok := l.table.rowActions(key)[name]; ok {
 		l.table.t.Fatalf("expected the row %s of %s to hide the %s action, but it shows it", keyText(key), l.table.name, name)
 	}
+	assertDeclared(l.table.t, l.table.request, l.table.props, name)
 
 	return l.self
 }
@@ -261,6 +262,7 @@ func (l *listAssertions[Self]) AssertBulkActionNotAllowed(key any, name string) 
 	if slices.Contains(l.table.bulkAllowed(key), name) {
 		l.table.t.Fatalf("expected %s not to let the %s action run on the record %s, but it does", l.table.name, name, keyText(key))
 	}
+	assertDeclared(l.table.t, l.table.request, l.table.props, name)
 
 	return l.self
 }
@@ -283,6 +285,7 @@ func (l *listAssertions[Self]) AssertHeaderActionHidden(name string) Self {
 	if shown := actionNames(l.table.t, l.table.resource().Table.HeaderActions); slices.Contains(shown, name) {
 		l.table.t.Fatalf("expected the header of %s to hide the %s action, but it shows it", l.table.name, name)
 	}
+	assertDeclared(l.table.t, l.table.request, l.table.props, name)
 
 	return l.self
 }
@@ -317,7 +320,7 @@ func ReadList(t testing.TB, response *webtest.Response) *ListPage {
 		t.Fatal("expected the list page to hold its records, but its table loads after the page: read LoadTable's response")
 	}
 	list := &ListPage{}
-	list.self, list.table = list, &table{t: t, name: "the list", props: p.Props}
+	list.self, list.table = list, &table{t: t, name: "the list", props: p.Props, request: response.Request}
 
 	return list
 }

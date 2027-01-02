@@ -5,6 +5,7 @@ import (
 	"reflect"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/signature"
 )
 
 // CustomData is the data of a widget that a component of the host's asset
@@ -40,11 +41,19 @@ func (*Custom[D]) component() string {
 
 func (*Custom[D]) whenVisible() bool {
 	var data D
-	if visible, ok := any(data).(interface{ WhenVisible() bool }); ok {
+	if visible, ok := any(data).(lazy); ok {
 		return visible.WhenVisible()
 	}
 
 	return false
+}
+
+type lazy interface{ WhenVisible() bool }
+
+func (*Custom[D]) mismatch() string {
+	var data D
+
+	return signature.Mismatch[lazy](data, "WhenVisible() bool")
 }
 
 func (*Custom[D]) model() reflect.Type { return nil }

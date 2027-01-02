@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'When a feature lacks its table, `halogen:doctor` names the `halogen:install` option that writes the migration.'
+time: 2027-01-02T13:20:00.000000+07:00

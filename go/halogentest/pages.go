@@ -10,10 +10,13 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/contract"
+	"halogenhq.dev/halogen/internal/testhook"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -42,6 +45,35 @@ func AssertHeaderActionHidden(t testing.TB, response *webtest.Response, name str
 	if shown := headerActions(t, response); slices.Contains(shown, name) {
 		t.Fatalf("expected the page's header to hide the %s action, but it shows it", name)
 	}
+	assertDeclared(t, response.Request, readCheckedPage(t, response).Props, name)
+}
+
+var builtins = []bind.Builtin{
+	bind.BuiltinView, bind.BuiltinEdit, bind.BuiltinDelete, bind.BuiltinRestore, bind.BuiltinForceDelete, bind.BuiltinCreate, bind.BuiltinReplicate,
+	bind.BuiltinAttach, bind.BuiltinDetach, bind.BuiltinAssociate, bind.BuiltinDissociate, bind.BuiltinExport, bind.BuiltinImport,
+}
+
+// assertDeclared fails t when no part of the panel declares the action named
+// name, which every page would hide, such as one that was renamed since.
+func assertDeclared(t testing.TB, request *web.Request, props map[string]jsontext.Value, name string) {
+	t.Helper()
+	if request == nil || slices.Contains(builtins, bind.Builtin(name)) {
+		return
+	}
+	declared := testhook.DeclaredActions(request)
+	if declared == nil || slices.ContainsFunc(slices.Collect(maps.Values(declared)), func(names []string) bool { return slices.Contains(names, name) }) {
+		return
+	}
+	var resource struct {
+		Slug string `json:"slug"`
+	}
+	_ = json.Unmarshal(props["resource"], &resource, json.RejectUnknownMembers(false))
+	owner, names := "the panel", slices.Concat(slices.Collect(maps.Values(declared))...)
+	if own := declared[resource.Slug]; resource.Slug != "" && len(own) > 0 {
+		owner, names = "the "+resource.Slug+" resource", slices.Clone(own)
+	}
+	slices.Sort(names)
+	t.Fatalf("%s declares no action %s: it has %s", owner, name, strings.Join(slices.Compact(names), ", "))
 }
 
 // AssertActionHasLabel asserts the label of the action named name,
@@ -205,6 +237,8 @@ type table struct {
 	t     testing.TB
 	name  string
 	props map[string]jsontext.Value
+	// Nil for a table that no request of the panel's answered.
+	request *web.Request
 }
 
 func readTable(t testing.TB, response *webtest.Response) *table {
@@ -214,6 +248,7 @@ func readTable(t testing.TB, response *webtest.Response) *table {
 	if !ok {
 		t.Fatalf("expected a list page, but the page is %s", p.Component)
 	}
+	listed.request = response.Request
 
 	return listed
 }
@@ -381,6 +416,8 @@ func (tb *table) assertBulkAction(name string, offered bool) {
 		tb.t.Fatalf("expected a record of %s to allow the %s action, but none does", tb.name, name)
 	case !offered && listed && allowed:
 		tb.t.Fatalf("expected %s not to offer the %s action, but a record allows it", tb.name, name)
+	case !offered:
+		assertDeclared(tb.t, tb.request, tb.props, name)
 	}
 }
 

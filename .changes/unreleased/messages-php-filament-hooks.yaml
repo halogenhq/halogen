@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The PHP panel refuses to start when a resource has one of Filament''s `mutateFormDataBefore...` methods, which it never runs, and names the hook to write.'
+time: 2027-01-02T13:14:00.000000+07:00

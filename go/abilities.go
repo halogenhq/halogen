@@ -121,6 +121,8 @@ type abilityList struct {
 	problems []error
 	reported map[*ability.Declaration]bool
 	policies []policyName
+	// The names of every action that the panel declares, by the slug of what declares it.
+	actionNames map[string][]string
 	// The panel's resource of a model, whose policy decides the export and the import of a relation manager of it.
 	resourceOf func(model reflect.Type) (*resource, bool)
 }
@@ -266,6 +268,7 @@ func (l *abilityList) actions(items []bind.ActionItem) {
 }
 
 func (l *abilityList) action(action *bind.Action) {
+	l.actionNames[l.slug] = append(l.actionNames[l.slug], action.Schema.Name)
 	l.add(action.Check)
 	l.inputs(action.Inputs)
 	l.adjustments(action.Adjustments)
@@ -311,7 +314,7 @@ func (p *panel) abilityProblems() []error {
 func (p *panel) listAbilities() *abilityList {
 	list := &abilityList{
 		subject: AbilitySubjectPanel, label: func(context.Context) string { return p.brandName },
-		declared: map[string]*ability.Declaration{}, reported: map[*ability.Declaration]bool{}, resourceOf: p.resourceOf,
+		declared: map[string]*ability.Declaration{}, reported: map[*ability.Declaration]bool{}, resourceOf: p.resourceOf, actionNames: map[string][]string{},
 	}
 	list.add(p.access, p.activity.page, p.activity.export)
 	if p.accountDeletion != nil {

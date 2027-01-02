@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Console\InstallCommand;
 use Halogen\Dashboard;
 use Halogen\DashboardLayouts\Arrangement;
 use Halogen\DashboardLayouts\DashboardLayout;
@@ -39,7 +40,7 @@ final readonly class DashboardLayouts
         $layout = new DashboardLayout;
 
         return ! $panel->keepsDashboardLayouts || $layout->getConnection()->getSchemaBuilder()->hasTable($layout->getTable()) ? [] : [
-            "The database has no table [{$layout->getTable()}]: run `php artisan vendor:publish --tag=halogen-dashboard-layouts-migrations`, then `php artisan migrate`.",
+            "The database has no table [{$layout->getTable()}]: ".InstallCommand::publishing($panel, 'dashboard-layouts'),
         ];
     }
 

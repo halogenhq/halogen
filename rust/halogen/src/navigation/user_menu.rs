@@ -82,6 +82,7 @@ impl<U: PanelUser> MenuItem<U> {
     /// # Panics
     ///
     /// When `A` takes the name of a built-in action, or its modal can't be submitted.
+    #[track_caller]
     pub fn action<A: PanelAction<U>>() -> Self {
         Self {
             target: MenuTarget::Action(Arc::new(AnyPanelAction::new::<A>())),

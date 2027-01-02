@@ -194,7 +194,7 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 		}
 		names[action.Schema.Name] = true
 		if action.User != nil && action.User != target.User {
-			problems = append(problems, fmt.Errorf("its form's %s action takes the user type %s, but the panel's is %s", action.Schema.Name, action.User, target.User))
+			problems = append(problems, fmt.Errorf("its form's %s action takes the user type %s, but the panel's is %s: write it over *%[3]s", action.Schema.Name, action.User, target.User))
 		}
 	}
 

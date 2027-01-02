@@ -144,7 +144,7 @@ final class Partition
         $relation = $this->query->getRelation($label->relation());
 
         if (! $relation instanceof BelongsTo) {
-            throw new InvalidArgumentException("A partition groups its rows by a record that each belongs to, and {$label->model()}::{$label->relation()}() is no BelongsTo.");
+            throw new InvalidArgumentException("A partition groups its rows by a record that each belongs to, and {$label->model()}::{$label->relation()}() is no BelongsTo: group by a column, or by a BelongsTo.");
         }
 
         // The conditions of the relation come along, such as `withTrashed()`.

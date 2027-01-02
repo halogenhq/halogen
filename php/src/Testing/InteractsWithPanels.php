@@ -73,7 +73,7 @@ trait InteractsWithPanels
     private static function activity(string $event, ?Model $record, ?Authenticatable $by, string $panel): Builder
     {
         $definition = app(Panels::class)->get($panel);
-        $log = $definition->activityLog ?? throw new LogicException("The [{$panel}] panel keeps no activityLog().");
+        $log = $definition->activityLog ?? throw new LogicException("The [{$panel}] panel keeps no activity log: add activityLog() to it.");
         $query = $log->model::query()->where('panel', $panel)->where('event', $event);
         if ($record !== null) {
             $resources = array_filter(PanelResources::build($definition, app()), fn (Resource $resource): bool => $record instanceof ($resource->model()));

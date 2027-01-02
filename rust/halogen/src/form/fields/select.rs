@@ -840,7 +840,7 @@ impl SelectSpec {
     fn assert_no_options(&self) {
         assert!(
             !self.fixed && !self.loads_options(),
-            "the options of the `{}` select are already set",
+            "the `{}` select has two sources of options: keep one, such as `options` or `options_with`",
             self.field.name()
         );
     }
@@ -1677,7 +1677,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the options of the `priority` select are already set")]
+    #[should_panic(expected = "the `priority` select has two sources of options")]
     fn fixed_options_leave_no_room_for_another_source() {
         let _ = Select::new(PRIORITY)
             .options(Vec::<(i64, &str)>::new())

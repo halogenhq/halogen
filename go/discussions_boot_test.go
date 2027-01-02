@@ -65,6 +65,7 @@ func TestAResourceWithDiscussionsAndACollaborativeFieldNeedsThePanelsStores(t *t
 	for _, want := range []string{
 		"the admin panel's posts resource has discussions, which the panel keeps nowhere: add Discussions to the panel",
 		"the admin panel's posts resource's title editor is collaborative, and the panel keeps no drafts: add CollaborationDrafts to the panel",
+		"the admin panel's posts resource's title editor is collaborative, which its editors share over a broadcast: add Broadcasting to the panel",
 	} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot fails with %s, without %q", message, want)
@@ -73,13 +74,18 @@ func TestAResourceWithDiscussionsAndACollaborativeFieldNeedsThePanelsStores(t *t
 }
 
 func TestADraftsRetentionIsAPositiveDurationOfAPanelThatKeepsDrafts(t *testing.T) {
-	for _, panel := range []*halogen.Panel[user]{
-		halogen.NewPanel("admin", everyone).CollaborationDraftRetention(24 * time.Hour),
-		halogen.NewPanel("admin", everyone).CollaborationDrafts(collaboration.New("halogen_collaboration_drafts")).CollaborationDraftRetention(0),
+	drafts := collaboration.New("halogen_collaboration_drafts")
+	for want, panel := range map[string]*halogen.Panel[user]{
+		"CollaborationDraftRetention prunes drafts that the panel doesn't keep: add CollaborationDrafts": halogen.NewPanel("admin", everyone).CollaborationDraftRetention(24 * time.Hour),
+		"CollaborationDraftRetention takes a duration above zero, such as 7*24*time.Hour":                halogen.NewPanel("admin", everyone).CollaborationDrafts(drafts).CollaborationDraftRetention(0),
 	} {
-		if message := boot(t, panel.Renderer(halogentest.NewFixtureRenderer())); !strings.Contains(message, "CollaborationDraftRetention needs CollaborationDrafts and a positive duration") {
-			t.Errorf("the boot fails with %s", message)
+		if message := boot(t, panel.Renderer(halogentest.NewFixtureRenderer())); !strings.Contains(message, want) {
+			t.Errorf("the boot fails with %s, without %q", message, want)
 		}
+	}
+	first := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).CollaborationDraftRetention(24 * time.Hour).CollaborationDrafts(drafts)
+	if err := first.Check(); err != nil {
+		t.Errorf("a retention before its drafts fails the boot: %v", err)
 	}
 }
 

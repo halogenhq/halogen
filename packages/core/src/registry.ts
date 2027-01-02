@@ -261,8 +261,12 @@ export function describeMissing(t: Translator, name: string, modules: AssetModul
     if (!modules.some((module) => failed.has(module.url)) && !reported.has(name)) {
         reported.add(name);
         const urls = modules.map((module) => module.url).join(', ');
-        const failure = `halogen: no asset module registers ${name}. The panel loads ${urls || 'none'}.`;
-        reportFailure(new Error(failure));
+        const names = [...components.keys(), ...pages.keys(), ...elements.keys()].sort().join(', ');
+        reportFailure(
+            new Error(
+                `halogen: no asset module registers ${name}. The panel loads ${urls || 'none'}.${names && ` They register ${names}: register it under the name that the server uses.`}`,
+            ),
+        );
     }
     return t('errors.descriptions.module_failed');
 }

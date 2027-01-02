@@ -14,6 +14,9 @@ use Halogen\Navigation\NavigationItem;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\Panel;
 use Halogen\PanelResources;
+use Halogen\Plugin;
+use Halogen\Schema\DatabaseNotificationsPosition;
+use Halogen\SettingProblems;
 use Halogen\Tests\Fixtures\Academy\Lesson;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Admin\UserResource;
@@ -261,6 +264,63 @@ it('keeps the jobs of an export within what their connection waits', function ()
         ->and(implode(panelProblems($panel())))->not->toContain('takes its job for lost');
     config(['queue.connections.database.retry_after' => 3_600]);
     expect(Exporter::make()->jobTimeout())->toBe(300);
+});
+
+it('asks for the broadcasts that a list follows', function () {
+    $panel = fn (): Panel => Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([ParcelResource::class]);
+    $asked = ParcelResource::class."::table(): %s follows the panel's broadcasts: add broadcasting() to the [faulty] panel.";
+
+    expect(panelProblems($panel()))->toContain(sprintf($asked, 'autoRefresh()'))->toContain(sprintf($asked, 'liveOnChannel()'))
+        ->and(implode(panelProblems($panel()->broadcasting())))->not->toContain("follows the panel's broadcasts");
+});
+
+it('refuses a setting of a feature that the panel leaves out', function (Closure $set, array $problems, Closure $add) {
+    /** @var Closure(Panel): Panel $set */
+    /** @var Closure(Panel): Panel $add */
+    /** @var list<string> $problems */
+    $of = fn (Panel $panel): array => SettingProblems::of($panel->definition());
+    $panel = fn (): Panel => Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin');
+
+    expect($of($set($panel())))->toBe(array_map(fn (string $problem): string => "{$problem} the [faulty] panel.", $problems))
+        ->and($of($add($set($panel()))))->toBe([]);
+})->with([
+    'of the bell' => [
+        fn (Panel $panel) => $panel->databaseNotificationsPosition(DatabaseNotificationsPosition::Sidebar)->databaseNotificationsPollingInterval(5),
+        ['databaseNotificationsPosition() sets up the bell, and the panel has none: add databaseNotifications() to', 'databaseNotificationsPollingInterval() sets up the bell, and the panel has none: add databaseNotifications() to'],
+        fn (Panel $panel) => $panel->databaseNotifications(),
+    ],
+    'of the drafts' => [fn (Panel $panel) => $panel->collaborationDraftRetention(7), ["collaborationDraftRetention() prunes drafts that the panel doesn't keep: add collaborationDrafts() to"], fn (Panel $panel) => $panel->collaborationDrafts()],
+    'of the tokens' => [fn (Panel $panel) => $panel->maxTokenLifetime(7), ['maxTokenLifetime() limits access tokens, and the panel has none: add accessTokens() to'], fn (Panel $panel) => $panel->accessTokens()],
+    'of the logo' => [fn (Panel $panel) => $panel->brandLogoHeight('2rem'), ['brandLogoHeight() goes with a logo, and the panel has none: add brandLogo() to'], fn (Panel $panel) => $panel->brandLogo('/logo.svg')],
+]);
+
+it('refuses a setting of the global search that the panel leaves out', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->globalSearchDebounce(200);
+
+    expect(SettingProblems::of($panel->definition()))->toBe([])
+        ->and(SettingProblems::of($panel->withoutGlobalSearch()->definition()))->toBe(['globalSearchDebounce() sets up the global search, and the panel has none: drop it, or withoutGlobalSearch(), from the [faulty] panel.']);
+});
+
+it('leaves a plugin the setting of a feature that the panel leaves out', function () {
+    $plugin = new class implements Plugin
+    {
+        public function id(): string
+        {
+            return 'look';
+        }
+
+        public function schema(): int
+        {
+            return 1;
+        }
+
+        public function register(Panel $panel): void
+        {
+            $panel->brandLogoHeight('2rem');
+        }
+    };
+
+    expect(SettingProblems::of(Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->plugins([$plugin])->definition()))->toBe([]);
 });
 
 it('lists what keeps a list or a widget from following a change', function () {

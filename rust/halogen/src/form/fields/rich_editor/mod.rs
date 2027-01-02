@@ -928,8 +928,9 @@ impl<M, V> RichEditor<M, V> {
     /// validation and its version check, and a document with no draft starts from the field's saved
     /// value. An image attached in the document uploads for the record, so that any participant's save
     /// takes it, and once a save stores it, the draft holds its path and its URL in place of its
-    /// token, which every open editor receives. The panel must broadcast through Reverb, which carries
-    /// the edits between the browsers; without it, the field is a plain editor.
+    /// token, which every open editor receives. The panel fails to boot without
+    /// [`broadcasting`](crate::Panel::broadcasting), which carries the edits between the browsers. Without
+    /// a Reverb server, the field is a plain editor.
     pub fn collaborative(mut self) -> Self {
         self.spec.rules_mut().collaborative = true;
         self

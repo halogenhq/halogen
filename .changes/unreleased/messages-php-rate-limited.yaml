@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The PHP panel refuses `rateLimitedNotificationUsing()` on an action without `rateLimit()`, as Rust and Go do.'
+time: 2027-01-02T13:23:00.000000+07:00

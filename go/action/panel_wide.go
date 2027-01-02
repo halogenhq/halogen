@@ -3,10 +3,12 @@ package action
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/signature"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -44,6 +46,10 @@ type PanelResource[U, I any] interface {
 	// the modal's validated input. No record is locked for it, so it opens a
 	// transaction of its own when its writes need one.
 	Handle(ctx context.Context, user *U, slug string, input I) (*Result, error)
+}
+
+type panelAuthorizer[U any] interface {
+	Authorize(ctx context.Context, user *U, slug string) error
 }
 
 // PanelRecord is an action on each row of the lists of the resources that
@@ -115,9 +121,10 @@ func (a *PanelResourceAction[U, I]) bindAction(target bind.ActionTarget) (bind.A
 	bound.Kind = bind.ActionPage
 	bound.Schema.ResourceAction = new(true)
 	bound.Ability = string(a.ability)
-	if own, ok := a.action.(interface {
-		Authorize(ctx context.Context, user *U, slug string) error
-	}); ok {
+	if problem := signature.Mismatch[panelAuthorizer[U]](a.action, "Authorize(ctx context.Context, user *"+reflect.TypeFor[U]().String()+", slug string) error"); problem != "" {
+		return bind.ActionItem{}, fmt.Errorf("the panel's header action %s has %s", bound.Schema.Name, problem)
+	}
+	if own, ok := a.action.(panelAuthorizer[U]); ok {
 		bound.Type = bind.TypeOf(a.action)
 		bound.Authorizes(false, func(ctx context.Context, user *U, _ any) error { return own.Authorize(ctx, user, resource.Slug) })
 	}

@@ -240,10 +240,12 @@ final readonly class TableInspection
     }
 
     /**
+     * The key of the tenant or the parent that each of the resource's records belongs to.
+     *
      * @param  \Halogen\Resource<*>  $resource
      * @param  class-string<Model>|null  $tenants
      */
-    private static function ownerKey(Resource $resource, Model $model, ?string $tenants): ?string
+    public static function ownerKey(Resource $resource, Model $model, ?string $tenants): ?string
     {
         $parent = $resource->parentLink();
         if ($parent !== null) {
