@@ -59,19 +59,19 @@ export { label };
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	body := client.Get("/admin/login").AssertOK().Body
 	for _, want := range []*regexp.Regexp{
-		regexp.MustCompile(`<script type="importmap" data-cfasync="false" nonce="[^"]+">\{"imports":\{"@halogenhq/core":"[^"]*/vendor/halogen-fixture/runtime/halogen-core\.js\?id=[^"]+"`),
-		regexp.MustCompile(`"@halogenhq/fixture":"[^"]*/vendor/halogen-fixture/runtime/fixture\.js\?id=[^"]+"`),
-		regexp.MustCompile(`"[^"]*/vendor/reports/shared-B1x2\.js":"[^"]*/vendor/reports/shared-B1x2\.js\?id=[^"]+"`),
-		regexp.MustCompile(`"[^"]*/vendor/reports/reports-C3y4\.js":"[^"]*/vendor/reports/reports-C3y4\.js\?id=[^"]+"`),
-		regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/reports/extensions\.js\?id=[^"]+" nonce="[^"]+"><link rel="modulepreload" href="[^"]*/vendor/reports/shared-B1x2\.js\?id=[^"]+" nonce="[^"]+">`),
-		regexp.MustCompile(`<link rel="stylesheet" href="[^"]*/vendor/reports/extensions\.css\?id=[^"]+">`),
-		regexp.MustCompile(`"assetModules":\[\{"url":"[^"]*/vendor/reports/extensions\.js\?id=[^"]+"\}\]`),
+		regexp.MustCompile(`<script type="importmap" data-cfasync="false" nonce="[^"]+">\{"imports":\{"@halogenhq/core":"/vendor/halogen-fixture/runtime/halogen-core\.js\?id=[^"]+"`),
+		regexp.MustCompile(`"@halogenhq/fixture":"/vendor/halogen-fixture/runtime/fixture\.js\?id=[^"]+"`),
+		regexp.MustCompile(`"/vendor/reports/shared-B1x2\.js":"/vendor/reports/shared-B1x2\.js\?id=[^"]+"`),
+		regexp.MustCompile(`"/vendor/reports/reports-C3y4\.js":"/vendor/reports/reports-C3y4\.js\?id=[^"]+"`),
+		regexp.MustCompile(`<link rel="modulepreload" href="/vendor/reports/extensions\.js\?id=[^"]+" nonce="[^"]+"><link rel="modulepreload" href="/vendor/reports/shared-B1x2\.js\?id=[^"]+" nonce="[^"]+">`),
+		regexp.MustCompile(`<link rel="stylesheet" href="/vendor/reports/extensions\.css\?id=[^"]+">`),
+		regexp.MustCompile(`"assetModules":\[\{"url":"/vendor/reports/extensions\.js\?id=[^"]+"\}\]`),
 	} {
 		if !want.MatchString(body) {
 			t.Errorf("the page doesn't hold %s:\n%s", want, body)
 		}
 	}
-	if strings.Contains(body, "manifest.json") || strings.Contains(body, `modulepreload" href="http://localhost/vendor/reports/reports-`) {
+	if strings.Contains(body, "manifest.json") || strings.Contains(body, `modulepreload" href="/vendor/reports/reports-`) {
 		t.Errorf("the page loads the manifest or preloads a chunk that the module imports with import():\n%s", body)
 	}
 	client.Get("/vendor/reports/reports-C3y4.js").AssertOK()
@@ -98,15 +98,15 @@ func TestAPluginsModuleLoadsWithThePagesThatShowItsComponents(t *testing.T) {
 		panel := halogen.NewPanel("admin", everyone).Renderer(renderer).Plugins(pagedBanner{module, page})
 		return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).Get("/admin/login").AssertOK().Body
 	}
-	preload := regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/banner/banner\.js\?id=[^"]+"`)
-	stylesheet := regexp.MustCompile(`<link rel="stylesheet" href="[^"]*/vendor/banner/banner\.css\?id=[^"]+">`)
+	preload := regexp.MustCompile(`<link rel="modulepreload" href="/vendor/banner/banner\.js\?id=[^"]+"`)
+	stylesheet := regexp.MustCompile(`<link rel="stylesheet" href="/vendor/banner/banner\.css\?id=[^"]+">`)
 
 	elsewhere := login(schema.PageComponentDashboard)
 	if preload.MatchString(elsewhere) || stylesheet.MatchString(elsewhere) {
 		t.Errorf("the login page loads the module of a banner that only the dashboard shows:\n%s", elsewhere)
 	}
 	for _, want := range []*regexp.Regexp{
-		regexp.MustCompile(`"assetModules":\[\{"components":\["BannerNotice"\],"stylesheets":\["[^"]*/vendor/banner/banner\.css\?id=[^"]+"\],"url":"[^"]*/vendor/banner/banner\.js\?id=[^"]+"\}\]`),
+		regexp.MustCompile(`"assetModules":\[\{"components":\["BannerNotice"\],"stylesheets":\["/vendor/banner/banner\.css\?id=[^"]+"\],"url":"/vendor/banner/banner\.js\?id=[^"]+"\}\]`),
 		regexp.MustCompile(`<meta name="halogen-module-stylesheets" content="">`),
 	} {
 		if !want.MatchString(elsewhere) {
@@ -130,7 +130,7 @@ func TestAModuleWithoutAManifestIsOneFile(t *testing.T) {
 	)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	body := client.Get("/admin/login").AssertOK().Body
-	if !regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/redirects/redirects\.js\?id=[^"]+"`).MatchString(body) {
+	if !regexp.MustCompile(`<link rel="modulepreload" href="/vendor/redirects/redirects\.js\?id=[^"]+"`).MatchString(body) {
 		t.Errorf("the page doesn't load the module at its hash:\n%s", body)
 	}
 	if strings.Contains(body, "redirects-notice.js") {

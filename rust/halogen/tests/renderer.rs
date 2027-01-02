@@ -50,7 +50,7 @@ fn debugging() -> Application {
 
 /// The URL in `html` of the bundle's `file`, at its content hash.
 fn versioned<'a>(html: &'a str, file: &str) -> &'a str {
-    let prefix = format!("http://localhost/vendor/halogen-fixture/{file}?id=");
+    let prefix = format!("/vendor/halogen-fixture/{file}?id=");
     let start = html
         .find(&prefix)
         .unwrap_or_else(|| panic!("no versioned {file}: {html}"));
@@ -66,9 +66,7 @@ async fn the_root_view_links_the_renderers_files(app: Application) {
         html.find(versioned(&html, "app.js")).unwrap(),
     );
     assert!(fonts < stylesheet && stylesheet < script, "{html}");
-    assert!(html.contains(
-        r#"<script type="module" data-cfasync="false" src="http://localhost/vendor/halogen-fixture/app.js?id="#
-    ));
+    assert!(html.contains(r#"<script type="module" data-cfasync="false" src="/vendor/halogen-fixture/app.js?id="#));
     // The safe areas' insets are 0 on iOS unless the page covers the whole screen.
     assert!(
         html.contains(r#"<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">"#)
@@ -82,9 +80,8 @@ async fn the_root_view_preloads_the_first_pages_chunks_before_the_script(app: Ap
     let nonce = &html[html.find(meta).expect("the page's nonce") + meta.len()..];
     let nonce = &nonce[..nonce.find('"').expect("a closing quote")];
     let preload = |file: &str| {
-        let link = format!(
-            r#"<link rel="modulepreload" href="http://localhost/vendor/halogen-fixture/assets/{file}" nonce="{nonce}">"#
-        );
+        let link =
+            format!(r#"<link rel="modulepreload" href="/vendor/halogen-fixture/assets/{file}" nonce="{nonce}">"#);
         html.find(&link)
             .unwrap_or_else(|| panic!("no preload of {file}: {html}"))
     };
@@ -151,7 +148,7 @@ async fn a_release_ignores_a_hot_file(app: Application) {
 
 /// The files of the bundle that `html` prefetches, in order.
 fn prefetched(html: &str) -> Vec<&str> {
-    html.split(r#"<link rel="prefetch" as="script" crossorigin href="http://localhost/vendor/halogen-fixture/"#)
+    html.split(r#"<link rel="prefetch" as="script" crossorigin href="/vendor/halogen-fixture/"#)
         .skip(1)
         .map(|rest| &rest[..rest.find('"').expect("a closing quote")])
         .collect()
@@ -211,7 +208,7 @@ async fn the_import_map_has_halogens_specifiers_and_the_renderers_alone(app: App
     ] {
         let url = imports[specifier].as_str().unwrap();
         assert!(
-            url.starts_with(&format!("http://localhost/vendor/halogen-fixture/{entry}?id=")),
+            url.starts_with(&format!("/vendor/halogen-fixture/{entry}?id=")),
             "{specifier}: {url}"
         );
     }
@@ -229,7 +226,7 @@ async fn an_embedded_modules_chunks_load_at_their_hashes_from_its_manifest(app: 
     // The chunk that the module imports and the page's chunk that it loads with `import()`, each at
     // the hash that the vendor route caches for good.
     for chunk in ["shared-B1x2.js", "reports-C3y4.js"] {
-        let url = format!("http://localhost/vendor/extensions/{chunk}");
+        let url = format!("/vendor/extensions/{chunk}");
         let versioned = imports[&url]
             .as_str()
             .unwrap_or_else(|| panic!("no entry of {chunk}: {map:?}"));
@@ -239,16 +236,16 @@ async fn an_embedded_modules_chunks_load_at_their_hashes_from_its_manifest(app: 
             .assert_ok()
             .assert_header_contains("cache-control", "immutable");
     }
-    assert!(!imports.contains_key("http://localhost/vendor/extensions/manifest.json"));
+    assert!(!imports.contains_key("/vendor/extensions/manifest.json"));
     // The module, then the chunk that it imports statically.
     let module = html
-        .find(r#"<link rel="modulepreload" href="http://localhost/vendor/extensions/extensions.js?id="#)
+        .find(r#"<link rel="modulepreload" href="/vendor/extensions/extensions.js?id="#)
         .expect("the module's preload");
     let shared = html
-        .find(r#"<link rel="modulepreload" href="http://localhost/vendor/extensions/shared-B1x2.js?id="#)
+        .find(r#"<link rel="modulepreload" href="/vendor/extensions/shared-B1x2.js?id="#)
         .expect("the static import's preload");
     assert!(module < shared, "{html}");
-    assert!(!html.contains(r#"<link rel="modulepreload" href="http://localhost/vendor/extensions/reports"#));
+    assert!(!html.contains(r#"<link rel="modulepreload" href="/vendor/extensions/reports"#));
 }
 
 #[laravel::test(app = debugging)]

@@ -17,8 +17,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
-	"go.laravel.com/urls"
-	"go.laravel.com/view"
 	"go.laravel.com/vite"
 	"go.laravel.com/web"
 
@@ -548,11 +546,12 @@ func (p *panel) rootViewData(r *web.Request) {
 		class += " dark"
 	}
 	namespace := p.rendererBundle.vendorNamespace()
-	stylesheet := view.VendorAsset(r, namespace, "app.css")
+	stylesheet := assets.VendorURL(r, namespace, "app.css")
 	if p.assets.theme != "" {
 		stylesheet = assets.CurrentURL(r, p.assets.theme)
 	}
-	inertia.ViewData(r, "assets", namespace)
+	inertia.ViewData(r, "script", assets.VendorURL(r, namespace, "app.js"))
+	inertia.ViewData(r, "fonts", assets.VendorURL(r, namespace, "fonts.css"))
 	inertia.ViewData(r, "class", class)
 	inertia.ViewData(r, "words", func(key string) string { return p.trans(r, key, nil) })
 	inertia.ViewData(r, "idleLogout", p.idleLogoutReason(r))
@@ -569,7 +568,7 @@ func (p *panel) rootViewData(r *web.Request) {
 		for i, file := range files {
 			// The URL that the entry's own import resolves to, with no ?id=,
 			// so that the browser fetches each chunk once.
-			links[i] = urls.To(r, "vendor/"+namespace+"/"+file)
+			links[i] = "/vendor/" + namespace + "/" + file
 		}
 		return links
 	}
