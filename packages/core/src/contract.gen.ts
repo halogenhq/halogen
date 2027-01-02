@@ -6547,6 +6547,13 @@ export interface RelationManagerTable {
      */
     groups?: RecordGroup[];
     /**
+     * What each of the header's actions that run on the owner is for the user, by name, at the owner's own
+     * URLs. An action without a state is the manager's own. Absent when the header shows none.
+     */
+    headerActionStates?: {
+        [k: string]: RecordActionState;
+    };
+    /**
      * The labels of the records that the create modal's relationship selects start with.
      */
     optionLabels: OptionLabels;

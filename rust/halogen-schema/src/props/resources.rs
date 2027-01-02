@@ -652,6 +652,10 @@ pub struct RelationManagerTable {
     /// say: none for a filter without them, whose chip shows its label. Absent when no filter has any.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub filter_indicators: BTreeMap<String, Vec<FilterIndicator>>,
+    /// What each of the header's actions that run on the owner is for the user, by name, at the owner's
+    /// own URLs. An action without a state is the manager's own. Absent when the header shows none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub header_action_states: BTreeMap<String, RecordActionState>,
     /// What each record action is on each record of the page.
     pub record_actions: RecordActionStates,
     /// The drawings of the icons that the records' cells and record actions name, from the closures of
