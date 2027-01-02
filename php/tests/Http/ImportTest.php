@@ -164,6 +164,16 @@ it('takes back its file of failed rows', function () {
         ]);
 });
 
+it('leaves out the old reasons of a file made in another language', function () {
+    [, $editor] = depot();
+    import("Reference,Email,Lỗi\nF-1,nope,Trường email phải là một địa chỉ email hợp lệ.");
+
+    expect(failed($editor))->toBe([
+        ['Reference', 'Email', 'Error'],
+        ['F-1', 'nope', 'The email field must be a valid email address.'],
+    ]);
+});
+
 it('keeps to the tenant and to what the user sees', function () {
     [$publication, $editor] = depot('editor');
     $mill = publication('mill');

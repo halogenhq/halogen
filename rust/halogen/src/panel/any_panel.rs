@@ -84,6 +84,12 @@ impl<U> AnyPanel<U> {
         )
     }
 
+    pub(crate) fn trans_in_each_locale(&self, key: &str) -> Vec<String> {
+        let translator = &self.localization.translator;
+        let locales = translator.locales().into_iter();
+        locales.map(|locale| translator.message(locale, key)).collect()
+    }
+
     pub(crate) fn trans_choice(&self, key: &str, count: usize) -> String {
         let counted = u64::try_from(count).unwrap_or(u64::MAX);
         let message = self
