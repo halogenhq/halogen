@@ -190,6 +190,9 @@ type Action struct {
 	LabelKey string
 	// OnPage marks the URL action of a page's header, which reads the page's user.
 	OnPage bool
+	// OnOwner marks an action in a relation manager's header that runs on the
+	// owner record, at its resource's own URLs.
+	OnOwner bool
 	// LabelReplace is the values of the label's :placeholders.
 	LabelReplace map[string]string
 	// LabelFunc, when set, returns the label in the language of ctx.

@@ -139,6 +139,16 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 		page.boundHeader, problems = bound, append(problems, pageProblems...)
 		r.resolved.actions.bound[placePageHeaders] = append(r.resolved.actions.bound[placePageHeaders], bound...)
 	}
+	for _, entry := range r.relationManagers() {
+		manager := entry.manager
+		// A manager that doesn't resolve is among the problems of the managers.
+		if manager.resolve() != nil || manager.nested == nil && manager.ownerModel() != target.Model {
+			continue
+		}
+		bound := manager.ownerActions()
+		problems = append(problems, r.placedProblems(placeManagerHeaders, manager.name()+" relation manager's header actions", bound, form)...)
+		r.resolved.actions.bound[placeManagerHeaders] = append(r.resolved.actions.bound[placeManagerHeaders], bound...)
+	}
 	problems = append(problems, r.sharedNameProblems()...)
 	for _, click := range r.resolved.list.ClickActions {
 		action, ok := findActionOf(r.resolved.actions.bound[placeRecord], click.Type)

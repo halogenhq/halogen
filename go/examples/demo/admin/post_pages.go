@@ -24,7 +24,7 @@ type SearchListing struct {
 	CanonicalURL *string `json:"canonical_url" db:"canonical_url"`
 }
 
-func postPages() *halogen.SubNavigation[models.Post, models.User] {
+func postPages(comments *Resource[models.Comment]) *halogen.SubNavigation[models.Post, models.User] {
 	preview := panels.NewRecordPage[SearchListing, models.Post]("SEO preview").NavigationIcon(schema.IconSearch).
 		Form(func(s *SearchListing) *form.Form {
 			return form.New(
@@ -43,7 +43,7 @@ func postPages() *halogen.SubNavigation[models.Post, models.User] {
 			return &SearchListing{title, p.Slug, p.Excerpt, p.CanonicalURL}, nil
 		}).
 		HeaderActions(action.NewEditAction(), action.NewRecordAction(SharePreview{}))
-	return panels.NewSubNavigation[models.Post]().View().Edit().Relation(PostComments()).Relation(PostTags()).Page(preview)
+	return panels.NewSubNavigation[models.Post]().View().Edit().Relation(PostComments(comments)).Relation(PostTags()).Page(preview)
 }
 
 func postHeading(text string) func(context.Context, halogen.RecordLessPage, *models.User) (schema.PageHeading, error) {
