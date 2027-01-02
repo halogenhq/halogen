@@ -154,7 +154,7 @@ async fn relation_page<U: PanelUser>(
     let slug = relation_slug(name);
     let (owner, items) = owner(panel, user, &**resource, key, &slug).await?;
     let related = related_for(panel, user, manager.related_model()).await?;
-    if manager.has_visibility() && !manager.bind(&owner, related)?.is_visible() {
+    if manager.has_visibility() && !manager.bind(&owner, related)?.is_visible(user) {
         return Err(laravel::abort(404));
     }
     let component = PageComponent::ResourcesRelated;

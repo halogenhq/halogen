@@ -1,0 +1,3 @@
+kind: Added
+body: A text entry divides its number and shortens it, with `divide_by` and `compact` in Rust and `DivideBy` and `Compact` in Go, as a text column does.
+time: 2027-01-02T14:12:00+07:00

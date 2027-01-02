@@ -20,7 +20,7 @@ use Illuminate\Support\Collection;
 /** Shows the image at the URL that the column holds, or the file of a `disk()` whose path it holds. A list shows each. It needs `alt()` or `decorative()`. */
 final class ImageColumn extends Column
 {
-    use ShowsImages;
+    use LinksCells, ShowsImages;
 
     /** @param ModelColumn<Model, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>> $column */
     public static function make(ModelColumn $column): self
@@ -80,6 +80,9 @@ final class ImageColumn extends Column
     {
         return array_keys(array_filter([
             ...array_fill_keys([...parent::problems(), ...$this->imageProblems()], true),
+            'has openUrlInNewTab() without a URL: call urlUsing().' => $this->opensInNewTab && $this->url === null,
+            'has images that open over the page and link to a URL: drop openable() or urlUsing().' => $this->isOpenable && $this->url !== null,
+            'links images that are decorative(), and a link needs a name: call alt() in its place.' => $this->isDecorative && $this->url !== null,
             // The policy of the list's record says nothing of who sees the related one's files.
             'shows a related record\'s private files, which its own policy decides on. Show them in a list of their own.' => $this->column instanceof RelatedColumn && $this->storage?->isPublic() === false,
         ]));
@@ -88,6 +91,6 @@ final class ImageColumn extends Column
     /** @internal */
     public function toSchema(CardRole|Absent $card): Schema
     {
-        return new Schema($this->base($card), ...$this->imageProperties(), lazy: $this->isLazy ?: Absent::Property);
+        return new Schema($this->base($card), ...$this->imageProperties(), lazy: $this->isLazy ?: Absent::Property, openUrlInNewTab: $this->opensInNewTab ?: Absent::Property);
     }
 }

@@ -392,5 +392,28 @@ func entryPresentation(t testing.TB) []conformance.Parts {
 					WithoutContainer(),
 			)
 		}))},
+		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+			return entries.New(
+				entries.NewTextEntry(&s.Status).
+					Badge().
+					Colors(table.ValueColor("draft", schema.ColorGray)).
+					ColorFunc(func(*article) schema.Color { return schema.ColorDanger }).
+					IconFunc(func(*article) schema.Icon { return "clock" }).
+					TooltipFunc(func(context.Context, *article) string { return "Due yesterday" }),
+				entries.NewTextEntry(&s.Fee).
+					Tooltip("Before tax").
+					TooltipFunc(func(context.Context, *article) string { return "" }),
+				entries.NewIconEntry(&s.Featured).
+					Boolean().
+					ColorFunc(func(*article) schema.Color { return schema.ColorWarning }).
+					IconFunc(func(*article) schema.Icon { return "pin" }),
+			)
+		}))},
+		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+			return entries.New(
+				entries.NewTextEntry(&s.Fee).Money("USD").DivideBy(100),
+				entries.NewTextEntry(&s.ReadingTime).Compact(),
+			)
+		}))},
 	}
 }

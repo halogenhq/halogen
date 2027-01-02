@@ -1,7 +1,9 @@
 use std::fmt;
 
+use laravel::auth::Access;
+
 use super::engine::model::ModelFacts;
-use super::{Resource, Revisions};
+use super::{AnyAbility, BoxAbility, Resource, Revisions};
 use crate::PanelUser;
 use crate::http::routes::is_record_segment;
 use crate::i18n::Label;
@@ -19,15 +21,31 @@ pub(crate) fn lens_path(slug: &str, name: &str) -> String {
     format!("{slug}/{LENSES}/{name}")
 }
 
-/// The sub-navigation's items of the lenses of `resource`, of which the one at the path `active` is the
-/// page shown.
-pub(crate) fn lens_items<U: PanelUser>(
+/// The lenses of `resource` that `user`, who may list its records, opens.
+pub(crate) async fn shown_lenses<'r, U: PanelUser>(
+    resource: &'r dyn Resource<U>,
+    user: &U,
+) -> laravel::Result<Vec<&'r LensSpec>> {
+    let mut shown = Vec::new();
+    for lens in resource.navigation().lenses() {
+        if lens.access(Some(user)).await?.allowed() {
+            shown.push(lens);
+        }
+    }
+    Ok(shown)
+}
+
+/// The sub-navigation's items of the lenses of `resource` that `user` opens, of which the one at the path
+/// `active` is the page shown.
+pub(crate) async fn lens_items<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
+    user: &U,
     active: Option<&str>,
-) -> impl Iterator<Item = SubNavigationItem> {
+) -> laravel::Result<Vec<SubNavigationItem>> {
     let slug = resource.identity().slug();
-    resource.navigation().lenses().iter().map(move |lens| {
+    let lenses = shown_lenses(resource, user).await?;
+    let items = lenses.into_iter().map(|lens| {
         let path = lens_path(slug, lens.name);
         SubNavigationItem {
             label: lens.label(),
@@ -35,7 +53,8 @@ pub(crate) fn lens_items<U: PanelUser>(
             url: panel.link(&format!("/{path}")),
             is_active: active == Some(&*path),
         }
-    })
+    });
+    Ok(items.collect())
 }
 
 /// Another list of a resource's records at `{resource}/lenses/{name}`, with a table and a query of its
@@ -57,15 +76,16 @@ pub(crate) fn lens_items<U: PanelUser>(
 /// ```
 ///
 /// Everything but the table and its query stays the resource's: whoever may list its records opens its
-/// lenses, a lens reads the records that the resource's `query` and the tenant let its user reach, and
-/// each record's actions and pages are the resource's, under its policy. A lens shows none of the
-/// list's widgets.
+/// lenses, unless [`visible_for`](Self::visible_for) asks for more, a lens reads the records that the
+/// resource's `query` and the tenant let its user reach, and each record's actions and pages are the
+/// resource's, under its policy. A lens shows none of the list's widgets.
 pub struct Lens<M> {
     name: &'static str,
     label: Option<Label>,
     icon: Option<Icon>,
     table: Option<BuildTable<M>>,
     query: Option<QueryClosure>,
+    visible_for: Option<AnyAbility>,
 }
 
 type BuildTable<M> = Box<dyn FnOnce(Table<M>) -> Table<M>>;
@@ -89,6 +109,7 @@ impl<M> Lens<M> {
             icon: None,
             table: None,
             query: None,
+            visible_for: None,
         }
     }
 
@@ -108,6 +129,22 @@ impl<M> Lens<M> {
     /// resource's own table takes but `reorderable`. The form's fields write its editable columns.
     pub fn table(mut self, build: impl FnOnce(Table<M>) -> Table<M> + 'static) -> Self {
         self.table = Some(Box::new(build));
+        self
+    }
+
+    /// Opens the lens only to the users whom `ability` allows, of those who may list the resource's
+    /// records: a policy method that takes no record, as in `OrderPolicy::view_finances`. It is checked
+    /// on each request. The lens leaves anyone else's sub-navigation, its address answers them with a
+    /// `403`, and a program of theirs finds no such lens.
+    ///
+    /// It tidies the panel. The policy and the resource's `query` guard the records.
+    pub fn visible_for<U, F, K>(mut self, ability: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: crate::IntoAbility<U, (), K>,
+        K: 'static,
+    {
+        self.visible_for = Some(AnyAbility::new(ability));
         self
     }
 }
@@ -149,6 +186,7 @@ pub struct LensSpec {
     pub(crate) table: TableSpec,
     // Of the schema of its pages, whose table is its own.
     pub(crate) revisions: Revisions,
+    visible_for: Option<AnyAbility>,
 }
 
 impl LensSpec {
@@ -168,6 +206,21 @@ impl LensSpec {
     /// The icon of the lens's item in the sub-navigation.
     pub fn icon(&self) -> Option<Icon> {
         self.icon
+    }
+
+    pub(crate) fn visible_ability<U: 'static>(&self) -> Option<&BoxAbility<U>> {
+        self.visible_for.as_ref()?.of::<U>()
+    }
+
+    /// What the lens's own `visible_for` says of `user`, or of a guest, who may list the records.
+    pub(crate) async fn access<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<Access> {
+        match &self.visible_for {
+            Some(ability) => {
+                let setter = || format!("the `visible_for` of the `{}` lens", self.name);
+                ability.access(user, setter).await
+            }
+            None => Ok(Access::allow()),
+        }
     }
 
     /// Its table, which only its own records reach.
@@ -207,8 +260,11 @@ pub fn build_lenses<M: 'static, U: 'static>(
             icon: lens.icon,
             table,
             revisions: Revisions::default(),
+            visible_for: lens.visible_for,
         };
         let owner = spec.owner(resource);
+        let visible_for = spec.visible_for.as_ref();
+        problems.extend(visible_for.and_then(|ability| ability.user_problem::<U>(&format!("{owner}'s `visible_for`"))));
         problems.extend(name_problem(&owner, &spec, &built));
         if spec.table.iter_columns().next().is_none() {
             problems.push(format!("{owner} has no columns: give it some in its `table`"));

@@ -119,7 +119,11 @@ func (a askedTable) still(r *web.Request, names []string, size int, reads func(m
 		columns = keepColumns(columns, names)
 	}
 	declared = cardResource(declared, columns)
-	data, err := a.of.panel.drawnTable(r, res, declared, a.read, size, bind.TableDefaults{WithoutPagination: true})
+	listing, summaries, err := res.records.widgetRecords(r, res, nil, a.read, size)
+	if err != nil {
+		return schema.TableWidgetData{}, err
+	}
+	data, err := a.of.panel.drawnTable(r, res, declared, a.read, listing, summaries, bind.TableDefaults{WithoutPagination: true})
 	if err != nil {
 		return data, err
 	}

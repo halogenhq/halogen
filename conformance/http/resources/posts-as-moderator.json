@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "What a moderator sees of the posts on their list, by name: the table's columns, filters, groups and actions, the form's fields and the infolist's entries, without the writer's fee, which only admins see.",
+    "description": "What a moderator sees of the posts on their list, by name: the table's columns, filters, groups and actions, the form's fields and the infolist's entries, without the writer's fee, which only admins see, and without \"My posts\", as a moderator writes none. The form that lays the filters out doesn't name that one either.",
     "persona": "moderator",
     "steps": [
         {
@@ -316,11 +316,6 @@
                                     "$etc": true
                                 },
                                 {
-                                    "name": "mine",
-                                    "component": "QueryFilter",
-                                    "$etc": true
-                                },
-                                {
                                     "name": "submitted_at",
                                     "component": "DateFilter",
                                     "$etc": true
@@ -338,6 +333,18 @@
                                 {
                                     "name": "review",
                                     "component": "QueryFilter",
+                                    "$etc": true
+                                }
+                            ],
+                            "filtersFormSchema": [
+                                {
+                                    "kind": "grid",
+                                    "filters": ["published", "cover", "stage", "user", "category"],
+                                    "$etc": true
+                                },
+                                {
+                                    "kind": "grid",
+                                    "filters": ["submitted_at", "has_comments", "reading_time", "review"],
                                     "$etc": true
                                 }
                             ],
@@ -439,10 +446,6 @@
                             "tabs": [
                                 {
                                     "name": "all",
-                                    "$etc": true
-                                },
-                                {
-                                    "name": "needs_review",
                                     "$etc": true
                                 },
                                 {

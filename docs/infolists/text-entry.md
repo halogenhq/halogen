@@ -77,6 +77,14 @@ If every value should have the same color, use :rust[`color`]:go[`Color`]:php[`c
 
 A color from :rust[`colors`]:go[`Colors`]:php[`colors`] takes precedence over this one.
 
+If the color depends on more than the value, return it from :rust[`color_with`]:go[`ColorFunc`]:php[`colorUsing`], which receives the whole record. In this example, zero appears in red and quantities from one to nine appear in amber:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/color-of-record]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/color-of-record]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/color-of-record]{meta='title="app/Admin/ProductResource.php"'}
+
 ## Showing a person's avatar
 
 If an entry names a person, you may show their initials before the name using :rust[`avatar`]:go[`Avatar`]:php[`avatar`]:
@@ -115,6 +123,14 @@ To put it after the value, use :rust[`icon_position`]:go[`IconPosition`]:php[`ic
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/13]{meta='title="app/Admin/OrderResource.php"'}
 
+If the icon depends on the record, return it from :rust[`icon_with`]:go[`IconFunc`]:php[`iconUsing`]. Here, a speech bubble marks an order that has a note:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/icon-of-record]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/icon-of-record]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/icon-of-record]{meta='title="app/Admin/OrderResource.php"'}
+
 If the icon should replace the text, use an [icon entry](icon-entry.md).
 
 ## Formatting numbers and prices
@@ -126,6 +142,16 @@ You may group the digits of a number using :rust[`numeric`]:go[`Numeric`]:php[`n
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/24]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/24]{meta='title="app/Admin/ProductResource.php"'}
+
+If your column counts in a smaller unit than your team does, divide the number using :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`]. Here, the shop counts its stock by the dozen:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/divided]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/divided]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/divided]{meta='title="app/Admin/ProductResource.php"'}
+
+To shorten a large number, add :rust[`compact`]:go[`Compact`]:php[`compact`]. Then `12000` reads 12K.
 
 For money, pass a three-letter ISO 4217 currency code to :rust[`money`]:go[`Money`]:php[`money`]:
 
@@ -145,7 +171,7 @@ If your records are in several currencies, pass a function to :rust[`money_with`
 
 If the function returns :rust[`None`]:go[an empty string]:php[`null`], the amount uses the currency you passed to :rust[`money`]:go[`Money`]:php[`money`]. Without one, it shows as a plain number.
 
-If your column stores amounts in cents, or in the smallest unit of another currency, add :rust[`minor_units`]:go[`MinorUnits`]:php[`minorUnits`]. Then `500` is $5.00 in dollars and ¥500 in yen.
+If your column stores amounts in cents, or in the smallest unit of another currency, add :rust[`minor_units`]:go[`MinorUnits`]:php[`minorUnits`]. Then `500` is $5.00 in dollars and ¥500 in yen. This replaces the divisor, so an entry can't have both.
 
 By default, Halogen uses the currency's own decimal places. A price in yen or dong has none. You may change them by adding :rust[`numeric`]:go[`Numeric`]:php[`numeric`]:
 
@@ -626,10 +652,11 @@ A text entry also has the [methods that entries share](entries.md).
 | Badge | `badge` | `Badge` | `badge` | Put each value in a badge. |
 | Names and colors | `labels`, `enum_labels`, `colors`, `enum_colors`, `color` | `Labels`, `EnumLabels`, `Colors`, `EnumColors`, `Color` | `labels`, `colors`, `color` | Name and color each value, or color them all. |
 | Icon of each value | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons`, `withoutIcons` | Show an icon in each value's badge. |
+| Look by record | `color_with`, `icon_with` | `ColorFunc`, `IconFunc` | `colorUsing`, `iconUsing` | Choose the color or the icon with a function. |
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
 | Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | `icon`, `iconColor`, `iconPosition` | Show an icon on either side. |
 | Numbers | `numeric`, `money`, `money_with`, `locale` | `Numeric`, `Money`, `MoneyFunc`, `Locale` | `numeric`, `money`, `moneyUsing`, `locale` | Set decimal places, one currency, a currency for each record or a language tag. |
-| Minor units | `minor_units` | `MinorUnits` | `minorUnits` | Read an amount stored in cents. |
+| Scale | `divide_by`, `minor_units`, `compact` | `DivideBy`, `MinorUnits`, `Compact` | `divideBy`, `minorUnits`, `compact` | Change units, read amounts stored in cents or shorten large numbers. |
 | Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `date`, `dateTime`, `time`, `since` | Show a date, a time, both or the age. |
 | Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | `dateStyle`, `timeStyle` | Set the length of the date and the time. |
 | Hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | `dateTooltip` | Show another format on hover and focus. |

@@ -72,6 +72,13 @@ return [
         ImageColumn::make($product->images)->alt('Product photo')->disk('public')->openable(),
         // #endregion tables/image-column/openable
     ]),
+    'tables/image-column/url' => Table::make([
+        // #region tables/image-column/url
+        ImageColumn::make($product->images)->alt('Product photo')->disk('public')
+            ->urlUsing(fn (Product $product): string => "https://shop.example/products/{$product->slug}")
+            ->openUrlInNewTab(),
+        // #endregion tables/image-column/url
+    ]),
     'tables/image-column/wrap' => Table::make([
         TextColumn::make($product->name),
         // #region tables/image-column/wrap

@@ -1012,7 +1012,8 @@ func (pg *resourcePages) listSubNavigation(r *web.Request) ([]schema.SubNavigati
 	}
 	c := clusterOf(pg.resource)
 	if c == nil {
-		return pg.resource.listItems(r, pg.panel.base(r)), nil, nil
+		items, err := pg.resource.listItems(r, pg.panel.base(r))
+		return items, nil, err
 	}
 
 	return pg.panel.clusterProps(r, c, pg.resource.listPath())

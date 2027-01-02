@@ -14,6 +14,7 @@ use Halogen\Schema\NavigationBadge;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Kiosk\FlyerResource;
 use Halogen\Tests\Fixtures\Models\User;
+use Halogen\Widgets\ListUrl;
 
 /** A programme that anyone reads, with everything of a panel that a guest must not reach. */
 final class ProgrammePanelProvider extends PanelProvider
@@ -29,6 +30,7 @@ final class ProgrammePanelProvider extends PanelProvider
                 NavigationItem::make('Newsletter')->url('https://example.com/newsletter')->visibleFor('read-newsletter'),
                 NavigationItem::make('Handbook')->url('https://example.com/handbook')->visibleFor('read-handbook'),
                 NavigationItem::make('My page')->urlUsing(fn (User $user): string => "/people/{$user->id}"),
+                NavigationItem::make('My posts')->urlUsing(fn (User $user): ListUrl => ListUrl::to(PostResource::class)->filter('author', $user->id)),
             ]);
     }
 }

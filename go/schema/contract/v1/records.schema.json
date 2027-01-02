@@ -538,6 +538,13 @@
                     "description": "The ISO 4217 code of the currency of each entry whose amount is in the record's own, by name. An amount that the record gives no currency isn't among them.",
                     "type": "object"
                 },
+                "$entries": {
+                    "additionalProperties": {
+                        "$ref": "./schema.schema.json#/$defs/EntryState"
+                    },
+                    "description": "What the closures of each entry, such as `TextEntry::tooltip_with`, give the record's value, by name.",
+                    "type": "object"
+                },
                 "$html": {
                     "additionalProperties": {
                         "type": "string"

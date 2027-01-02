@@ -14,6 +14,7 @@ use Halogen\Form\Field;
 use Halogen\Form\MorphKey;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ListTables;
+use Halogen\Http\ResourceAccess;
 use Halogen\PanelResources;
 use Halogen\Records\Exposed;
 use Halogen\Records\JsonSchemas;
@@ -38,6 +39,7 @@ final readonly class Descriptions
         private Reach $reach,
         private PanelResources $resources,
         private ListTables $tables,
+        private ResourceAccess $access,
         private FieldSchemas $schemas,
         private ActionSchema $actions,
         private ProgramRelations $relations,
@@ -138,7 +140,7 @@ final readonly class Descriptions
     {
         return array_map(
             fn (Lens $lens): array => ['name' => $lens->name, 'label' => $lens->shownLabel(), ...$this->list(new Exposed($at->resource->through($lens), $at->access, $at->program))],
-            $at->resource->resolveLenses(),
+            $this->access->lenses($at->resource),
         );
     }
 

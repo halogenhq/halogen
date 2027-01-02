@@ -371,7 +371,7 @@ The shortcut works in a page's header and on the focused row of a list, but not 
 
 ## Hiding and disabling an action
 
-To show an action only when it makes sense, use :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`], as **Cancel order** does for open orders. To keep the button in view but stop anyone from pressing it, use :rust[`disabled_with`]:go[`DisabledFunc`]:php[`disabledUsing`]. Here an archived product can't receive stock, and the tooltip says why:
+To show an action only when it makes sense, use :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`], as **Cancel order** does for open orders. To keep the button in view but stop anyone from pressing it, use :rust[`disabled_with`]:go[`DisabledFunc`]:php[`disabledUsing`], and say why in the tooltip using :rust[`tooltip_with`]:go[`TooltipFunc`]:php[`tooltipUsing`]. Here an archived product can't receive stock:
 
 ::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-5]{meta='title="src/admin/actions/restock.rs"'}
 
@@ -379,7 +379,9 @@ To show an action only when it makes sense, use :rust[`visible_with`]:go[`Visibl
 
 ::include[../../php/examples/shop/docs/app/Actions/Denied/Restock.php#actions/modals/confirmation-5]{meta='title="app/Admin/Actions/Restock.php"'}
 
-The server checks both again when the action runs. :rust[An action without a record passes `&()` to these functions.]:go[An action without a record passes `*struct{}` to these functions.]:php[For an action without a record, these functions take no argument.]
+Where the tooltip's function returns :rust[`None`]:go[an empty text]:php[`null`], the button shows its fixed tooltip, or none if there isn't one.
+
+When the action runs, the server checks again that it's visible and enabled. :rust[An action without a record passes `&()` to these two functions.]:go[An action without a record passes `*struct{}` to these two functions.]:php[For an action without a record, these two functions take no argument.]
 
 ### Explaining who may run it
 
@@ -576,7 +578,7 @@ This table lists the methods on this page. An action also has methods for its [m
 | Icon position | `icon_position` | `IconPosition` | `iconPosition` | Put the icon before or after the label. |
 | Narrow lists | `labeled_from` | `LabeledFrom` | `labeledFrom` | Choose the width from which the label shows. |
 | Badge | `count_badge`, `count_badge_with` | `CountBadge`, `CountBadgeFunc` | `countBadge`, `countBadgeUsing` | Show a fixed badge, or load one after the page. |
-| Hint | `tooltip` | `Tooltip` | `tooltip` | Explain the button when someone points at it. |
+| Hint | `tooltip`, `tooltip_with` | `Tooltip`, `TooltipFunc` | `tooltip`, `tooltipUsing` | Explain the button when someone points at it. |
 | Shortcut | `key_bindings` | `KeyBindings` | `keyBindings` | Run the action from the keyboard. |
 | Visibility | `visible_with`, `disabled_with` | `VisibleFunc`, `DisabledFunc` | `visibleUsing`, `disabledUsing` | Hide or disable the action. |
 | Denials | `authorization_tooltip`, `authorization_notification`, `authorization_message` | `AuthorizationTooltip`, `AuthorizationNotification`, `AuthorizationMessage` | `authorizationTooltip`, `authorizationNotification`, `authorizationMessage` | Explain why the user may not run it. |

@@ -372,6 +372,7 @@ type TextInputColumn struct {
 	placeholder, prefix, suffix string
 	prefixIcon, suffixIcon      schema.Icon
 	prefixColor, suffixColor    schema.Color
+	summaries                   []summary
 }
 
 // NewTextInputColumn returns an input that writes field's column: text, a
@@ -522,8 +523,11 @@ func (c *TextInputColumn) bind(probe *bind.Probe) (bound, error) {
 	editable, cell, optimistic, err := c.bindEditable(probe, name, bind.Editable{})
 	problems = append(problems, err)
 	input.WithoutOptimistic = optimistic
+	summarizers, summaries, err := bindSummaries(shown.field, c.kind, c.summaries)
+	problems = append(problems, err)
+	input.Summarizers = summarizers
 
-	return bound{base: &input.ColumnBase, label: c.shownLabel(), source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{TextInputColumn: input}}, errors.Join(problems...)
+	return bound{base: &input.ColumnBase, label: c.shownLabel(), source: shown, cell: cell, editable: &editable, summaries: summaries, builtin: schema.BuiltinColumn{TextInputColumn: input}}, errors.Join(problems...)
 }
 
 func (c *column[Self]) resolveEditable(probe *bind.Probe) (source, schema.ColumnBase, error) {

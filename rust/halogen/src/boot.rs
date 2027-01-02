@@ -130,7 +130,7 @@ impl BootChecks {
             table,
             &resource.schema().page_headers(),
         ));
-        // A filter that one user can't see stays in the form's layout, which names every filter.
+        // The table for nobody in particular has the filters that one user can't see.
         let every_filter = resource.schema().table_schema_for(&TableAnswer::default());
         self.problems
             .extend(crate::table::filters_form_problems(name, &every_filter));

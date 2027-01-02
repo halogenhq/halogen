@@ -408,7 +408,7 @@ func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.En
 		}
 	}
 
-	if err := errors.Join(bind.WriteEntryMaxValues(states.Values, shown, record, attributes), bind.WriteEntryCurrencies(states.Values, shown, record)); err != nil {
+	if err := errors.Join(bind.WriteEntryMaxValues(states.Values, shown, record, attributes), bind.WriteEntryCurrencies(states.Values, shown, record), bind.WriteEntryStates(ctx, states.Values, shown, record)); err != nil {
 		return states, err
 	}
 

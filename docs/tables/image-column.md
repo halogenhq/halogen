@@ -1,6 +1,6 @@
 ---
 title: Image Column
-description: Show photos from URLs, a storage disk or another service, crop, stack and describe them, and open them over the list.
+description: Show photos from URLs, a storage disk or another service, crop, stack and describe them, and open or link them.
 ---
 
 ## Introduction
@@ -175,6 +175,20 @@ The server reads the first bytes of each photo, and only a PNG, JPEG, GIF, WebP 
 
 This method needs a disk or a visibility. The panel won't start without one.
 
+## Linking the photos
+
+You may link the photos to an address using :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`]. Here, they lead to the product's page in the store:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/image-column/url]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/image-column/url]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/image-column.php#tables/image-column/url]{meta='title="app/Admin/ProductResource.php"'}
+
+To keep the list open, add :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`]. If a row should keep its usual link, return :rust[`None`]:go[an empty string]:php[`null`].
+
+A screen reader names the link after the photos, so describe them rather than marking them as decorative. A linked photo can't be :rust[`openable`]:go[`Openable`]:php[`openable`] too, since a click would have to do both. Otherwise, the panel won't start.
+
 ## Available methods
 
 An image column also has the [methods that columns share](columns.md).
@@ -192,4 +206,5 @@ An image column also has the [methods that columns share](columns.md).
 | Limit | `limit` | `Limit` | `limit` | Show the first photos and count the rest. |
 | Wrapping | `wrap` | `Wrap` | `wrap` | Let images continue on another line. |
 | Viewer | `openable` | `Openable` | `openable` | Open a photo over the list. |
+| Links | `url_with`, `open_url_in_new_tab` | `URLFunc`, `OpenURLInNewTab` | `urlUsing`, `openUrlInNewTab` | Link the photos of each record. |
 | Card | `card_image` | `CardImage` | `cardImage` | Use the first image beside the card title. |

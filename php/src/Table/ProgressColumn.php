@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 /** Shows a number beside a bar that fills as it nears a maximum. */
 final class ProgressColumn extends Column
 {
-    use FillsBar;
+    use FillsBar, SummarizesValues;
 
     private ?string $placeholder = null;
 
@@ -90,12 +90,12 @@ final class ProgressColumn extends Column
     /** @internal */
     public function problems(): array
     {
-        return [...parent::problems(), ...$this->barProblems()];
+        return [...parent::problems(), ...$this->barProblems(), ...$this->summaryProblems()];
     }
 
     /** @internal */
     public function toSchema(CardRole|Absent $card): Schema
     {
-        return new Schema($this->base($card), color: $this->color ?? Absent::Property, maxValue: $this->fixedMaximum(), placeholder: $this->placeholder ?? Absent::Property, thresholds: $this->barThresholds());
+        return new Schema($this->base($card), color: $this->color ?? Absent::Property, maxValue: $this->fixedMaximum(), placeholder: $this->placeholder ?? Absent::Property, summarizers: $this->summaries(), thresholds: $this->barThresholds());
     }
 }

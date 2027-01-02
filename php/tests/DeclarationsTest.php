@@ -74,8 +74,10 @@ use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\ColorColumn;
+use Halogen\Table\DateFilter;
 use Halogen\Table\Lens;
 use Halogen\Table\SelectColumn;
+use Halogen\Table\Tab as ListTab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\ToggleColumn;
@@ -208,6 +210,37 @@ it('lists the columns that the tables lack too', function () {
     ]);
 });
 
+it('asks the policy for the abilities of a filter, a tab and a lens, which run on no record', function () {
+    $audited = new /** @extends Halogen\Resource<User> */ class extends Resource
+    {
+        protected string $model = User::class;
+
+        public function form(Columns $user): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $user): Table
+        {
+            return Table::make([TextColumn::make($user->name)])
+                ->filters([DateFilter::make($user->created_at)->visibleFor('sing')])
+                ->tabs([ListTab::make('all')->visibleFor('update')]);
+        }
+
+        public function lenses(Columns $user): array
+        {
+            return [Lens::make('recent')->table(fn (): Table => Table::make([TextColumn::make($user->name)]))->visibleFor('sing')];
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$audited, $audited->through($audited->resolveLenses()[0])]));
+
+    expect(array_map(fn (string $problem): string => str_replace($audited::class, 'It', $problem), $problems))->toBe([
+        'It::table(): DateFilter [created_at] asks for the ability [sing], which UserPolicy lacks. Add the method.',
+        'It::table(): the tab [all] runs on no record, and UserPolicy::update() takes one. Drop its record, or ask for another ability.',
+        "It's recent lens asks for the ability [sing], which UserPolicy lacks. Add the method.",
+    ]);
+});
+
 describe('a related record on another connection', function () {
     beforeEach(fn () => config(['database.connections.embassy' => ['database' => '/srv/embassy.sqlite'] + config()->array('database.connections.sqlite')]));
 
@@ -260,8 +293,12 @@ it('lists what contradicts in a list', function () {
         'table(): ImageColumn [id] takes JSON, and the column holds a number. Take another column, or cast it in the model.',
         'table(): ImageColumn [id] has images with a text that are decorative() too. Keep one.',
         'table(): ImageColumn [id] has a size or a limit() under one.',
+        'table(): ImageColumn [id] links images that are decorative(), and a link needs a name: call alt() in its place.',
         'table(): ImageColumn [photos] loads images with URLs of their own, which no disk() holds: leave out disk(), visibility() and openable().',
+        'table(): ImageColumn [photos] has images that open over the page and link to a URL: drop openable() or urlUsing().',
         'table(): DateFilter [title] takes a date, and the column holds text. Take another column, or cast it in the model.',
+        'table(): DateFilter [joined] has no query to keep: call queryUsing().',
+        'table(): DateFilter [published_at] keeps a column, so its queryUsing() never runs. Make it with query().',
         'table(): QueryFilter [mine] has no query to keep: call queryUsing().',
         'table(): TernaryFilter [long] has no query to keep: call queryUsing().',
         'table(): TernaryFilter [featured] keeps a column, so its queryUsing() never runs. Make it with query().',
@@ -1281,6 +1318,7 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
             return Form::make([
                 TextEntry::relationship($post->author->name),
                 TextEntry::make($post->title)->suffixAction(Desk\Publish::class),
+                TextEntry::make($post->status)->iconUsing(fn (Post $post): Icon => Icon::Pin),
                 Section::make('Later')->lazy()->schema([TextEntry::make($post->status)->visibleUsing(fn (Post $post): bool => true)]),
             ]);
         }
@@ -1319,6 +1357,7 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
         'form() has visibleUsing() or lazy(), which read the record of an infolist. A form takes visibleWhen().',
         "form(): TextEntry [author__name] shows a relation, an aggregate or an action, which an infolist's entry alone does.",
         "form(): TextEntry [title] shows a relation, an aggregate or an action, which an infolist's entry alone does.",
+        "form(): TextEntry [status] has iconUsing(), which an infolist's entry alone takes. Name each value's icon with icons().",
         'infolist() holds a field, which only a form fills in. Show the value with an entry.',
         "infolist(): Section has actions that an infolist shows nowhere. A section's headerActions() alone show there.",
         'infolist(): TextEntry [title] has openUrlInNewTab() without a URL: call urlUsing().',

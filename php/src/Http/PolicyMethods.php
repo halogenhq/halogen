@@ -54,8 +54,18 @@ final readonly class PolicyMethods
     {
         $model = $resource->model();
         $methods = $this->ofFields($resource->resolveForm()->fields, $model, $items);
-        foreach ($resource->resolveTable()->columns as $column) {
+        $table = $resource->resolveTable();
+        foreach ($table->columns as $column) {
             $methods[] = $this->item('column', $column->name(), 'visible', $model, array_filter([$column->ability]));
+        }
+        foreach ($table->filters as $filter) {
+            $methods[] = $this->item('filter', $filter->name, 'visible', $model, array_filter([$filter->ability]));
+        }
+        foreach ($table->tabs as $tab) {
+            $methods[] = $this->item('tab', $tab->name, 'visible', $model, array_filter([$tab->ability]));
+        }
+        foreach ($resource->resolveLenses() as $lens) {
+            $methods[] = $this->item('lens', $lens->name, 'visible', $model, array_filter([$lens->ability]));
         }
         foreach ([...$resource->resolveForm()->entries(), ...$resource->resolveInfolist()->entries ?? []] as $entry) {
             $methods[] = $this->item('entry', $entry->name(), 'visible', $model, $entry->shown->abilities);

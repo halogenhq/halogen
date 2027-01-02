@@ -711,8 +711,8 @@ pub mod arrange_count_managers {
         //#endregion resources/relation-managers/8
 
         //#region resources/managing-relationships/visible
-        fn is_visible(customer: &Customer) -> bool {
-            customer.deleted_at.is_none()
+        fn is_visible(customer: &Customer, user: &User) -> bool {
+            customer.deleted_at.is_none() || user.is_admin()
         }
         //#endregion resources/managing-relationships/visible
 

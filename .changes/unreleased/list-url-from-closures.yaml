@@ -1,0 +1,3 @@
+kind: Fixed
+body: A `ListUrl` that `urlUsing` or `recordUrlUsing` returns in PHP links a cell, a row, an entry, an action, a result of the global search or an item of the menu.
+time: 2027-01-02T14:35:00+07:00

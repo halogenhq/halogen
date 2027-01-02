@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
@@ -25,6 +26,7 @@ use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Fixtures\Workshop\RepairTable;
 use Halogen\Tests\Fixtures\Workshop\Stage;
 use Halogen\Tests\WorkshopTestCase;
+use Halogen\Widgets\ListUrl;
 use Illuminate\Support\Facades\Gate;
 
 use function Pest\Laravel\actingAs;
@@ -53,6 +55,20 @@ it('describes a cell, a row and where it leads from the record', function () {
         ->and($rows[$plain->id])->not->toHaveKey('$color')
         ->and($props['recordUrls'])->toBe([$paid->id => 'https://example.com/a', $plain->id => null])
         ->and($props['recordIconNodes'])->toHaveKey('check');
+});
+
+it('leads a cell, a row and an action to a filtered list', function () {
+    $list = fn (Repair $repair): ListUrl => ListUrl::to(MechanicResource::class)->filter('name', (string) $repair->title);
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->urlUsing($list)])
+        ->recordUrlUsing($list)
+        ->recordActions([UrlAction::make('Mechanics')->urlUsing($list)]));
+    $key = repair(['title' => 'Chain'])->id;
+
+    $props = bench();
+    $url = 'http://localhost/workshop/mechanics?'.http_build_query(['filter' => ['name' => 'Chain']]);
+    expect(data_get($props, 'records.data.0.$cells.title.url'))->toBe($url)
+        ->and($props['recordUrls'])->toBe([$key => $url])
+        ->and(data_get($props, "recordActions.{$key}.mechanics.url"))->toBe($url);
 });
 
 it('shows a column that a widget names and the list hides', function () {

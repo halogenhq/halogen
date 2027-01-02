@@ -49,6 +49,14 @@ impl halogen::ResourceHooks for LineUpResource {
             .expand(Infolist::new().components((speakers(),)))
     }
 
+    fn lenses() -> Vec<Lens<Meetup>> {
+        vec![
+            Lens::new("priced")
+                .table(|table| table.columns((TextColumn::new(Meetup::title), TextColumn::new(Meetup::price))))
+                .visible_for(PostPolicy::view_fee),
+        ]
+    }
+
     fn infolist(infolist: Infolist<Meetup>) -> Infolist<Meetup> {
         infolist.components((TextEntry::new(Meetup::title), speakers()))
     }
@@ -538,6 +546,41 @@ async fn the_panel_keeps_a_speakers_email_from_an_editor_on_each_of_its_pages(ap
             .assert_action_modal();
         let content = modal.content.expect("the modal's content");
         assert_eq!(values(&content.values["speakers"]), expected, "{role:?}'s modal");
+    }
+    Ok(())
+}
+
+#[laravel::test(app = with_line_ups)]
+async fn a_lens_opens_only_for_the_users_whom_it_is_for(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    line_up().await?;
+    for (role, page, api, labels) in [
+        (Role::Admin, 200, 200, vec!["Line Ups", "Priced"]),
+        (Role::Editor, 403, 422, vec![]),
+    ] {
+        let reader = staff(role).await?;
+        let list = app
+            .halogen()
+            .tenant(&forge)
+            .index::<LineUpResource>()
+            .acting_as_past_challenge(&reader)
+            .await
+            .assert_halogen();
+        let props = serde_json::to_value(&list.page().props)?;
+        let items = props["subNavigation"].as_array();
+        let shown: Vec<&Value> = items.into_iter().flatten().map(|item| &item["label"]).collect();
+        assert_eq!(shown, labels, "{role:?}'s sub-navigation");
+
+        app.get("/admin/forge/line-ups/lenses/priced")
+            .acting_as_past_challenge(&reader)
+            .await
+            .assert_status(page);
+        app.halogen()
+            .tenant(&forge)
+            .api(&reader)
+            .request(Method::GET, "/line-ups?lens=priced")
+            .await
+            .assert_status(api);
     }
     Ok(())
 }

@@ -1,0 +1,3 @@
+kind: Changed
+body: The `is_visible` of a relation manager in Rust and its `VisibleFunc` in Go receive the user after the owner.
+time: 2027-01-02T14:08:00+07:00

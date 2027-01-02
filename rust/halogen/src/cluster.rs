@@ -365,7 +365,8 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
         };
         items.push((sort, item));
         if let Member::Resource(resource) = member {
-            items.extend(lens_items(panel, resource, active).map(|item| (sort, item)));
+            let lenses = lens_items(panel, resource, user, active).await?;
+            items.extend(lenses.into_iter().map(|item| (sort, item)));
         }
     }
     items.sort_by_key(|(sort, _)| (sort.is_none(), *sort));

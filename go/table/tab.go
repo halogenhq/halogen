@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/i18n"
@@ -27,6 +28,7 @@ type Tab struct {
 	badgeColor  schema.Color
 	constraints []tabConstraint
 	narrowed    bind.Narrowed
+	visibleFor  *bind.Ability
 	problems    []error
 }
 
@@ -157,11 +159,24 @@ func (t *Tab) QueryFunc[M any, U any](narrow func(ctx context.Context, query *mo
 	return t
 }
 
+// VisibleFor shows the tab only to the users whom ability allows, a policy's
+// function without a record, which the panel asks on each request:
+//
+//	table.NewTab("unpaid").Filter(&o.Status, "unpaid").VisibleFor(policies.ViewFinances)
+//
+// Any other user's ?tab= of it opens the list as it opens without one. It
+// tidies the list: the policy and QueryFunc guard the records.
+func (t *Tab) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *Tab {
+	t.visibleFor = bind.AbilityOf(ability)
+
+	return t
+}
+
 func (t *Tab) declaredAt() callsite.Site { return t.site }
 
 func (t *Tab) bind(probe *bind.Probe) (schema.TableTab, bind.Tab, error) {
-	problems := append(slices.Clone(t.problems), t.narrowed.Problem("the "+t.name+" tab's"))
-	tab := bind.Tab{Name: t.name, BadgeCount: t.badgeCount, Callbacks: t.narrowed.Callbacks()}
+	problems := append(slices.Clone(t.problems), t.narrowed.Problem("the "+t.name+" tab's"), t.visibleFor.Problem("the "+t.name+" tab's VisibleFor"))
+	tab := bind.Tab{Name: t.name, BadgeCount: t.badgeCount, VisibleFor: t.visibleFor, Callbacks: t.narrowed.Callbacks()}
 	for _, constraint := range t.constraints {
 		field, err := probe.Resolve(constraint.ptr)
 		if err != nil {

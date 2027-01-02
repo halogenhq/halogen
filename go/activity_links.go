@@ -106,6 +106,7 @@ type shownManager struct {
 	*relationManager
 	label string
 	input bind.Input
+	shows func(owner any) bool
 }
 
 // isVisibleOn reports whether the manager shows on owner, or on any owner where that one is gone.
@@ -114,7 +115,7 @@ func (m shownManager) isVisibleOn(owner any) bool {
 		return m.visible == nil
 	}
 
-	return m.isVisibleFor(owner)
+	return m.shows(owner)
 }
 
 func (r *resource) shownManagers(ctx context.Context) (map[string]shownManager, error) {
@@ -137,7 +138,9 @@ func (r *resource) shownManagers(ctx context.Context) (map[string]shownManager, 
 			return nil, err
 		}
 		if allowed {
-			shown[managerPrefix+manager.name()] = shownManager{manager, manager.tab(ctx).Label, linkedInput(manager, related)}
+			shown[managerPrefix+manager.name()] = shownManager{manager, manager.tab(ctx).Label, linkedInput(manager, related), func(owner any) bool {
+				return manager.isVisibleFor(ctx, owner)
+			}}
 		}
 	}
 

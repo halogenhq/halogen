@@ -54,7 +54,7 @@ final class CustomerOrders extends RelationManagers\CustomerOrders
     // #region resources/managing-relationships/visible
     public function isVisible(Model $customer): bool
     {
-        return $customer->deleted_at === null;
+        return $customer->deleted_at === null || Auth::user()?->isAdmin() === true;
     }
     // #endregion resources/managing-relationships/visible
 

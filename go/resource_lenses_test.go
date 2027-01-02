@@ -89,6 +89,30 @@ func TestAPanelNamesTheLensOfAProblem(t *testing.T) {
 	}
 }
 
+func TestALensOpensOnlyForTheUsersWhomItIsFor(t *testing.T) {
+	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	first := func() auth.Ability[staffer] {
+		return func(_ context.Context, user *staffer) error { return auth.Allow(user.ID == 1) }
+	}
+	website := halogen.NewCluster("Website")
+	tags := lister("tags", anyone).Cluster(website).
+		Lenses(halogen.For[staffer]().NewLens[tag]("unused").VisibleFor(first).
+			Table(func(p *tag) *table.Table { return table.New(table.NewTextColumn(&p.Name)) }))
+	settings := halogen.NewPage[preferences]("Settings", allowed).Cluster(website).
+		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{
+		halogen.NewPanel("admin", allowed).Renderer(halogentest.NewFixtureRenderer()).Resources(tags).Pages(settings),
+	}})
+
+	for id, want := range map[int64]int{1: 3, 2: 2} {
+		items := client.ActingAs(&staffer{ID: id}).Get("/admin/website/settings").AssertOK().Prop[[]schema.SubNavigationItem]("subNavigation")
+		if len(items) != want {
+			t.Errorf("the sub-navigation of %d is %+v", id, items)
+		}
+	}
+	client.ActingAs(&staffer{ID: 2}).Get("/admin/website/tags/lenses/unused").AssertForbidden()
+}
+
 func TestAClustersSubNavigationListsALensAfterItsResource(t *testing.T) {
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	website := halogen.NewCluster("Website")

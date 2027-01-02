@@ -13,7 +13,7 @@ Your team may open the orders list several times a day to find what needs packin
 
 ::include[../../php/examples/shop/docs/app/Tables/Tabs/OrderResource.php#tables/saved-views/tabs-1]{meta='title="app/Admin/OrderResource.php"'}
 
-These tabs are the same for everyone. If people want to keep a search or a sort of their own, let them [save a view](#saved-views).
+The team shares these tabs. If people want to keep a search or a sort of their own, let them [save a view](#saved-views).
 
 ## Choosing a tab's records
 
@@ -96,6 +96,22 @@ By default, the list opens on the first tab. To open another one, pass its name 
 Use the tab's name here, not its label. If no tab has that name, the panel doesn't start.
 
 The address of the page holds the open tab, so you may link to it from anywhere in your app, as in `/admin/orders?tab=pending`.
+
+## Showing a tab to some users [#visible-for]
+
+If a queue belongs to some of your users, pass a policy ability to :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`]. The ability receives the user without a record. This tab is for the admins, who alone see what a product costs:
+
+::include[../../rust/examples/shop/docs/tables/src/saved_views/tabs.rs#tables/saved-views/tabs-visible-for]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/tables/saved-views/tabs/admin/queues.go#tables/saved-views/tabs-visible-for]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/tabs-and-saved-views.php#tables/saved-views/tabs-visible-for]{meta='title="app/Admin/ProductResource.php"'}
+
+Halogen checks the ability on every request. For a user who doesn't pass, the list has no such tab. A link or a saved view that opens it shows the first tab that they see, and so does the list when the tab is its default. The API and MCP refuse it.
+
+:::warning
+This tidies the list, and the same records stay within reach through the other tabs. To keep records from a user, use the [policy and the query](../users/authorization.md).
+:::
 
 ## Testing a tab
 
@@ -236,6 +252,7 @@ With or without saved views, the browser remembers each user's last search, filt
 | Tabs | `tabs`, `Tab::new` | `Tabs`, `NewTab` | `tabs`, `Tab::make` | Show tabs above the table in the order you list them. |
 | First tab | `default_tab` | `DefaultTab` | `defaultTab` | Open a tab other than the first. |
 | Text | `label`, `icon` | `Label`, `Icon` | `label`, `icon` | Change a tab's text and add an icon. |
+| Some users | `visible_for` | `VisibleFor` | `visibleFor` | Show the tab only to the users who pass an ability. |
 | One value | `filter` | `Filter` | `filter` | Keep the records with this value. |
 | Condition | `constraint` | `Constraint` | | Keep the records that pass a comparison. |
 | Query | `scope`, `query_with` | `Scope`, `QueryFunc` | `queryUsing` | Change the query for the user or the time. |

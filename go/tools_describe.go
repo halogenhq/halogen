@@ -187,7 +187,11 @@ func (b *toolbox) describe(r *web.Request, e exposed) (resourceDescription, erro
 	for _, tab := range shown.Table.Tabs {
 		described.Tabs = append(described.Tabs, namedLabel{tab.Name, tab.Label})
 	}
-	for _, listed := range e.resource.resolved.lensLists {
+	lenses, err := e.resource.lensesFor(r)
+	if err != nil {
+		return resourceDescription{}, err
+	}
+	for _, listed := range lenses {
 		of := exposed{panel: e.panel, resource: listed, at: e.at}
 		offered, err := of.describedList(r)
 		if err == nil {

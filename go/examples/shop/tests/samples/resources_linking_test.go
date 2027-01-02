@@ -69,7 +69,7 @@ func TestACategoryLeadsToItsProducts(t *testing.T) {
 	user := client.Create(factories.User)
 	product := client.Create(factories.Product)
 	page := client.ActingAs(&user).Get("/admin/categories").AssertOK()
-	if link := "/admin/products?filter%5Bcategory%5D=" + strconv.FormatInt(product.CategoryID, 10); !strings.Contains(page.Body(), link) {
+	if link := "/admin/products?filter%5Bcategory%5D=" + strconv.FormatInt(product.CategoryID, 10); !strings.Contains(page.Body, link) {
 		t.Errorf("no category links to %s", link)
 	}
 }

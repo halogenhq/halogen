@@ -60,7 +60,7 @@ type relationManager struct {
 	icon     schema.Icon
 	eager    bool
 	badge    func(ctx context.Context, owner any) (*schema.NavigationBadge, error)
-	visible  func(owner any) bool
+	visible  func(ctx context.Context, owner any) bool
 	header   []action.Item
 	// Set once HeaderActions replaced the header's default.
 	headerDeclared bool
@@ -189,11 +189,13 @@ func (m *RelationManager[O, R, U]) BadgeFunc(badge func(ctx context.Context, own
 	return m
 }
 
-// VisibleFunc shows the manager only on the owners that visible accepts,
-// such as the staff who write: a hidden manager's tab is absent, and its
-// endpoints answer 404.
-func (m *RelationManager[O, R, U]) VisibleFunc(visible func(owner *O) bool) *RelationManager[O, R, U] {
-	m.engine.visible = valueOver(visible)
+// VisibleFunc shows the manager only on the owners, and to the users, that
+// visible accepts: a hidden manager's tab is absent, and its endpoints
+// answer 404.
+func (m *RelationManager[O, R, U]) VisibleFunc(visible func(owner *O, user *U) bool) *RelationManager[O, R, U] {
+	m.engine.visible = func(ctx context.Context, owner any) bool {
+		return visible(rows.As[O](owner), auth.User[U](ctx))
+	}
 
 	return m
 }
@@ -508,8 +510,8 @@ func (m *relationManager) hasBadge() bool {
 	return m.badge != nil
 }
 
-func (m *relationManager) isVisibleFor(owner any) bool {
-	return m.visible == nil || m.visible(owner)
+func (m *relationManager) isVisibleFor(ctx context.Context, owner any) bool {
+	return m.visible == nil || m.visible(ctx, owner)
 }
 
 func (m *relationManager) badgeFor(ctx context.Context, owner any) (*schema.NavigationBadge, error) {

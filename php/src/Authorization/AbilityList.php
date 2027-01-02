@@ -160,6 +160,7 @@ final class AbilityList
         $this->ofWidgets(WidgetProps::placed([...$resource->headerWidgets(), ...$resource->footerWidgets()]), $model);
         foreach ($this->resources as $lens) {
             if ($lens->lens() !== null && $lens::class === $resource::class) {
+                $this->add($lens->lens()->ability, $model);
                 $this->ofTable($lens);
             }
         }
@@ -221,10 +222,11 @@ final class AbilityList
     /** @param \Halogen\Resource<Model> $resource */
     private function ofTable(Resource $resource): void
     {
-        foreach ($resource->resolveTable()->columns as $column) {
-            $this->add($column->ability, self::subject($resource));
+        $table = $resource->resolveTable();
+        foreach ([...$table->columns, ...$table->filters, ...$table->tabs] as $part) {
+            $this->add($part->ability, self::subject($resource));
         }
-        foreach ($resource->resolveTable()->filters as $filter) {
+        foreach ($table->filters as $filter) {
             if ($filter instanceof FormFilter) {
                 $this->ofForm($resource, $filter->form(), self::subject($resource));
             }

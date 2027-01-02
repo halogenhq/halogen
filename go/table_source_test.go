@@ -235,3 +235,32 @@ func TestASourceWithoutATotalHasNoNextPageAfterItsLastRow(t *testing.T) {
 		t.Errorf("the page shows %d rows, not the source's four", len(rows))
 	}
 }
+
+func TestASourcesRowsCarryTheValuesOfALoadedColumn(t *testing.T) {
+	calls := 0
+	source := halogen.NewSourceTable(&carrier{capabilities: halogen.SourceCapabilities{Sortable: []string{"code"}}}, parcelKey, func(p *parcel) *table.Table {
+		return table.New(
+			table.NewTextColumn(&p.Code),
+			table.NewLoadedTextColumn("depot", func(p *parcel) string { return p.Code }, func(_ context.Context, codes []string) (map[string]string, error) {
+				calls++
+				depots := map[string]string{}
+				for _, code := range codes {
+					depots[code] = "Depot " + code
+				}
+
+				return depots, nil
+			}),
+		)
+	})
+	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	panel := halogen.NewPanel("admin", access).Renderer(halogentest.NewFixtureRenderer()).Pages(halogen.NewPage[struct{}]("Parcels", access).Table(source))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 7}) })
+
+	page := browser.Get("/admin/parcels").AssertOK()
+
+	page.AssertProp("table.records.data.0.depot", "Depot A").AssertProp("table.records.data.1.depot", "Depot B")
+	if calls != 1 {
+		t.Errorf("the page's rows took %d calls, not one", calls)
+	}
+}

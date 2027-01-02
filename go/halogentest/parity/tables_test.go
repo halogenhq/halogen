@@ -274,6 +274,12 @@ func cellLinks(t testing.TB) []conformance.Parts {
 				table.NewTextColumn(&p.Status).URLFunc(func(_ context.Context, _ *post) (string, error) { return "", nil }).OpenURLInNewTab(),
 			)
 		}))},
+		{Resource: new(tableOf(t, func(p *article) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title),
+				table.NewImageColumn(&p.Cover).Alt("The post's cover").URLFunc(func(_ context.Context, _ *article) (string, error) { return "", nil }).OpenURLInNewTab(),
+			)
+		}))},
 	}
 }
 

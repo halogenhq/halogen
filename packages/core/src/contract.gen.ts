@@ -7699,6 +7699,12 @@ export interface ResourceRecord {
         [k: string]: string;
     };
     /**
+     * What the closures of each entry, such as `TextEntry::tooltip_with`, give the record's value, by name.
+     */
+    $entries?: {
+        [k: string]: EntryState;
+    };
+    /**
      * The HTML that the server rendered and sanitized for each text entry with `html` beside a field of its name, by name, on a create or edit page, where the record holds the field's own value under the name. An entry without a text isn't among them, nor one of a translatable field, which holds a text for each locale: it shows the field's value as text.
      */
     $html?: {
@@ -8180,6 +8186,10 @@ export type ImageColumn = ColumnBase & {
      */
     limit?: number;
     /**
+     * Whether the URL that a row carries for the cell opens in a new tab.
+     */
+    openUrlInNewTab?: boolean;
+    /**
      * Whether an image opens over the page, where the user zooms it and goes on to the others. Each image that the server checked is a `FileDetails` in the value in place of its URL.
      */
     openable?: boolean;
@@ -8361,6 +8371,10 @@ export type TextInputColumn = ColumnBase & {
      */
     suffixIconColor?: Color;
     /**
+     * The summaries of the column that the table's footer and its group rows show, in order.
+     */
+    summarizers?: Summarizer[];
+    /**
      * The input's `type`. It defaults to `text`.
      */
     type?: TextInputType;
@@ -8392,6 +8406,10 @@ export type ProgressColumn = ColumnBase & {
      * The text shown for a blank value.
      */
     placeholder?: string;
+    /**
+     * The summaries of the column that the table's footer and its group rows show, in order.
+     */
+    summarizers?: Summarizer[];
     /**
      * The colors of the bar from a share of its maximum up, where the highest that the value reaches
      * wins.
@@ -12996,7 +13014,7 @@ export interface RecordActionState {
         [k: string]: unknown;
     };
     /**
-     * Why the action is disabled, such as the policy's denial.
+     * The trigger's tooltip on the record, in place of the action's: why the action is disabled, such as the policy's denial, or what the record says of the action.
      */
     tooltip?: string;
     /**
@@ -13709,7 +13727,7 @@ export interface ActionModal {
  */
 export interface EntryStates {
     /**
-     * The drawings of the icons that the values of the icon entries name. Absent without one, and in the items of a repeated entry.
+     * The drawings of the icons that the values of the icon entries name, and of those that the entries have on the record. Absent without one, and in the items of a repeated entry.
      */
     iconNodes?: IconNodes;
     /**
@@ -13722,8 +13740,8 @@ export interface EntryStates {
      * The entries' values, by entry name, under `$locales` the content locale that gave each translatable
      * entry's value where the shown locale had none, under `$maxValues` the maximum of each progress
      * entry that has the record's own, under `$currencies` the currency of each amount that has the record's own,
-     * and under `$peeks` the peek of each entry that has one, as a record's `$locales`, `$maxValues`,
-     * `$currencies` and `$peeks`.
+     * under `$peeks` the peek of each entry that has one, and under `$entries` what the closures of each entry give
+     * the record, as a record's `$locales`, `$maxValues`, `$currencies`, `$peeks` and `$entries`.
      */
     values: {
         [k: string]: unknown;
@@ -13856,7 +13874,7 @@ export interface ColumnBase {
     wrapHeader?: boolean;
 }
 /**
- * A summary of a `TextColumn`'s or an `IconColumn`'s values, whose value a list's summaries carry
+ * A summary of a column's values, whose value a list's summaries carry
  * under its `kind`, for the page, for all the matching records and for each group.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -14672,6 +14690,27 @@ export interface EmptyStateComponent {
      * What the component receives as `props`.
      */
     props: unknown;
+}
+/**
+ * What an entry's closures, such as `tooltip_with`, give one record's value. The record carries it under
+ * `$entries`, and it wins over the entry's own props.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "EntryState".
+ */
+export interface EntryState {
+    /**
+     * The color of the value, in place of the entry's colors by value.
+     */
+    color?: Color;
+    /**
+     * The icon of the value, in place of the entry's icons by value.
+     */
+    icon?: Icon;
+    /**
+     * The text shown on hover or focus of the value.
+     */
+    tooltip?: string;
 }
 /**
  * A column that an export may write, which the dialog offers as a checkbox.

@@ -424,10 +424,6 @@
                                     "$etc": true
                                 },
                                 {
-                                    "name": "needs_review",
-                                    "$etc": true
-                                },
-                                {
                                     "name": "scheduled",
                                     "$etc": true
                                 }

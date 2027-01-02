@@ -169,6 +169,7 @@ function Items({
                         component={component}
                         value={context.values[component.name]}
                         url={context.urls[component.name]}
+                        values={context.values}
                         idPrefix={context.idPrefix}
                     />
                 </div>

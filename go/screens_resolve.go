@@ -325,8 +325,11 @@ func (b *toolbox) askedTable(r *web.Request, part schema.ScreenTable) (resolvedP
 		return resolved, askedTable{}
 	}
 	asked := screenQuery(part.Tab, part.Lens, part.Search, part.Filters, part.Sort, part.Group, part.PerPage)
-	list, query := e.listFor(asked)
-	seen, err := list.resource.tableFor(e.within(r))
+	list, query, err := e.listFor(r, asked)
+	var seen *userTable
+	if err == nil {
+		seen, err = list.resource.tableFor(e.within(r))
+	}
 	if err != nil {
 		resolved.faults.Add("resource", unknownResource(part.Resource).message)
 		return resolved, askedTable{}

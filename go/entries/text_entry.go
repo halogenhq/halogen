@@ -50,6 +50,26 @@ func (e *TextEntry) MoneyFunc[M any](currency func(record *M) string) *TextEntry
 	return e
 }
 
+// ColorFunc colors the value with the color that color returns for the
+// record, in place of Colors and Color, which show for "", as for an order
+// that is overdue:
+//
+//	entries.NewTextEntry(&o.DueAt).ColorFunc(func(o *models.Order) schema.Color { ... })
+func (e *TextEntry) ColorFunc[M any](color func(record *M) schema.Color) *TextEntry {
+	e.onRecord.colored(color)
+
+	return e
+}
+
+// IconFunc shows the icon that icon returns for the record before the
+// value, in place of Icons and Icon, which show for "". An infolist's entry
+// alone takes it.
+func (e *TextEntry) IconFunc[M any](icon func(record *M) schema.Icon) *TextEntry {
+	e.onRecord.iconed(icon)
+
+	return e
+}
+
 // Translatable shows a translatable column's value in the page's content
 // locale, which a switcher above the infolist picks and the page keeps in
 // its address as ?locale=vi. The panel's TranslationDriver reads the value,

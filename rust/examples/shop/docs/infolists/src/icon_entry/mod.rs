@@ -141,6 +141,31 @@ pub mod stored {
     }
 }
 
+pub mod of_record {
+    use crate::models::*;
+    use halogen::entries::*;
+    use halogen::{Color, Icon};
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components([
+            //#region infolists/icon-entry/of-record
+            // An open order with a note shows a red speech bubble.
+            IconEntry::new(Order::status)
+                .enum_icons()
+                .enum_colors()
+                .enum_labels()
+                .icon_with(|order: &Order| {
+                    (order.status.is_open() && order.notes.is_some())
+                        .then_some(Icon::MessageSquare)
+                })
+                .color_with(|order: &Order| {
+                    (order.status.is_open() && order.notes.is_some())
+                        .then_some(Color::Danger)
+                }),
+            //#endregion infolists/icon-entry/of-record
+        ])
+    }
+}
+
 pub mod wrap {
     use crate::models::*;
     use halogen::entries::*;

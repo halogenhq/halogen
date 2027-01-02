@@ -12,6 +12,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -849,6 +850,58 @@ func TestADateFilterOpensOnANamedRange(t *testing.T) {
 	probe, s := bind.NewProbe[story]()
 	if _, err := table.New().Filters(table.NewDateFilter(&s.PublishedAt).Default("last_9_days")).BindTable(probe, ""); err == nil {
 		t.Error("a filter opens on a range that the contract lacks")
+	}
+}
+
+func TestADateFilterOfAQueryComparesTheChosenPeriod(t *testing.T) {
+	var ends []*time.Time
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Filters(
+			table.NewQueryDateFilter("embargo").Time().
+				QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, period table.ChosenPeriod) (*model.Builder[story], error) {
+					ends = []*time.Time{period.First(), period.Last()}
+					return period.Filter(period.Filter(query, "published_at"), "embargo_on"), nil
+				}),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hanoi, err := time.LoadLocation("Asia/Ho_Chi_Minh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := laraveltest.New(t, laravel.Options{})
+	ctx := localize.WithTimezone(auth.WithUser(client.Context(), &staff{}), hanoi)
+	for _, value := range []string{"", "..", "soon"} {
+		if kept, err := bound.Filters[0].Constrain(ctx, schema.FilterValue{Value: value}); err != nil || kept != nil {
+			t.Errorf("the filter keeps %+v for %q (%v)", kept, value, err)
+		}
+	}
+	kept, err := bound.Filters[0].Constrain(ctx, schema.FilterValue{Value: "2026-12-01..2026-12-07T09:00"})
+	if err != nil || len(kept) != 1 {
+		t.Fatalf("the filter keeps %+v, %v", kept, err)
+	}
+	query := rows.Builder[story](bind.Constrain(ctx, rows.ModelOf[story]().Query(), kept))
+	_, values, err := query.ToSQL(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, until := time.Date(2026, 11, 30, 17, 0, 0, 0, time.UTC), time.Date(2026, 12, 7, 2, 0, 59, 999999000, time.UTC)
+	want := []any{from, until, date.Date{Year: 2026, Month: time.December, Day: 1}, date.Date{Year: 2026, Month: time.December, Day: 7}}
+	if !reflect.DeepEqual(values, want) {
+		t.Errorf("the query binds %v, not %v", values, want)
+	}
+	if len(ends) != 2 || !ends[0].Equal(from) || !ends[1].Equal(until) {
+		t.Errorf("the period's ends are %v", ends)
+	}
+
+	probe, s := bind.NewProbe[story]()
+	ofColumn := table.NewDateFilter(&s.PublishedAt).QueryFunc(func(_ context.Context, query *model.Builder[story], _ *staff, _ table.ChosenPeriod) (*model.Builder[story], error) {
+		return query, nil
+	})
+	if _, err := table.New().Filters(ofColumn).BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), "drop QueryFunc, or name a filter of a query with NewQueryDateFilter") {
+		t.Errorf("a date filter of a column takes a query: %v", err)
 	}
 }
 

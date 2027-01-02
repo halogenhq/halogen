@@ -225,6 +225,11 @@ impl Narrowing {
         self.lazy_states
     }
 
+    // A select's table, a relation manager and a table widget ask for no values later. A program reads none.
+    pub(crate) fn carries_loaded_columns(&self) -> bool {
+        self.lazy_states == LazyStates::Inline && self.interface.is_none()
+    }
+
     /// Whether the list is a table widget's, whose summaries cover all its records with its page's, and
     /// which shows no groups.
     pub fn is_of_widget(&self) -> bool {

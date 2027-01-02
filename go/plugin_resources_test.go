@@ -148,7 +148,7 @@ func TestAPanelRefusesAPanelWideActionThatReadsARecordOrARequestForItsTrigger(t 
 				AddHeaderAction(action.NewPanelResourceAction[staffer](countedSync{syncClippings{&ran}}))
 		}).Check()
 	for _, want := range []string{
-		"the panel's record action feature runs on any model, so it has no one record for LabelFunc, IconFunc, ColorFunc or BadgeFunc: give it a Label, an Icon, a Color or a CountBadge",
+		"the panel's record action feature runs on any model, so it has no one record for LabelFunc, IconFunc, ColorFunc, TooltipFunc or BadgeFunc: give it a Label, an Icon, a Color, a Tooltip or a CountBadge",
 		"the panel's header action counted-sync can't read its badge for each request with CountBadgeFunc",
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {

@@ -92,6 +92,10 @@ pub const CURRENCIES: &str = "$currencies";
 /// name.
 pub const PEEKS: &str = "$peeks";
 
+/// The key under which a record or an infolist's entry states carry the
+/// [`EntryState`](crate::EntryState) of each entry whose closures give the record one, by name.
+pub const ENTRY_STATES: &str = "$entries";
+
 /// What a page shows above its content in place of its defaults, each part that is set: the title
 /// of the browser's tab, the heading, which follows the title unless set, the line under the
 /// heading, and the page's own breadcrumb, the last.

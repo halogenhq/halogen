@@ -439,7 +439,8 @@ pub struct RecordActionState {
     /// Whether the record shows the action disabled.
     #[serde(default, skip_serializing_if = "is_false")]
     pub disabled: bool,
-    /// Why the action is disabled, such as the policy's denial.
+    /// The trigger's tooltip on the record, in place of the action's: why the action is disabled,
+    /// such as the policy's denial, or what the record says of the action.
     pub tooltip: Option<String>,
     /// The page that a URL action opens for the record.
     pub url: Option<String>,

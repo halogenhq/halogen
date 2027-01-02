@@ -279,7 +279,7 @@ func bindPanelWide[U, I any](target bind.ActionTarget, action any, define func(*
 	case bound.Content != nil:
 		return nil, fmt.Errorf("the panel's %s action %s runs on any model, so its modal shows no record's content: remove its Content", kind, bound.Schema.Name)
 	case definition.style.isSet():
-		return nil, fmt.Errorf("the panel's %s action %s runs on any model, so it has no one record for LabelFunc, IconFunc, ColorFunc or BadgeFunc: give it a Label, an Icon, a Color or a CountBadge", kind, bound.Schema.Name)
+		return nil, fmt.Errorf("the panel's %s action %s runs on any model, so it has no one record for LabelFunc, IconFunc, ColorFunc, TooltipFunc or BadgeFunc: give it a Label, an Icon, a Color, a Tooltip or a CountBadge", kind, bound.Schema.Name)
 	case definition.countBadge != nil:
 		return nil, fmt.Errorf("the panel's %s action %s can't read its badge for each request with CountBadgeFunc: only a resource's or a page's own action on no record does, so give it a CountBadge", kind, bound.Schema.Name)
 	case definition.atomic && kind != "bulk":

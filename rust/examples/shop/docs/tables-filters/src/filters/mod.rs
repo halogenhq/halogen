@@ -78,3 +78,17 @@ pub mod name {
         //#endregion tables/filters/name
     }
 }
+
+pub mod visible_for {
+    use crate::models::*;
+    use halogen::table::{Table, TernaryFilter, TextColumn};
+    fn table(table: Table<Product>) -> Table<Product> {
+        table.columns([TextColumn::new(Product::name)]).filters([
+            //#region tables/filters/visible-for
+            TernaryFilter::new(Product::cost)
+                .label("Has a cost")
+                .visible_for(ProductPolicy::view_cost),
+            //#endregion tables/filters/visible-for
+        ])
+    }
+}

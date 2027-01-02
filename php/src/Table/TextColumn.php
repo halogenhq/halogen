@@ -35,7 +35,7 @@ use function Illuminate\Support\enum_value;
 
 final class TextColumn extends Column
 {
-    use DescribesCells, FormatsText, NamesColumns, PeeksAtRelated, ShowsEnum, StatesCells, WithoutIcons;
+    use DescribesCells, FormatsText, NamesColumns, PeeksAtRelated, ShowsEnum, StatesCells, SummarizesValues, WithoutIcons;
 
     private bool $wraps = false;
 
@@ -250,14 +250,6 @@ final class TextColumn extends Column
         return $column;
     }
 
-    /** Foots the column with what its values come to, over the page, over every record that the list keeps and over each group. */
-    public function summarize(Summarizer ...$summarizers): self
-    {
-        array_push($this->summarizers, ...array_values($summarizers));
-
-        return $this;
-    }
-
     /** How a sort by the column compares its text, as `Collation::Binary` for codes. */
     public function sortCollation(Collation $collation): self
     {
@@ -314,9 +306,9 @@ final class TextColumn extends Column
             ...$this->formatProblems(),
             ...$this->peekProblems(),
             ...$this->enumProblems(),
+            ...$this->summaryProblems(),
             ...array_keys(array_filter([
                 'is translatable(), which only a column of the record itself is.' => $this->isTranslatable && ! $this->column instanceof ModelColumn,
-                'counts icons(), which only an IconColumn draws.' => array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Count && $one->countsIcons),
                 'has moneyUsing(), and amounts of several currencies have no sum, average or range: drop the summary, or summarize a column that holds the amounts in one currency.' => $this->currencyUsing !== null
                     && array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Sum || $one instanceof Average || $one instanceof Range),
                 'shows its text as html() and as markdown(): keep one of the two.' => $this->isHtml && $this->isMarkdown,

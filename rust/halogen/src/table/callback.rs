@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use laravel::db::{Builder, Direction};
 
-use super::FilterValue;
+use super::{ChosenPeriod, FilterValue};
 use crate::resource::engine::query::{AnyQuery, ModelQuery};
 use crate::resource::engine::viewer::ErasedUser;
 
@@ -13,6 +13,7 @@ pub(crate) enum Argument {
     None,
     Value(FilterValue),
     Choice(bool),
+    Period(ChosenPeriod),
     Search(String),
 }
 

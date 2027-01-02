@@ -1,5 +1,7 @@
 use std::marker::PhantomData;
 
+use laravel::db::{self, Builder, Condition, Expr};
+use laravel::model::Model;
 use laravel::time::civil::{Date, DateTime, Time};
 use laravel::time::tz::TimeZone;
 use laravel::time::{Timestamp, ToSpan, Weekday};
@@ -9,9 +11,10 @@ use serde_json::{Value, json};
 use crate::codes::week_start;
 use crate::form::json_schema::{self, string_matching};
 use crate::i18n;
-use crate::model_column::{DateTime as DateTimeValue, ModelColumn};
+use crate::model_column::{DateTime as DateTimeValue, HasQuery, ModelColumn};
 use crate::schema;
 use crate::table::calendar::today;
+use crate::table::callback::{Argument, QueryClosure};
 use crate::table::{Constraint, DateRange, Filter, FilterSpec, FilterValue, TableFilter, filter};
 
 /// Filters a date, date and time, or timestamp column on a range: the records from one day, until
@@ -25,7 +28,8 @@ use crate::table::{Constraint, DateRange, Filter, FilterSpec, FilterValue, Table
 /// `civil::DateTime` column are its own wall days and times.
 ///
 /// The renderer draws the range on a calendar beside the named ranges, with a
-/// time beside each end once the filter takes times.
+/// time beside each end once the filter takes times. A date that another record holds takes a filter
+/// of a [`query`](Self::query).
 ///
 /// ```ignore
 /// DateFilter::new(Post::created_at).label("Created")
@@ -58,10 +62,27 @@ impl<M> DateFilter<M> {
         C: ModelColumn<M>,
         C::Value: DateTimeValue,
     {
+        Self::with_filter(Filter::new(column.name()), Moments::of::<C::Value>())
+    }
+
+    /// A filter of dates on no column, which keeps the records that its [`query_with`](Self::query_with) keeps for
+    /// the chosen period, such as the orders of the customers who joined in it:
+    ///
+    /// ```ignore
+    /// DateFilter::query("customer_since").query_with(|query, _user: &User, period| {
+    ///     let customers = period.filter(Customer::query(), Customer::created_at).select_column(Customer::id);
+    ///     query.filter(Order::customer_id.is_in(customers))
+    /// })
+    /// ```
+    pub fn query(name: &'static str) -> Self {
+        Self::with_filter(Filter::query(name), Moments::of::<Timestamp>())
+    }
+
+    fn with_filter(filter: Filter, moments: Moments) -> Self {
         Self {
             spec: DateFilterSpec {
-                filter: Filter::new(column.name()),
-                moments: Moments::of::<C::Value>(),
+                filter,
+                moments,
                 time: false,
                 default: None,
             },
@@ -93,7 +114,71 @@ impl<M> DateFilter<M> {
     }
 }
 
+impl<M: HasQuery> DateFilter<M> {
+    /// Keeps the records that `query` keeps of the model's query for the panel's user and the period that they chose,
+    /// on a filter that [`query`](Self::query) names. A filter without a period keeps every record, and runs no
+    /// closure. On a filter of a column, which compares the column, the panel fails to boot.
+    pub fn query_with<U, F>(mut self, query: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(M::Query, &U, ChosenPeriod) -> M::Query + Send + Sync + 'static,
+    {
+        self.spec.filter.set_closure(QueryClosure::new(
+            move |builder: M::Query, user: &U, argument: &Argument| match argument {
+                Argument::Period(period) => query(builder, user, *period),
+                _ => builder,
+            },
+        ));
+        self
+    }
+}
+
 filter!(DateFilter);
+
+/// The period that a user chose in a filter of a [`query`](DateFilter::query), one end of which may be open.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChosenPeriod {
+    from: Option<End>,
+    until: Option<End>,
+}
+
+impl ChosenPeriod {
+    /// The records of `query` whose `column` falls in the period, both ends included, as a filter of that column keeps
+    /// them: the days and times of a timestamp are those of the panel's [time zone](crate::Panel::timezone).
+    pub fn filter<M, C>(self, query: Builder<M>, column: C) -> Builder<M>
+    where
+        M: Model,
+        C: ModelColumn<M>,
+        C::Value: DateTimeValue,
+    {
+        let name = db::col(format!("{}.{}", M::META.table, column.name()));
+        match self.holds(name, Moments::of::<C::Value>()) {
+            Some(condition) => query.filter(condition),
+            None => query,
+        }
+    }
+
+    /// Its first moment, or `None` for an open end.
+    pub fn first(self) -> Option<Timestamp> {
+        timestamp(self.from?.first(), &i18n::timezone())
+    }
+
+    /// Its last moment, or `None` for an open end.
+    pub fn last(self) -> Option<Timestamp> {
+        timestamp(self.until?.last()?, &i18n::timezone())
+    }
+
+    fn holds(self, column: Expr, moments: Moments) -> Option<Condition> {
+        let from = self.from.and_then(|end| moments.bound(end.first()));
+        let until = self.until.and_then(|end| moments.bound(moments.last_of(end)?));
+        match (from, until) {
+            (Some(from), Some(until)) => Some(column.between(from, until)),
+            (Some(from), None) => Some(column.ge(from)),
+            (None, Some(until)) => Some(column.le(until)),
+            (None, None) => None,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Moments {
@@ -123,10 +208,14 @@ impl Moments {
     }
 
     pub(crate) fn last(self, end: End) -> Option<Value> {
+        self.at(self.last_of(end)?)
+    }
+
+    fn last_of(self, end: End) -> Option<DateTime> {
         if self.without_time {
-            self.at(end.first())
+            Some(end.first())
         } else {
-            self.at(end.last()?)
+            end.last()
         }
     }
 
@@ -149,17 +238,7 @@ impl Moments {
     }
 
     pub(crate) fn in_range(self, column: &'static str, range: DateRange) -> Option<Constraint> {
-        let (from, until) = days_of(range, today(), week_start(&i18n::formatting_locale())).ok()?;
-        self.within(column, from.map(End::Day), until.map(End::Day))
-    }
-
-    // What the `value` of a filter keeps of `column`.
-    fn asked(self, column: &'static str, value: &str, with_time: bool) -> Option<Constraint> {
-        if let Ok(range) = value.parse() {
-            return self.in_range(column, range);
-        }
-        let (from, until) = value.split_once("..")?;
-        let (from, until) = (End::parse(from, with_time).ok()?, End::parse(until, with_time).ok()?);
+        let ChosenPeriod { from, until } = named(range)?;
         self.within(column, from, until)
     }
 
@@ -171,17 +250,39 @@ impl Moments {
         };
         Some(Value::String(text))
     }
+
+    fn bound(self, moment: DateTime) -> Option<Expr> {
+        Some(match (self.without_time, self.without_timezone) {
+            (true, _) => db::expr(moment.date()),
+            (false, true) => db::expr(moment),
+            (false, false) => db::expr(timestamp(moment, &i18n::timezone())?),
+        })
+    }
+}
+
+fn named(range: DateRange) -> Option<ChosenPeriod> {
+    let (from, until) = days_of(range, today(), week_start(&i18n::formatting_locale())).ok()?;
+    Some(ChosenPeriod {
+        from: from.map(End::Day),
+        until: until.map(End::Day),
+    })
+}
+
+// What the `value` of a filter asks for.
+fn chosen(value: &str, with_time: bool) -> Option<ChosenPeriod> {
+    if let Ok(range) = value.parse() {
+        return named(range);
+    }
+    let (from, until) = value.split_once("..")?;
+    Some(ChosenPeriod {
+        from: End::parse(from, with_time).ok()?,
+        until: End::parse(until, with_time).ok()?,
+    })
 }
 
 /// The first and the last moment of a filter's `value` on a column of timestamps.
 pub(crate) fn period(value: &str) -> (Option<Timestamp>, Option<Timestamp>) {
-    let moment = |value: Value| value.as_str().and_then(|text| text.parse::<Timestamp>().ok());
-    match Moments::of::<Timestamp>().asked("", value, true) {
-        Some(Constraint::Between(_, from, until)) => (moment(from), moment(until)),
-        Some(Constraint::Gte(_, from)) => (moment(from), None),
-        Some(Constraint::Lte(_, until)) => (None, moment(until)),
-        _ => (None, None),
-    }
+    chosen(value, true).map_or((None, None), |period| (period.first(), period.last()))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -265,7 +366,24 @@ impl FilterSpec for DateFilterSpec {
     }
 
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
-        self.moments.asked(self.filter.column()?, value.as_str()?, self.time)
+        let period = chosen(value.as_str()?, self.time)?;
+        let column = self.filter.column().unwrap_or_else(|| self.filter.name());
+        let within = self.moments.within(column, period.from, period.until)?;
+        if self.filter.is_query() {
+            return self.filter.queried(Argument::Period(period));
+        }
+        Some(within)
+    }
+
+    fn problems(&self, owner: &str) -> Vec<String> {
+        match (self.filter.column(), self.filter.closure()) {
+            (Some(column), Some(_)) => vec![format!(
+                "{owner}'s `{}` filter is a filter of the `{column}` column, which it compares: drop its `query_with`, \
+                 or name a filter of a query with `DateFilter::query`",
+                self.filter.name()
+            )],
+            _ => Vec::new(),
+        }
     }
 }
 
@@ -305,10 +423,11 @@ fn days_of(
 }
 
 fn instant(moment: DateTime, zone: &TimeZone) -> Option<String> {
-    moment
-        .to_zoned_datetime(zone.clone())
-        .ok()
-        .map(|zoned| zoned.timestamp().to_string())
+    timestamp(moment, zone).map(|moment| moment.to_string())
+}
+
+fn timestamp(moment: DateTime, zone: &TimeZone) -> Option<Timestamp> {
+    Some(moment.to_zoned_datetime(zone.clone()).ok()?.timestamp())
 }
 
 #[cfg(test)]
@@ -371,6 +490,71 @@ mod tests {
                 json!("2026-01-01T09:00:00Z"),
                 json!("2026-01-02T23:59:59.999999Z")
             ))
+        );
+    }
+
+    #[test]
+    fn a_filter_of_a_query_runs_its_closure_over_the_chosen_period() {
+        let filter =
+            DateFilter::<Post>::query("customer_since")
+                .time()
+                .query_with(|mut query, user: &String, period| {
+                    query.push(format!("{user}: {:?} to {:?}", period.first(), period.last()));
+                    query
+                });
+        assert_eq!(filter.spec.filter().column(), None);
+        let kept = |value: &str| match filter.spec.constraint(&value.into()) {
+            Some(Constraint::Query(callback)) => callback.queried(&"ann".to_owned()),
+            other => panic!("{value:?} keeps {other:?}"),
+        };
+        assert_eq!(
+            kept("2026-01-01..2026-01-01T09:30"),
+            ["ann: Some(2026-01-01T00:00:00Z) to Some(2026-01-01T09:30:59.999999Z)"]
+        );
+        assert_eq!(kept("2026-01-01.."), ["ann: Some(2026-01-01T00:00:00Z) to None"]);
+        assert!(matches!(
+            filter.spec.constraint(&"last_7_days".into()),
+            Some(Constraint::Query(_))
+        ));
+        for value in ["", "..", "soon"] {
+            assert_eq!(filter.spec.constraint(&value.into()), None, "{value:?}");
+        }
+    }
+
+    #[test]
+    fn a_chosen_period_compares_a_column_as_its_own_filter_does() {
+        let holds = |value: &str, moments: Moments| {
+            let condition = chosen(value, true).unwrap().holds(db::col("posts.at"), moments);
+            format!("{:?}", condition.unwrap())
+        };
+        let at = |text: &str| text.parse::<Timestamp>().unwrap();
+        let column = || db::col("posts.at");
+        assert_eq!(
+            holds("2026-01-01..2026-01-31", Moments::of::<Timestamp>()),
+            format!(
+                "{:?}",
+                column().between(at("2026-01-01T00:00:00Z"), at("2026-01-31T23:59:59.999999Z"))
+            )
+        );
+        assert_eq!(
+            holds("..2026-01-31T09:00", Moments::of::<Option<Date>>()),
+            format!("{:?}", column().le(civil::date(2026, 1, 31)))
+        );
+        assert_eq!(
+            holds("2026-01-01T09:00..", Moments::of::<DateTime>()),
+            format!("{:?}", column().ge(civil::date(2026, 1, 1).at(9, 0, 0, 0)))
+        );
+    }
+
+    #[test]
+    fn a_filter_of_a_column_takes_no_closure() {
+        let filter = DateFilter::<Post>::new(Post::PUBLISHED_AT).query_with(|query, _: &String, _| query);
+        assert_eq!(
+            filter.spec.problems("Posts"),
+            [
+                "Posts's `published_at` filter is a filter of the `published_at` column, which it compares: drop its \
+              `query_with`, or name a filter of a query with `DateFilter::query`"
+            ]
         );
     }
 

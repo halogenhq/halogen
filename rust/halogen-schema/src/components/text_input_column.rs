@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
 
-use super::{ColumnBase, InputMode, TextInputType, is_false};
+use super::{ColumnBase, InputMode, Summarizer, TextInputType, is_false};
 use crate::{Color, Icon};
 
 /// A column whose cell is a single-line input that writes the record's column, through the
@@ -41,6 +41,9 @@ pub struct TextInputColumn {
     /// Whether the cell shows the new value only once the server saved it, rather than at once.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_optimistic: bool,
+    /// The summaries of the column that the table's footer and its group rows show, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub summarizers: Vec<Summarizer>,
 }
 
 builtin_column!(TextInputColumn);

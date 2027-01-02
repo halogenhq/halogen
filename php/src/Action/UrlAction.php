@@ -6,6 +6,7 @@ namespace Halogen\Action;
 
 use Closure;
 use Halogen\Schema\NavigationBadge;
+use Halogen\Widgets\ListUrl;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -53,7 +54,7 @@ final class UrlAction extends Trigger implements Item
      *
      * @template TModel of Model
      *
-     * @param  Closure(TModel): (string|null)  $url
+     * @param  Closure(TModel): (string|ListUrl<*>|null)  $url
      */
     public function urlUsing(Closure $url): self
     {

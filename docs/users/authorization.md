@@ -379,3 +379,4 @@ These belong to fields, columns, entries and tables:
 | Read-only | `editable_for` | `EditableFor` | `editableFor` | Show a field that some users can't change. |
 | Set on the server | `Hidden::fill_on_create` | `FillOnCreateFunc` | `mutateBeforeCreate` | Set a value as the record is created. |
 | Read-only table | `read_only_for` | `ReadOnlyFor` | `readOnlyFor` | Remove a table's actions for some users. |
+| Parts of a list | `visible_for` | `VisibleFor` | `visibleFor` | Hide a [filter](../tables/filters.md#visible-for), a [tab](../tables/tabs-and-saved-views.md#visible-for) or a [lens](../resources/lenses.md#visible-for) from some users. |
