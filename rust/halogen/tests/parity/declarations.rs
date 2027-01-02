@@ -1204,6 +1204,18 @@ fn date_range_picker() -> Vec<Built> {
                     .minutes_step(15),))
                 .to_schema(),
         ),
+        Built::form(
+            Form::<Meetup>::new()
+                .components((
+                    TextInput::new(Meetup::title),
+                    DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
+                        .without_seconds()
+                        .timezone("Asia/Ho_Chi_Minh")
+                        .visible_on(Operation::Edit)
+                        .disabled_when(field(Meetup::title).filled()),
+                ))
+                .to_schema(),
+        ),
     ]
 }
 

@@ -553,6 +553,11 @@ final class Declarations
                 Form::make([
                     DateRangePicker::make($post->starts_at, $post->ends_at)->label('When')->hiddenLabel()->required()->timezone('Asia/Ho_Chi_Minh')->minutesStep(15),
                 ]),
+                Form::make([
+                    TextInput::make($post->title),
+                    DateRangePicker::make($post->starts_at, $post->ends_at)->required()->withoutSeconds()->timezone('Asia/Ho_Chi_Minh')
+                        ->visibleOn(Operation::Edit)->disabledWhen(field($post->title)->filled()),
+                ]),
             ],
         ];
     }
