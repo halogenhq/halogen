@@ -638,6 +638,8 @@ it('reports what a field that chooses records cannot offer', function () {
                 ])->nullable(),
                 Select::make($series->beat)->nullable()->optionsUsing(fn (string $desk): array => [], $series->desk)->icons(['books' => Icon::Book]),
                 Select::make($series->city)->nullable()->searchResultsUsing(fn (string $search): array => []),
+                Radio::make($series->title)->options(['film' => 'Film'])->optionsUsing(fn (string $city): array => [], $series->city)->descriptions(['film' => 'On screen']),
+                ToggleButtons::make($series->position)->optionsUsing(fn (string $desk): array => [], $series->desk)->hiddenButtonLabels(),
             ]);
         }
 
@@ -667,6 +669,10 @@ it('reports what a field that chooses records cannot offer', function () {
         'Select [beat] finds its options on each request, and `icons()` draws those of fixed ones: drop it.',
         'Select [beat] finds its options from [desk], which the form has no field of.',
         'Select [city] finds its options as the user types and labels none of them: add `optionLabelsUsing()`, which names the values that it holds and checks those of a write.',
+        'Radio [title] finds its options on each request: drop the setters that fix or disable one.',
+        'Radio [title] finds its options on each request, and `descriptions()` names fixed ones: drop it.',
+        'ToggleButtons [position] hides the labels of its buttons, and `optionsUsing()` gives no icon to show instead: drop `hiddenButtonLabels()`.',
+        'ToggleButtons [position] finds its options from [desk], which the form has no field of.',
     ]);
 });
 

@@ -46,9 +46,7 @@ final readonly class FieldOptions
 
         return response()->json(match (true) {
             $field instanceof IconPicker => IconDrawings::options($field->offered(), $search ?? '', ListQuery::whole($request->query('page')) ?? 1),
-            // Without a type, or for one that the field doesn't offer.
-            ! $field instanceof Select => [],
-            is_array($values) && $field->searches() => $field->labelled(ListQuery::texts($values)),
+            $field instanceof Select && is_array($values) && $field->searches() => $field->labelled(ListQuery::texts($values)),
             default => $field->find($search ?? '', $parents),
         });
     }
@@ -56,7 +54,7 @@ final readonly class FieldOptions
     /** Whether the server has options of the field that are no related records. */
     public static function offers(Field $field): bool
     {
-        return $field instanceof IconPicker || $field instanceof MorphKey || $field->related instanceof SearchesOptions || $field instanceof Select && $field->findsOptions();
+        return $field instanceof IconPicker || $field instanceof MorphKey || $field->related instanceof SearchesOptions || $field->findsOptions();
     }
 
     /** @return list<string> */

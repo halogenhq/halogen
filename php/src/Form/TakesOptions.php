@@ -91,7 +91,7 @@ trait TakesOptions
      */
     public function validationRules(): array
     {
-        return [...($this->isMultiple() ? [] : $this->presence()), ...$this->countRules(), ...($this->isBoolean ? ['boolean:strict'] : []), $this->offered()];
+        return [...($this->isMultiple() ? [] : $this->presence()), ...$this->countRules(), ...($this->isBoolean ? ['boolean:strict'] : []), ...($this->findsOptions() ? [] : [$this->offered()])];
     }
 
     /** @internal */
@@ -117,7 +117,8 @@ trait TakesOptions
     }
 
     /**
-     * A list keeps each value as its option declares it, so that the numbers of a list stay numbers.
+     * A list keeps each value as its option declares it, so that the numbers of a list stay numbers. Options found on a
+     * request have texts.
      *
      * @internal
      */
@@ -125,6 +126,9 @@ trait TakesOptions
     {
         if (! is_array($value)) {
             return $value;
+        }
+        if ($this->findsOptions()) {
+            return array_values(array_unique(array_map(self::text(...), $value)));
         }
         $declared = array_combine($this->values(), $this->values());
 
@@ -298,6 +302,9 @@ trait TakesOptions
      */
     private function optionProblems(array $keyed = []): array
     {
+        if ($this->findsOptions()) {
+            return $this->requestProblems($keyed);
+        }
         $values = array_map(strval(...), $this->values());
         $fixed = $this->fixedDefault();
         $defaults = array_map(fn (mixed $value): string => is_bool($value) ? var_export($value, true) : self::text($value), is_array($fixed) ? $fixed : ($fixed === null ? [] : [$fixed]));
