@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -159,7 +160,7 @@ func (d disabling) props(own func(ctx context.Context) (map[string]any, error)) 
 }
 
 // Validate checks the field's value against the options that ctx's user may
-// choose, as In does.
+// choose, and what the record holds, as listIn does.
 func (d disabling) Validate(ctx context.Context, field validation.Field) error {
 	disabled := d.in(ctx)
 
@@ -238,27 +239,26 @@ func (c *choices) booleanRules() []validation.Rule {
 
 // Laravel Go's rule.In refuses an empty list, which Laravel's in rule passes.
 func in(values ...string) validation.Rule {
-	return listIn{in: rule.In(values...), empty: slices.Contains(values, "")}
+	return listIn(values)
 }
 
-type listIn struct {
-	in validation.Rule
-	// empty is whether an empty text is one of the values, which In refuses whatever they are.
-	empty bool
-}
+type listIn []string
 
 // Validate passes no choice, which is null or an empty list, and checks any
-// other value with In.
+// other value with In. An edit keeps what its record holds, whether its
+// option is disabled or gone.
 func (l listIn) Validate(ctx context.Context, field validation.Field) error {
 	value := reflect.ValueOf(field.Value)
 	if !value.IsValid() || (value.Kind() == reflect.Slice || value.Kind() == reflect.Map) && value.Len() == 0 {
 		return nil
 	}
-	if l.empty && field.Value == "" {
+	values := slices.Concat(l, validate.Kept(ctx, field.Path))
+	// In refuses an empty text whatever its values are.
+	if field.Value == "" && slices.Contains(values, "") {
 		return nil
 	}
 
-	return l.in.Validate(ctx, field)
+	return rule.In(values...).Validate(ctx, field)
 }
 
 // Implicit runs the rule on a text of spaces, which Laravel skips as blank.

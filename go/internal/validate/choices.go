@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -42,6 +43,42 @@ func Choices(ctx context.Context, inputs []bind.Input, input map[string]any, sto
 	}
 
 	return nil
+}
+
+type keptKey struct{}
+
+// withKept returns ctx, under which the fields of form keep what its record holds, as [Kept] says.
+func withKept(ctx context.Context, form Form) context.Context {
+	return context.WithValue(ctx, keptKey{}, sync.OnceValue(func() map[string][]string {
+		if form.Operation == schema.OperationCreate {
+			return nil
+		}
+		was, held := decoded(form.Stored), map[string][]string{}
+		for _, input := range form.Inputs {
+			held[input.Field.Column] = OptionValues(was[input.Field.Column])
+		}
+		for _, item := range itemFields(form.Inputs, was, nil, valueIn(was), "", "") {
+			// The path of a list whose items are of one kind has an empty block.
+			path := strings.ReplaceAll(item.path, "..", ".")
+			held[path] = append(held[path], OptionValues(item.values[item.field.Field.Column])...)
+		}
+		return held
+	}))
+}
+
+// Kept returns the options that the record under edit holds in the field at column of the form that ctx validates, which a
+// save may write again though their options are disabled or gone. An item may move, so its field keeps what any item of its
+// list holds.
+func Kept(ctx context.Context, column string) []string {
+	held, ok := ctx.Value(keptKey{}).(func() map[string][]string)
+	if !ok {
+		return nil
+	}
+	if path := ItemsPath(ctx); path != "" {
+		column = path + "." + column
+	}
+
+	return held()[column]
 }
 
 // What a write makes of a record's values: those that it sends, and the record's in place of those that it leaves out.
