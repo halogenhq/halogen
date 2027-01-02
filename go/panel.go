@@ -525,6 +525,7 @@ func (p *panel) problems() []error {
 		problems = append(problems, callsite.Within("halogen: "+owner, page.boot()))
 	}
 	problems = append(problems, p.slugProblems(owned)...)
+	problems = append(problems, p.addressProblems()...)
 	// The navigation reads the resources once they boot, which gives a cluster's member its path, so that every
 	// message names it alike, and reports where it always has.
 	problems = slices.Insert(problems, navigationAt, p.shell.problems(p.shell.targets("", p.resources, p.inSidebar))...)

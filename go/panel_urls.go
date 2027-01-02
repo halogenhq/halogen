@@ -120,9 +120,10 @@ func (d *dashboard) routeIn(ctx context.Context, p *panel) (string, error) {
 }
 
 // PageURLIn returns the URL of page, a custom page that panel registers,
-// in panel, which may be another than the request's on ctx.
-func PageURLIn[U auth.Authenticatable, P, Q any](ctx context.Context, panel *Panel[U], page CustomPageDefinition[U, P, Q]) (string, error) {
-	return panel.engine.urlIn(ctx, page.Slug(), "show")
+// in panel, which may be another than the request's on ctx. params are the
+// names and the values that the page's address holds, as PageURL's.
+func PageURLIn[U auth.Authenticatable, P, Q any](ctx context.Context, panel *Panel[U], page CustomPageDefinition[U, P, Q], params ...any) (string, error) {
+	return panel.engine.urlIn(ctx, panel.engine.customPagePath(page.Slug()), "show", params...)
 }
 
 // ActivityURLIn returns the URL of panel's Activity page, which may be

@@ -276,7 +276,8 @@ func (p *panel) loggedPages() []loggedPage {
 		}
 	}
 	for _, page := range p.customPages {
-		if len(page.bound) > 0 {
+		// Whether the user may open a page with a value is a question of each of its addresses.
+		if len(page.bound) > 0 && len(page.values) == 0 {
 			logged = append(logged, loggedPage{page.slug, page.authorize, func(ctx context.Context) (*activityProjection, error) {
 				return actionsProjection(ctx, page.title(ctx), page.bound)
 			}})
