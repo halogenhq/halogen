@@ -62,7 +62,8 @@ pub use crate::resource::engine::columns::{
     UntypedColumn, ValueColumnType,
 };
 pub use crate::resource::engine::deletes::{
-    DeleteWrite, Deleting, RecordDelete, Trash, delete, deleted_twice, force_delete, restorable, restore, restore_key,
+    DeleteWrite, Deleting, RecordDelete, Trash, TrashHooks, delete, deleted_twice, force_delete, restorable, restore,
+    restore_key,
 };
 pub use crate::resource::engine::export::{export, export_chunk, plan_export};
 pub use crate::resource::engine::facts::{RecordFacts, facts_of};

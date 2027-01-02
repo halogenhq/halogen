@@ -193,6 +193,8 @@ You may link a text, icon or [image](image-column.md#linking-the-photos) cell to
 
 The function runs on the server for each row. If a row should keep its usual link, return :rust[`None`]:go[an empty string]:php[`null`].
 
+To open the records that belong to the row, such as the products of a category, [link to a filtered list](../resources/labels-and-urls.md#filtered-list).
+
 By default, the link opens in the same tab. To keep the table open, add :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`].
 
 ### Linking to a related record [#url_to_related]

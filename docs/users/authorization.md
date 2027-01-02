@@ -94,6 +94,18 @@ Sometimes a user shouldn't see a record at all. You may narrow the resource's qu
 A function that needs the query alone goes to `Scope`, as in `Scope(models.Published)`. If you use both, both apply. When `QueryFunc` returns an error, the request fails with it.
 :::
 
+::::php
+The query starts with the global scopes of your model. If one of them hides records from your site that your team should see, lift it here:
+
+::include[../../php/examples/shop/docs/app/Authorization/EveryProduct/ProductResource.php#users-and-access/authorization/scoping-1]{meta='title="app/Admin/ProductResource.php"'}
+
+A column of a related record still follows the scopes of the related model.
+
+:::warning
+Name the scope that you lift. `withoutGlobalScopes` removes all of them, and one may keep the records of your customers apart.
+:::
+::::
+
 The list, the search, every page of a record and every save start from this query. If a user opens the address of a record outside it, they get a `404`.
 
 A filter or a tab isn't a scope. It only helps a user find records, and they may remove it.

@@ -305,6 +305,36 @@ pub trait ResourceHooks: ModelResource + Sized {
         async { Ok(()) }
     }
 
+    /// Runs before `record` leaves the trash, on every way to restore it, in a transaction of its own that an
+    /// error rolls back. Needs `soft_deletes`.
+    fn before_restore(record: &Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
+    /// Runs once `record` is out of the trash, in the restore's transaction. Needs `soft_deletes`.
+    fn after_restore(record: &Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
+    /// Runs before `record` is deleted from the trash for good, which `before_delete` doesn't, since it ran
+    /// as the record went there. Needs `soft_deletes`.
+    fn before_force_delete(
+        record: &Self::Model,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
+    /// Runs once `record` is deleted from the trash for good, with a copy of it as it was. Needs
+    /// `soft_deletes`.
+    fn after_force_delete(record: &Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
     /// Runs before the user puts `records` in a reorderable table's order: every record of the resource's
     /// scope, or in a tree those under the one parent, which already has the record that moved there.
     fn before_reorder(records: &[Self::Model], user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {

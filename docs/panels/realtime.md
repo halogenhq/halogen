@@ -101,6 +101,8 @@ REVERB_SCHEME=https
 
 Halogen adds this address to the panel's security policy. If a proxy in front of your application has a policy of its own, allow the address there under `connect-src`. In Reverb, allow the address of every panel, including the ones of your tenants.
 
+Your application sends its broadcasts to the same address. Your servers must therefore reach `ws.example.com` too, and not only the browser. In Docker, for example, give the container that answers it this name as a network alias.
+
 Before a page may listen, it asks your application at `POST /admin/broadcasting/auth`. Make sure your proxy passes that request on with its cookies. In a panel with tenants, the tenant is part of the address, as in `/admin/acme/broadcasting/auth`.
 
 The queue worker must run in production as well.:rust[ To give broadcasts a queue of their own, set `BROADCAST_QUEUE_CONNECTION` and `BROADCAST_QUEUE`.]:go[ To give broadcasts a queue of their own, set `BROADCAST_QUEUE_CONNECTION` and `BROADCAST_QUEUE`.] If a broadcast fails, the record is saved all the same.

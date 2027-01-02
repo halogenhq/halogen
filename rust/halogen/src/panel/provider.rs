@@ -5,6 +5,7 @@ use std::sync::Arc;
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::{Providers, ServiceProvider};
+use laravel::schedule::Schedule;
 
 use super::Panel;
 use super::mounted::Panels;
@@ -12,6 +13,7 @@ use crate::PanelUser;
 use crate::accounts::current_password::CurrentPasswordCheck;
 use crate::api::problem::{self, ApiPaths};
 use crate::boot::BootError;
+use crate::console::prune;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::http::routes::{VerifyPages, verify_page_route};
 use crate::panel_id::PanelId;
@@ -195,7 +197,18 @@ impl ServiceProvider for SharedServiceProvider {
         app.routing().routes(verify_page_route);
         app.errors()
             .respond(|response, _, _| crate::http::request_id::share_on_failure(response));
+        schedule(app.schedule());
     }
+}
+
+// What the panels run on the application's schedule.
+fn schedule(schedule: &mut Schedule) {
+    // At half past, so that one which the application schedules on the hour comes first and stands for it.
+    schedule
+        .command("halogen:prune")
+        .hourly_at(30)
+        .skip(prune::ran_recently)
+        .on_one_runner();
 }
 
 // The application refuses a route registered twice, and its panels may share a bundle, a theme, a module and a host's

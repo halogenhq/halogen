@@ -201,7 +201,7 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `actor`, `factor`, `enabled`, `ip` |
 | `RecoveryCodesRegenerated` | A user replaces their recovery codes. | `actor`, `ip` |
 | `Lockout` | Too many attempts stopped a login. | `login`, `ip` |
-| `LoggedIn` | A user logs in, or the browser remembered them. | `actor`, `ip`, `remembered` |
+| `LoggedIn` | A user logs in, or the browser remembered them. After a login [on a page of your application](../users/login.md#using-your-applications-login-page), it comes when they first open a panel. | `actor`, `ip`, `remembered` |
 | `LoggedOut` | A user logs out. | `actor` |
 | `PasswordResetRequested` | Someone asks for a reset link, even if no account has the address. | `email`, `ip` |
 | `PasswordReset` | A user saves a new password from the link. | `actor`, `ip` |
@@ -231,7 +231,7 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `Actor`, `Factor`, `Enabled`, `IP` |
 | `RecoveryCodesRegenerated` | A user replaces their recovery codes. | `Actor`, `IP` |
 | `Lockout` | Too many attempts stopped a login. | `Login`, `IP` |
-| `LoggedIn` | A user logs in, or the browser remembered them. | `Actor`, `IP`, `Remembered` |
+| `LoggedIn` | A user logs in, or the browser remembered them. After a login [on a page of your application](../users/login.md#using-your-applications-login-page), it comes when they first open a panel. | `Actor`, `IP`, `Remembered` |
 | `LoggedOut` | A user logs out. | `Actor` |
 | `PasswordResetRequested` | Someone asks for a reset link, even if no account has the address. | `Email`, `IP` |
 | `PasswordReset` | A user saves a new password from the link. | `Actor`, `IP` |
@@ -252,7 +252,7 @@ The path of a denied request leaves out its query. An export that is sent straig
 ::::
 
 ::::php
-Halogen writes a line to your log around logins, permissions and files. For a login, Laravel already has an event, so listen to that one. It comes from every login of your application, while Halogen logs those of a panel alone:
+Halogen writes a line to your log around logins, permissions and files. For a login, Laravel already has an event, so listen to that one. It comes from every login of your application, while Halogen logs those of a panel alone. It logs one on a page of your application when the user first opens a panel:
 
 | Event in `Illuminate\Auth\Events` | Sent when | In the log |
 |---|---|---|

@@ -1,6 +1,6 @@
 //! What the panels of an application register in it: the service providers that their plugins bring, once whichever
-//! panels add the plugin, what they add to `halogen:prune`, and the files that they share, in each application of a
-//! process.
+//! panels add the plugin, what they add to `halogen:prune`, the schedule that runs it, and the files that they share, in
+//! each application of a process.
 
 use std::fs;
 
@@ -9,6 +9,7 @@ use laravel::config::{Config, Env, Section};
 use laravel::container::{Inject, Registrar};
 use laravel::foundation::{ApplicationBuilder, Providers, ServiceProvider};
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
 
 pub mod support;
 
@@ -210,6 +211,33 @@ async fn a_prune_runs_the_part_of_a_plugin_and_the_rest_when_one_fails(app: Appl
             "The webhook deliveries of the panel at `/admin` couldn't be deleted, as the error log reports.",
         )
         .assert_error_output_contains("Deleted 3 webhook deliveries of the panel at `/write`.");
+}
+
+async fn prunes_at(app: &Application, time: &str) -> usize {
+    app.travel_to(time.parse::<Timestamp>().unwrap());
+    let run = app.command("schedule:run").await;
+    run.assert_successful();
+    run.error_output().matches("halogen:prune").count()
+}
+
+#[laravel::test]
+async fn the_panels_of_an_application_schedule_one_prune_an_hour() {
+    let app = two_panels(admin(), write()).create();
+    assert_eq!(prunes_at(&app, "2026-10-05T12:00:00Z").await, 0);
+    assert_eq!(prunes_at(&app, "2026-10-05T12:30:00Z").await, 1);
+    assert_eq!(prunes_at(&app, "2026-10-05T13:30:00Z").await, 1);
+}
+
+#[laravel::test]
+async fn a_prune_that_the_application_schedules_stands_for_the_panels() {
+    let app = two_panels(admin(), write())
+        .with_schedule(|schedule, _| {
+            schedule.command("halogen:prune").hourly();
+        })
+        .create();
+    assert_eq!(prunes_at(&app, "2026-10-05T12:00:00Z").await, 1);
+    assert_eq!(prunes_at(&app, "2026-10-05T12:30:00Z").await, 0);
+    assert_eq!(prunes_at(&app, "2026-10-05T13:00:00Z").await, 1);
 }
 
 #[laravel::test]

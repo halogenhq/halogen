@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use laravel::cache;
 use laravel::console::{Console, command};
 use laravel::prelude::*;
 use laravel::storage::{Disk, NotFound};
@@ -218,6 +219,14 @@ impl Pruned {
     }
 }
 
+/// The cache's mark of a run that began less than an hour ago, short of the panels' next one.
+const RECENT_RUN: &str = "halogen.prune";
+
+/// Whether a prune ran since the panels' last one could, as where the application schedules its own.
+pub(crate) async fn ran_recently() -> laravel::Result<bool> {
+    cache::has(RECENT_RUN).await
+}
+
 /// Delete the panel's stale files and old activity: the uploads that no save took within a day, the
 /// files of exports and imports older than the panel's `exports_retention`, a week unless set, with
 /// the record of the rows that those imports wrote, and the activity log's entries older than its
@@ -226,12 +235,13 @@ impl Pruned {
 /// panel's `collaboration_draft_retention`, 30 days unless set, the conversations with the assistant
 /// whose last message is older than its `retention`, 90 days unless set, and the personal access tokens and
 /// the OAuth server's codes and tokens that expired or were revoked more than a day ago, and what the panel's
-/// `on_prune` deletes. Schedule it, as in `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
-/// or entries that can't be, are reported, the rest is deleted, and the command fails. One run goes at a time, on
-/// every server that shares the application's cache store: another says that it is already running and stops.
+/// `on_prune` deletes. The panels schedule it every hour. A file that can't be deleted, or entries that can't be, are
+/// reported, the rest is deleted, and the command fails. One run goes at a time, on every server that shares the
+/// application's cache store: another says that it is already running and stops.
 // The lock outlasts the longest prune, so that a run which a crash stopped keeps the next one off for a few hours at most.
 #[command("halogen:prune", isolated, isolated_for = 6.hours())]
 pub(super) async fn prune(panels: Inject<Panels>, console: &mut Console) -> laravel::Result<u8> {
+    cache::put(RECENT_RUN, true, 45.minutes()).await?;
     let panels = panels.files();
     let mut failed = false;
     for (index, files) in panels.iter().enumerate() {

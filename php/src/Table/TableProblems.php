@@ -74,6 +74,9 @@ final readonly class TableProblems
         if (! $resource->hasTrash() && array_any($table->filters, fn (Filter $filter): bool => $filter instanceof TrashedFilter)) {
             $this->check->problems[] = "{$at}: TrashedFilter ".$this->check->actions->withoutTrash($resource);
         }
+        if (! $resource instanceof ManagedResource && ! $resource->hasTrash() && self::declares($resource, ['beforeRestore', 'afterRestore', 'beforeForceDelete', 'afterForceDelete'])) {
+            $this->check->problems[] = DeclarationCheck::at($resource).' has a hook of its trash, but keeps none: use SoftDeletes on the model, or drop beforeRestore(), afterRestore(), beforeForceDelete() and afterForceDelete().';
+        }
         foreach ($table->defaultSort as $level) {
             if ($level->column === null) {
                 if ($table->pagination->isByCursor()) {
@@ -181,7 +184,7 @@ final readonly class TableProblems
             if ($resource->lens() !== null) {
                 $this->check->problems[] = "{$at}: reorderable() needs every record of the resource, and a lens has some of them. Reorder them in the resource's own table.";
             }
-        } elseif ($resource->lens() === null && self::hasReorderHook($resource)) {
+        } elseif ($resource->lens() === null && self::declares($resource, ['beforeReorder', 'afterReorder'])) {
             $this->check->problems[] = DeclarationCheck::at($resource)." has a reorder hook, but its table isn't reorderable: make it reorderable(), or drop beforeReorder() and afterReorder().";
         }
         $tree = $table->nesting();
@@ -383,12 +386,13 @@ final readonly class TableProblems
     }
 
     /**
-     * A hook of a parent that several resources share runs for those that keep an order.
+     * A hook of a parent that several resources share runs for those that have what it needs.
      *
      * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $hooks
      */
-    private static function hasReorderHook(Resource $resource): bool
+    private static function declares(Resource $resource, array $hooks): bool
     {
-        return array_any(['beforeReorder', 'afterReorder'], fn (string $hook): bool => (new ReflectionMethod($resource, $hook))->getDeclaringClass()->getName() === $resource::class);
+        return array_any($hooks, fn (string $hook): bool => (new ReflectionMethod($resource, $hook))->getDeclaringClass()->getName() === $resource::class);
     }
 }

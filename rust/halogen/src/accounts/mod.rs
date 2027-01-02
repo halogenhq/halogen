@@ -30,6 +30,7 @@ pub(crate) mod forget;
 pub(crate) mod guard;
 pub(crate) mod idle;
 pub(crate) mod impersonation;
+pub(crate) mod logins;
 pub(crate) mod marks;
 mod mfa;
 pub(crate) mod multi_factor_authentication;

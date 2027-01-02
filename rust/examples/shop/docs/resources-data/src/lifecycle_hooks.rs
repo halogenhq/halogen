@@ -80,6 +80,59 @@ pub mod run_follow_up_work {
     //#endregion resources/lifecycle-hooks/2
 }
 
+pub mod keep_one_record_featured {
+    use halogen::form::{Form, Toggle};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{ProductPolicy, User};
+
+    #[halogen::resource(model = Product, policy = ProductPolicy)]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components([Toggle::new(Product::featured)])
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns([TextColumn::new(Product::name)])
+        }
+
+        //#region resources/lifecycle-hooks/one-record
+        async fn after_create(
+            product: &Product,
+            _input: &(),
+            _user: &User,
+        ) -> laravel::Result<()> {
+            feature_alone(product).await
+        }
+
+        async fn after_save(
+            product: &Product,
+            _input: &(),
+            _user: &User,
+        ) -> laravel::Result<()> {
+            feature_alone(product).await
+        }
+        //#endregion resources/lifecycle-hooks/one-record
+    }
+
+    //#region resources/lifecycle-hooks/feature-alone
+    use laravel::model::update;
+
+    use crate::models::Product;
+
+    /// Takes the other products off the home page once `product` is on it.
+    async fn feature_alone(product: &Product) -> laravel::Result<()> {
+        if product.featured {
+            update!(Product::query()
+                .filter(Product::featured.eq(true))
+                .filter(Product::id.ne(product.id)) { featured: false })
+            .await?;
+        }
+        Ok(())
+    }
+    //#endregion resources/lifecycle-hooks/feature-alone
+}
+
 pub mod change_forms_values_theyre {
     //#region resources/lifecycle-hooks/3
     use halogen::form::{
@@ -381,6 +434,48 @@ pub mod add_save_counter_2 {
         }
     }
     //#endregion resources/lifecycle-hooks/stale-saves-2
+}
+
+pub mod trash {
+    use crate::models::{Product, ProductPolicy, User};
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name,
+        soft_deletes = Product::deleted_at
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components([TextInput::new(Product::name).required().max_length(255)])
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns([TextColumn::new(Product::name).searchable()])
+        }
+
+        //#region resources/lifecycle-hooks/restore
+        async fn before_restore(product: &Product, _user: &User) -> laravel::Result<()> {
+            let taken = Product::query()
+                .filter(Product::name.eq(&product.name))
+                .filter(Product::deleted_at.is_null())
+                .exists()
+                .await?;
+            if taken {
+                return Err(laravel::abort_with(
+                    409,
+                    format!(
+                        "Another product is called {}. Rename it first.",
+                        product.name
+                    ),
+                ));
+            }
+            Ok(())
+        }
+        //#endregion resources/lifecycle-hooks/restore
+    }
 }
 
 pub mod menu {

@@ -1,0 +1,3 @@
+kind: Added
+body: In Rust and PHP, the panels run `halogen:prune` every hour on the application's schedule, as in Go. In PHP, the command runs one at a time.
+time: 2027-01-02T13:51:00.000000+07:00
