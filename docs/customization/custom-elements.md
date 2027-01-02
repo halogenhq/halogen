@@ -182,6 +182,8 @@ The page opens like a link in the panel. If a form on the page has unsaved chang
 
 `@halogenhq/core` has a TypeScript type for each kind, such as `HalogenFieldElement`. For every property and event, see the [element contract](../shared/element-contract.md).
 
+To send a request to your application, import [`requestJson`](../shared/javascript-packages.md#sending-requests) from `@halogenhq/core`. It sends the session and the CSRF token. The panel's [`toast`](panel-controls.md#messages-and-the-frame-of-the-page) belongs to its renderer, so an element shows its messages itself.
+
 ### Reading and changing other fields [#form-context]
 
 `form` is the form around your element. `form.get(name)` reads a field, `form.set(name, value)` changes one as if the user had typed the value, and `form.operation` is `create`, `edit` or `view`. This element shows the regular price beside a sale price:

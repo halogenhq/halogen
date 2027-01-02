@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Composer\InstalledVersions;
+use Halogen\Accounts\LoginTrail;
 use Halogen\Accounts\RecentLogin;
 use Halogen\Accounts\SendEmailVerificationNotification;
 use Halogen\ActivityLog\LogSecurityEvents;
@@ -44,6 +45,8 @@ use Halogen\Support\JsonFiles;
 use Halogen\Support\OpenSpout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification as Listener;
+use Illuminate\Console\Scheduling\Event as ScheduledTask;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
@@ -80,10 +83,12 @@ final class HalogenServiceProvider extends ServiceProvider
         RateLimiter::for(OAuthLimits::OF_REGISTRATIONS, OAuthLimits::ofRegistrations(...));
         RateLimiter::for(CspReportController::LIMITER, CspReportController::limit(...));
         $this->listen(Login::class, RecentLogin::class);
+        $this->listen(Login::class, LoginTrail::class);
         $this->listen(ContextHydrated::class, CarriedPanel::class);
         $this->listen(WriteAnnouncer::EVENTS, WriteAnnouncer::class);
         $this->listen(LogSecurityEvents::EVENTS, LogSecurityEvents::class);
         $this->listen(SecurityLog::EVENTS, SecurityLog::class);
+        $this->callAfterResolving(Schedule::class, $this->schedule(...));
         // A field trims its own text, unless it says otherwise.
         // A stored block's empty text isn't null, which its class may refuse.
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
@@ -111,6 +116,14 @@ final class HalogenServiceProvider extends ServiceProvider
     private function listen(string|array $events, string $listener): void
     {
         Event::listen($events, fn (object $event): mixed => app()->call("{$listener}@handle", ['event' => $event]));
+    }
+
+    /** What the panels run on the application's schedule. */
+    private function schedule(Schedule $schedule): void
+    {
+        $prune = $schedule->command('halogen:prune')->hourly()->onOneServer();
+        // An application that schedules the command itself says when it runs.
+        $prune->skip(fn (): bool => array_any($schedule->events(), fn (ScheduledTask $task): bool => $task !== $prune && str_contains($task->command ?? '', 'halogen:prune')));
     }
 
     /** @return array<string, mixed> */

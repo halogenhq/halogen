@@ -86,7 +86,7 @@ The `halogen:prune` command deletes drafts that nobody has touched for 30 days. 
 
 ::include[../../php/examples/shop/docs/app/Collaboration/Snippets.php#panels/collaboration/4]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Run the command [on a schedule](../production/queues-and-files.md), such as once a day.
+The panel runs the command every hour once your server runs the [scheduler](../production/queues-and-files.md#running-the-scheduler).
 
 ## Discussing a record [#discussions]
 

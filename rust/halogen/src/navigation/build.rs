@@ -10,6 +10,7 @@ use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;
 use crate::schema::{self, Icon};
 use crate::site::Site;
+use crate::url::path_of;
 use crate::{PanelUser, Resource};
 
 pub(super) const ACTIVITY_PATH: &str = "/activity";
@@ -696,15 +697,6 @@ fn found_group<U: 'static>(found: &Found<'_, U>) -> Option<Label> {
     match found {
         Found::Resource(resource) => resource.navigation().navigation_group(),
         Found::Page(page) => page.navigation()?.group,
-    }
-}
-
-// The pages' own paths carry no host, while a link that the host's code builds may name the application's.
-fn path_of(url: &str) -> &str {
-    let root = laravel::url::to("/");
-    match url.strip_prefix(root.trim_end_matches('/')) {
-        Some(path) if path.starts_with('/') => path,
-        _ => url,
     }
 }
 

@@ -67,6 +67,8 @@ If the panel has a resource for the related records, Halogen only loads those th
 
 The entries inside read the item itself. They can't show another relationship or sit in a section that loads later.
 
+To link a value of an item, such as the number of an order to its receipt, use :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`] on the entry. Your function receives the item. [Linking a value](entries.md#linking-a-value) shows an example.
+
 ## Arranging the items
 
 By default, the items stack and their entries share one column. You may put the items side by side using :rust[`grid`]:go[`Grid`]:php[`grid`] and arrange the entries inside each item using :rust[`columns`]:go[`Columns`]:php[`columns`]:

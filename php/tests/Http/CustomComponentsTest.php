@@ -52,8 +52,8 @@ it('writes what a component of the host sends only as the column holds it', func
 
 it("loads the host's modules on the panel's own copies of what they share", function () {
     $hash = fn (string $file): string => hash_file('xxh64', $file) ?: '';
-    $of = fn (string $file): string => "http://localhost/build/studio/{$file}?id=".$hash(public_path("build/studio/{$file}"));
-    $shared = fn (string $file): string => "http://localhost/vendor/halogen-plain/runtime/{$file}.js?id=".$hash(dirname(__DIR__)."/Fixtures/renderer/runtime/{$file}.js");
+    $of = fn (string $file): string => "/build/studio/{$file}?id=".$hash(public_path("build/studio/{$file}"));
+    $shared = fn (string $file): string => "/vendor/halogen-plain/runtime/{$file}.js?id=".$hash(dirname(__DIR__)."/Fixtures/renderer/runtime/{$file}.js");
     actingAs(user('admin'));
     $page = get('/studio/sketches')->assertOk();
     $html = (string) $page->getContent();
@@ -67,7 +67,7 @@ it("loads the host's modules on the panel's own copies of what they share", func
         'plain' => $shared('plain'),
     ]])
         ->and((int) strpos($html, 'importmap'))->toBeLessThan((int) strpos($html, 'modulepreload'))
-        ->and($html)->toContain('<link rel="stylesheet" href="'.$of('extensions.css').'">', '<link rel="modulepreload" href="'.$of('extensions.js').'"', '<link rel="modulepreload" href="http://localhost/build/studio/assets/shared-B1.js"')
+        ->and($html)->toContain('<link rel="stylesheet" href="'.$of('extensions.css').'">', '<link rel="modulepreload" href="'.$of('extensions.js').'"', '<link rel="modulepreload" href="/build/studio/assets/shared-B1.js"')
         ->and(str_contains($html, 'map-picker-C2.js'))->toBeFalse()
         ->and($page->inertiaProps('panel.assetModules'))->toBe([['url' => $of('extensions.js')]]);
 });

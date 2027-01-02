@@ -85,6 +85,18 @@ When your application starts, Halogen checks everything you registered. For exam
 The test that the installer writes checks everything you registered. For example, if a field takes a column that its table doesn't have, the test fails with a message that tells you what to fix.
 :::
 
+:::rust
+If only some of your installations have a screen, such as the public demo, put it in a [plugin](../plugins/build-a-plugin.md#adding-settings). The plugin reads its settings from the environment, and its `register` adds the screen when they ask for it.
+:::
+
+:::go
+If only some of your installations have a screen, such as the public demo, read the setting where you build the panel, and add the screen inside an `if`.
+:::
+
+:::php
+If only some of your installations have a screen, such as the public demo, read the setting from your configuration in `panel`, and add the screen inside an `if`. Keep its class outside the directory that `discover` reads.
+:::
+
 This is the panel of our example store, :rust[with its logo, its sidebar groups and its resources:]:go[with its logo, its sidebar groups and its resources:]:php[with its resources and its dashboard:]
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/1]{meta='title="src/admin/mod.rs"'}
@@ -370,6 +382,8 @@ If something fails during a save, the user sees a short message and keeps what t
 Pass a status that means an error. You can't change `422`, because validation errors appear on the fields themselves. If an error already carries a message for the user, such as a policy's refusal, they see that message instead.
 
 If the session has expired, the message includes a **Log in** button. The user may log in and save again. If no answer comes, such as while your application restarts behind a proxy, a message says so and the user may try again.
+
+Something in front of your application, such as a firewall, may refuse a request too. The user then sees a message with its status instead of the firewall's own page, or the message that you set for that status.
 
 If you prefer a full error page when a save fails, use :rust[`without_error_notifications`]:go[`WithoutErrorNotifications`]:php[`withoutErrorNotifications`]:
 

@@ -13,6 +13,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
+	"go.laravel.com/view"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bundle"
@@ -63,6 +64,15 @@ func CurrentURL(ctx context.Context, url string) string {
 	}
 
 	return path + "?id=" + bundle.ContentHash(content)
+}
+
+// VendorURL returns the URL that a page loads an embedded file at: that of
+// view.VendorAsset without the request's own address, which behind a proxy
+// that the application doesn't trust is the one that the proxy asked for.
+func VendorURL(ctx context.Context, namespace, name string) string {
+	_, path, _ := strings.Cut(view.VendorAsset(ctx, namespace, name), "/vendor/")
+
+	return "/vendor/" + path
 }
 
 func (f PublicFile) handler(app config.App) web.Handler {

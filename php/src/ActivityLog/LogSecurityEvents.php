@@ -30,7 +30,6 @@ use Halogen\Events\SecondFactorFailed;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
-use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -48,19 +47,19 @@ final readonly class LogSecurityEvents
         AccessTokenCreated::class, AccessTokenRevoked::class, AiClientAuthorized::class, AiClientRevoked::class, AiScopeElevated::class,
         AccountDeleted::class, AuthorizationDenied::class, EmailChanged::class, EmailChangeRequested::class, EmailChangeReverted::class,
         ExportDownloaded::class, ImpersonationStarted::class, ImpersonationStopped::class, ImportEnded::class, ImportStarted::class,
-        LoggedOutForInactivity::class, LoginExpired::class, Login::class, Logout::class, OtherDevicesLoggedOut::class, PasswordChanged::class, PasswordReset::class, RecoveryCodesRegenerated::class, SecondFactorChanged::class, SecondFactorFailed::class,
+        LoggedOutForInactivity::class, LoginExpired::class, Logout::class, OtherDevicesLoggedOut::class, PasswordChanged::class, PasswordReset::class, RecoveryCodesRegenerated::class, SecondFactorChanged::class, SecondFactorFailed::class,
     ];
 
     public function __construct(private Application $app, private Panels $panels, private ActivityRecorder $recorder) {}
 
-    public function handle(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|LoggedOutForInactivity|LoginExpired|Login|Logout|OtherDevicesLoggedOut|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged|SecondFactorFailed $event): void
+    public function handle(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|LoggedOutForInactivity|LoginExpired|Logout|OtherDevicesLoggedOut|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged|SecondFactorFailed $event): void
     {
         rescue(fn () => $this->log($event));
     }
 
-    private function log(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|LoggedOutForInactivity|LoginExpired|Login|Logout|OtherDevicesLoggedOut|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged|SecondFactorFailed $event): void
+    private function log(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|LoggedOutForInactivity|LoginExpired|Logout|OtherDevicesLoggedOut|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged|SecondFactorFailed $event): void
     {
-        if ($event instanceof Login || $event instanceof Logout || $event instanceof PasswordReset) {
+        if ($event instanceof Logout || $event instanceof PasswordReset) {
             $this->account($event);
 
             return;
@@ -143,7 +142,7 @@ final readonly class LogSecurityEvents
     }
 
     /** Laravel's own events name no panel: they are of the one that serves the request, where its guard's user acts. */
-    private function account(Login|Logout|PasswordReset $event): void
+    private function account(Logout|PasswordReset $event): void
     {
         $panel = $this->app->bound(PanelDefinition::class) ? $this->app->make(PanelDefinition::class) : null;
         /** @var Authenticatable|null $user Null for a logout of nobody. */
@@ -153,7 +152,6 @@ final readonly class LogSecurityEvents
             return;
         }
         match (true) {
-            $event instanceof Login => $this->recorder->security($panel, LoggedEvent::LoggedIn, $id, ['ip' => request()->ip()]),
             $event instanceof Logout => $this->recorder->security($panel, LoggedEvent::LoggedOut, $id),
             $event instanceof PasswordReset => $this->recorder->security($panel, LoggedEvent::PasswordReset, $id, ['ip' => request()->ip()]),
         };

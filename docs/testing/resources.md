@@ -480,6 +480,8 @@ You may keep the fields, columns and actions that a role sees in a file. If they
 
 The first run writes the file in :rust[`tests/snapshots`]:go[`testdata/snapshots`]:php[`tests/snapshots`] and passes. Commit it with the test, because a missing file fails wherever `CI` is set. After a change, the test writes the file again and fails once. Read the difference before you commit it.
 
+If you run a formatter over your project, such as Prettier, leave this directory out. The test fails if a formatter changes even the spaces of a file.
+
 The file describes the form and the table, but holds no records. It leaves out the choices of a relationship filter. Dates, secrets and defaults that depend on the user are replaced with a placeholder. To test the values themselves, send a request.
 
 ## Testing exports and imports [#exports-and-imports]

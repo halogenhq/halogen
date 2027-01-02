@@ -175,4 +175,4 @@ You may use these hooks:
 
 ## Messages and the frame of the page
 
-Call `toast` to show a message in the corner of the panel. `AppLayout` is the frame of the panel, with the sidebar and the top bar. A custom page already has it, so you don't need to add it.
+Call `toast` to show a message in the corner of the panel, as in `toast({ status: 'success', title: 'Order shipped' })`. The `status` may also be `info`, `warning` or `danger`. `AppLayout` is the frame of the panel, with the sidebar and the top bar. A custom page already has it, so you don't need to add it.

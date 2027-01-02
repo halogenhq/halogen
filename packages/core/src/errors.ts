@@ -1,8 +1,10 @@
-import type { Page, PageProps, VisitOptions } from '@inertiajs/core';
+import type { HttpExceptionResponse, Page, PageProps, VisitOptions } from '@inertiajs/core';
 import type { MessageKey, Translator } from './i18n';
 import { keepIconNodes } from './icon-nodes';
 import { isObject } from './json';
 import type { ErrorProps, Flash, Notification, PageError, Panel } from './contract.gen';
+import { barrierOf } from './session-ended';
+import { errorBody } from './writes';
 
 const statuses: Record<number, { title: MessageKey; description: MessageKey }> = {
     403: { title: 'errors.forbidden', description: 'errors.descriptions.forbidden' },
@@ -51,17 +53,41 @@ export function errorsUnder(errors: Record<string, string>, name: string): Recor
 // The server answers these before the panel's page sees the request, so the page stays, with what the user entered.
 const refusedBeforePanel = [405, 413, 423, 503];
 
-// None when the panel leaves such failures to Inertia's error dialog.
-/** @internal */
-export function refusalToast(panel: Panel | undefined, t: Translator, status: number): Notification | undefined {
-    if (!panel || panel.withoutErrorNotifications || !refusedBeforePanel.includes(status)) return undefined;
-    const worded = panel.errorNotifications?.[status];
-    if (worded) return { status: 'danger', title: worded.title, body: worded.body };
-    const { title, description } = describeError(t, status);
+type Answer = Pick<HttpExceptionResponse, 'status'> & { data: unknown };
+
+// A firewall's refusal, or that of another server in front of the application, which answers in JSON itself.
+function isBlocked({ status, data }: Answer): boolean {
+    return status >= 400 && status < 500 && !isObject(errorBody(data));
+}
+
+// These mean the same whoever answers them. What the panel says of another, such as a 403, is about its own rules.
+const MEANT_BY_ALL = [...refusedBeforePanel, 429];
+
+function blockedToast(t: Translator, { status }: Answer): Notification {
+    const { title, description } = MEANT_BY_ALL.includes(status)
+        ? describeError(t, status)
+        : { title: t('errors.blocked'), description: t('errors.descriptions.blocked', { status }) };
     return { status: 'danger', title, body: description };
 }
 
-export function refusedWriteToasts({ status, data }: { status: number; data: unknown }, t: Translator): Notification[] {
+// None when the panel leaves such failures to Inertia's error dialog.
+/** @internal */
+export function refusalToast(
+    panel: Panel | undefined,
+    t: Translator,
+    response: HttpExceptionResponse,
+): Notification | undefined {
+    const { status } = response;
+    if (!panel || panel.withoutErrorNotifications || barrierOf(response)) return undefined;
+    if (!refusedBeforePanel.includes(status) && !isBlocked(response)) return undefined;
+    const worded = panel.errorNotifications?.[status];
+    if (worded) return { status: 'danger', title: worded.title, body: worded.body };
+    return blockedToast(t, response);
+}
+
+export function refusedWriteToasts(answer: Answer, t: Translator): Notification[] {
+    if (isBlocked(answer)) return [blockedToast(t, answer)];
+    const { status, data } = answer;
     const page = isObject(data) ? (data as Partial<Page<ErrorProps & PageProps>>) : {};
     const flash = page.flash as Flash | undefined;
     keepIconNodes(flash);
@@ -90,14 +116,14 @@ export function errorToasts(errors: Record<string, string>, t: Translator): Noti
 }
 
 // The `onHttpException` of a write that the page shows before the server answers: its refusal shows as a toast rather
-// than as the error page. `followSession` answers an ended session.
+// than as the error page. `followSession` answers what `barrierOf` tells of.
 /** @internal */
 export function keepPageOnRefusal(
     t: Translator,
     notify: (notification: Notification) => void,
 ): VisitOptions['onHttpException'] {
     return (response) => {
-        if (response.status === 401) return;
+        if (barrierOf(response)) return;
         for (const notification of refusedWriteToasts(response, t)) notify(notification);
         return false;
     };

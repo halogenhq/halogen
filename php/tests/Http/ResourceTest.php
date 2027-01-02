@@ -222,6 +222,16 @@ it('saves the fields that the page sends, from the version that it read', functi
     Event::assertDispatched(fn (RecordUpdated $event): bool => $event->changes['title'] === 'First' && ! isset($event->changes['fee']) && $event->actor === $admin->id);
 });
 
+it('saves a page that was open as the application\'s key rotated', function () {
+    $post = article();
+    actingAs(user('admin'));
+    $version = data_get(wire(propsOf(get("/admin/posts/{$post->id}/edit"), 'ResourcesEditProps')), 'record.$version');
+    config(['app.previous_keys' => [config('app.key')], 'app.key' => 'base64:'.base64_encode(str_repeat('n', 32))]);
+
+    patch("/admin/posts/{$post->id}", ['title' => 'Kept', 'author_id' => $post->author_id], ['X-Inertia' => 'true', 'If-Match' => $version])->assertSessionMissing('inertia.flash_data.conflict');
+    expect($post->refresh()->title)->toBe('Kept');
+});
+
 it('writes nothing for a live validation', function () {
     $post = article();
     actingAs(user());

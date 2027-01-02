@@ -126,7 +126,7 @@ A snapshot is a file that holds the form, the table and the actions of a resourc
 cargo test --test admin schema_snapshots
 ```
 
-The user decides what the snapshot holds, and the role only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/`. Read them and commit them, and then run all your tests with `cargo test`.
+The user decides what the snapshot holds, and the role only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/`. Read them and commit them, and leave them out of your formatter. Then run all your tests with `cargo test`.
 :::
 
 :::go
@@ -134,7 +134,7 @@ The user decides what the snapshot holds, and the role only names the file. The 
 go test ./tests -run TestOrderSchema
 ```
 
-The user decides what the snapshot holds, and the role only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/testdata/snapshots/`. Read them and commit them, and then run all your tests with `go test ./...`.
+The user decides what the snapshot holds, and the role only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/testdata/snapshots/`. Read them and commit them, and leave them out of your formatter. Then run all your tests with `go test ./...`.
 :::
 
 :::php
@@ -142,7 +142,7 @@ The user decides what the snapshot holds, and the role only names the file. The 
 php artisan test --filter=OrderSnapshotTest
 ```
 
-The user decides what the snapshot holds, and the name that you pass only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/`. Read them and commit them, and then run all your tests with `php artisan test`.
+The user decides what the snapshot holds, and the name that you pass only names the file. The first run writes `orders.admin.json` and `orders.staff.json` to `tests/snapshots/`. Read them and commit them, and leave them out of your formatter. Then run all your tests with `php artisan test`.
 :::
 
 When you change the resource on purpose, the test fails once and writes the new version for you to review. [Testing](../testing/index.md) explains the other checks you may write.

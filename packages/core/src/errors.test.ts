@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { wordsOf } from '../test/words';
-import { errorDescription, errorsUnder, errorToasts, keepPageOnRefusal, refusedWriteToasts } from './errors';
+import type { Panel } from './contract.gen';
+import {
+    errorDescription,
+    errorsUnder,
+    errorToasts,
+    keepPageOnRefusal,
+    refusalToast,
+    refusedWriteToasts,
+} from './errors';
 
 describe('refusedWriteToasts', () => {
     const t = wordsOf({
@@ -38,6 +46,53 @@ describe('refusedWriteToasts', () => {
         expect(refusedWriteToasts({ status: 500, data: '<html>' }, t)).toEqual([
             { status: 'danger', title: 'Something went wrong', body: 'Please try again.' },
         ]);
+    });
+});
+
+describe('an answer from in front of the panel', () => {
+    const t = wordsOf({
+        'errors.blocked': 'Blocked',
+        'errors.descriptions.blocked': 'A firewall answered :status.',
+        'errors.forbidden': 'No access',
+        'errors.too_many_requests': 'Too many requests',
+        'errors.content_too_large': 'Too large',
+    });
+    const panel = { path: '/admin' } as Panel;
+    const answer = (status: number, data: unknown = '<html>', headers = {}) => ({ status, data, headers });
+
+    it.each([400, 403, 406, 414, 431])('toasts a %i that is no JSON, with its status', (status) => {
+        const toast = { status: 'danger', title: 'Blocked', body: `A firewall answered ${status}.` };
+        expect(refusalToast(panel, t, answer(status) as never)).toEqual(toast);
+        expect(refusedWriteToasts(answer(status), t)).toEqual([toast]);
+    });
+
+    it.each([
+        [413, 'Too large'],
+        [429, 'Too many requests'],
+    ])('says what a %i means', (status, title) => {
+        expect(refusalToast(panel, t, answer(status) as never)).toMatchObject({ title });
+        expect(refusedWriteToasts(answer(status), t)).toMatchObject([{ title }]);
+    });
+
+    it("says the panel's own words of the status", () => {
+        const errorNotifications = { 403: { title: 'Use the VPN' } };
+        expect(refusalToast({ ...panel, errorNotifications }, t, answer(403) as never)).toMatchObject({
+            title: 'Use the VPN',
+        });
+    });
+
+    it.each([
+        ["the panel's error page", answer(403, { component: 'Halogen/Error' }, { 'x-inertia': 'true' })],
+        ["the application's message", answer(403, { message: 'Only admins.' })],
+        ["the application's failure", answer(500)],
+        ['what loads the page anew', answer(403, '<html>', { 'cf-mitigated': 'challenge' })],
+        ['an ended session', answer(401)],
+    ])('leaves %s alone', (_, response) => {
+        expect(refusalToast(panel, t, response as never)).toBeUndefined();
+    });
+
+    it('leaves each to Inertia where the panel toasts no failure', () => {
+        expect(refusalToast({ ...panel, withoutErrorNotifications: true }, t, answer(403) as never)).toBeUndefined();
     });
 });
 
@@ -101,11 +156,13 @@ describe('keepPageOnRefusal', () => {
         const notify = vi.fn();
         const refused = keepPageOnRefusal(t, notify)!;
         const data = { props: { error: { message: 'Only moderators approve.' } } };
-        expect(refused({ status: 403, data } as never)).toBe(false);
+        expect(refused({ status: 403, data, headers: {} } as never)).toBe(false);
         expect(notify.mock.calls).toEqual([
             [expect.objectContaining({ status: 'danger', body: 'Only moderators approve.' })],
         ]);
-        expect(refused({ status: 401, data: {} } as never)).toBeUndefined();
+        expect(refused({ status: 401, data: {}, headers: {} } as never)).toBeUndefined();
+        const challenge = { status: 403, data: '<html>', headers: { 'cf-mitigated': 'challenge' } };
+        expect(refused(challenge as never)).toBeUndefined();
         expect(notify).toHaveBeenCalledOnce();
     });
 });

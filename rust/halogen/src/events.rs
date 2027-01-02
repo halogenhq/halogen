@@ -54,7 +54,7 @@
 //! | [`SecondFactorChanged`] | A user turned a second factor on or off, or added or removed a passkey | `info` |
 //! | [`RecoveryCodesRegenerated`] | A user replaced their recovery codes | `info` |
 //! | [`Lockout`] | A login over the throttle of its login or of its network | `warn` |
-//! | [`LoggedIn`] | A login, or a remember cookie that logged its user in again | `info` |
+//! | [`LoggedIn`] | A login, or the first page that a user opens after one on a page of the application's | `info` |
 //! | [`LoggedOut`] | A logout | `info` |
 //! | [`PasswordResetRequested`] | A request for a reset link, whether or not the address has an account | `info` |
 //! | [`PasswordReset`] | A new password set through a reset link | `info` |
@@ -635,6 +635,10 @@ impl SecurityEvent for Lockout {
 
 /// A user logged in to the panel, or came back to it with a remember cookie after their session ended.
 /// Logged at `info`.
+///
+/// After a login on a page of the application's, or through a [`guard`](crate::Panel::guard), the
+/// first page that the user opens in one of the application's panels dispatches it, once for the
+/// session.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 #[non_exhaustive]
 pub struct LoggedIn {
@@ -644,8 +648,8 @@ pub struct LoggedIn {
     pub actor: Value,
     /// The client's IP address.
     pub ip: String,
-    /// Whether a remember cookie logged the user in. It is `false` for the login that asked for the
-    /// cookie.
+    /// Whether a remember cookie logged the user in on the panel's own request. It is `false` for the
+    /// login that asked for the cookie.
     pub remembered: bool,
 }
 

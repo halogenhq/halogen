@@ -976,23 +976,7 @@ php artisan halogen:prune
 ```
 :::
 
-:::rust
-Run it every hour from your schedule:
-:::
-
-:::go
-Each panel already runs it every hour, so your schedule needs only the commands for workflows:
-:::
-
-:::php
-Run it every hour from your schedule:
-:::
-
-::include[../../rust/examples/shop/docs/reference/tests/samples/commands.rs#reference/commands/19]{meta='title="src/schedule.rs"'}
-
-::include[../../go/examples/shop/bootstrap/schedule.go#reference/commands/19]{meta='title="bootstrap/schedule.go"'}
-
-::include[../../php/examples/shop/docs/routes/prune.php#reference/commands/19]{meta='title="routes/console.php"'}
+Your panels run it every hour once your server runs the [scheduler](../production/queues-and-files.md#running-the-scheduler). Run it yourself to clean up at once.
 
 If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run. See [what the cleanup deletes](../production/queues-and-files.md#schedule-halogenprune), and after how long.
 

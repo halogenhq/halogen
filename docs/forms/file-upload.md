@@ -123,7 +123,7 @@ Files on the disk named `public` have public URLs. On any other disk, the form s
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/3]{meta='title="app/Admin/ProductResource.php"'}
 
-This only chooses the kind of URL. It doesn't change the permissions of the bucket. To show the bucket's images in the form, allow the disk in your [content security policy](../production/security.md#allowing-the-files-of-a-disk).
+This only chooses the kind of URL. It doesn't change the permissions of the bucket, whose policy has to let anyone read the files.:php[ If your bucket uses ACLs instead, set the disk's `visibility` to `public` in `config/filesystems.php`, and Laravel stores each file with a public one.] To show the bucket's images in the form, allow the disk in your [content security policy](../production/security.md#allowing-the-files-of-a-disk).
 
 The form shows a private file only to a user who may view the record that holds it. For [related records](repeater.md#editing-related-records) that the form edits, the policy of each one decides.
 
@@ -353,7 +353,7 @@ Halogen puts each of these files in a random folder of its own, so two files may
 
 When someone replaces or removes a file and saves, Halogen deletes the old file from the disk. When a record is permanently deleted, its files are deleted too. If the save or the delete fails, the record keeps its files.
 
-Halogen also deletes files that were uploaded but never saved, after a day. :rust[This needs the [scheduled cleanup](../production/queues-and-files.md#schedule-halogenprune).]:go[This needs the [scheduled cleanup](../production/queues-and-files.md#schedule-halogenprune).]:php[This needs the scheduled `halogen:prune` [command](../production/queues-and-files.md#schedule-halogenprune).]
+Halogen also deletes files that were uploaded but never saved, after a day. This needs the [scheduler](../production/queues-and-files.md#running-the-scheduler).
 
 Before it deletes a file, Halogen searches the forms of the resources in the same panel, and keeps a file that another record still uses. It doesn't search other panels, custom pages, other relation managers or your own tables. If one of them uses the same files, you may keep the files of a deleted record using :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:php[`withoutDeletingFilesWithRecord`]:
 
