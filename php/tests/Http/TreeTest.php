@@ -263,7 +263,7 @@ it('names what a tree lacks', function () {
         ->and($table()->tree($series->publication)->problems())->toBe(["tree() needs a BelongsTo of the model to itself, which [publication] isn't."])
         ->and($table()->cursorPaginate()->tree($series->parent)->maxDepth(0)->tabs([Tab::make('all')])->groups([Group::make($series->desk)])->contentGrid(['md' => 2])
             ->expand(Infolist::make([TextEntry::make($series->title)]))->problems())->toBe([
-                'maxDepth() [0] leaves no level.',
+                'maxDepth() takes one level or more, not 0.',
                 'tree() shows every record on one page. Drop the pages by cursor.',
                 'tree() shows every record under its parent, and a tab shows some of them. Drop the tabs.',
                 'tree() puts each record under its parent, and a group under its own heading. Drop the groups.',

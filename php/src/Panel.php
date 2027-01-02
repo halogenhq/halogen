@@ -1428,6 +1428,7 @@ final class Panel
     /** How long a draft stays that nobody edits. `halogen:prune` deletes it after 30 days, unless set. */
     public function collaborationDraftRetention(int $days): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->collaboration->draftRetention = $days > 0 ? $days : throw new InvalidArgumentException('A draft stays for at least one day.');
 
         return $this;

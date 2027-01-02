@@ -6,6 +6,7 @@ use Halogen\Doctor\Checkup;
 use Halogen\Tests\MigratedTables;
 use Halogen\Tests\WireTestCase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 use function Pest\Laravel\get;
@@ -28,7 +29,7 @@ it('is ready without a page once the tokens have their table', function () {
     $before = findingsOf('feed');
 
     Schema::drop('halogen_access_tokens');
-    expect(array_values(array_diff(findingsOf('feed'), $before)))->toBe(['The database has no table [halogen_access_tokens]: run `php artisan vendor:publish --tag=halogen-ai-migrations`, then `php artisan migrate`.']);
+    expect(array_values(array_diff(findingsOf('feed'), $before)))->toBe(['The database has no table [halogen_access_tokens]: run `php artisan halogen:install feed --ai`, then `php artisan migrate`.']);
     travel(11)->seconds();
     get('/feed/ready')->assertStatus(503);
 });
@@ -49,6 +50,19 @@ it('answers every probe with one check in ten seconds', function () {
     get('/feed/ready')->assertNoContent();
     travel(11)->seconds();
     get('/feed/ready')->assertStatus(503);
+});
+
+it('logs once why a server is not ready', function () {
+    $log = Log::spy();
+    get('/feed/ready')->assertNoContent();
+    $log->shouldNotHaveReceived('warning');
+
+    Schema::drop('halogen_access_tokens');
+    foreach (range(1, 3) as $check) {
+        travel(11)->seconds();
+        get('/feed/ready')->assertStatus(503)->assertContent('');
+    }
+    $log->shouldHaveReceived('warning')->once()->withArgs(fn (string $told): bool => str_starts_with($told, "The [feed] panel isn't ready: The database has no table [halogen_access_tokens]"));
 });
 
 it('checks by itself while the server keeps no file', function () {

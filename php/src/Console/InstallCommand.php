@@ -132,6 +132,12 @@ final class InstallCommand extends Command
         return self::SUCCESS;
     }
 
+    /** How to write a feature's migrations, which stay as they are where the application has them. */
+    public static function publishing(PanelDefinition $panel, string $kept): string
+    {
+        return 'run `php artisan halogen:install '.($panel->id === 'admin' ? '' : "{$panel->id} ")."--{$kept}`, then `php artisan migrate`.";
+    }
+
     private function publish(Filesystem $files, string $kept): void
     {
         $tags = ["halogen-{$kept}-migrations", ...($kept === 'discussions' ? ['halogen-discussion-mutes-migrations'] : [])];

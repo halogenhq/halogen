@@ -111,6 +111,12 @@ final readonly class TableProblems
         if ($table->pagination->isByCursor()) {
             $this->cursor($at, $resource, $table);
         }
+        $follows = array_keys(array_filter(['autoRefresh()' => $table->refreshesAlone, 'liveOnChannel()' => $table->liveEvents !== []]));
+        if (! $resource instanceof ManagedResource && $this->check->panel?->renderer !== null && ! $this->check->panel->isBroadcasting) {
+            foreach ($follows as $setter) {
+                $this->check->problems[] = "{$at}: {$setter} follows the panel's broadcasts: add broadcasting() to the [{$this->check->panel->id}] panel.";
+            }
+        }
         foreach ($table->liveEvents as [$event, $channel]) {
             $this->liveEvent("{$at}: liveOnChannel()", $event, $channel);
         }

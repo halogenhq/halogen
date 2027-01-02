@@ -22,6 +22,7 @@ use Halogen\Form\ListField;
 use Halogen\Form\OptionSettings;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\RichEditor;
+use Halogen\HookNames;
 use Halogen\Resource;
 use Halogen\ResourceProblems;
 use Halogen\Table\Column;
@@ -67,6 +68,7 @@ final readonly class ManagerProblems
     private function manager(Resource $resource, RegisteredManager $registered): void
     {
         $at = $registered->declaredClass();
+        array_push($this->check->problems, ...HookNames::problems($registered->manager));
         $relationship = $registered->manager->resolveRelationship($registered->owner);
         if ($relationship->model() !== $resource->model()) {
             $this->check->problems[] = "{$at} names a relation of {$relationship->model()}, but the resource's model is {$resource->model()}. Take it from the method's argument.";

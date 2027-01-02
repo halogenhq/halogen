@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Collaboration;
 
+use Halogen\Console\InstallCommand;
 use Halogen\Discussions\DiscussionFieldProblems;
 use Halogen\Discussions\DiscussionUsers;
 use Halogen\Discussions\Messages;
@@ -31,13 +32,13 @@ final class CollaborationProblems
     {
         $needed = array_filter([
             Messages::TABLE => $panel->collaboration->discussions === null ? null : 'discussions',
-            Mutes::TABLE => $panel->collaboration->keepsMutes ? 'discussion-mutes' : null,
+            Mutes::TABLE => $panel->collaboration->keepsMutes ? 'discussions' : null,
             Drafts::TABLE => $panel->collaboration->keepsDrafts ? 'collaboration' : null,
         ]);
         $problems = [];
         foreach ($needed as $table => $kept) {
             if (! Schema::hasTable($table)) {
-                $problems[] = "The database has no table [{$table}]: run `php artisan vendor:publish --tag=halogen-{$kept}-migrations`, then `php artisan migrate`.";
+                $problems[] = "The database has no table [{$table}]: ".InstallCommand::publishing($panel, $kept);
             }
         }
 
@@ -80,9 +81,13 @@ final class CollaborationProblems
             if ($resource->hasDiscussions() && $resource->parentResource() !== null) {
                 $problems[] = "{$of} is under another resource, and only one that isn't has discussions. Let the records of ".$resource->parentResource()::class.' have them.';
             }
-            if (! $panel->collaboration->keepsDrafts && ! $resource instanceof PageResource) {
+            $lacks = array_keys(array_filter([
+                'and the panel keeps no drafts: add collaborationDrafts()' => ! $panel->collaboration->keepsDrafts,
+                'which its editors share over a broadcast: add broadcasting()' => $panel->renderer !== null && ! $panel->isBroadcasting,
+            ]));
+            if ($lacks !== [] && ! $resource instanceof PageResource) {
                 foreach (array_filter($resource->resolveForm()->fields, fn (Field $field): bool => $field instanceof RichEditor && $field->isShared()) as $field) {
-                    $problems[] = "{$of}: RichEditor [{$field->name()}] is collaborative, and the panel keeps no drafts: add collaborationDrafts() to the [{$panel->id}] panel.";
+                    array_push($problems, ...array_map(fn (string $lack): string => "{$of}: RichEditor [{$field->name()}] is collaborative, {$lack} to the [{$panel->id}] panel.", $lacks));
                 }
             }
         }

@@ -8,7 +8,9 @@ use Halogen\Ai\ServerAddress;
 use Halogen\Appearance\ThemeCheck;
 use Halogen\AssetModule;
 use Halogen\Assistant\AssistantProblems;
+use Halogen\Broadcasting\ReverbServer;
 use Halogen\Files\Uploads;
+use Halogen\HookNames;
 use Halogen\Http\PageResource;
 use Halogen\Http\PolicyMethods;
 use Halogen\Http\ServerRendering;
@@ -19,15 +21,19 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Plugin;
+use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
 use Halogen\Support\JsonFiles;
 use Halogen\Support\PackageVersion;
 use Halogen\Transfers\TransferProblems;
+use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
+use LogicException;
 use RuntimeException;
 use Throwable;
+use TypeError;
 
 /**
  * A panel against the migrated database, its disk and what production needs: what `halogen:doctor` reports, and the
@@ -41,13 +47,14 @@ use Throwable;
  */
 final readonly class Checkup
 {
-    public function __construct(private Application $app, private PanelChecks $checks, private Panels $panels, private PolicyMethods $methods, private UntranslatedWords $words, private JsonFiles $files, private TransferProblems $transfers, private ServerRendering $rendering, private Catalogs $catalogs) {}
+    public function __construct(private Application $app, private PanelChecks $checks, private Panels $panels, private PolicyMethods $methods, private UntranslatedWords $words, private JsonFiles $files, private TransferProblems $transfers, private ServerRendering $rendering, private Catalogs $catalogs, private RelationManagers $managers) {}
 
-    /** Whether the database has what the panel reads, and its disk takes a file. */
-    public function isReady(PanelDefinition $panel): bool
+    /** @return list<string> What the database lacks of what the panel reads, or else why its disk takes no file. */
+    public function blockers(PanelDefinition $panel): array
     {
-        return ! array_any($this->declared($panel, PanelResources::build($panel, $this->app)), fn (Finding $finding): bool => $finding->isBlocker)
-            && $this->disk($panel) === [];
+        $blockers = array_filter($this->declared($panel, PanelResources::build($panel, $this->app)), fn (Finding $finding): bool => $finding->isBlocker);
+
+        return array_values(array_map(fn (Finding $finding): string => $finding->text, $blockers === [] ? $this->disk($panel) : $blockers));
     }
 
     /** @return array{panels: list<PanelReport>, problems: int} */
@@ -69,7 +76,7 @@ final readonly class Checkup
 
         return [
             'id' => $panel->id,
-            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...self::choices($panel), ...$this->settings($panel), ...array_map(fn (string $problem): Finding => new Finding($problem), [...$this->catalogs->unspoken($panel), ...$this->catalogs->misfilled($panel)]), ...self::assistant($panel, $resources), ...$this->workbooks($resources)],
+            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...self::choices($panel), ...$this->settings($panel, $resources), ...array_map(fn (string $problem): Finding => new Finding($problem), [...$this->catalogs->unspoken($panel), ...$this->catalogs->misfilled($panel)]), ...self::assistant($panel, $resources), ...$this->workbooks($resources)],
             'plugins' => array_map(fn (Plugin $plugin): array => self::plugin($panel, $plugin), array_values($panel->plugins->all)),
             'themes' => array_values(array_map(fn ($theme): array => ['id' => $theme->id, 'contract' => $theme->contract], $panel->look->presets)),
             'iconSets' => array_values(array_map(fn ($set): array => ['id' => $set->id], $panel->look->iconSets)),
@@ -125,8 +132,11 @@ final readonly class Checkup
         ])));
     }
 
-    /** @return list<Finding> */
-    private function settings(PanelDefinition $panel): array
+    /**
+     * @param  array<class-string, \Halogen\Resource<Model>>  $resources
+     * @return list<Finding>
+     */
+    private function settings(PanelDefinition $panel, array $resources): array
     {
         $published = $panel->renderer === null ? '' : "vendor/halogen-{$panel->renderer->id}";
         $isStale = $panel->renderer !== null && is_file(public_path("{$published}/manifest.json")) && hash_file('xxh128', public_path("{$published}/manifest.json")) !== hash_file('xxh128', "{$panel->renderer->directory}/manifest.json");
@@ -141,9 +151,12 @@ final readonly class Checkup
         $queue = config()->string('queue.default');
         $mailer = config()->string('mail.default');
         $cache = config()->string('cache.default');
-        $mails = $panel->collaboration->discussionMail !== [] || $panel->accounts->resetsPasswords() || $panel->accounts->verifiesEmail;
+        $connection = config('broadcasting.default');
+        $broadcaster = is_string($connection) ? $connection : 'null';
+        $accounts = $panel->accounts;
+        $mails = $panel->collaboration->discussionMail !== [] || $accounts->resetsPasswords() || $accounts->verifiesEmail || $accounts->verifiesEmailChanges || $accounts->multiFactor?->email !== null;
 
-        return array_map(fn (string $text): Finding => new Finding($text), array_keys(array_filter([
+        return array_map(fn (string $text): Finding => new Finding($text), [...($isProduction ? StorageLinks::problems($resources) : []), ...array_keys(array_filter([
             "The files of the panel in [public/{$published}] belong to another release: run `php artisan vendor:publish --tag=halogen-assets --force`." => $isStale,
             'The application has no cache of ['.implode('], [', $uncached).'], which each request builds again: run `php artisan optimize` in each release.' => $isProduction && $uncached !== [],
             "`bootstrap/ssr` lacks this build's pages, which `ssr()` renders on the server, so the browser draws them: run `php artisan halogen:ssr`, then start its server again." => $panel->rendersOnServer && config()->boolean('inertia.ssr.enabled') && ! $this->rendering->isWritten($panel),
@@ -153,7 +166,8 @@ final readonly class Checkup
             "The default mailer [{$mailer}] sends nothing, so nobody gets the panel's emails: set `MAIL_MAILER` to one that delivers." => $isProduction && $mails && in_array(config("mail.mailers.{$mailer}.transport"), ['array', 'log'], true),
             "`APP_URL` is [{$address}], and apps connect to the panel's servers at that address alone: set it to the public one, with `https`." => $isProduction && ($panel->programs->mcp !== null || $panel->programs->oauth !== null) && ! str_starts_with($address, 'https://'),
             'The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost: set `SESSION_DRIVER` to a store on the server, such as `database`.' => $isProduction && config('session.driver') === 'cookie',
-        ])));
+            "`broadcasting()` is on, and the default broadcast connection [{$broadcaster}] names no Reverb server, so lists poll and no page gets a broadcast notification: set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` settings." => $isProduction && $panel->isBroadcasting && ReverbServer::of($panel) === null,
+        ]))]);
     }
 
     /**
@@ -214,12 +228,30 @@ final readonly class Checkup
             $reports[] = [
                 'slug' => $resource->slug(),
                 'policy' => $this->methods->ofResource($resource),
-                'findings' => $inspection?->findings() ?? [],
+                'findings' => [...$inspection?->findings() ?? [], ...$this->hookNames($resource)],
                 ...($growth === [] ? [] : ['growth' => $growth]),
             ];
         }
 
         return $reports;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<Finding>
+     */
+    private function hookNames(Resource $resource): array
+    {
+        $advice = HookNames::advice($resource, $resource->model());
+        try {
+            foreach ($this->managers->of($resource) as $one) {
+                array_push($advice, ...HookNames::advice($one->manager, $one->related()));
+            }
+        } catch (LogicException|TypeError|BindingResolutionException) {
+            // The boot check says which manager it is.
+        }
+
+        return array_map(fn (string $text): Finding => new Finding($text, isChoice: true), $advice);
     }
 
     /** @return PluginReport */

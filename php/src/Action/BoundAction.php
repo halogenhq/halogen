@@ -188,7 +188,7 @@ final readonly class BoundAction
         $problems = [
             'is no ID for an address: name() it with lowercase letters, digits and hyphens.' => $own?->name !== null && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $own->name) !== 1,
             'has no URL: name it with url() or urlUsing().' => $this->definition instanceof UrlAction && $this->definition->url === null,
-            'runs on no record, and its closure takes one.' => $isRecordless && ($asksRecord($this->definition->visible)
+            'runs on no record, and the closure of its visibleUsing(), disabledUsing(), badge or URL takes one. Drop the parameter.' => $isRecordless && ($asksRecord($this->definition->visible)
                 || $asksRecord($own?->disabled) || $asksRecord($this->pageBadge())
                 || $this->definition instanceof UrlAction && $asksRecord($this->definition->url)),
             'can\'t download a file: it runs on each record by itself. Extend BulkCollectionAction, which makes one file of the selection.' => $own?->isDownload && $this->handler instanceof BulkAction,
@@ -199,11 +199,12 @@ final readonly class BoundAction
             'has a timeout() or withoutOverlapping(), which a run on the queue alone has: call queued().' => $own !== null && ! $own->isQueued && ($own->timeout !== null || $own->isExclusive),
             'runs on the queue, after the request: it can\'t take an upload, change its row at once or be undoable().' => $own !== null && $own->isQueued
                 && ($own->isUndoable || $own->optimistic !== null || $own->optimisticOf !== null || array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof TakesUploads && $field->takesFiles())),
-            'can\'t be atomic(): it runs once.' => $own?->isAtomic && ! $this->handler instanceof BulkAction,
+            'has rateLimitedNotificationUsing() and no limit to go over: call rateLimit().' => $own?->rateLimitedNotification !== null && $own->rateLimit === null,
+            'can\'t be atomic(), which writes every record of a bulk action or none, and this runs once: remove it.' => $own?->isAtomic && ! $this->handler instanceof BulkAction,
             'is atomic(), so it runs in a transaction: remove its withoutDatabaseTransactions().' => $own?->isAtomic && $own->leavesTransactions,
             'runs in no transaction already: remove its withoutDatabaseTransactions().' => $own?->leavesTransactions && ! $this->isOnRecords(),
             'is undoable(), which takes the change of a record back: it runs on none, or answers with a file.' => $own?->isUndoable && ($isRecordless || $own->isDownload),
-            'has requiresVersion(), and runs on no record.' => $isRecordless && $this->isVersioned(),
+            'has requiresVersion(), and runs on no record: remove it.' => $isRecordless && $this->isVersioned(),
             'reads its modal from one record, and runs on none, or on many.' => $this->kind !== ActionKind::Record
                 && ($own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null || $this->footers !== []),
             'reads the ticked rows with accessSelectedRecords(), which a record\'s action alone can.' => $own?->selected !== null && $this->kind !== ActionKind::Record,

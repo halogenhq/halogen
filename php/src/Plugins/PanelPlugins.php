@@ -81,9 +81,16 @@ final class PanelPlugins
         }
     }
 
+    /** Whether the application itself called the setting, rather than a plugin. */
+    public function isSetByHost(string $setting): bool
+    {
+        return array_key_exists($setting, $this->settings) && $this->settings[$setting] === null;
+    }
+
     /** Who enters the panel, and how they prove who they are, is the application's alone. */
     public function hostSets(string $setting): void
     {
+        $this->settings[$setting] ??= $this->current;
         if ($this->current !== null) {
             $this->problems[] = "plugins(): [{$this->current}] sets ".self::written($setting).', which only the application may. Ask for it in the plugin\'s documentation.';
         }
