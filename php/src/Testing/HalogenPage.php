@@ -29,13 +29,17 @@ final readonly class HalogenPage
     use AssertsTable;
     use AssertsWidgets;
 
-    /** @param list<string> $onceProps */
+    /**
+     * @param  list<string>  $onceProps
+     * @param  list<string>  $sharedProps
+     */
     private function __construct(
         public string $component,
         public string $version,
         public stdClass $props,
         public stdClass $flash,
         public array $onceProps,
+        public array $sharedProps,
         public string $url,
         public int $status,
         private ?Throwable $exception = null,
@@ -74,6 +78,7 @@ final readonly class HalogenPage
             ($page->props ?? null) instanceof stdClass ? $page->props : new stdClass,
             ($page->flash ?? null) instanceof stdClass ? $page->flash : new stdClass,
             array_map(strval(...), array_keys((array) ($page->onceProps ?? []))),
+            array_values(array_filter((array) ($page->sharedProps ?? []), is_string(...))),
             is_string($page->url ?? null) ? $page->url : '',
             $status,
             $exception,
@@ -87,7 +92,7 @@ final readonly class HalogenPage
      */
     public function with(self $reload): self
     {
-        return new self($this->component, $this->version, (object) [...(array) $this->props, ...(array) $reload->props], $this->flash, $this->onceProps, $this->url, $this->status, $reload->exception);
+        return new self($this->component, $this->version, (object) [...(array) $this->props, ...(array) $reload->props], $this->flash, $this->onceProps, $this->sharedProps, $this->url, $this->status, $reload->exception);
     }
 
     /** @param TestResponse<Response> $response */

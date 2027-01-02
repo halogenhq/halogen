@@ -368,6 +368,8 @@ A plugin in a :rust[crate]:go[module]:php[package] of its own may also bring mig
 :::rust
 Laravel registers each type of provider once, even if several panels use the plugin.
 
+Halogen builds the forms of your resources and actions together with the panel, before any provider registers its services. A form can't wait for a service, so keep what it reads, such as a list of carriers, in a `static` with [`LazyLock`](https://doc.rust-lang.org/std/sync/struct.LazyLock.html). The options of a select may come from a service, because the function that you pass to [`options_with`](../forms/select.md#options-that-depend-on-another-field) runs during the request.
+
 If your plugin adds another plugin only when a setting is on, always add the other plugin's providers in `providers`. Halogen looks for them with your default settings, so it can't find them in `register`.
 :::
 
@@ -436,7 +438,7 @@ The :rust[`AnyPanel`]:go[`PanelInfo`]:php[`PanelInfo`] value describes the finis
 |---|---|---|---|
 | Its name and address | `id`, `path`, `domain` | `ID`, `Path`, `Domain`, `BrandName` | `id`, `path`, `domain` |
 | What draws it | `renderer` | `Renderer` | |
-| Who logs in | | | `guard` |
+| Who logs in | `has_guard` | `HasGuard` | `guard` |
 | Its languages | `locale`, `locales` | `Locale`, `Locales` | `locale`, `locales` |
 | The languages of its records | `content_locales` | `ContentLocales` | `contentLocales` |
 | Its tenants | `has_tenancy`, `tenant_model` | `HasTenancy`, `TenantModel` | `tenant` |
@@ -704,7 +706,7 @@ If the panel or another plugin also sets it, the application doesn't start, and 
 
 :rust[`timebox`]:go[`Timebox`]:php[`timebox`] is the [least time that a login takes](../users/login.md#make-every-attempt-take-as-long). Set it only if your plugin makes checking a password slower. :rust[`form_defaults`]:go[`FormDefaults`]:php[`formDefaults`] changes [every form of the panel](../forms/fields.md#setting-panel-defaults), and not only the forms of your plugin.
 
-Decisions about safety belong to the application. :rust[The application doesn't start if a plugin calls `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock`, `assistant` or `content_security_policy_report_only`.]:go[The application doesn't start if a plugin calls `GuestAccess`, `AllowPublicFilesDisk`, `WithoutHistoryEncryption`, `WithoutSessionLock`, `Assistant` or `ContentSecurityPolicyReportOnly`.]:php[The application doesn't start if a plugin sets one of these:]
+Decisions about safety belong to the application. :rust[The application doesn't start if a plugin calls `guard`, `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock`, `assistant` or `content_security_policy_report_only`.]:go[The application doesn't start if a plugin calls `Guard`, `GuestAccess`, `AllowPublicFilesDisk`, `WithoutHistoryEncryption`, `WithoutSessionLock`, `Assistant` or `ContentSecurityPolicyReportOnly`.]:php[The application doesn't start if a plugin sets one of these:]
 
 :::php
 - where the panel is and what draws it: `path`, `domain`, `renderer`, `ssr`, `homeUrl` and `withoutUi`

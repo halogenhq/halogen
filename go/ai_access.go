@@ -444,6 +444,7 @@ func (p *panel) uiProblems() []error {
 		{len(p.widgets) > 0, "widgets"},
 		{len(p.shell.items) > 0 || len(p.shell.groups) > 0 || p.shell.build != nil, "a navigation"},
 		{len(p.shell.menu) > 0, "user menu items"},
+		{p.account.guard != nil, "a guard"},
 		{p.passwordReset, "a password reset"},
 		{p.accounts.Registration != nil, "a sign-up page"},
 		{len(p.accounts.SocialProviders) > 0, "a social login"},

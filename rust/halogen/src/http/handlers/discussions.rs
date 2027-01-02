@@ -264,7 +264,13 @@ async fn assisted<U: PanelUser, I: PanelId>(
     session: &Session,
     context: &Context,
 ) -> laravel::Result<Option<Assisted<U>>> {
-    answers::asked_by(&panel.erased(), user, context, impersonation::is_impersonating(session)).await
+    answers::asked_by(
+        &panel.erased(),
+        user,
+        context,
+        impersonation::is_impersonating(panel, session),
+    )
+    .await
 }
 
 async fn thread<U: PanelUser>(

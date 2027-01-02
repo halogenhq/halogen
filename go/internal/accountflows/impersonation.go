@@ -33,9 +33,17 @@ func (a *Accounts) ImpersonationBanner(r *web.Request) *schema.Impersonation {
 	return &schema.Impersonation{StopURL: urls.To(r, strings.TrimSuffix(state.Panel, "/")+"/impersonation")}
 }
 
+type withoutImpersonation struct{}
+
+// WithoutImpersonation returns ctx for a panel whose users the host's own
+// guard logs in, which has no impersonation.
+func WithoutImpersonation(ctx context.Context) context.Context {
+	return context.WithValue(ctx, withoutImpersonation{}, true)
+}
+
 // impersonation returns the one that the session's user is in.
 func impersonation(r *web.Request) (accountsession.Impersonation, bool) {
-	if !r.HasSession() {
+	if !IsImpersonated(r) {
 		return accountsession.Impersonation{}, false
 	}
 	state, ok := r.Session().Value[accountsession.Impersonation](accountsession.ImpersonatorKey)
@@ -55,7 +63,7 @@ func AtTheKeyboard(r *web.Request) string {
 
 // IsImpersonated reports whether the session holds an impersonation.
 func IsImpersonated(r *web.Request) bool {
-	return r.HasSession() && r.Session().Has(accountsession.ImpersonatorKey)
+	return r.HasSession() && r.Context().Value(withoutImpersonation{}) == nil && r.Session().Has(accountsession.ImpersonatorKey)
 }
 
 // CheckImpersonator ends the session of an impersonation whose original user

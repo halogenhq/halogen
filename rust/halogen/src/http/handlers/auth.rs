@@ -280,8 +280,12 @@ pub(crate) async fn logout<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
     Authenticated(user): Authenticated<U>,
+    session: Session,
 ) -> laravel::Result<Response> {
-    auth.logout().await?;
+    match panel.auth.guard {
+        Some(_) => session.invalidate()?,
+        None => auth.logout().await?,
+    }
     dispatch_security(LoggedOut {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,

@@ -216,17 +216,20 @@ describe('atRest', () => {
         let loadChunk = () => {};
         const chunk = new Promise<void>((resolve) => (loadChunk = resolve));
         let chunkLoading = true;
-        const spinner = animation(Infinity);
-        const entry = animation(300);
-        const animations = vi.fn(() => [spinner]);
-        const document = { fonts, getAnimations: animations } as unknown as Document;
+        const timeline = {};
+        const spinner = { ...animation(Infinity), timeline };
+        const scrolled = { ...animation(100), timeline: {} };
+        const entry = Object.assign(animation(300), { timeline });
+        const animations = vi.fn(() => [spinner, scrolled]);
+        const document = { fonts, timeline, getAnimations: animations } as unknown as Document;
         let rested = false;
         void atRest(document, () => (chunkLoading ? chunk : undefined)).then(() => (rested = true));
 
         await vi.waitFor(() => expect(animations).toHaveBeenCalled());
-        // The field's chunk draws text in a font that loads, and a toast that enters; the spinner never stops.
+        // The field's chunk draws text in a font that loads, and a toast that enters. The spinner never stops, nor does a
+        // fade that follows the scroll.
         fonts.status = 'loading';
-        animations.mockReturnValue([spinner, entry]);
+        animations.mockReturnValue([spinner, scrolled, entry]);
         chunkLoading = false;
         loadChunk();
         await new Promise((drawn) => setTimeout(drawn, 20));

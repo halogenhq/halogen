@@ -17,10 +17,11 @@ mod record_remembered_login;
 mod redirect_if_authenticated;
 mod request_context;
 mod require_tenant_subscription;
+mod run_guard;
 mod session_ended;
 mod set_locale;
 mod share_navigation;
-mod tab_answers;
+pub(crate) mod tab_answers;
 mod version_missing;
 
 pub(crate) use account_gates::{AccountGates, AllowRequiredSetUp, RequireRecentConfirmation, SET_UP_PATH};
@@ -41,6 +42,7 @@ pub(crate) use read_session::{ReadSession, SessionLoaded, WriteSession};
 pub(crate) use redirect_if_authenticated::RedirectIfAuthenticated;
 pub(crate) use request_context::RequestContext;
 pub(crate) use require_tenant_subscription::RequireTenantSubscription;
+pub(crate) use run_guard::RunGuard;
 pub(crate) use session_ended::{SessionEnded, unauthenticated};
 
 // tower-http's default predicate leaves out bodies under 32 bytes, images, gRPC and event streams. A WOFF2 font is

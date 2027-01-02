@@ -707,6 +707,13 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 		problems = append(problems, fmt.Sprintf("the component is %s, not %s", p.Component, *e.Component))
 	}
 	problems = append(problems, contract.CheckPage(p, r.Partial != nil)...)
+	shared, err := contract.HostProps(p)
+	if err != nil {
+		return append(problems, err.Error()), nil
+	}
+	for _, name := range shared {
+		problems = append(problems, fmt.Sprintf("the page shares the prop %s, which the contract doesn't name", name))
+	}
 	if shown, err := contract.Decode([]byte(contract.Encode([]any{p.Props, p.Flash}))); err == nil {
 		checkDrawings(shown, "page", &problems)
 	}

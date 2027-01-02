@@ -1,4 +1,5 @@
 use laravel::auth::Access;
+use laravel::axum::extract::FromRequestParts;
 use laravel::http::{Method, Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
@@ -49,6 +50,10 @@ impl<U: PanelUser, P: PanelId> Authenticate<U, P> {
             {
                 return Ok(laravel::inertia::location(request.full_url())?.into_response());
             }
+            // Laravel's own middleware asks the session guard, and the host's has answered already.
+            if self.0.auth.guard.is_some() {
+                return Err(unauthenticated_by_guard::<U>(request).await);
+            }
             if self.0.auth.login.is_none() || request.expects_json() {
                 return boxed(|| laravel::auth::Authenticate.handle(request, next)).await;
             }
@@ -56,7 +61,7 @@ impl<U: PanelUser, P: PanelId> Authenticate<U, P> {
             return detour(&request, login);
         };
         if let Ok(session) = request.session()
-            && let Some(impersonator) = impersonator_of(session, &user)?
+            && let Some(impersonator) = impersonator_of(&self.0, session, &user)?
         {
             Origin::Impersonation { impersonator }.enter();
         }
@@ -84,6 +89,14 @@ impl<U: PanelUser, P: PanelId> Authenticate<U, P> {
             dispatch_security(denied(&method, &path)?).await;
         }
         Ok(response)
+    }
+}
+
+async fn unauthenticated_by_guard<U: PanelUser>(request: Request) -> laravel::Error {
+    let (mut parts, _) = request.into_http().into_parts();
+    match Authenticated::<U>::from_request_parts(&mut parts, &()).await {
+        Err(guest) => guest,
+        Ok(_) => laravel::abort(401),
     }
 }
 

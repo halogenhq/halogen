@@ -39,8 +39,8 @@ pub use fields::file_upload::{FileRules, FileUpload, FileVisibility, StoredFiles
 pub(crate) use fields::file_upload::{
     FileStorage, KeptUpload, RecordFile, Rollback, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, UploadTarget,
     ViewableFiles, WaitingUpload, delete_paths, delete_record_files, delete_uploads, detach_files, disk, download_urls,
-    file_details, file_urls, has_uploads, holds_private_files, is_older_than, keep_upload, kept_upload, opens_files,
-    pending_upload_bytes, record_files, store_files, takes_uploads, upload_rules, uploads,
+    file_details, file_urls, has_uploads, holds_private_files, is_older_than, keep_upload, kept_upload, largest_upload,
+    opens_files, pending_upload_bytes, record_files, store_files, takes_uploads, upload_rules, uploads,
 };
 pub use fields::hidden::Hidden;
 pub use fields::icon_picker::IconPicker;

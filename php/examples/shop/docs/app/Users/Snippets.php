@@ -146,6 +146,17 @@ final class Snippets
         // #endregion users-and-access/login/without-login
     }
 
+    public static function anotherGuard(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('open-admin')
+            // #region users-and-access/index/guard-2
+            ->guard('employees')
+            ->withoutLogin();
+        // #endregion users-and-access/index/guard-2
+    }
+
     public static function withoutPassword(): Panel
     {
         return Panel::make('admin')

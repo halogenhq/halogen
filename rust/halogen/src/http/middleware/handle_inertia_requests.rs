@@ -6,7 +6,7 @@ use laravel::inertia::{self, Config, IntoProp, LiveListener, Props, RootPage, pr
 use laravel::view::Html;
 use serde_json::{Map, Value};
 
-use crate::accounts::impersonation::Impersonation;
+use crate::accounts::impersonation::{self, Impersonation};
 use crate::accounts::{confirmation, idle};
 use crate::database_notifications::store::UserNotifications;
 use crate::http::middleware::share_navigation::Viewer;
@@ -188,7 +188,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         // admin acts as them, so that nobody reads a colleague's conversations.
         let is_impersonating = request
             .session()
-            .is_ok_and(crate::accounts::impersonation::is_impersonating);
+            .is_ok_and(|session| impersonation::is_impersonating(&self.0, session));
         let assistant = match (member.as_ref(), &self.0.ai.assistant) {
             (Some(user), Some(assistant)) if !outside_tenant && !is_impersonating => {
                 assistant
@@ -344,7 +344,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             }
         });
         // The banner that stops another user's acting as this one.
-        let stop_url = match (member.as_ref(), Impersonation::of(request.session()?)) {
+        let stop_url = match (member.as_ref(), Impersonation::of(&self.0, request.session()?)) {
             (Some(user), Some(impersonation)) if self.0.auth.impersonation.is_some() => {
                 impersonation.stop_url(&self.0, user).await?
             }

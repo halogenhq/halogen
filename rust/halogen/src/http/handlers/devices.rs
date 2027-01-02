@@ -34,7 +34,7 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
-    if impersonation::is_impersonating(request.session()?) {
+    if impersonation::is_impersonating(&panel, request.session()?) {
         let denial = panel.trans("auth.devices.impersonating", &[]);
         return Err(laravel::abort_with(StatusCode::FORBIDDEN, denial));
     }

@@ -127,10 +127,12 @@ func IsSessionReadOnly(ctx context.Context) bool {
 func (p *panel) stack() web.Stack {
 	session, csrf := p.sessionStack()
 	stack := append(web.Stack{web.WrapMiddleware(compression.Handler), web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
+	if p.account.guard != nil {
+		stack = append(stack, web.MiddlewareFunc(p.runGuard))
+	} else {
+		stack = append(stack, p.users.Session(p.loginField, p.web.Web), web.MiddlewareFunc(p.checkImpersonator), web.MiddlewareFunc(p.endIdleLogin))
+	}
 	stack = append(stack,
-		p.users.Session(p.loginField, p.web.Web),
-		web.MiddlewareFunc(p.checkImpersonator),
-		web.MiddlewareFunc(p.endIdleLogin),
 		web.MiddlewareFunc(panelsession.Loaded),
 		panelsession.Ended{Opens: p.accounts.IsGuestRead},
 		web.MiddlewareFunc(p.localize),

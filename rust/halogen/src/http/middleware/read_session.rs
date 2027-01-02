@@ -10,9 +10,10 @@ use laravel::http::{HeaderValue, Method, Middleware, Next};
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
+use super::run_guard::BeforeGuard;
 use super::{BlockSession, is_held, request_user, tab_answers, unauthenticated};
 use crate::PanelUser;
-use crate::accounts::{idle, impersonation};
+use crate::accounts::{guard, idle, impersonation};
 use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
 
@@ -63,6 +64,10 @@ pub(crate) struct ReadSession;
 #[derive(Clone)]
 struct ReadOnly;
 
+// The guard changed the session of a request that only reads, so it is saved after all.
+#[derive(Clone)]
+struct Saved;
+
 /// Whether the panel's request only reads its session, so that what it would write there is lost: a
 /// reload that the page sends by itself, such as a poll or a deferred prop's, a Precognition request,
 /// a read that answers JSON, an upload or a broadcast channel's authorization. A visit that the user
@@ -78,6 +83,11 @@ struct ReadOnly;
 /// ```
 #[must_use]
 pub fn is_session_read_only(request: &Request) -> bool {
+    is_sent_by_page(request) && request.extension::<Saved>().is_none()
+}
+
+// Whether the page sent the request by itself, whose user may have a form open.
+pub(super) fn is_sent_by_page(request: &Request) -> bool {
     request.extension::<ReadOnly>().is_some()
 }
 
@@ -167,10 +177,18 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
         crate::macro_support::boxed(move || async move {
             let mut request = request;
             let session = request.session()?.clone();
-            let before = contents(&session);
+            let before = match request.extensions_mut().remove::<BeforeGuard>() {
+                Some(BeforeGuard(contents)) => {
+                    if let Some(user) = request_user::<U>(&request).await? {
+                        guard::enter(&self.0, &session, &user, is_session_read_only(&request))?;
+                    }
+                    contents
+                }
+                None => contents(&session),
+            };
             if !is_held(&request) {
-                if impersonation::is_impersonating(&session) {
-                    request = boxed(|| impersonation::end_refused::<U>(request)).await?;
+                if impersonation::is_impersonating(&self.0, &session) {
+                    request = boxed(|| impersonation::end_refused(&self.0, request)).await?;
                 }
                 request = boxed(|| idle::check(&self.0, request)).await?;
             }
@@ -186,9 +204,9 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
                 }
                 request_user::<U>(&request).await?;
                 // The guard logged a remembered user in again, or out since their password changed
-                // or their impersonator may no longer act as them, which is saved.
+                // or their impersonator may no longer act as them, or the host's wrote the session, which is saved.
                 if contents(&session) != before {
-                    request.extensions_mut().remove::<ReadOnly>();
+                    request.extensions_mut().insert(Saved);
                     return Ok(next.run(request).await);
                 }
                 let Some(loaded) = loaded else {
@@ -228,7 +246,7 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
 
 // A new version of the assets flashes the session's flash data again, which changes `_flash` alone. The other key is the
 // mark of a panel's own `PreventStaleDatabaseReads`, which a request that only reads doesn't leave.
-fn contents(session: &Session) -> Map<String, Value> {
+pub(super) fn contents(session: &Session) -> Map<String, Value> {
     let mut contents = session.all();
     contents.remove("_flash");
     contents.remove("_database_modified_at");

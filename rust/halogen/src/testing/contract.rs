@@ -1,4 +1,14 @@
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+use halogen_schema::contract::file;
 use serde_json::Value;
+
+static PAGES: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(file("pages.schema.json")).expect("the contract's pages are JSON"));
+
+static SHARED: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(file("shared.schema.json")).expect("the contract's shared props are JSON"));
 
 #[derive(Debug, Clone)]
 pub(crate) enum Wire {
@@ -38,10 +48,9 @@ pub(crate) fn assert_contract(wire: Wire, what: &str, value: &Value) {
 }
 
 fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
-    use std::collections::HashMap;
-    use std::sync::{Arc, LazyLock, Mutex};
+    use std::sync::{Arc, Mutex};
 
-    use halogen_schema::contract::{BASE, FILES, file};
+    use halogen_schema::contract::{BASE, FILES};
     use jsonschema::{Draft, Registry, Validator};
     use serde_json::json;
 
@@ -57,31 +66,11 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
             .prepare()
             .expect("the contract's references resolve")
     });
-    // The definition of each page component's props, from the branches of `InertiaPage`.
-    static PAGES: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
-        let pages: Value = serde_json::from_str(file("pages.schema.json")).expect("the contract's pages are JSON");
-        pages["$defs"]["InertiaPage"]["oneOf"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|branch| {
-                let component = branch["properties"]["component"]["const"].as_str()?;
-                let props = branch["properties"]["props"]["$ref"].as_str()?.trim_start_matches('#');
-                Some((component.to_owned(), format!("pages.schema.json#{props}")))
-            })
-            .collect()
-    });
     static VALIDATORS: LazyLock<Mutex<HashMap<String, Arc<Validator>>>> = LazyLock::new(Mutex::default);
 
-    let page = |component: &str| {
-        PAGES
-            .get(component)
-            .cloned()
-            .unwrap_or_else(|| "pages.schema.json#/$defs/HostPageProps".to_owned())
-    };
     let definition = match wire {
-        Wire::PageProps(component) => page(component),
-        Wire::PartialPageProps(component) => format!("{}, each prop", page(component)),
+        Wire::PageProps(component) => page_definition(component),
+        Wire::PartialPageProps(component) => format!("{}, each prop", page_definition(component)),
         Wire::Flash => "flash.schema.json#/$defs/Flash".to_owned(),
         Wire::ValidationErrors => "errors.schema.json#/$defs/ValidationErrors".to_owned(),
         Wire::GlobalSearch => "pages.schema.json#/$defs/GlobalSearchResultGroup".to_owned(),
@@ -112,7 +101,7 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
                 let reference = json!({ "$ref": format!("{BASE}{definition}") });
                 let schema = match wire {
                     Wire::GlobalSearch | Wire::Options => json!({ "type": "array", "items": reference }),
-                    Wire::PartialPageProps(component) => partial(&page(component)),
+                    Wire::PartialPageProps(component) => partial(&page_definition(component)),
                     _ => reference,
                 };
                 let validator = jsonschema::options()
@@ -139,8 +128,52 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
     }
 }
 
+// The definition of a page component's props, from the branches of `InertiaPage`.
+fn page_definition(component: &str) -> String {
+    static DEFINITIONS: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
+        PAGES["$defs"]["InertiaPage"]["oneOf"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|branch| {
+                let component = branch["properties"]["component"]["const"].as_str()?;
+                let props = branch["properties"]["props"]["$ref"].as_str()?.trim_start_matches('#');
+                Some((component.to_owned(), format!("pages.schema.json#{props}")))
+            })
+            .collect()
+    });
+
+    DEFINITIONS
+        .get(component)
+        .cloned()
+        .unwrap_or_else(|| "pages.schema.json#/$defs/HostPageProps".to_owned())
+}
+
+// The shared props and the page's own, each with the file that it's in.
+fn page_parts(definition: &str) -> [(&'static Value, &'static str); 2] {
+    let name = definition.rsplit('/').next().unwrap_or_default();
+    let own = &PAGES["$defs"][name]["allOf"][1];
+    let own = match own["$ref"].as_str() {
+        Some(reference) => PAGES
+            .pointer(reference.trim_start_matches('#'))
+            .expect("the contract has the props"),
+        None => own,
+    };
+
+    [
+        (&SHARED["$defs"]["SharedProps"], "shared.schema.json"),
+        (own, "pages.schema.json"),
+    ]
+}
+
+pub(crate) fn names_prop(component: &str, prop: &str) -> bool {
+    page_parts(&page_definition(component))
+        .iter()
+        .any(|(props, _)| props["properties"].get(prop).is_some())
+}
+
 fn partial(definition: &str) -> Value {
-    use halogen_schema::contract::{BASE, file};
+    use halogen_schema::contract::BASE;
     use serde_json::{Map, json};
 
     // A schema of one of the contract's files, with its references made absolute so that it
@@ -169,25 +202,14 @@ fn partial(definition: &str) -> Value {
         }
     }
 
-    let name = definition.rsplit('/').next().unwrap_or_default();
-    let pages: Value = serde_json::from_str(file("pages.schema.json")).expect("the contract's pages are JSON");
-    let shared: Value = serde_json::from_str(file("shared.schema.json")).expect("the contract's shared props are JSON");
-    let own = &pages["$defs"][name]["allOf"][1];
-    let own = match own["$ref"].as_str() {
-        Some(reference) => pages
-            .pointer(reference.trim_start_matches('#'))
-            .expect("the contract has the props"),
-        None => own,
-    };
+    let parts = page_parts(definition);
     let mut properties = Map::new();
-    for (props, file) in [
-        (&shared["$defs"]["SharedProps"], "shared.schema.json"),
-        (own, "pages.schema.json"),
-    ] {
+    for (props, file) in parts {
         for (key, schema) in props["properties"].as_object().into_iter().flatten() {
             properties.insert(key.clone(), absolute(schema, file));
         }
     }
+    let [_, (own, _)] = parts;
     let patterns = absolute(own.get("patternProperties").unwrap_or(&json!({})), "pages.schema.json");
     json!({ "type": "object", "properties": properties, "patternProperties": patterns, "additionalProperties": false })
 }

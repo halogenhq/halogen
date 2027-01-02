@@ -43,6 +43,7 @@ use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
 use crate::navigation::SIDEBAR_COOKIE;
 use crate::page::{AnyPage, Page, PanelPage};
+use crate::panel::files::upload_limit;
 use crate::public_file::PublicFile;
 use crate::renderer::namespace;
 use crate::rich_content;
@@ -304,7 +305,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         Arc::clone(&panel.http.content_security_policy),
         panel.url_prefix().to_owned(),
     );
-    let web = MiddlewareGroup::new()
+    let stack = MiddlewareGroup::new()
         .with(compression())
         .with(csp)
         // The browser writes the theme's and the sidebar's cookies, which the server reads as they are.
@@ -314,7 +315,12 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(WriteSession(panel.http.session_lock))
         .with(ReadSession)
         .with(StartSession)
-        .with(PreventStaleDatabaseReads::default())
+        .with(PreventStaleDatabaseReads::default());
+    let stack = match &panel.auth.guard {
+        Some(guard) => stack.with((guard.middleware)()),
+        None => stack,
+    };
+    let web = stack
         .with(SessionLoaded(panel.erased()))
         .with(SessionEnded::<U>::new())
         .with(RequestContext(panel.clone()))
@@ -343,7 +349,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let (password_reset, verification, changes_password) = (
         panel.auth.password_reset,
         panel.auth.verification,
-        panel.auth.profile.is_some() && panel.auth.password_login,
+        panel.auth.profile.is_some() && panel.auth.changes_password(),
     );
     let logs_out_devices = changes_password && panel.auth.devices;
     let (registration, email_change, impersonation) = (
@@ -456,6 +462,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .map(Importer::max_bytes);
     let import_uploads = largest_import.max().unwrap_or(MAX_BYTES).saturating_add(1 << 20);
     let import_uploads = LimitUploads::bytes(usize::try_from(import_uploads).unwrap_or(usize::MAX));
+    let upload_limit = upload_limit(panel);
 
     if let Some(mcp) = &panel.ai.mcp {
         mcp_routes::<U, I>(route, panel.url_prefix(), mcp_middleware(mcp));
@@ -616,6 +623,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                 let panel_pages = |route: &mut Router, pages: &[Arc<dyn AnyPage<U>>]| {
                     account_routes::<U, I>(
                         route,
+                        upload_limit,
                         changes_password,
                         logs_out_devices,
                         has_database_notifications,
@@ -705,6 +713,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                         route.middleware(identify.clone()).group(|route| {
                             account_routes::<U, I>(
                                 route,
+                                upload_limit,
                                 changes_password,
                                 logs_out_devices,
                                 has_database_notifications,
@@ -772,17 +781,21 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
 
 fn account_routes<U: PanelUser, I: PanelId>(
     route: &mut Router,
+    upload_limit: Option<LimitUploads>,
     changes_password: bool,
     logs_out_devices: bool,
     has_database_notifications: bool,
     ai: AiRoutes,
 ) {
-    // A file field's own size is under the application's upload limit.
-    route
+    let uploads = route
         .post("/uploads", uploads::store::<U, I>)
         .middleware(uploads::AuthorizeUpload::<U, I>::new())
         .without_middleware::<LimitUploads>()
         .without_middleware::<WriteSession>();
+    // The application's own limit holds without one.
+    if let Some(limit) = upload_limit {
+        uploads.middleware(limit);
+    }
     route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
     route.post("/queued-runs/files", action_files::store::<U, I>);
     route

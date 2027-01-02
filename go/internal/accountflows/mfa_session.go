@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/panelsession"
 )
 
 const (
@@ -68,6 +69,35 @@ func Forget(r *web.Request) {
 func ForgetPassed(r *web.Request, user auth.Authenticatable) {
 	Forget(r)
 	r.Session().Forget(passedKey, accountsession.KeyOf(passedKey, user))
+}
+
+// The user whom the application's guard last let in to a panel with this
+// session.
+const enteredKey = "halogen.guarded"
+
+// Enter gives the session another ID and CSRF token when the application's
+// guard lets another user than its last one in to the panel whose ID is
+// panel, as Laravel's session guard does when somebody logs in, and drops
+// what the session holds without naming whose it is.
+func (a *Accounts) Enter(r *web.Request, panel string) {
+	user := a.users.Current(r)
+	if user == nil {
+		return
+	}
+	s, key, id := r.Session(), enteredKey+":"+panel, user.AuthIdentifier()
+	last, known := s.Value[string](key)
+	switch {
+	case known && last == id:
+		return
+	case known:
+		s.Regenerate()
+		ForgetPassed(r, user)
+		s.Forget(confirmationReturnKey, a.services.Intended, "url.intended")
+		panelsession.ForgetAnswers(s)
+	case panelsession.IsReadOnly(r):
+		return
+	}
+	s.Put(key, id)
 }
 
 // The providers that got a challenge of the user whose mark is User ready in

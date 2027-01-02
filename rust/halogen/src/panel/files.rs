@@ -3,17 +3,22 @@ use std::sync::Arc;
 
 use laravel::config::Config;
 use laravel::config::filesystems::{DiskConfig, Filesystems};
+use laravel::http::middleware::LimitUploads;
 use laravel::time::ExactDuration;
 
 use super::notifications::declared_actions;
 use super::{AnyPanel, Panel};
 use crate::PanelUser;
+use crate::form::{FormSpec, largest_upload};
 use crate::import::Importer;
+use crate::page::SubPage;
 use crate::panel_id::PanelId;
 use crate::resource::BoxFuture;
 use crate::schema::Action;
 
 const EXPORTS_RETENTION_SECONDS: i64 = 7 * 86_400;
+
+const LARAVEL_MAX_UPLOAD: u64 = 16 << 20;
 
 #[derive(Clone)]
 pub(crate) struct Files {
@@ -195,6 +200,32 @@ fn disk_problems<U: 'static>(panel: &AnyPanel<U>, filesystems: &Filesystems) -> 
     problems
 }
 
+// A mebibyte more than the largest `max_size`, for the rest of the request, where that is over Laravel's own limit.
+pub(crate) fn upload_limit<U: 'static>(panel: &AnyPanel<U>) -> Option<LimitUploads> {
+    let of_pages = panel.pages.iter().flat_map(|page| {
+        let modals = page.modal_forms().into_iter().map(|(_, form)| form);
+        page.form().into_iter().chain(modals)
+    });
+    let of_resources = panel.resources.iter().flat_map(|resource| {
+        let pages = resource.navigation().sub_navigation().iter();
+        let pages = pages.filter_map(|page| match page.kind() {
+            SubPage::Page(page) => Some(page.form()),
+            _ => None,
+        });
+        let managers = resource.schema().relation_managers().iter();
+        let managers = managers.filter_map(|registered| registered.manager().form());
+        let modals = resource.actions().modal_forms().into_iter().map(|(_, form)| form);
+        pages.chain(managers).chain(modals)
+    });
+    let fields = panel
+        .resources
+        .iter()
+        .flat_map(|resource| resource.schema().form_fields())
+        .chain(of_pages.chain(of_resources).flat_map(FormSpec::fields));
+    let limit = (u64::from(largest_upload(fields)?) << 10) + (1 << 20);
+    (limit > LARAVEL_MAX_UPLOAD).then(|| LimitUploads::bytes(usize::try_from(limit).unwrap_or(usize::MAX)))
+}
+
 // The name of an action whose file the panel keeps.
 fn kept_file_action<U: 'static>(panel: &AnyPanel<U>) -> Option<String> {
     fn kept(actions: Vec<Action>, in_manager: bool) -> Option<String> {
@@ -251,12 +282,14 @@ fn is_public_disk(filesystems: &Filesystems, name: &str, depth: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use laravel::auth::Access;
+    use serde::{Deserialize, Serialize};
 
     use super::*;
-    use crate::action::{ActionName, PageAction, PageActions};
+    use crate::action::{ActionName, Input, InputField, PageAction, PageActions};
     use crate::dashboard::Dashboard;
+    use crate::form::{FileUpload, Form};
     use crate::i18n::Label;
-    use crate::page::PanelPage;
+    use crate::page::{Page, PanelPage};
     use crate::panel::tests::User;
     use crate::widgets::Widgets;
     use crate::{ActionDefinition, ActionResult, Panel};
@@ -404,6 +437,81 @@ mod tests {
         }
         let sent = panel().dashboard::<Receipts>().files_disk("documents");
         assert!(disk_problems(&sent, &filesystems).is_empty(), "the panel keeps no file");
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct Scan {
+        file: String,
+    }
+
+    impl Scan {
+        const FILE: InputField<Self, String> = InputField::new("file");
+    }
+
+    impl Input for Scan {}
+
+    struct Scans<const PAGE: u32, const ACTION: u32>;
+
+    impl<const PAGE: u32, const ACTION: u32> PanelPage for Scans<PAGE, ACTION> {
+        type User = User;
+        const SLUG: &'static str = "scans";
+
+        fn title() -> Label {
+            "Scans".into()
+        }
+    }
+
+    impl<const PAGE: u32, const ACTION: u32> Page for Scans<PAGE, ACTION> {
+        type Data = Scan;
+
+        async fn authorize(_user: &User) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        fn components(form: Form<Scan>) -> Form<Scan> {
+            form.components((FileUpload::new(Scan::FILE).max_size(PAGE),))
+        }
+
+        fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
+            actions.add::<AddScan<ACTION>>()
+        }
+    }
+
+    struct AddScan<const KILOBYTES: u32>;
+
+    impl<const KILOBYTES: u32> ActionName for AddScan<KILOBYTES> {
+        const NAME: &'static str = "add-scan";
+    }
+
+    impl<P: PanelPage<User = User>, const KILOBYTES: u32> PageAction<P> for AddScan<KILOBYTES> {
+        type Input = Scan;
+
+        fn definition(definition: ActionDefinition<(), Scan>) -> ActionDefinition<(), Scan> {
+            definition.schema((FileUpload::new(Scan::FILE).max_size(KILOBYTES),))
+        }
+
+        async fn authorize(_user: &User) -> laravel::Result<Access> {
+            Ok(Access::allow())
+        }
+
+        async fn handle(_user: &User, _input: Scan) -> laravel::Result<ActionResult> {
+            Ok(ActionResult::none())
+        }
+    }
+
+    #[test]
+    fn the_largest_max_size_over_laravels_upload_limit_raises_it() {
+        let panel = || Panel::new(crate::any_user::<User>);
+        assert_eq!(upload_limit(&panel()), None);
+        assert_eq!(upload_limit(&panel().page::<Scans<15_360, 512>>()), None);
+        assert_eq!(
+            upload_limit(&panel().page::<Scans<20_480, 512>>()),
+            Some(LimitUploads::megabytes(21))
+        );
+        assert_eq!(
+            upload_limit(&panel().page::<Scans<20_480, 40_960>>()),
+            Some(LimitUploads::megabytes(41))
+        );
     }
 
     #[test]

@@ -10,12 +10,15 @@ use Halogen\PanelDefinition;
 use Halogen\Support\Dispatch;
 use Illuminate\Auth\Events\Attempting;
 use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\Validated;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Factory;
 use Illuminate\Contracts\Auth\UserProvider;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Timebox;
 use LogicException;
 use SensitiveParameter;
@@ -37,6 +40,36 @@ final readonly class PanelGuard
         return $guard instanceof SessionGuard
             ? $guard
             : throw new LogicException("The [{$this->panel->id}] panel needs a guard of the `session` driver.");
+    }
+
+    /** Whether Laravel keeps the login in the session. Another guard keeps its own, and nothing logs in to it here. */
+    public function isSession(): bool
+    {
+        return $this->auth->guard() instanceof SessionGuard;
+    }
+
+    /** Ends the login of this browser, and leaves the user's others. Another guard's ends with the session, or where the application keeps it. */
+    public function logOut(Request $request, bool $isCurrentDeviceOnly = false): void
+    {
+        if (! $this->isSession()) {
+            $user = $this->auth->guard()->user();
+            if ($user !== null && ! $isCurrentDeviceOnly) {
+                event(new Logout($this->panel->guard, $user));
+            }
+        } elseif ($isCurrentDeviceOnly) {
+            $this->guard()->logoutCurrentDevice();
+        } else {
+            $this->guard()->logout();
+        }
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+    }
+
+    public function find(mixed $id): ?Authenticatable
+    {
+        $users = $this->isSession() ? $this->guard()->getProvider() : Auth::createUserProvider($this->panel->userProvider());
+
+        return $users?->retrieveById($id);
     }
 
     /**

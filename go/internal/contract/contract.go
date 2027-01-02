@@ -264,7 +264,13 @@ func Collect(unit *jsonschema.OutputUnit, problems *[]string) {
 	}
 }
 
-func (c *contractValidator) partial(definition string) (map[string]any, error) {
+type pagePart struct {
+	props any
+	file  string
+}
+
+// The shared props and the page's own, each with the file that it's in.
+func (c *contractValidator) pageParts(definition string) ([]pagePart, error) {
 	name := definition[strings.LastIndex(definition, "/")+1:]
 	own, _ := Dig(c.files["pages.schema.json"], "$defs", name, "allOf").([]any)
 	if len(own) < 2 {
@@ -274,29 +280,35 @@ func (c *contractValidator) partial(definition string) (map[string]any, error) {
 	if reference, ok := Dig(props, "$ref").(string); ok {
 		props = Dig(c.files["pages.schema.json"], "$defs", strings.TrimPrefix(reference, "#/$defs/"))
 	}
-	properties := map[string]any{}
-	for _, part := range []struct {
-		props any
-		file  string
-	}{
-		{Dig(c.files["shared.schema.json"], "$defs", "SharedProps", "properties"), "shared.schema.json"},
-		{Dig(props, "properties"), "pages.schema.json"},
-	} {
-		props, _ := part.props.(map[string]any)
+
+	return []pagePart{
+		{Dig(c.files["shared.schema.json"], "$defs", "SharedProps"), "shared.schema.json"},
+		{props, "pages.schema.json"},
+	}, nil
+}
+
+func (c *contractValidator) partial(definition string) (map[string]any, error) {
+	parts, err := c.pageParts(definition)
+	if err != nil {
+		return nil, err
+	}
+	properties, patterns := map[string]any{}, map[string]any{}
+	for _, part := range parts {
+		props, _ := Dig(part.props, "properties").(map[string]any)
 		for key, prop := range props {
 			properties[key] = absolute(prop, part.file)
 		}
-	}
-	patterns, _ := Dig(props, "patternProperties").(map[string]any)
-	if patterns == nil {
-		patterns = map[string]any{}
+		keyed, _ := Dig(part.props, "patternProperties").(map[string]any)
+		for pattern, prop := range keyed {
+			patterns[pattern] = absolute(prop, part.file)
+		}
 	}
 
 	return map[string]any{
 		"$schema":              "https://json-schema.org/draft/2020-12/schema",
 		"type":                 "object",
 		"properties":           properties,
-		"patternProperties":    absolute(patterns, "pages.schema.json"),
+		"patternProperties":    patterns,
 		"additionalProperties": false,
 	}, nil
 }

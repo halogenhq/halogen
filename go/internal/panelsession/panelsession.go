@@ -71,6 +71,8 @@ type read struct {
 	saves bool
 	// writes is whether the guard changed it.
 	writes bool
+	// guarded is the session before a guard of the host's, nil without one.
+	guarded map[string]any
 }
 
 type readKey struct{}
@@ -150,6 +152,21 @@ func (s readStore) Destroy(ctx context.Context, id string) error {
 	return s.Store.Destroy(ctx, id)
 }
 
+// Guard runs the host's own guard in place of auth.Session. Loaded saves
+// what it writes to the session, as one that ends a login of its own does.
+type Guard struct {
+	Guard web.Middleware
+}
+
+// Handle calls next with the guard's user, or as a guest.
+func (m Guard) Handle(r *web.Request, next web.Next) *web.Response {
+	if current := readOf(r); current != nil {
+		current.guarded = contents(r.Session())
+	}
+
+	return m.Guard.Handle(r, next)
+}
+
 // Loaded runs right after auth.Session, which changes a session's ID when it
 // logs a remembered user in again, or out since their password changed. That
 // is saved. Anything that a request which only reads writes after it fails
@@ -164,7 +181,8 @@ func Loaded(r *web.Request, next web.Next) *web.Response {
 	}
 	s := r.Session()
 	// The framework saves no session for a Precognition request, whatever the guard changed in it.
-	if s.ID() != current.id && !r.IsPrecognitive() {
+	isChanged := s.ID() != current.id || current.guarded != nil && len(changes(current.guarded, contents(s))) > 0
+	if isChanged && !r.IsPrecognitive() {
 		current.saves, current.writes = true, true
 		return next(r)
 	}
@@ -203,7 +221,7 @@ type Ended struct {
 // Handle calls next for a user, a guest's visit and what Opens names.
 func (m Ended) Handle(r *web.Request, next web.Next) *web.Response {
 	isWrite := r.Method != http.MethodGet && r.Method != http.MethodHead
-	keepsPage := r.ExpectsJSON() || isVisit(r) && (isWrite || IsReadOnly(r))
+	keepsPage := r.ExpectsJSON() || isVisit(r) && (isWrite || readOf(r) != nil)
 	_, held := maintenance.Held(r)
 	if !keepsPage || held || auth.Check(r) || m.Opens != nil && m.Opens(r) {
 		return next(r)

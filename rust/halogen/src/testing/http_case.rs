@@ -828,6 +828,11 @@ impl Expected {
             return (problems, None);
         }
         let page = super::halogen_page(response, request.partial.is_some());
+        for name in page.host_props() {
+            problems.push(format!(
+                "the page shares the prop `{name}`, which the contract doesn't name"
+            ));
+        }
         let page = page.page();
         if let Some(component) = &self.component
             && &page.component != component

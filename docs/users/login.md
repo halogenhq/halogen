@@ -324,6 +324,8 @@ You can't use `Login` and `WithoutLogin` on the same panel.
 When your page has checked who the user is, log them in with `Auth::login`. Then return `redirect()->intended('/admin')`, which sends them back to the page they asked for.
 :::
 
+If your application doesn't log users in to Laravel's session, [give the panel your own guard](index.md#using-another-guard) too.
+
 Your access rule, [email verification](registration.md#email-verification) and second factors still apply. [Social login](social-login.md) and logging in with a passkey need the panel's own login page.
 
 ## Listening for logins

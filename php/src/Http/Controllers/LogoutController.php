@@ -17,9 +17,7 @@ final class LogoutController
     public function __invoke(Request $request, PanelGuard $guard, PanelDefinition $panel, Impersonation $impersonation): RedirectResponse
     {
         // A logout renews the user's remember token, which would end the other user's own sessions.
-        $impersonation->isActive($request) ? $guard->guard()->logoutCurrentDevice() : $guard->guard()->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $guard->logOut($request, isCurrentDeviceOnly: $impersonation->isActive($request));
         // The browser's history keeps the pages of the user before.
         Inertia::clearHistory();
 

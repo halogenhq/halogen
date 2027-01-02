@@ -601,6 +601,10 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         related_models(&self.form)
     }
 
+    fn form(&self) -> Option<&FormSpec> {
+        Some(&self.form)
+    }
+
     fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
         self.actions.modal_forms()
     }

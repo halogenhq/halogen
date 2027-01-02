@@ -26,9 +26,10 @@ use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_panel_boots};
+use halogen::widgets::TableWidget;
 use halogen::{
-    Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Input, Notification, Panel, PanelId,
-    PanelUser, Plugin, Row, Status, any_user, schema,
+    Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Input, Notification, Page, PageTable,
+    Panel, PanelId, PanelPage, PanelUser, Plugin, Row, Status, any_user, schema,
 };
 use laravel::auth::Access;
 use laravel::event::Event;
@@ -183,7 +184,10 @@ impl halogen::StoreHooks for ImageResource {
     fn form(form: Form<Image>) -> Form<Image> {
         form.components((
             TextInput::new(Image::name).required(),
-            FileUpload::new(Image::original).disk("local").directory("originals"),
+            FileUpload::new(Image::original)
+                .disk("local")
+                .directory("originals")
+                .max_size(20 * 1024),
         ))
     }
 
@@ -220,6 +224,36 @@ impl BulkAction for Archive {
     async fn handle(image: &mut Image, user: &User, _input: &()) -> laravel::Result<()> {
         tokio::time::advance(Duration::from_millis(10_001)).await;
         laravel::resolve::<Library>().await?.delete(&image.name, user).await
+    }
+}
+
+/// The library under a page of the host's own, with what each row offers.
+struct Wall;
+
+impl PanelPage for Wall {
+    type User = User;
+    const SLUG: &'static str = "wall";
+
+    fn title() -> halogen::i18n::Label {
+        "Wall".into()
+    }
+}
+
+impl Page for Wall {
+    type Data = ();
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    fn components(form: Form<()>) -> Form<()> {
+        form
+    }
+
+    fn table() -> Option<PageTable<User>> {
+        Some(PageTable::resource(
+            TableWidget::<ImageResource>::new().record_actions(),
+        ))
     }
 }
 
@@ -904,6 +938,7 @@ fn panel() -> Panel<User> {
         .resource::<ImageResource>()
         .resource::<DarkroomResource>()
         .resource::<ReleaseResource>()
+        .page::<Wall>()
 }
 
 fn create() -> Application {
@@ -1116,6 +1151,20 @@ async fn the_list_pages_the_stores_records_with_what_each_user_may_do(app: Appli
         .equals("can.saigon", json!([]))
         .equals("bulkActions.saigon", json!(["shortlist", "archive"]))
         .equals("recordVersions", json!({ "saigon": version_tag("saigon", "1") }));
+}
+
+#[laravel::test(app = create)]
+async fn a_page_shows_the_stores_records_with_their_actions(app: Application) {
+    hold(&app, &["cover"]).await;
+    app.halogen()
+        .page::<Wall>()
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("table.records.data.0.name", "cover")
+        .equals("table.can.cover", json!(["view", "update", "delete"]))
+        .has("table.recordActions.cover.delete");
 }
 
 // One context checks, saves and reads through the door as often as it likes, each call with its own values.
@@ -1343,6 +1392,20 @@ async fn an_image_whose_listener_fails_is_saved_with_its_files(app: Application)
     let original = original.expect("the store holds the original");
     assert!(original.starts_with("originals/"), "{original}");
     local.assert_exists(&original).await;
+}
+
+#[laravel::test(app = create)]
+async fn an_upload_may_pass_laravels_limit_up_to_its_fields_max_size(app: Application) {
+    storage::fake("local").unwrap();
+    hold(&app, &["cover.jpg"]).await;
+    let upload = |megabytes: usize| {
+        app.post("/admin/uploads?resource=media&record=cover.jpg&field=original")
+            .acting_as(&EDITOR)
+            .header("accept", "application/json")
+            .attach("file", Attachment::from_data(vec![0; megabytes << 20], "scan.raw"))
+    };
+    upload(20).await.assert_ok();
+    upload(21).await.assert_status(413);
 }
 
 /// The library's images as prints, which a program may ask for, but whose print only the panel's pages download.

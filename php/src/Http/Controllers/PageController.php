@@ -38,6 +38,7 @@ use Halogen\Http\PageForm;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\OfRecord;
 use Halogen\Http\PageSave;
+use Halogen\Http\PanelGuard;
 use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
@@ -168,7 +169,7 @@ final readonly class PageController
             ...($source === null ? [] : ['table' => fn (): array => $tables->ofSource($source, $request)]),
             'formActions' => $formActions,
             'isProfile' => $isProfile,
-            ...($isProfile && ! $panel->accounts->hasPasswordLogin ? ['withoutPasswordLogin' => true] : []),
+            ...($isProfile && ! ($panel->accounts->hasPasswordLogin && $container->make(PanelGuard::class)->isSession()) ? ['withoutPasswordLogin' => true] : []),
             ...($isProfile && $panel->accounts->multiFactor !== null ? ['multiFactorAuthentication' => $factors] : []),
             ...$this->devices($request, $isProfile ? $user : null, $container),
             ...($isProfile && $user !== null && $panel->collaboration->switchesMail() ? ['discussionMail' => new DiscussionMailState(! $mutes->isMuted($user), url($this->resources->url($this->resource, 'discussion-mail')))] : []),

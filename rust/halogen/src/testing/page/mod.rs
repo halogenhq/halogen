@@ -22,7 +22,7 @@ use serde_json::{Map, Value};
 use self::actions::{action_names, flatten_actions};
 use self::entries::{entry_names, find_entry};
 use self::form::{FormState, key_string, shown_components};
-use super::contract::{Wire, assert_contract};
+use super::contract::{Wire, assert_contract, names_prop};
 use crate::action::ActionName;
 use crate::page::parse_record_page_path;
 use crate::schema::props::{
@@ -46,7 +46,8 @@ const FRAMEWORK_PROPS: [&str; 2] = ["errors", "head"];
 /// Reading a page of Halogen's, a [`PageComponent`], asserts that its props are those that its
 /// props type in `halogen::schema::props` names, such as `ResourcesIndexProps`, with no other: a
 /// key renamed on the server or in the props type fails the test that reads the page, as it fails
-/// the renderer's type check. A partial reload's page, which
+/// the renderer's type check. A prop that the application shares with `laravel::inertia::share` passes, unless it
+/// takes the name of one of Halogen's. A partial reload's page, which
 /// [`assert_halogen_partial_reload`](super::AssertsHalogenPages::assert_halogen_partial_reload)
 /// reads, holds the props it asked for.
 ///
@@ -508,6 +509,18 @@ impl<R> AssertableHalogenPage<R> {
             .unwrap_or_else(|error| self.fail(format!("the expected value doesn't serialize: {error}")))
     }
 
+    // The props that Inertia lists as shared and the contract doesn't name. One that takes a name of the contract's is
+    // checked as Halogen's.
+    pub(super) fn host_props(&self) -> Vec<&str> {
+        let page = self.page.page();
+        page.metadata
+            .shared_props
+            .iter()
+            .map(String::as_str)
+            .filter(|name| !FRAMEWORK_PROPS.contains(name) && !names_prop(&page.component, name))
+            .collect()
+    }
+
     // A reload's props are checked over those of the page that it reloads.
     #[track_caller]
     fn assert_contract(&self, before: Option<Map<String, Value>>) {
@@ -515,7 +528,8 @@ impl<R> AssertableHalogenPage<R> {
         let mut props = before.unwrap_or_default();
         props.extend(page.props.iter().map(|(name, value)| (name.clone(), value.clone())));
         let errors = props.remove("errors");
-        props.retain(|name, _| !FRAMEWORK_PROPS.contains(&name.as_str()));
+        let host = self.host_props();
+        props.retain(|name, _| !FRAMEWORK_PROPS.contains(&name.as_str()) && !host.contains(&name.as_str()));
         let what = format!("the page `{}`", page.component);
         // A partial reload carries the props it asked for; a page of the host's own, outside the
         // panel, has no props of Halogen's, and its partial reload isn't Halogen's to check.
@@ -551,10 +565,11 @@ impl<R> AssertableHalogenPage<R> {
         let Ok(component) = serde_json::from_value::<PageComponent>(Value::String(page.component.clone())) else {
             return;
         };
+        let host = self.host_props();
         let props = Value::Object(
             page.props
                 .iter()
-                .filter(|(name, _)| !FRAMEWORK_PROPS.contains(&name.as_str()))
+                .filter(|(name, _)| !FRAMEWORK_PROPS.contains(&name.as_str()) && !host.contains(&name.as_str()))
                 .map(|(name, value)| (name.clone(), value.clone()))
                 .collect(),
         );

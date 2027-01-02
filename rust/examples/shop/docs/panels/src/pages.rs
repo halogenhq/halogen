@@ -681,6 +681,77 @@ pub mod validate_query_parameters {
     }
 }
 
+pub mod read_the_request {
+    use std::future::Future;
+
+    use halogen::PanelPage;
+    use halogen::custom::CustomPage;
+    use halogen::i18n::Label;
+    use laravel::auth::{Ability, Access};
+    use serde::Serialize;
+
+    use super::validate_query_parameters::ScanQuery;
+    use crate::models::{OrderPolicy, User};
+
+    //#region panels/pages/page-query
+    use halogen::custom::PageQuery;
+    use laravel::prelude::*;
+
+    /// What a packing table lists: the orders to its own country, which the session holds.
+    pub struct PackingTable {
+        pub hours: i64,
+        pub country: Option<String>,
+    }
+
+    impl PageQuery for PackingTable {
+        async fn read(request: &Request) -> laravel::Result<Self> {
+            let query = request.query::<ScanQuery>().await?;
+            Ok(Self {
+                hours: query.hours.unwrap_or(12).clamp(1, 72),
+                country: request.session()?.get("packing_country"),
+            })
+        }
+    }
+    //#endregion panels/pages/page-query
+
+    #[derive(Serialize)]
+    pub struct PackingProps {
+        pub hours: i64,
+        pub country: Option<String>,
+    }
+
+    pub struct PackingPage;
+
+    impl PanelPage for PackingPage {
+        type User = User;
+        const SLUG: &'static str = "packing";
+
+        fn title() -> Label {
+            "Packing".into()
+        }
+    }
+
+    impl CustomPage for PackingPage {
+        type Props = PackingProps;
+        type Query = PackingTable;
+
+        const COMPONENT: &'static str = "Packing";
+
+        fn authorize(
+            user: &User,
+        ) -> impl Future<Output = laravel::Result<Access>> + Send {
+            Ability::check(OrderPolicy::view_any, Some(user), ())
+        }
+
+        async fn props(_: &User, table: PackingTable) -> laravel::Result<PackingProps> {
+            Ok(PackingProps {
+                hours: table.hours,
+                country: table.country,
+            })
+        }
+    }
+}
+
 pub mod load_custom_page {
     use super::declare_page_handlers::ScanToShipPage;
     use crate::models::User;

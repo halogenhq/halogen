@@ -223,7 +223,9 @@ The page shows the table of the product resource as a widget below the form. You
 The page shows the table of the product resource as a [widget](../widgets/index.md) below the form. You may choose the `columns`, narrow the records with `queryUsing` and set a `defaultSort`. The rows have no actions unless you turn them on with `recordActions`. Users who may not list products don't see it.
 :::
 
-If your rows come from another service, pass a [custom data source](../tables/custom-data.md) to :rust[`PageTable::source`]:go[the page's `Table` method]:php[the page, by returning its class from `table`].
+If your rows come from another service, pass a [custom data source](../tables/custom-data.md) to :rust[`PageTable::source`]:go[the page's `Table` method]:php[the page, by returning its class from `table`]. Such rows have no actions.
+
+To run actions on them, make the service a [resource with its own data source](../resources/custom-data-sources.md). You then show its table as above, with :rust[`PageTable::resource` and `record_actions`]:go[a table widget and `RecordActions`]:php[a table widget and `recordActions`], and may [leave the resource out of the sidebar](../resources/labels-and-urls.md#hiding-an-item).
 
 ## Adding widgets
 
@@ -412,6 +414,18 @@ Then receive it in `Props`. Keep the values within limits, since anyone can edit
 ::include[../../go/examples/shop/docs/panels/pages/custom-pages/query/scan_to_ship.go#panels/pages/custom-pages-2]{meta='title="admin/scan_to_ship.go"'}
 
 ::include[../../php/examples/shop/docs/app/CustomPages/Query/ScanToShipPage.php#panels/pages/custom-pages-2]{meta='title="app/Admin/Pages/ScanToShipPage.php"'}
+
+:::rust
+Your `props` don't receive the request itself. If they need something else from it, such as a value in the session, write a type that implements `PageQuery`. In this example, each packing table keeps its country in the session:
+
+::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/page-query]{meta='title="src/admin/pages/scan_to_ship.rs"'}
+
+Set `type Query = PackingTable` on the page, and `props` receives it in place of the query string. Halogen calls `read` on each visit, and again when the component reloads its data.
+:::
+
+:::go
+The `ctx` of `Props` is the one of the request. To use a value from the session, [add it to the context](index.md#keeping-a-value-for-the-whole-request) in a middleware.
+:::
 
 ### Writing the component [#draw-a-custom-page]
 

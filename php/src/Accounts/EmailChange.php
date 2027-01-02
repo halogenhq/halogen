@@ -23,6 +23,7 @@ use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification as Notifications;
@@ -73,7 +74,7 @@ final readonly class EmailChange
         if (! $this->panel->accounts->verifiesEmailChanges) {
             throw new LogicException("EmailChange::request() needs `emailChangeVerification()` on the [{$this->panel->id}] panel.");
         }
-        if (self::key($user) !== self::key($this->guard->guard()->user())) {
+        if (self::key($user) !== self::key(Auth::user())) {
             throw new LogicException('EmailChange::request() changes the address of the user who is logged in, who alone can show that it\'s them.');
         }
         $old = $user->getEmailForVerification();
@@ -155,7 +156,7 @@ final readonly class EmailChange
     private function inTurn(string $key, Closure $change): ?Authenticatable
     {
         $changed = Cache::lock($this->cacheKey('lock', $key), self::LOCK_SECONDS)->block(self::LOCK_SECONDS, function () use ($key, $change): ?Authenticatable {
-            $user = $this->guard->guard()->getProvider()->retrieveById($key);
+            $user = $this->guard->find($key);
 
             return $user instanceof Model && $user instanceof MustVerifyEmail && $change($user) ? $user : null;
         });
