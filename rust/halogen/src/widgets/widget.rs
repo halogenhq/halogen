@@ -16,6 +16,7 @@ use serde_json::{Map, Value};
 use super::chart::{ChartFilter, ChartWidget, filter_value};
 use super::table::{self, TableDefaults};
 use crate::action::Input;
+use crate::errors::debug_detail;
 use crate::hash::cache_key;
 use crate::panel::{AbilityList, AnyPanel};
 use crate::relation_manager::scoped_query;
@@ -423,7 +424,7 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
     }
 
     /// Reloads the widget's data every `interval` while the page is open. A widget that reloads
-    /// [`live`](Self::live) polls only where the panel reaches no Reverb server.
+    /// [`live`](Self::live) polls only while the panel's socket isn't open.
     pub fn poll(mut self, interval: impl Into<ExactDuration>) -> Self {
         let interval = *interval.into();
         self.poll = Some(interval);
@@ -784,7 +785,6 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         location: &Location,
         resource: Option<&dyn Resource<U>>,
         query_string: &str,
-        live: bool,
     ) -> schema::Widget {
         let query = scoped_query(query_string, &self.name);
         let (heading, description) = (self.words)(panel, user, filters, location, resource, &query);
@@ -794,12 +794,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             heading,
             description,
             column_span: self.options.column_span,
-            // A live widget reloads on the writes it follows rather than on an interval.
-            polling_interval: self
-                .options
-                .poll
-                .filter(|_| !live)
-                .map(|interval| interval.as_millis() as u64),
+            polling_interval: self.options.poll.map(|interval| interval.as_millis() as u64),
             eager: self.options.eager,
             when_visible: self.loads_when_visible(),
             visible_from: self.options.visible_from,
@@ -1034,13 +1029,15 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
             &location,
             resource.map(|resource| &**resource),
             query_string,
-            !listeners.is_empty(),
         ));
         let (widget_, panel, user) = (widget.clone(), Arc::clone(panel), user.clone());
         let (filters, location) = (Arc::clone(&filters), location.clone());
         let url = (path.to_owned(), query_string.to_owned());
         let resource = resource.cloned();
-        let prop = inertia::lazy(async move || widget_.data(panel, user, filters, location, resource, url).await);
+        let prop = inertia::lazy(async move || {
+            let data = widget_.data(panel, user, filters, location, resource, url).await;
+            shown_in_debug(data)
+        });
         let prop = match (widget.options.eager, widget.loads_when_visible()) {
             (true, _) => prop,
             (false, true) => prop.optional(),
@@ -1054,6 +1051,17 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
         props.insert(prop_name(&widget.name), prop.rescue());
     }
     Ok((schemas, props))
+}
+
+// In debug mode the page says why a widget failed, in place of its data.
+fn shown_in_debug(data: laravel::Result<Value>) -> laravel::Result<Value> {
+    data.or_else(|error| match debug_detail(&error, laravel::config().app.debug) {
+        Some(widget_error) => {
+            laravel::report(error);
+            Ok(serde_json::to_value(schema::WidgetFailure { widget_error })?)
+        }
+        None => Err(error),
+    })
 }
 
 pub(crate) fn hidden_by_default_problems<'a, U: 'a, F: 'a>(

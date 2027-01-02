@@ -704,7 +704,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         ::core::result::Result::Ok(rows.remove(&key).map(|row| {
                             let mut values = ::halogen::json::Map::new();
                             for column in [#(<#row>::#columns.name()),*] {
-                                values.insert(::std::string::String::from(column), row[column].clone());
+                                // One that the join row doesn't serialize stays out, as a record's does.
+                                if let ::core::option::Option::Some(value) = row.get(column) {
+                                    values.insert(::std::string::String::from(column), value.clone());
+                                }
                             }
                             Value::Object(values)
                         }))

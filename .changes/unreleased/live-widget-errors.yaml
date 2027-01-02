@@ -1,0 +1,3 @@
+kind: Added
+body: In debug mode, a widget that fails shows its error in its place.
+time: 2027-01-02T13:30:00.000000+07:00

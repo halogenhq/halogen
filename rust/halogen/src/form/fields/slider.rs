@@ -146,6 +146,8 @@ impl SliderSpec {
                 max: max.to_string(),
             }));
         let (min, max) = (json_bound(min), json_bound(max));
+        self.field
+            .set_lowest(if self.range { json!([min, max]) } else { min.clone() });
         let rules = self.field.rules_mut();
         if !self.range {
             rules.json_keyword("minimum", min);

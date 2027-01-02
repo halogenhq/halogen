@@ -27,6 +27,22 @@ The phone number may stay blank, since its field isn't required. If another cust
 
 The create page starts with the [defaults you give its fields](fields.md#setting-a-default). The edit page starts with the values of the record.
 
+:::rust
+A column that your model marks `#[serde(skip)]` never reaches the browser, so its field starts empty. Like a [password](text-input.md#asking-for-a-password), it keeps the saved value unless someone fills it in.
+
+Leave a toggle or a slider on such a column out of the form, since the user can't see its value or turn it off. To show the value after all, set it in the [`mutate_before_fill`](../resources/lifecycle-hooks.md) hook.
+:::
+
+:::go
+A column that your model tags `json:"-"` never reaches the browser. Only a [password](text-input.md#asking-for-a-password) may write one, and the panel doesn't start if another field does.
+:::
+
+:::php
+A column that your model lists in `$hidden` never reaches the browser, so its field starts empty. Like a [password](text-input.md#asking-for-a-password), it keeps the saved value unless someone fills it in.
+
+Leave a toggle or a slider on such a column out of the form, since the user can't see its value or turn it off. To show the value after all, set it in the [`mutateBeforeFill`](../resources/lifecycle-hooks.md) hook.
+:::
+
 You may change a value before the form shows it using :rust[`after_state_hydrated`]:go[`AfterStateHydrated`]:php[`formatStateUsing`]. For example, the shop shows a product code stored as `aud-1001` in capitals:
 
 ::include[../../rust/examples/shop/docs/forms/src/index/form_state.rs#forms/index/form-state-1]{meta='title="src/admin/resources/products.rs" preview="A SKU input displaying AUD-1001 in capitals."'}

@@ -583,6 +583,16 @@ abstract class Field
     }
 
     /**
+     * Whether the value is the one that a page shows a field without a value with.
+     *
+     * @internal
+     */
+    public function isEmptyOnPage(mixed $value): bool
+    {
+        return blank($value) || $value === $this->blank();
+    }
+
+    /**
      * Whether a page leaves the field's value out, as a password's.
      *
      * @internal

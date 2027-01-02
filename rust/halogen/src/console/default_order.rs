@@ -7,7 +7,7 @@ use laravel::db::{Connection, Direction, Driver};
 use crate::model_database::quote_column;
 use crate::resource::TableQuery;
 use crate::resource::engine::model::ModelFacts;
-use crate::resource::engine::order::{collation_name, nulls_key};
+use crate::resource::engine::order::{collated_name, nulls_key};
 use crate::table::{Constraint, SortTarget, TableSpec};
 
 /// The default order of a list, and the indexes of its table that may hold it.
@@ -118,11 +118,8 @@ fn terms(
         }
         last = descending;
         let mut sql = column.to_owned();
-        if let Some(collation) = collation_name(driver, table.sort_collation(&sort))
-            && is_text(column)
-            && !is_cursor
-        {
-            sql = format!("{sql} collate {collation}");
+        if is_text(column) && !is_cursor {
+            sql = collated_name(&sql, driver, table.sort_collation(&sort));
         }
         let direction = if descending { Direction::Desc } else { Direction::Asc };
         if is_nullable(column)
@@ -167,7 +164,13 @@ impl Part {
 
     /// The part as a migration writes it.
     fn spelled(&self) -> String {
-        let mut sql = self.sql.replace(" collate c", " collate \"C\"");
+        let mut sql = match self.sql.split_once(" using utf8mb4 ") {
+            Some((text, rest)) => format!(
+                "convert({} using utf8mb4) {rest}",
+                text.strip_prefix("convert").unwrap_or(text)
+            ),
+            None => self.sql.replace(" collate c", " collate \"C\""),
+        };
         if self.is_expression() {
             sql = format!("({sql})");
         }
@@ -319,7 +322,7 @@ async fn indexes(connection: &Connection, table: &str) -> laravel::Result<Vec<In
 mod tests {
     use super::*;
     use crate::model_column::fixtures::Post;
-    use crate::table::{Nulls, Sort, SortDirection, Table, TextColumn};
+    use crate::table::{Collation, Nulls, Sort, SortDirection, Table, TextColumn};
 
     const ENGINES: [Driver; 4] = [Driver::Postgres, Driver::MySql, Driver::MariaDb, Driver::Sqlite];
 
@@ -476,6 +479,31 @@ mod tests {
                 ..order(driver, Vec::new())
             };
             assert_eq!(order.missing_index(&[]).as_deref(), expected, "{driver:?}");
+        }
+    }
+
+    #[test]
+    fn a_binary_order_is_spelled_as_the_query_writes_it() {
+        let table: TableSpec = Table::<Post>::new()
+            .columns([TextColumn::new(Post::TITLE)
+                .sortable()
+                .sort_collation(Collation::Binary)])
+            .default_sort_by([Sort::asc(Post::TITLE)])
+            .into();
+        let query = TableQuery::parse("").apply_defaults(&table.to_schema(), "");
+        for (driver, expected) in [
+            (Driver::Postgres, "(title collate \"C\"), id"),
+            (Driver::MySql, "(convert(title using utf8mb4) collate utf8mb4_bin), id"),
+        ] {
+            let order = DefaultOrder {
+                terms: terms(&table, &query, driver, "id", |_| false, |_| true)
+                    .into_iter()
+                    .flatten()
+                    .map(|(_, part)| part)
+                    .collect(),
+                ..order(driver, Vec::new())
+            };
+            assert_eq!(order.missing_index(&[]).as_deref(), Some(expected), "{driver:?}");
         }
     }
 

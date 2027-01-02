@@ -337,7 +337,7 @@ it('tells the pages of the record where its discussion is', function () {
     $id = idOf(says(threadOf($dispatch)));
     foreach (['' => 'ResourcesViewProps', '/edit' => 'ResourcesEditProps'] as $page => $props) {
         $page = get("/bureau/forge/dispatches/{$dispatch->id}{$page}")->assertOk();
-        expect(wire(propsOf($page, $props))['discussion'] ?? null)->toEqual(['url' => threadOf($dispatch), 'canPost' => true, 'latest' => $id])
+        expect(wire(propsOf($page, $props))['discussion'] ?? null)->toEqual(['url' => threadOf($dispatch), 'canPost' => true, 'latest' => $id, 'pollingInterval' => 10])
             ->and(data_get(wire(pageOf($page)), 'liveProps.discussion.listeners.0'))->toEqual(['channel' => ['name' => "halogen.bureau.forge.dispatches.{$dispatch->id}", 'type' => 'private'], 'events' => ['DiscussionChanged']]);
     }
     config(['broadcasting.default' => 'log']);
@@ -350,7 +350,7 @@ describe('a page\'s discussion', function () {
         $courier = publication('courier');
         $id = idOf(says('/bureau/forge/wire/discussion'));
         expect(DB::table(Messages::TABLE)->value('context_key'))->toBe((string) $publication->id)
-            ->and(data_get(wire(propsOf(get('/bureau/forge/wire')->assertOk(), 'PagesShowProps')), 'discussion'))->toEqual(['url' => '/bureau/forge/wire/discussion', 'canPost' => true, 'latest' => $id]);
+            ->and(data_get(wire(propsOf(get('/bureau/forge/wire')->assertOk(), 'PagesShowProps')), 'discussion'))->toEqual(['url' => '/bureau/forge/wire/discussion', 'canPost' => true, 'latest' => $id, 'pollingInterval' => 10]);
         subscribe('private-halogen.bureau.forge.wire', '/bureau/forge')->assertOk();
         subscribe('private-halogen.bureau.courier.wire', '/bureau/forge')->assertForbidden();
 

@@ -85,6 +85,10 @@ PostgreSQL needs its `unaccent` extension, even if none of your data has accents
 
 ::include[../../php/examples/shop/database/migrations/0001_01_01_000009_enable_unaccent.php#reference/databases/1]{meta='title="database/migrations/0001_01_01_000009_enable_unaccent.php"'}
 
+PostgreSQL lets any user who may create objects in the database add this extension. If your application's database user may not, ask the person who runs the database to run `CREATE EXTENSION unaccent` in it once.
+
+When a list needs the extension and the database lacks it, `halogen:doctor` says so.:php[ So does the panel's test, if it runs on PostgreSQL.] A search doesn't need it for columns that use :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:php[`withoutSearchFolding`], which tell accents apart.
+
 ### Searching with an index
 
 The :rust[`search_mode`]:go[`SearchMode`]:php[`searchMode`] method chooses a search that can use an index. Each mode works differently on each database:

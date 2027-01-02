@@ -859,6 +859,7 @@ func (e *queuedExport) plan(ctx context.Context, user auth.Authenticatable) erro
 	if err != nil {
 		return jobError(err)
 	}
+	p.beginRun(ctx, e.Origin, e.ID)
 	// An earlier try queued the ranges.
 	if isPlanned, err := p.hasBatch(ctx, e.Origin, e.ID); err != nil || isPlanned {
 		return err

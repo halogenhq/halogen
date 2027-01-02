@@ -73,6 +73,8 @@ calamine = { version = "0.40.0", default-features = false, optional = true }
 zip = { version = "9.9.0", default-features = false, optional = true }
 # Decodes an imported CSV file that a spreadsheet saved as UTF-16 or Windows-1252.
 encoding_rs = "0.8.44"
+# A name's initials in the icon of the browser's tab, as the sidebar shows them.
+unicode-segmentation = "1.13.3"
 # Logs the security events, as laravel-rust's logging reads `tracing`'s macros.
 tracing.workspace = true
 # Compresses the panel's responses and its bundle through `laravel::http::layer`, on laravel-rust's version.

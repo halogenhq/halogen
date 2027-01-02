@@ -27,6 +27,7 @@ return new class extends Migration
             $table->integer('minutes')->default(30);
             $table->string('room')->nullable();
             $table->string('poster')->nullable();
+            $table->string('pin')->nullable();
             $table->boolean('confirmed')->default(false);
             $table->boolean('secret')->default(false);
             $table->integer('position')->default(0);
@@ -36,6 +37,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('slot_id')->constrained();
             $table->string('name');
+            $table->string('pin')->nullable();
             $table->timestamps();
         });
         Schema::create('bands', function (Blueprint $table) {
@@ -49,6 +51,7 @@ return new class extends Migration
             $table->foreignId('band_id')->constrained();
             $table->integer('fee')->default(0);
             $table->string('stage')->default('Main');
+            $table->string('pass')->nullable();
         });
     }
 

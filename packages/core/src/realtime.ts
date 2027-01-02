@@ -9,6 +9,7 @@ import type { ChannelAuthorizationCallback } from 'pusher-js';
 import { NOTIFICATION } from './broadcast-events';
 import type { Broadcasting, Notification, SharedProps } from './contract.gen';
 import { memberSignal } from './member-signal';
+import { setSocketLost } from './socket';
 import { afterWrites, isWriting, requestJson } from './writes';
 
 export { createLiveRecord, type RecordChange } from './live-record';
@@ -18,6 +19,40 @@ export type Realtime = {
     // The client of the one connection, which the first call opens, and with which a form joins its record's channels.
     connect: (broadcasting: Broadcasting) => Promise<Pusher>;
 };
+
+// How long the open tabs take, in milliseconds, to hear that the socket is lost or back. All of them lose it at once and
+// find it again within a second of each other, so each tab hears of it at a moment of its own, and no more of them ask the
+// server at a time than while they poll.
+const SPREAD = 15_000;
+
+// Tells the page's polls and Inertia, through `refresh`, of the socket. Inertia reloads each live prop once it hears that
+// a lost one is back, and the polls go on until then. It takes the page as new at first, so a socket that opens late is
+// one that is back.
+function followSocket({ connection }: Pusher, refresh: (isConnected: boolean) => void): () => void {
+    let isOpen = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tellIn = (delay: number) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            setSocketLost(!isOpen);
+            if (isOpen) refresh(true);
+        }, delay);
+    };
+    const follow = ({ previous, current }: { previous: string; current: string }) => {
+        const wasOpen = isOpen;
+        isOpen = current === 'connected' || (isOpen && current === 'connecting' && previous !== 'connected');
+        if (isOpen === wasOpen) return;
+        if (!isOpen) refresh(false);
+        // A page that never had it opened at a moment of its own.
+        tellIn(isOpen || previous === 'connected' ? Math.random() * SPREAD : 0);
+    };
+    refresh(true);
+    connection.bind('state_change', follow);
+    return () => {
+        clearTimeout(timer);
+        connection.unbind('state_change', follow);
+    };
+}
 
 // The panel's one connection, which a renderer creates once for the life of the document. `notify` shows the
 // notifications that the user's own channel brings. pusher-js loads with the first `connect`.
@@ -88,7 +123,8 @@ export function createRealtime({ notify }: { notify: (notification: Notification
             connected ??= import('pusher-js').then(({ default: Client }) => {
                 const client = open(Client, broadcasting);
                 followRouter();
-                configureLive(pusher({ client }));
+                const { transport } = pusher({ client });
+                configureLive({ ...transport, onStatusChange: (refresh) => followSocket(client, refresh) });
                 return client;
             });
             return connected;

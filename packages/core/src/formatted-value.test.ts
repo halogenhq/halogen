@@ -6,7 +6,7 @@ describe('formatValue', () => {
     const unit = (value: number, name: string, digits: number) =>
         new Intl.NumberFormat('en', { style: 'unit', unit: name, maximumFractionDigits: digits }).format(value);
     const duration = (parts: Partial<Record<Intl.DurationFormatUnit, number>>) =>
-        new Intl.DurationFormat('en', { style: 'short' }).format(parts);
+        new Intl.DurationFormat('en', { style: 'short' }).format(parts).replace(/(\d) /g, '$1\u00a0');
 
     it('writes a moment as its format says, in the time zone', () => {
         const at = '2026-12-17T09:30:00Z';
@@ -34,6 +34,10 @@ describe('formatValue', () => {
         expect(formatValue(86_405, { type: 'duration' }, options)).toBe(duration({ days: 1 }));
         expect(formatValue(0.35, { type: 'duration' }, options)).toBe(duration({ milliseconds: 350 }));
         expect(formatValue(0, { type: 'duration' }, options)).not.toBe('');
+    });
+
+    it('keeps the number of a length of time with its unit on one line', () => {
+        expect(formatValue(7_503, { type: 'duration' }, options)).toBe('2\u00a0hr, 5\u00a0min');
     });
 
     it('writes nothing for a value of another kind', () => {

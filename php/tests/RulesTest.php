@@ -220,6 +220,8 @@ it('compares a date with another, with today and with now', function (Closure $r
     [fn (DateTimePicker $field) => $field->beforeDate(RelativeDate::Now), '2026-03-11T02:59:59Z', null],
     [fn (DateTimePicker $field) => $field->withoutTimezone()->afterDate(RelativeDate::Now), '2026-03-10T23:00:01', null],
     [fn (DateTimePicker $field) => $field->withoutTimezone()->afterDate(RelativeDate::Now), '2026-03-10T22:59:59', 'The starts at field must be a date after now.'],
+    [fn (DateTimePicker $field) => $field->withoutTime()->afterDate(RelativeDate::Today), '2026-03-11', null],
+    [fn (DateTimePicker $field) => $field->withoutTime()->beforeDate(RelativeDate::Today), '2026-03-10', 'The starts at field must be a date before today.'],
     [fn (DateTimePicker $field) => $field->withoutTime()->afterDate(RelativeDate::Now), '2026-03-10', 'The starts at field must be a date after now.'],
     [fn (DateTimePicker $field) => $field->withoutTime()->beforeDate(RelativeDate::Now), '2026-03-10', null],
 ]);

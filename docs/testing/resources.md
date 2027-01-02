@@ -598,8 +598,10 @@ Each kind of widget has its own helper: `StatsOverviewData`, `ChartData`, `Table
 :::
 
 :::php
-The `widgetData` method returns what the browser receives, and fails the test if the widget fails. If the widget is on another page, pass the path of that page, such as `reports`.
+The `widgetData` method returns what the browser receives. If the widget is on another page, pass the path of that page, such as `reports`.
 :::
+
+If the widget fails, so does the test. While `APP_DEBUG` is on, its message holds the error.
 
 If a role may not see a widget, check this with :rust[`assert_widget_hidden`]:go[`AssertWidgetHidden`]:php[`assertWidgetHidden`]. If the dashboard has filters, their values are in `filters`, and the labels of the chosen records are in `optionLabels`. Wrong values are in `filterErrors`.
 

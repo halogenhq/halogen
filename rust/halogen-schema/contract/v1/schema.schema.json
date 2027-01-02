@@ -10377,7 +10377,7 @@
                     "type": "array"
                 },
                 "pollingInterval": {
-                    "description": "How often the list reloads its records, in milliseconds: once a second at most.",
+                    "description": "How often the list reloads its records, in milliseconds: once a second at most. A list whose props are live needs it only\nwhile the panel's socket isn't open.",
                     "minimum": 1000,
                     "type": "integer",
                     "maximum": 9007199254740991
@@ -11832,7 +11832,7 @@
                     "type": "integer"
                 },
                 "pollingInterval": {
-                    "description": "How often its data reloads, in milliseconds.",
+                    "description": "How often its data reloads, in milliseconds. A widget whose prop is live needs it only while the panel's socket isn't\nopen.",
                     "minimum": 0,
                     "type": "integer",
                     "maximum": 9007199254740991

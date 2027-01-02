@@ -1,0 +1,3 @@
+kind: Added
+body: A queued action, an export or an import says that it waits in the queue until its first job begins. In debug mode, one that waits ten seconds names the command of a worker that takes it.
+time: 2027-01-02T13:30:00.000000+07:00

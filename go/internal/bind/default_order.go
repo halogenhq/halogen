@@ -92,7 +92,7 @@ func (t *Table) defaultOrder(d db.Dialect, key, deletedAt string) *DefaultOrder 
 		if len(term.joins) > 0 || term.sub != nil || term.count != "" || term.named != nil || term.values != nil {
 			return nil
 		}
-		part := newOrderPart(d, strings.TrimPrefix(sql, table), term.descending)
+		part := newOrderPart(d, strings.Replace(sql, table, "", 1), term.descending)
 		if term.nulls != "" {
 			part.nullsFirst = term.nulls == "nulls first"
 		}
@@ -126,6 +126,15 @@ func comparable(sql string) string {
 	return strings.ToLower(strings.TrimSpace(comparableSQL.Replace(sql)))
 }
 
+// spelled returns an expression that comparable read, as a migration writes it.
+func spelled(sql string) string {
+	if text, rest, ok := strings.Cut(sql, " using utf8mb4 "); ok {
+		return "convert(" + strings.TrimPrefix(text, "convert") + " using utf8mb4) " + rest
+	}
+
+	return strings.Replace(sql, " collate c", ` collate "C"`, 1)
+}
+
 // MissingIndex returns the columns of the index that would hold the order
 // for a list whose every query compares the scope columns with one value,
 // such as "publication_id, stage, published_at desc, id desc". It returns
@@ -138,7 +147,7 @@ func (o *DefaultOrder) MissingIndex(scope []string) string {
 	}
 	parts := slices.Clone(scope)
 	for i, term := range o.terms {
-		sql := strings.Replace(term.sql, " collate c", ` collate "C"`, 1)
+		sql := spelled(term.sql)
 		if term.isExpression() {
 			if o.dialect == db.MariaDB {
 				return ""

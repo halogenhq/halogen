@@ -11,6 +11,7 @@ mod user;
 use std::path::Path;
 
 use laravel::console::{Console, command};
+use laravel::db::{self, Driver};
 use laravel::prelude::Inject;
 
 use self::features::{Feature, UserKey};
@@ -28,6 +29,7 @@ const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const SKILL: &str = ".agents/skills/halogen/SKILL.md";
 const SKILLS: &str = ".agents/skills";
 const QUICKSTART: &str = "https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart";
+const EXTENSION: &str = "https://halogenhq.dev/rust/docs/0.x/reference/databases#turning-on-accents-in-postgresql";
 
 /// The agent skill points at the documentation shared by people and coding agents.
 const SKILL_SOURCE: &str = include_str!("../../../resources/agents/halogen/SKILL.md");
@@ -95,13 +97,14 @@ pub(super) async fn install(
             star::offer(console).await;
         }
         let address = crate::url::app_address(None, "/admin");
-        console.success(next_steps(&Project { base: &base }, &address));
+        let is_postgres = db::default_connection().is_ok_and(|connection| connection.driver() == Driver::Postgres);
+        console.success(next_steps(&Project { base: &base }, &address, is_postgres));
     }
     code
 }
 
 /// The commands that lead from the installed panel to a login in it, and its `address`.
-fn next_steps(project: &Project<'_>, address: &str) -> String {
+fn next_steps(project: &Project<'_>, address: &str, is_postgres: bool) -> String {
     let mut steps = vec!["laravel migrate"];
     if project.exists(USER_COMMAND) {
         steps.push(if project.has_verified_users() {
@@ -121,7 +124,12 @@ fn next_steps(project: &Project<'_>, address: &str) -> String {
     } else {
         ""
     };
-    format!("Your panel is ready. Next:\n\n{steps}\nThen open {address}\nDocs: {QUICKSTART}{agents}")
+    let extension = if is_postgres {
+        format!("\nThe search needs an extension of PostgreSQL: {EXTENSION}")
+    } else {
+        String::new()
+    };
+    format!("Your panel is ready. Next:\n\n{steps}\nThen open {address}\nDocs: {QUICKSTART}{extension}{agents}")
 }
 
 /// What `halogen:install` writes besides the panel.

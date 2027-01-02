@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { cancelRun, isGoing, runTitle } from '@halogenhq/core';
-import { usePage } from '@inertiajs/vue3';
+import { cancelRun, isGoing, queuedRuns, runTitle } from '@halogenhq/core';
 import { LoaderCircleIcon } from '@lucide/vue';
-import { computed } from 'vue';
 import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
+import { useSnapshot } from '@/lib/use-snapshot';
 import RunProgress from './run-progress.vue';
 
 // Those that go on, above the notifications that those that ended left.
 const t = useTranslator();
-const page = usePage();
-const going = computed(() => page.props.queuedRuns?.filter(isGoing) ?? []);
+const going = useSnapshot(queuedRuns, (runs) => runs.filter(isGoing));
 </script>
 
 <template>

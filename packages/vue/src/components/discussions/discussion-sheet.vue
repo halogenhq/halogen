@@ -42,7 +42,7 @@ import EmptyState from '@/components/patterns/empty-state.vue';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
-import { usePolling } from '@/lib/use-polling';
+import { useIsLive, usePolling } from '@/lib/use-polling';
 import { useRememberedDraft } from '@/lib/use-remembered-draft';
 import { useSnapshot } from '@/lib/use-snapshot';
 
@@ -127,7 +127,12 @@ watch(
 );
 
 const interval = (discussion.pollingInterval ?? 0) * 1000;
-usePolling(interval, () => ({ only: ['discussion'] }), interval > 0);
+const isLive = useIsLive(['discussion']);
+usePolling(
+    interval,
+    () => ({ only: ['discussion'] }),
+    () => interval > 0 && !isLive.value,
+);
 
 async function older() {
     if (!before.value) return;

@@ -82,8 +82,8 @@ async fn the_badge_and_the_dashboards_pending_comments_follow_the_queue(app: App
     );
     assert_follows_comments(&page, "widget:audience-overview");
     assert_follows_comments(&page, "widget:pending-comments");
-    // A live widget reloads on its channel rather than on a timer.
-    page.missing("dashboard.widgets.4.pollingInterval");
+    // The browser polls while the socket isn't open.
+    page.equals("dashboard.widgets.4.pollingInterval", 30_000);
     Ok(())
 }
 
@@ -128,9 +128,9 @@ async fn the_queue_counts_a_readers_comment_as_the_website_saves_it(app: Applica
         .assert_halogen();
     assert_follows_comments(&page, "tabCounts");
     assert_follows_comments(&page, "actionBadges");
-    // A live list reloads on its channels rather than on a timer, as a live widget does.
-    page.missing("resource.table.pollingInterval")
-        .missing("resource.table.pollingToggle");
+    // The browser polls while the socket isn't open.
+    page.equals("resource.table.pollingInterval", 30_000)
+        .equals("resource.table.pollingToggle", true);
     Ok(())
 }
 

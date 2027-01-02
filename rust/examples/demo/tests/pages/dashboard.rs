@@ -218,7 +218,12 @@ async fn the_writers_fees_are_nothing_before_a_post_is_published(app: Applicatio
     Ok(())
 }
 
-#[laravel::test]
+/// The Forge as its readers run it, where a failed widget says nothing of its error.
+fn in_production() -> Application {
+    app::testing::configure().with_env("APP_DEBUG", "false").create()
+}
+
+#[laravel::test(app = in_production)]
 async fn a_widget_that_fails_is_rescued_while_the_others_load(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = staff(Role::Admin).await?;

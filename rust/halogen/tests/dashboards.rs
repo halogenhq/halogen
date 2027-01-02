@@ -1,6 +1,7 @@
 //! What the reference app has no place for: a panel whose home is another page (`Panel::home_url`),
 //! and the dashboards that its boot refuses: one at a slug without a title, one beside a `home_url`,
 //! one whose widget is placed on a resource's page, and one that offers a widget which nobody may add.
+//! Beside them, what the page and the test kit say of a widget that fails, in debug mode and outside it.
 
 use halogen::i18n::Label;
 use halogen::testing::prelude::*;
@@ -228,4 +229,91 @@ fn the_boot_refuses_a_dashboard_that_claims_what_another_place_has() {
         report.contains("Offering's widget `figures` is `hidden_by_default`, and nobody can add it there"),
         "{report}"
     );
+}
+
+/// A widget whose content fails.
+#[derive(Widget)]
+struct Broken;
+
+impl Widget for Broken {
+    type User = User;
+    type Filters = ();
+    type Content = StatsOverviewWidget;
+
+    async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+        Err(laravel::Error::msg("no such column: views"))
+    }
+}
+
+/// A dashboard of a widget that fails.
+struct Failing;
+
+impl PanelPage for Failing {
+    type User = User;
+    const SLUG: &'static str = "failing";
+
+    fn title() -> Label {
+        "Failing".into()
+    }
+}
+
+impl Dashboard for Failing {
+    type Filters = ();
+
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add::<Broken>()
+    }
+}
+
+fn failing(debug: &str) -> Application {
+    let panel = Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .dashboard::<Failing>()
+        .home_url("/admin/failing");
+    support::configure(panel).with_env("APP_DEBUG", debug).create()
+}
+
+fn failing_in_debug() -> Application {
+    failing("true")
+}
+
+fn failing_in_production() -> Application {
+    failing("false")
+}
+
+#[laravel::test(app = failing_in_debug)]
+async fn a_widget_that_fails_says_why_in_debug_mode(app: Application) {
+    let page = app.halogen().page::<Failing>().acting_as(&USER).await.assert_halogen();
+    let widget = page.reload_only(&["widget:broken"]).await;
+    let error = widget
+        .prop("widget:broken.widgetError")
+        .and_then(serde_json::Value::as_str);
+    assert!(
+        error.is_some_and(|error| error.contains("no such column: views")),
+        "{error:?}"
+    );
+}
+
+#[laravel::test(app = failing_in_debug)]
+#[should_panic(expected = "expected the data of the widget in `widget:broken`, but it failed: no such column: views")]
+async fn a_test_that_reads_a_widget_that_fails_fails_with_its_error(app: Application) {
+    let page = app.halogen().page::<Failing>().acting_as(&USER).await.assert_halogen();
+    page.widget_data::<Broken>().await;
+}
+
+#[laravel::test(app = failing_in_production)]
+async fn a_widget_that_fails_keeps_its_error_to_the_log_elsewhere(app: Application) {
+    // `reload_only` refuses a reload that lacks the prop.
+    let response = app
+        .get("/admin/failing")
+        .header("x-inertia", "true")
+        .header("x-inertia-version", app.halogen::<User>().asset_version().await)
+        .header("x-inertia-partial-component", "Halogen/Dashboard")
+        .header("x-inertia-partial-data", "widget:broken")
+        .acting_as(&USER)
+        .await;
+    response.assert_ok().assert_dont_see("no such column");
+    let page = response.assert_inertia();
+    page.missing("widget:broken");
+    assert_eq!(page.page().metadata.rescued_props, ["widget:broken"]);
 }

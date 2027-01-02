@@ -578,6 +578,14 @@ impl ModelFacts {
         self.queries.column_value(record, name)
     }
 
+    // What `record` holds in the JSON column `name`, which the model may leave out of its own JSON.
+    pub(crate) fn json_value(&self, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<Value> {
+        match self.column_value(record, name)? {
+            Some(db::Value::Json(Some(json))) => Ok(serde_json::to_value(json)?),
+            _ => Ok(Value::Null),
+        }
+    }
+
     // Moves the `updated_at` of `record`, if its model has one that a write of its columns hasn't moved since `before`. The
     // record holds the time as the connection's precision stores it.
     pub(crate) async fn touch(

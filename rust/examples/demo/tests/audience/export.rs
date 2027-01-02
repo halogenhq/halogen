@@ -581,6 +581,7 @@ async fn a_second_click_on_export_starts_no_second_workbook(app: Application) ->
             .assert_not_notified()
             .equals("queuedRuns.0.label", "Export Subscribers")
             .equals("queuedRuns.0.records", 0)
+            .equals("queuedRuns.0.isWaiting", true)
             .missing("queuedRuns.0.progress")
             .missing("queuedRuns.0.cancelUrl")
             .missing("queuedRuns.0.notification")

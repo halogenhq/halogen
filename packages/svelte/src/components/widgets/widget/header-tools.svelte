@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-    import { widgetProp, type Chart, type Widget } from '@halogenhq/core';
+    import { widgetError, widgetProp, type Chart, type Widget } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import Suspense from '@/components/suspense.svelte';
 
@@ -19,7 +19,8 @@
 
     const page = usePage();
     const prop = $derived(widgetProp(widget.name));
-    const data = $derived(page.props[prop] as Chart | undefined);
+    const held = $derived(page.props[prop]);
+    const data = $derived(widgetError(held) === undefined ? (held as Chart | undefined) : undefined);
 </script>
 
 {#if data}
