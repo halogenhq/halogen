@@ -37,6 +37,20 @@ For a boolean column, the :rust[`boolean`]:go[`Boolean`]:php[`ToggleButtons::boo
 For other words, such as "Open" and "Closed", pass `true` and `false` to the `options` method with your own labels.
 :::
 
+## Options that depend on another field
+
+Sometimes the options depend on another field. You may load them using the :rust[`options_with`]:go[`OptionsFunc`]:php[`optionsUsing`] method. In this example, an order with gift wrap can't ship by express:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/toggle_buttons.rs#forms/checkbox-list/toggle-buttons-dependent]{meta='title="src/admin/resources/orders.rs" preview="An order with Gift wrap on, and the Standard and Pickup buttons under Shipping method, with Pickup chosen."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/toggle-buttons/admin/products.go#forms/checkbox-list/toggle-buttons-dependent]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/forms/toggle-buttons.php#forms/checkbox-list/toggle-buttons-dependent]{meta='title="app/Admin/OrderResource.php"'}
+
+When the user changes the other field, Halogen loads the options again and clears the choice if it isn't among them. While the other field is empty, there are no buttons, and a line asks the user to fill it in. When the form is saved, the server checks the choice against the options for the saved value.
+
+You may also depend on [several fields](conditional-fields.md#dependent-options), or on a field of the [form around an item](select.md#depending-on-the-form-around-an-item) of a repeater.
+
 ## Selecting multiple options
 
 If your column stores a list, your team may press more than one button. :rust[The `multiple` method makes this clear in your code:]:go[The `Multiple` method makes this clear in your code:]:php[Call the `multiple` method to allow this:]
@@ -220,6 +234,7 @@ Toggle buttons also have the [methods that all fields share](fields.md).
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Choices | `options` | `Options`, `EnumOptions` | `options`, `ToggleButtons::enum` | Supply value and label pairs or enum choices. |
+| Dependent choices | `options_with` | `OptionsFunc` | `optionsUsing` | Load the options from the values of other fields. |
 | Yes and no | `boolean` | `Boolean` | `ToggleButtons::boolean` | Offer both states of a boolean. |
 | List column | `multiple` | `Multiple` | `multiple` | Declare that several buttons can be chosen. |
 | Starting option | `default`, `default_with` | `Default`, `DefaultFunc` | `default`, `defaultUsing` | Choose an option in advance on the create page. |

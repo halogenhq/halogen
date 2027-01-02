@@ -36,6 +36,35 @@ pub mod boolean {
     }
 }
 
+pub mod dependent {
+    use crate::models::{Order, ShippingMethod};
+    //#region forms/checkbox-list/toggle-buttons-dependent
+    use halogen::form::{Form, Toggle, ToggleButtons};
+
+    // An express order leaves before anyone can wrap it.
+    async fn shipping_methods(
+        gift_wrap: bool,
+    ) -> laravel::Result<Vec<(ShippingMethod, &'static str)>> {
+        let mut methods = vec![
+            (ShippingMethod::Standard, "Standard"),
+            (ShippingMethod::Pickup, "Pickup"),
+        ];
+        if !gift_wrap {
+            methods.push((ShippingMethod::Express, "Express"));
+        }
+        Ok(methods)
+    }
+
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            Toggle::new(Order::gift_wrap),
+            ToggleButtons::new(Order::shipping_method)
+                .options_with(Order::gift_wrap, shipping_methods),
+        ))
+    }
+    //#endregion forms/checkbox-list/toggle-buttons-dependent
+}
+
 pub mod multiple {
     use crate::models::Customer;
     use halogen::form::{Form, ToggleButtons};
