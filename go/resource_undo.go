@@ -174,7 +174,7 @@ func (pg *resourcePages) respondWithUndo(r *web.Request, a *bind.Action, result 
 }
 
 func (pg *resourcePages) offerReversal(r *web.Request, toast *Notification, key string, target reflect.Type) error {
-	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
+	for _, place := range placesOnRecord {
 		a, ok := findActionOf(pg.placed(place), target)
 		if !ok {
 			continue

@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
@@ -40,7 +41,8 @@ func postPages() *halogen.SubNavigation[models.Post, models.User] {
 				title = *p.SEOTitle
 			}
 			return &SearchListing{title, p.Slug, p.Excerpt, p.CanonicalURL}, nil
-		})
+		}).
+		HeaderActions(action.NewEditAction(), action.NewRecordAction(SharePreview{}))
 	return panels.NewSubNavigation[models.Post]().View().Edit().Relation(PostComments()).Relation(PostTags()).Page(preview)
 }
 

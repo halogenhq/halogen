@@ -188,7 +188,7 @@ func (r *resource) activityProjection(ctx context.Context) (*activityProjection,
 	pr.labels(declared.Table.RecordActions)
 	pr.labels(declared.Table.ToolbarActions)
 	pr.labels(declared.Table.HeaderActions)
-	for _, place := range []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader} {
+	for _, place := range []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placePageHeaders, placeManagerHeaders} {
 		actions, err := actionSchema(ctx, r.boundActions(place))
 		if err != nil {
 			return nil, err

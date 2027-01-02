@@ -31,7 +31,16 @@ const (
 	placeViewHeader
 	placeIndexHeader
 	placeCreateHeader
+	// The headers of the record pages, and the actions on the owner in those of the relation managers, which each of them
+	// holds too.
+	placePageHeaders
+	placeManagerHeaders
 	places
+)
+
+var (
+	placesOnRecord   = []actionPlace{placeRecord, placeEditHeader, placeViewHeader, placePageHeaders, placeManagerHeaders}
+	placesOnNoRecord = []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placePageHeaders, placeToolbar}
 )
 
 // The actions that a resource's setters place, and whether each place's are set.
@@ -106,7 +115,7 @@ func (r *resource) placeActions(place actionPlace, items []action.Item) {
 func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 	target := bind.ActionTarget{Probe: probe, Model: r.model.Type(), User: r.users.Type()}
 	defaults := r.defaultActions()
-	what := [places]string{"record", "toolbar", "edit page's header", "View page's header", "list's header", "create page's header"}
+	what := [places]string{"record actions", "toolbar actions", "edit page's header actions", "View page's header actions", "list's header actions", "create page's header actions"}
 	var problems []error
 	for _, header := range []struct {
 		place  actionPlace
@@ -116,58 +125,21 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 			problems = append(problems, fmt.Errorf("a simple resource creates and edits its records in its list's modals, which have no header, so it has no %s: remove it, or Simple to give the records their own pages", header.setter))
 		}
 	}
-	for place := range places {
+	for place := range placePageHeaders {
 		if !r.actions.set[place] {
 			r.resolved.actions.bound[place] = append(defaults[place], r.defaultTransfers(place)...)
 			continue
 		}
-		r.resolved.actions.bound[place] = nil
-		for _, item := range r.actions.declared[place] {
-			bound, err := item.BindAction(target)
-			if err != nil {
-				problems = append(problems, callsite.Within("its "+what[place]+" actions", err))
-				continue
-			}
-			// An action that a package other than action binds, as accounts.ImpersonateAction, asks the grants too.
-			for _, action := range bind.Actions([]bind.ActionItem{bound}) {
-				if action.Check == nil && action.Type != nil && action.Authorize != nil {
-					action.AsksGrants(action.Kind != bind.ActionPage, r.users.Current)
-				}
-			}
-			r.resolved.actions.bound[place] = append(r.resolved.actions.bound[place], bound)
-		}
-		seen := map[string]bool{}
-		for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
-			if r.pages.withoutEdit && action.Builtin == bind.BuiltinEdit {
-				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage", what[place])))
-			}
-			if r.pages.withoutView && action.Builtin == bind.BuiltinView {
-				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold ViewAction, which opens the View page that WithoutViewPage leaves out: remove the action, or WithoutViewPage", what[place])))
-			}
-			if problem := placeProblem(place, action); problem != "" {
-				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem)))
-			}
-			if seen[action.Schema.Name] {
-				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action twice: show it once", what[place], action.Schema.Name)))
-			}
-			if problem := r.bindTransfer(action); problem != "" {
-				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem)))
-			}
-			if problem := uploadProblem(action); problem != "" {
-				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem)))
-			}
-			if problem := queuedProblem(action); problem != "" {
-				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem)))
-			}
-			if problem := replicaProblem(action, form); problem != "" {
-				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem)))
-			}
-			if action.Builtin == bind.BuiltinEdit && action.Save != nil && (place != placeRecord || !r.editsInModal()) {
-				problems = append(problems, action.Site.At(fmt.Errorf("its %s actions hold the Edit action with a SaveFunc, which replaces the write of the modal that a simple resource's list or a relation manager's rows edit in, but this Edit opens the edit page: replace its save with the resource's SaveRecordFunc", what[place])))
-			}
-			seen[action.Schema.Name] = true
-		}
+		bound, placeProblems := r.bindPlace(place, what[place], r.actions.declared[place], target, form)
+		r.resolved.actions.bound[place], problems = bound, append(problems, placeProblems...)
 	}
+	r.resolved.actions.bound[placePageHeaders], r.resolved.actions.bound[placeManagerHeaders] = nil, nil
+	for _, page := range r.recordPages() {
+		bound, pageProblems := r.bindPlace(placePageHeaders, page.slug+" page's header actions", page.headerActions, target, form)
+		page.boundHeader, problems = bound, append(problems, pageProblems...)
+		r.resolved.actions.bound[placePageHeaders] = append(r.resolved.actions.bound[placePageHeaders], bound...)
+	}
+	problems = append(problems, r.sharedNameProblems()...)
 	for _, click := range r.resolved.list.ClickActions {
 		action, ok := findActionOf(r.resolved.actions.bound[placeRecord], click.Type)
 		if !ok {
@@ -201,6 +173,90 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 	return problems
 }
 
+func (r *resource) bindPlace(place actionPlace, what string, items []action.Item, target bind.ActionTarget, form bind.Form) ([]bind.ActionItem, []error) {
+	var placed []bind.ActionItem
+	var problems []error
+	for _, item := range items {
+		bound, err := item.BindAction(target)
+		if err != nil {
+			problems = append(problems, callsite.Within("its "+what, err))
+			continue
+		}
+		r.askGrants(bound)
+		placed = append(placed, bound)
+	}
+
+	return placed, append(problems, r.placedProblems(place, what, placed, form)...)
+}
+
+// An action that a package other than action binds, as accounts.ImpersonateAction, asks the grants too.
+func (r *resource) askGrants(item bind.ActionItem) {
+	for _, action := range bind.Actions([]bind.ActionItem{item}) {
+		if action.Check == nil && action.Type != nil && action.Authorize != nil {
+			action.AsksGrants(action.Kind != bind.ActionPage, r.users.Current)
+		}
+	}
+}
+
+func (r *resource) placedProblems(place actionPlace, what string, placed []bind.ActionItem, form bind.Form) []error {
+	var problems []error
+	seen := map[string]bool{}
+	for _, action := range bind.Actions(placed) {
+		held := func(problem string) {
+			if problem != "" {
+				problems = append(problems, action.Site.At(fmt.Errorf("its %s hold the %s action, %s", what, action.Schema.Name, problem)))
+			}
+		}
+		if r.pages.withoutEdit && action.Builtin == bind.BuiltinEdit {
+			problems = append(problems, action.Site.At(fmt.Errorf("its %s hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage", what)))
+		}
+		if r.pages.withoutView && action.Builtin == bind.BuiltinView {
+			problems = append(problems, action.Site.At(fmt.Errorf("its %s hold ViewAction, which opens the View page that WithoutViewPage leaves out: remove the action, or WithoutViewPage", what)))
+		}
+		held(placeProblem(place, action))
+		if seen[action.Schema.Name] {
+			problems = append(problems, action.Site.At(fmt.Errorf("its %s hold the %s action twice: show it once", what, action.Schema.Name)))
+		}
+		held(r.bindTransfer(action))
+		held(uploadProblem(action))
+		held(queuedProblem(action))
+		held(replicaProblem(action, form))
+		if action.Builtin == bind.BuiltinEdit && action.Save != nil && (place != placeRecord || !r.editsInModal()) {
+			problems = append(problems, action.Site.At(fmt.Errorf("its %s hold the Edit action with a SaveFunc, which replaces the write of the modal that a simple resource's list or a relation manager's rows edit in, but this Edit opens the edit page: replace its save with the resource's SaveRecordFunc", what)))
+		}
+		seen[action.Schema.Name] = true
+	}
+
+	return problems
+}
+
+// The record's URL names an action and no place, so two actions of one name can't both run there.
+func (r *resource) sharedNameProblems() []error {
+	var problems []error
+	for _, places := range [][]actionPlace{placesOnRecord, placesOnNoRecord} {
+		first := map[string]*bind.Action{}
+		for _, place := range places {
+			for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
+				if action.Kind == bind.ActionBulk || (action.Kind == bind.ActionPage) == (places[0] == placeRecord) {
+					continue
+				}
+				name := action.Schema.Name
+				other, ok := first[name]
+				if !ok {
+					first[name] = action
+					continue
+				}
+				isSame := other.Kind == action.Kind && other.Type == action.Type && other.Builtin == action.Builtin
+				if !isSame && (place == placePageHeaders || place == placeManagerHeaders) {
+					problems = append(problems, action.Site.At(fmt.Errorf("two of its actions are named %s, and a record page's or a relation manager's header holds one of them, which its URL can't tell from the other: give one of them another name", name)))
+				}
+			}
+		}
+	}
+
+	return problems
+}
+
 // POST {resource}/{record}/actions/delete names no button, so it can't tell two writes apart.
 func (r *resource) deletesDiffer() bool {
 	// The defaults fill a header that no page shows.
@@ -211,6 +267,7 @@ func (r *resource) deletesDiffer() bool {
 	if !r.managed && !r.pages.withoutView {
 		places = append(places, placeViewHeader)
 	}
+	places = append(places, placePageHeaders)
 	var deletes []*bind.Action
 	for _, place := range places {
 		for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
@@ -254,6 +311,17 @@ func (r *resource) keyBindingProblems() []error {
 		{"View page", placeViewHeader, onRecord},
 	} {
 		problems = append(problems, keyBindingClashes(page.name, schemas(page.place), page.taken)...)
+	}
+	for _, page := range r.recordPages() {
+		taken := map[string]string{}
+		if page.submit != nil {
+			taken = formSave
+		}
+		var header []schema.Action
+		for _, action := range bind.Actions(page.boundHeader) {
+			header = append(header, action.Schema)
+		}
+		problems = append(problems, keyBindingClashes(page.slug+" page", header, taken)...)
 	}
 
 	return problems
@@ -387,6 +455,9 @@ func placeProblem(place actionPlace, action *bind.Action) string {
 	case bind.ActionPage:
 		if place == placeRecord {
 			return "which runs on no record: show it in a page's header actions or in ToolbarActions"
+		}
+		if place == placePageHeaders && (action.Builtin == bind.BuiltinExport || action.Builtin == bind.BuiltinImport) {
+			return "which opens a dialog of the list: show it in IndexHeaderActions or ToolbarActions"
 		}
 		if action.WithoutTransactions {
 			return "which runs in no transaction already: remove its WithoutDatabaseTransactions"

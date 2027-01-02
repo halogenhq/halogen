@@ -1038,3 +1038,115 @@ func viewClippings() auth.Ability[staffer] {
 }
 
 func viewClipping(*clipping) auth.Ability[staffer] { return viewClippings() }
+
+type sendClipping struct{}
+
+func (sendClipping) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d.Label("Send")
+}
+
+func (sendClipping) Authorize(_ context.Context, s *staffer, _ *clipping) error {
+	return auth.Allow(s.ID == 1)
+}
+
+func (sendClipping) Handle(context.Context, *clipping, *staffer, struct{}) (*action.Result, error) {
+	return action.Success("Sent"), nil
+}
+
+type resendClipping struct{ sendClipping }
+
+func (resendClipping) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d.Name("send-clipping")
+}
+
+type clippingKey struct{}
+
+func (clippingKey) Content(_ context.Context, c *widgets.Context[staffer, struct{}]) (*widgets.StatsOverview, error) {
+	page, _ := c.Page()
+
+	return widgets.NewStatsOverview(widgets.NewStat(string(page), c.RecordKey())), nil
+}
+
+func TestARecordPagesHeaderRunsTheRecordsActions(t *testing.T) {
+	panels := halogen.For[staffer]()
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}},
+		versions:  map[string]string{"hanoi.png": "7:1024"},
+	}
+	note := panels.NewRecordPage[clippingNote, clipping]("Note").
+		Form(func(n *clippingNote) *form.Form { return form.New(form.NewTextInput(&n.Note)) }).
+		MountFunc(func(_ context.Context, _ *staffer, c *clipping) (*clippingNote, error) {
+			return &clippingNote{Note: c.Note}, nil
+		}).
+		SubheadingFunc(func(_ context.Context, s *staffer, c *clipping, data *clippingNote) string {
+			if s.ID == 2 {
+				return ""
+			}
+			return c.Name + ": " + data.Note
+		}).
+		HeaderActions(action.NewEditAction(), action.NewActionGroup(
+			action.NewRecordAction(sendClipping{}),
+			action.NewURLAction[clipping]("Open").URLFunc(func(_ context.Context, c *clipping) (string, error) { return "https://example.com/" + c.Name, nil }),
+		)).
+		HeaderWidgets(widgets.New(clippingKey{}))
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
+			RecordSubNavigation(panels.NewSubNavigation[clipping]().View().Edit().Page(note)))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	editor, reader := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
+	const page = "/admin/clippings/hanoi.png/note"
+
+	opened := editor.Get(page).AssertOK().
+		AssertProp("page.subheading", "hanoi.png: Old Quarter").
+		AssertProp("page.headerActions.1.group.0.name", "send-clipping").
+		AssertProp("actionStates.edit.url", "/admin/clippings/hanoi.png/edit").
+		AssertProp("actionStates.open.url", "https://example.com/hanoi.png").
+		AssertProp("actionRecord.resource", "clippings").
+		AssertProp("actionRecord.key", "hanoi.png").
+		AssertProp("actionRecord.title", "hanoi.png").
+		AssertProp("actionRecord.modelLabel", "clipping").
+		AssertProp("headerWidgets.0.name", "clipping-key")
+	if data := halogentest.StatsOverviewData[clippingKey](t, opened); len(data.Stats) != 1 || data.Stats[0].Label != "view" || fmt.Sprint(data.Stats[0].Value) != "hanoi.png" {
+		t.Errorf("the widget above the page has %+v", data.Stats)
+	}
+	shown := reader.Get(page).AssertOK().AssertPropMissing("page.subheading")
+	if states := shown.Prop[map[string]schema.RecordActionState]("actionStates"); len(states) != 2 {
+		t.Errorf("a staffer whom the action denies sees %+v", states)
+	}
+
+	const run = "/admin/clippings/hanoi.png/actions/send-clipping"
+	halogentest.AssertNotified(t, editor.From(page).PostJSON(run, map[string]any{}).AssertOK(), schema.StatusSuccess, "Sent")
+	reader.From(page).PostJSON(run, map[string]any{}).AssertForbidden()
+	editor.From(page).PostJSON("/admin/clippings/saigon.png/actions/send-clipping", map[string]any{}).AssertNotFound()
+	editor.From(page).PostJSON("/admin/clippings/hanoi.png/actions/open", map[string]any{}).AssertNotFound()
+}
+
+func TestARecordPagesHeaderRefusesWhatItsRecordCantRun(t *testing.T) {
+	panels := halogen.For[staffer]()
+	page := func(title string, items ...action.Item) *halogen.RecordPage[clippingNote, clipping, staffer] {
+		return panels.NewRecordPage[clippingNote, clipping](title).
+			Form(func(n *clippingNote) *form.Form { return form.New(form.NewTextInput(&n.Note)) }).
+			HeaderActions(items...)
+	}
+	resource := clippingResource(editableClippings{versions: map[string]string{}}).
+		WithoutCreatePage().RecordActions(action.NewRecordAction(sendClipping{})).EditHeaderActions().
+		RecordSubNavigation(panels.NewSubNavigation[clipping]().
+			Page(page("Resend", action.NewRecordAction(resendClipping{}))).
+			Page(page("Twice", action.NewRecordAction(sendClipping{}), action.NewRecordAction(sendClipping{}))).
+			Page(page("Export", action.NewExportAction())))
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{
+		halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Resources(resource),
+	}})
+	if err == nil {
+		t.Fatal("the application started")
+	}
+	for _, want := range []string{
+		"two of its actions are named send-clipping, and a record page's or a relation manager's header holds one of them, which its URL can't tell from the other: give one of them another name",
+		"its twice page's header actions hold the send-clipping action twice: show it once",
+		"its export page's header actions hold the export action, which opens a dialog of the list: show it in IndexHeaderActions or ToolbarActions",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+		}
+	}
+}

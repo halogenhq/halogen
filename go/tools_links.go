@@ -81,7 +81,16 @@ func (e exposed) recordActionPage(ctx context.Context, name, key, version string
 	case e.placesAt(name, placeViewHeader):
 		page, err = pageURL(ctx, e.resource, "show", key)
 	default:
-		return "", nil
+		held := slices.IndexFunc(e.resource.recordPages(), func(page *recordPage) bool {
+			_, ok := findAction(page.boundHeader, name)
+			return ok
+		})
+		if held < 0 {
+			return "", nil
+		}
+		if page, err = pageURL(ctx, e.resource, "index", ""); err == nil {
+			page += "/" + url.PathEscape(key) + "/" + e.resource.recordPages()[held].slug
+		}
 	}
 	names := url.Values{"record": {key}}
 	if version != "" {
