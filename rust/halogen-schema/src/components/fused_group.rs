@@ -7,11 +7,22 @@ use crate::Component;
 /// by side in one box on one row of its `columns`, each named by its own label for assistive
 /// technology alone, and their errors show under the box together. Where one row can't hold them,
 /// they stack as separate fields.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FusedGroup {
     /// The label of the fused fields.
     pub label: String,
+    /// A short note under the label.
+    pub hint: Option<String>,
+    /// HTML under the label in place of `hint`, which the server rendered from Markdown and
+    /// sanitized.
+    pub hint_html: Option<String>,
+    /// Text shown under the box.
+    pub helper_text: Option<String>,
+    /// HTML shown under the box in place of `helper_text`, which the server rendered from Markdown
+    /// and sanitized.
+    pub helper_text_html: Option<String>,
     /// The columns of the fields' row. A count travels in its container steps, as a grid's does, and
     /// the row keeps the widest of them at every size, since a fused control never steps down.
     /// Without them, each field takes a column of the row.

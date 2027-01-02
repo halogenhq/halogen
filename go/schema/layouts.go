@@ -316,6 +316,16 @@ type FusedGroup struct {
 	// does, and the row keeps the widest of them at every size, since a fused control never steps
 	// down. Without them, each field takes a column of the row.
 	Columns *Responsive[int] `json:"columns,omitzero"`
+	// HelperText is the text shown under the box.
+	HelperText *string `json:"helperText,omitzero"`
+	// HelperTextHTML is the HTML shown under the box in place of `helperText`, which the server
+	// rendered from Markdown and sanitized.
+	HelperTextHTML *string `json:"helperTextHtml,omitzero"`
+	// Hint is a short note under the label.
+	Hint *string `json:"hint,omitzero"`
+	// HintHTML is the HTML under the label in place of `hint`, which the server rendered from Markdown
+	// and sanitized.
+	HintHTML *string `json:"hintHtml,omitzero"`
 	// Label is the label of the fused fields.
 	Label string `json:"label"`
 }

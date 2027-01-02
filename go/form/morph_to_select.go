@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 
@@ -14,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -25,11 +27,16 @@ import (
 type MorphToSelect struct {
 	layout[*MorphToSelect]
 
-	relation     any
-	types        []*MorphToSelectType
-	label        string
-	labelKey     *i18n.Label
-	kind, record *Select
+	relation any
+	types    []*MorphToSelectType
+	label    string
+	labelKey *i18n.Label
+	// As [field] holds them.
+	helperText, helperTextHTML       string
+	helperTextKey, helperTextHTMLKey *i18n.Label
+	hint, hintHTML                   string
+	hintKey, hintHTMLKey             *i18n.Label
+	kind, record                     *Select
 }
 
 // NewMorphToSelect returns a select of the record of relation, a pointer to
@@ -72,6 +79,21 @@ func (m *MorphToSelect) Label[T i18n.Words](label T) *MorphToSelect {
 // Placeholder sets the text shown in the empty search of the records.
 func (m *MorphToSelect) Placeholder[T i18n.Words](placeholder T) *MorphToSelect {
 	m.record.Placeholder(placeholder)
+
+	return m
+}
+
+// HelperText sets the help shown below the two selects, as words or as
+// form.Markdown.
+func (m *MorphToSelect) HelperText[T interface{ TextOrMarkdown | i18n.Label }](text T) *MorphToSelect {
+	m.helperText, m.helperTextHTML, m.helperTextKey, m.helperTextHTMLKey = labelledTextOf(text)
+
+	return m
+}
+
+// Hint sets a short note beside the label, as words or as form.Markdown.
+func (m *MorphToSelect) Hint[T interface{ TextOrMarkdown | i18n.Label }](hint T) *MorphToSelect {
+	m.hint, m.hintHTML, m.hintKey, m.hintHTMLKey = labelledTextOf(hint)
 
 	return m
 }
@@ -188,7 +210,7 @@ func (m *MorphToSelect) bindWithin(probe *bind.Probe, outer visibility) (schema.
 			inputs[i].Rules = append(slices.Clone(input.Rules), requiredWith{other: other.Field.Column, label: other.AttributeIn})
 		}
 	}
-	component, err := schema.ComponentOf(schema.BuiltinComponent{FusedGroup: &schema.FusedGroup{
+	group := &schema.FusedGroup{
 		Visibility:  shown.schema(),
 		Children:    children,
 		ColumnOrder: m.columnOrder,
@@ -197,14 +219,38 @@ func (m *MorphToSelect) bindWithin(probe *bind.Probe, outer visibility) (schema.
 		// The record takes two thirds of the row.
 		Columns: new(grid.Columns(3)),
 		Label:   label,
-	}})
-	if key := labelKey; key != nil {
-		outer.adjusting.mark(&component, bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
-			return map[string]any{"label": key.Message(ctx)}, nil
-		}})
 	}
+	for to, text := range map[**string]string{&group.HelperText: m.helperText, &group.HelperTextHTML: m.helperTextHTML, &group.Hint: m.hint, &group.HintHTML: m.hintHTML} {
+		if text != "" {
+			*to = new(text)
+		}
+	}
+	component, err := schema.ComponentOf(schema.BuiltinComponent{FusedGroup: group})
+	m.markTexts(&component, outer, labelKey)
 
 	return component, inputs, err
+}
+
+// markTexts has each request read the texts in its locale.
+func (m *MorphToSelect) markTexts(component *schema.Component, outer visibility, labelKey *i18n.Label) {
+	texts := map[string]*i18n.Label{"label": labelKey, "helperText": m.helperTextKey, "hint": m.hintKey}
+	markdowns := map[string]*i18n.Label{"helperTextHtml": m.helperTextHTMLKey, "hintHtml": m.hintHTMLKey}
+	maps.DeleteFunc(texts, func(_ string, label *i18n.Label) bool { return label == nil })
+	maps.DeleteFunc(markdowns, func(_ string, label *i18n.Label) bool { return label == nil })
+	if len(texts) == 0 && len(markdowns) == 0 {
+		return
+	}
+	outer.adjusting.mark(component, bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
+		props := map[string]any{}
+		for prop, label := range texts {
+			props[prop] = label.Message(ctx)
+		}
+		for prop, label := range markdowns {
+			props[prop] = markdown.HTML(label.Message(ctx))
+		}
+
+		return props, nil
+	}})
 }
 
 func (m *MorphToSelect) morph(probe *bind.Probe, relation bind.Relation, kind, key bind.Field) (*bind.Morph, []schema.SelectOption, messages.Labels, error) {

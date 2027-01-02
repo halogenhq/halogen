@@ -165,7 +165,9 @@ func morphToSelect(t testing.TB) []conformance.Parts {
 		{Form: new(formOf(t, func(b *banner) *form.Form {
 			return form.New(form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType(func(a *article) *string { return &a.Title })).
 				Label("Opens").
-				Placeholder("Search the archive"))
+				Placeholder("Search the archive").
+				Hint("Articles alone").
+				HelperText(form.Markdown("Readers land on [the archive](https://theforge.test/archive) from the banner.")))
 		}))},
 	}
 }

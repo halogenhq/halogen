@@ -26,5 +26,9 @@ final readonly class FusedGroup extends WireObject implements BuiltinComponent
         public Map|Absent $columnSpan = Absent::Property,
         public Map|Absent $columnStart = Absent::Property,
         public Map|Absent $columns = Absent::Property,
+        public string|Absent $helperText = Absent::Property,
+        public string|Absent $helperTextHtml = Absent::Property,
+        public string|Absent $hint = Absent::Property,
+        public string|Absent $hintHtml = Absent::Property,
     ) {}
 }

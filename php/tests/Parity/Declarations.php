@@ -48,6 +48,7 @@ use Halogen\Form\Form;
 use Halogen\Form\Hidden;
 use Halogen\Form\IconPicker;
 use Halogen\Form\KeyValue;
+use Halogen\Form\Markdown;
 use Halogen\Form\MorphToSelect;
 use Halogen\Form\MorphType;
 use Halogen\Form\OneTimeCodeInput;
@@ -270,7 +271,9 @@ final class Declarations
                 ]),
                 Form::make([
                     MorphToSelect::make($post->target, [MorphType::make(Article::class, fn (Columns $article) => $article->title)])
-                        ->label('Opens')->placeholder('Search the archive')->required(),
+                        ->label('Opens')->placeholder('Search the archive')->required()
+                        ->hint('Articles alone')
+                        ->helperText(Markdown::make('Readers land on [the archive](https://theforge.test/archive) from the banner.')),
                 ]),
             ],
             'text-input' => [

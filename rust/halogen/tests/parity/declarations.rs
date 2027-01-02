@@ -3656,7 +3656,11 @@ fn morph_to_select() -> Vec<Built> {
                     (MorphToSelectType::new(Article::title),),
                 )
                 .label("Opens")
-                .placeholder("Search the archive"),))
+                .placeholder("Search the archive")
+                .hint("Articles alone")
+                .helper_text(Text::markdown(
+                    "Readers land on [the archive](https://theforge.test/archive) from the banner.",
+                )),))
                 .to_schema(),
         ),
     ]

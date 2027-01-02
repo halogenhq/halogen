@@ -10551,6 +10551,24 @@ export type FusedGroup = Visibility & {
      */
     columns?: ResponsiveCount;
     /**
+     * Text shown under the box.
+     */
+    helperText?: string;
+    /**
+     * HTML shown under the box in place of `helperText`, which the server rendered from Markdown
+     * and sanitized.
+     */
+    helperTextHtml?: string;
+    /**
+     * A short note under the label.
+     */
+    hint?: string;
+    /**
+     * HTML under the label in place of `hint`, which the server rendered from Markdown and
+     * sanitized.
+     */
+    hintHtml?: string;
+    /**
      * The label of the fused fields.
      */
     label: string;
