@@ -63,4 +63,5 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 - **An event carries keys,** never a record, and the browser reloads the props under its user's policy.
 - **A list** counts the changes and offers Refresh, so that no row moves under the user. One that refreshes by itself reloads.
 - **An edit page** reloads the record alone and merges it field by field (`live-record.ts`), and the form's presence channel shares the field that a user is in, never its value (`record-presence.ts`). `use-live-record.ts` and `use-field-focus.ts` subscribe to them.
+- **Polling waits for the socket.** The server sends every interval, and `useIsLive` tells whether the socket reloads a prop, so that its poll stops. `followSocket` in `realtime.ts` decides when the socket is lost and spreads the tabs over 15 seconds after a loss and a return. Never poll a live prop without it.
 - The events' names are core's, checked against the contract's `BroadcastEvent`.

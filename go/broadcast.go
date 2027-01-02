@@ -70,9 +70,9 @@ type panelBroadcasting struct {
 // POST {path}/broadcasting/auth, and under a tenant at
 // POST {path}/{tenant}/broadcasting/auth, behind its own middleware, and
 // adds the Reverb server's origin to its Content Security Policy's
-// connect-src. Without a Reverb connection, as with BROADCAST_CONNECTION=log,
-// the pages poll as their tables, widgets and bell set, and their queued
-// runs while one goes on.
+// connect-src. While a page's socket isn't open, as with
+// BROADCAST_CONNECTION=log, it polls as its tables, widgets and bell set,
+// and its queued runs while one goes on.
 func (p *Panel[U]) Broadcasting() *Panel[U] {
 	p.engine.broadcasting.enabled = true
 

@@ -149,7 +149,7 @@ In a panel with tenants, the channel's name must contain `{tenant}`, so that eac
 
 ### Asking at intervals [#polling]
 
-If your panel has no socket server, you may reload the list at intervals using :rust[`poll`]:go[`Poll`]:php[`poll`]:
+You may also reload a list at intervals, for a panel without a socket server or for the times when the server can't be reached. Use :rust[`poll`]:go[`Poll`]:php[`poll`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/realtime.rs#panels/realtime/live-data-5]{meta='title="src/admin/resources/products.rs" preview="A Products list with a pause button above it."'}
 
@@ -161,9 +161,13 @@ The shortest interval is one second.
 
 The :rust[`polling_toggle`]:go[`PollingToggle`]:php[`pollingToggle`] method adds a button, so that a user may pause it while they read. The browser remembers it. It only works together with :rust[`poll`]:go[`Poll`]:php[`poll`].
 
-If the panel uses broadcasting but no socket server is set up, a list without an interval asks every 15 seconds. It doesn't do so when a connection that worked is lost.
+If the panel uses broadcasting, its lists follow events while the browser is connected to the socket server. The interval and the button then have no effect. For changes that Halogen can't see, such as stock that another system updates, [send an event](#following-changes-outside-the-panel).
 
-Once the panel is connected to a socket server, its lists follow events instead, and the interval and the button have no effect. For changes that Halogen can't see, such as stock that another system updates, [send an event](#following-changes-outside-the-panel).
+### When the connection is lost [#connection-lost]
+
+If the browser can't reach the socket server, the page asks at intervals until the connection is back. A list uses its own interval, or 15 seconds without one. A widget uses the interval of its :rust[`poll`]:go[`Poll`]:php[`poll`], and [discussions](collaboration.md#discussions) and [background runs](../actions/queued-actions.md#following-and-cancelling-a-run) ask too. An open form, the counts in the sidebar and a widget without an interval wait for the connection.
+
+Once it is back, the page loads everything that it may have missed and follows events again. Each tab does so at a random moment within 15 seconds, so that a restart of Reverb doesn't bring a request from every open tab at once.
 
 ## Updating widgets [#widgets]
 
