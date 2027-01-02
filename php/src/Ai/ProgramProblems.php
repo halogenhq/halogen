@@ -24,6 +24,8 @@ use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
 use Halogen\ResourceWithoutPages;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route as Router;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -91,6 +93,25 @@ final class ProgramProblems
             fn (string $table): string => "The database has no table [{$table}]: run `php artisan vendor:publish --tag=halogen-ai-migrations`, then `php artisan migrate`.",
             array_filter($tables, fn (string $table): bool => ! Schema::hasTable($table)),
         ));
+    }
+
+    /** What hides where a client reads how to sign in, which Laravel MCP's own routes do as they come first. */
+    public static function hidden(PanelDefinition $panel): ?string
+    {
+        $routes = Router::getRoutes();
+        foreach (['mcp-metadata', 'api-metadata', 'oauth.metadata'] as $name) {
+            $route = $routes->getByName("halogen.{$panel->id}.{$name}");
+            // Laravel tries the routes of a host before any other.
+            if ($route === null || $route->getDomain() !== null) {
+                continue;
+            }
+            $first = $routes->match(Request::create(ServerAddress::url($route->uri())));
+            if ($first->getName() !== $route->getName()) {
+                return "The route [{$first->uri()}] answers at [/{$route->uri()}], where a client reads how to sign in to the panel: register it after the panel's. If it is Laravel MCP's, call `Mcp::oauthRoutes()` in the `then` of `withRouting()` in `bootstrap/app.php`.";
+            }
+        }
+
+        return null;
     }
 
     /**

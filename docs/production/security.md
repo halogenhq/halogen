@@ -47,6 +47,12 @@ Behind a load balancer, [tell Laravel which proxies you trust](deployment.md#tru
 The panel's middleware doesn't run for the [HTTP API](../ai-and-api/http-api.md) or the [MCP server](../ai-and-api/mcp-server.md). If you use one of them, set the same rule in your proxy or firewall.
 :::
 
+### Asking for a login in front of the panel [#proxy-login]
+
+A service such as Cloudflare Access or Google's Identity-Aware Proxy may ask for a login before a request reaches your application. The panel needs no setting for it. Once that login ends, the panel loads the page again, and the service shows its own login. A user with unsaved changes sees a message instead, which opens the login in a new tab, and saves once they return.
+
+Cloudflare's challenge, which checks the browser, works in the same way.
+
 ## Limiting records and actions
 
 Each resource has a [policy](../users/policies.md). A page may be old by the time somebody submits it, so Halogen checks the policy again when the request arrives.

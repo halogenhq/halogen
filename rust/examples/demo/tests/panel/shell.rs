@@ -238,7 +238,7 @@ async fn the_first_page_preloads_its_chunks_beside_the_bundle(app: Application) 
         .await
         .assert_ok()
         .text();
-    let preload = format!(r#"<link rel="modulepreload" href="http://localhost/vendor/halogen-react/{list}""#);
+    let preload = format!(r#"<link rel="modulepreload" href="/vendor/halogen-react/{list}""#);
     let script = html
         .find(r#"<script type="module" data-cfasync="false" src="#)
         .expect("the bundle");
@@ -254,8 +254,7 @@ async fn the_first_page_preloads_its_chunks_beside_the_bundle(app: Application) 
         .assert_ok()
         .text();
     assert!(!dashboard.contains(&preload), "{dashboard}");
-    let prefetch =
-        format!(r#"<link rel="prefetch" as="script" crossorigin href="http://localhost/vendor/halogen-react/{list}""#);
+    let prefetch = format!(r#"<link rel="prefetch" as="script" crossorigin href="/vendor/halogen-react/{list}""#);
     assert!(dashboard.contains(&prefetch), "{dashboard}");
     assert!(!html.contains(&prefetch), "{html}");
     Ok(())

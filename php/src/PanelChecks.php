@@ -18,6 +18,7 @@ use Halogen\Form\Field;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\DashboardLayouts;
+use Halogen\Http\ListViews;
 use Halogen\Http\PanelStylesheets;
 use Halogen\Http\RenderHooks;
 use Halogen\Http\ResourceAccess;
@@ -105,6 +106,6 @@ final readonly class PanelChecks
      */
     public function tables(PanelDefinition $panel, array $resources): array
     {
-        return [...CollaborationProblems::migrated($panel, $resources), ...ProgramProblems::migrated($panel), ...AssistantProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel), ...DashboardLayouts::migrated($panel), ...UserTable::problems($panel)];
+        return [...CollaborationProblems::migrated($panel, $resources), ...ProgramProblems::migrated($panel), ...AssistantProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel), ...ListViews::migrated($panel), ...DashboardLayouts::migrated($panel), ...UserTable::problems($panel)];
     }
 }

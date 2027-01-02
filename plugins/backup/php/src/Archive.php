@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Backup;
 
 use Carbon\CarbonImmutable;
+use Halogen\Support\KeyedHash;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -31,7 +32,7 @@ final class Archive extends Model
     /** Tells neither the disk nor the path, since a refused request keeps its address in the activity log. */
     public static function idOf(string $disk, string $path): string
     {
-        return hash_hmac('sha256', "{$disk}:{$path}", config()->string('app.key'));
+        return KeyedHash::of("{$disk}:{$path}");
     }
 
     /** @return array<string, string> */

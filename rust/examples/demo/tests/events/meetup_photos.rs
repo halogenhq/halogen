@@ -117,7 +117,7 @@ async fn the_meetups_form_loads_the_plugins_module_and_the_dashboard_doesnt(app:
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let saved = meetup("Rust Hanoi").await?;
-    let files = r#"href="http://localhost/vendor/media-library-panel/"#;
+    let files = r#"href="/vendor/media-library-panel/"#;
     let dashboard = app.get("/admin/forge").acting_as_past_challenge(&editor).await.text();
     assert!(
         !dashboard.contains(files),

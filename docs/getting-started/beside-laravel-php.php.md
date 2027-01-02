@@ -1,11 +1,11 @@
 ---
 title: Beside a Laravel PHP Application
-description: Add a panel to the Laravel application you already have, and find the names you know from Nova.
+description: Add a panel to the Laravel application you already have, beside its packages, and find the names you know from Nova.
 ---
 
 ## Introduction
 
-Halogen runs inside your Laravel application, so there is no second application to connect. The panel uses the models, policies, users and queue you already have. A panel that you add to a running application changes nothing outside its own address.
+Halogen runs inside your Laravel application, so there is no second application to connect. The panel uses the models, policies, users and queue you already have. It answers under its own address and leaves the pages of your site as they are.
 
 This page is for an application that is already in use. If you start from an empty one, read [Installation](installation.md) instead.
 
@@ -27,7 +27,8 @@ The installer adds no table by itself. Some features need one, and you add its m
 |---|---|
 | [Notifications](../panels/notifications.md) | `notifications`, which is Laravel's own table |
 | [Activity log](../resources/activity-log.md) | `halogen_activity_log` |
-| [Saved views](../tables/tabs-and-saved-views.md#saved-views) | `saved_views` |
+| [Saved views](../tables/tabs-and-saved-views.md#saved-views) | `halogen_saved_views` |
+| [Dashboard layouts](../widgets/dashboards.md#layouts) | `halogen_dashboard_layouts` |
 | [Discussions and shared drafts](../panels/collaboration.md) | `halogen_discussion_messages`, `halogen_discussion_mutes`, `halogen_collaboration_drafts` |
 | [Imports](../resources/importing.md) | `halogen_import_rows`, and Laravel's own `job_batches` |
 | [Assistant](../ai-and-api/assistant.md) | `halogen_conversations` and its messages and tokens, `halogen_screens` |
@@ -39,6 +40,8 @@ If you already keep notifications in `notifications`, you don't need another mig
 ### Knowing which middleware runs
 
 The panel has a middleware stack of its own, and doesn't use your `web` group. It handles the session, the cookies and the CSRF token in the same way. If your `web` group sets a locale or checks a subscription, that middleware doesn't run in the panel. Pass it to the panel's `middleware` or `authMiddleware` method.
+
+Neither runs for the links of uploaded files, the [HTTP API](../ai-and-api/http-api.md) or the [MCP server](../ai-and-api/mcp-server.md). Middleware that they need too, such as one that picks a database, goes in your application's global middleware.
 
 ## Using your models
 
@@ -75,6 +78,118 @@ An application from one of [Laravel's starter kits](https://laravel.com/docs/sta
 If a user turned on two-factor authentication in the starter kit, the panel asks for the same code. It uses the challenge page of Laravel Fortify, as [Multi-Factor Authentication](../users/multi-factor-authentication.md) explains.
 
 The panel has no registration page unless you add one with its `registration` method.
+
+### Using another login package
+
+Some packages add a login or a check of their own:
+
+- **LDAP.** The panel's form looks for the user in your `users` table, by email address and password. To ask a directory, use [your application's login page](../users/login.md#using-your-applications-login-page).
+- **A second factor.** The panel's form asks for the panel's factors and for Fortify's. If another package asks for the code, use your application's login page too.
+- **WorkOS.** Pass its `ValidateSessionWithWorkOS` middleware to the panel's `authMiddleware`, as the starter kit does on its own routes.
+
+## Using it beside other packages [#packages]
+
+Most packages need no setup for the panel. These do.
+
+### Jetstream
+
+Jetstream keeps a hash of the user's password in the session, and logs the user out when it no longer matches. A user who changes their password in the panel then has to log in again on your site. To keep them logged in, listen for Halogen's [`PasswordChanged`](../reference/events.md) event, and call `session()->forget('password_hash_sanctum')` in the listener.
+
+### Ziggy
+
+Ziggy's `@routes` prints the address of every named route in your pages, and a resource has more than sixty. To leave the panel's out, add `halogen.*` to `except` in `config/ziggy.php`.
+
+### Security headers
+
+The panel sends a [Content Security Policy](../production/security.md) of its own, with a nonce for its scripts. If bepsvpt/secure-headers sends one too, add its middleware to your `web` group and not to the global middleware. The panel then keeps its own.
+
+Spatie's laravel-csp leaves a response that has a policy alone, so it needs no change.
+
+### Impersonation
+
+To work as another user in the panel, use the panel's own [impersonation](../users/impersonation.md). The panel logs out a user whom lab404/laravel-impersonate switched, because the password in the session is another user's.
+
+### Auditing
+
+owen-it/laravel-auditing looks for the user in the guards that `config/audit.php` lists. If the panel has a guard of its own, add it to `user.guards` there.
+
+### Spatie's permissions
+
+[Spatie's roles and permissions](../users/authorization.md#roles-and-permissions) work in your policies. With teams, they need one more line.
+
+### An MCP server of your own
+
+If your application has an MCP server with OAuth beside the panel's, [register its OAuth routes after the panel's](../ai-and-api/mcp-server.md).
+
+### Debugbar and Telescope
+
+Both work with the panel. While `APP_DEBUG` is on, the panel doesn't compress its answers, so that they can read them.
+
+### Laravel Vapor
+
+Publish the panel's files in the `build` steps of `vapor.yml`, after `composer install`. Vapor then serves them from its CDN:
+
+```yaml {title="vapor.yml"}
+build:
+    - 'composer install --no-dev'
+    - 'php artisan vendor:publish --tag=halogen-assets --force'
+```
+
+An upload goes through your application, and Lambda takes a request of up to 6 MB. The file is a third larger on its way there, so keep `maxSize` at 4 MB or less.
+
+## A database for each tenant [#tenant-databases]
+
+Halogen's own [tenants](../users/tenancy.md) share one database. If a package gives each customer a database, the panel can follow it.
+
+### Opening the panel on a tenant's domain
+
+This setup is for stancl/tenancy, with a domain for each tenant. Follow the package's own guide first. Then connect the panel:
+
+1. Write a middleware that picks the tenant. On a host that `config('tenancy.central_domains')` lists, it returns `$next($request)`. On any other, it returns what the `handle` method of the package's `InitializeTenancyByDomain` returns.
+2. Add it to the global middleware using `$middleware->append()` in `bootstrap/app.php`. The panel's pages, its files and the API then read the same database.
+3. Pass the package's `PreventAccessFromCentralDomains` and `ScopeSessions` to the panel's `middleware` method. The first keeps the panel off your central domains, and the second ties a session to its tenant.
+
+Then check the rest of your setup:
+
+- **Assets.** Set `asset_helper_tenancy` to `false` in `config/tenancy.php`. The panel's scripts and styles are the same for every tenant, and aren't in a tenant's storage.
+- **Migrations.** Move those of Halogen, `users`, `sessions` and `notifications` to `database/migrations/tenant`, and run `php artisan tenants:migrate`.
+- **Users.** Give them UUID keys. Halogen runs one import of a user at a time, and knows the user by their key. With numbers, user 1 of one tenant can't start an import while user 1 of another has one running.
+- **Queue and cache.** Keep the queue outside the tenants' databases, and use a cache store with tags, such as Redis. Exports, imports, queued actions and emails then run for the tenant that started them.
+
+Run Halogen's commands for every tenant with `tenants:run`, as in `php artisan tenants:run halogen:prune`.
+
+The [MCP server](../ai-and-api/mcp-server.md) and [OAuth](../ai-and-api/oauth.md) answer on one host only, that of `APP_URL`, so they can't serve each tenant on its own domain.
+
+### Keeping the panel outside the tenants
+
+With spatie/laravel-multitenancy, your own team may use a panel that belongs to no tenant. The package expects a tenant in every queued job, so list Halogen's jobs in `config/multitenancy.php`:
+
+```text {title="config/multitenancy.php"}
+'not_tenant_aware_jobs' => [
+    Halogen\Accounts\EmailAuthenticationCode::class,
+    Halogen\Accounts\EmailChangeLink::class,
+    Halogen\Accounts\EmailChangeNotice::class,
+    Halogen\Accounts\ResetPasswordLink::class,
+    Halogen\Accounts\VerifyEmailLink::class,
+    Halogen\Discussions\AnswerQuestion::class,
+    Halogen\Discussions\DeliverMessage::class,
+    Halogen\Discussions\SendDiscussionEmail::class,
+    Halogen\Events\DiscussionChanged::class,
+    Halogen\Events\NotificationBroadcast::class,
+    Halogen\Events\RecordsChanged::class,
+    Halogen\Broadcasting\NavigationChanged::class,
+    Halogen\Export\FinishExport::class,
+    Halogen\Export\PlanExport::class,
+    Halogen\Export\WriteExportPart::class,
+    Halogen\Imports\FinishImport::class,
+    Halogen\Imports\WriteImportChunk::class,
+    Halogen\Notifications\StoredNotification::class,
+    Halogen\Runs\FinishAction::class,
+    Halogen\Runs\RunAction::class,
+],
+```
+
+The [Webhooks plugin](https://halogenhq.dev/plugins/webhooks) adds `Halogen\Webhooks\SendEvent`.
 
 ## Working at the same time
 
