@@ -473,6 +473,29 @@ export function runActions({ mount }: ActionsOptions): void {
                 expect(patched({ records: rows })).toBeUndefined();
             });
 
+            it("runs on the owner from a relation manager's header, beside the manager's own", async () => {
+                const ask: Action = { ...handOver, name: 'remind', label: 'Remind the writer' };
+                const attach: Action = { ...archive, name: 'sync', label: 'Sync the posts' };
+                const write: Action = { ...archive, name: 'write-to', label: 'Write to' };
+                const headerActions = [{ ...archive, name: 'pay', label: 'Pay' }, attach, write];
+                const shown = { ...posts, table: { ...posts.table, headerActions: [...headerActions, ask] } };
+                const headerActionStates = {
+                    pay: {},
+                    'write-to': { url: 'mailto:bao@theforge.dev' },
+                    remind: { disabled: true },
+                };
+                const { manager } = listProps({ resource: shown, records });
+                const page = { [managerProp('posts')]: { ...manager, headerActionStates } };
+                await scene.show({ resource: shown, records, props: { page } });
+                await push('Pay');
+                await push('Sync the posts');
+                expect(ran()).toEqual(['/admin/staff/1/actions/pay', '/admin/staff/1/relations/posts/actions/sync']);
+                const managed = [managerProp('posts')];
+                expect(runs().map(({ options }) => options.only)).toEqual([undefined, managed]);
+                expect((await get('link', 'Write to')).getAttribute('href')).toBe('mailto:bao@theforge.dev');
+                expect((await get('button', 'Remind the writer')).getAttribute('aria-disabled')).toBe('true');
+            });
+
             it("runs in a dashboard's table, and reloads that widget and the navigation's badges alone", async () => {
                 const recordActions = [archive, { ...publish, recordModal: true }];
                 const table = { ...posts.table, recordActions };

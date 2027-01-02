@@ -115,6 +115,19 @@ export function recordActionRun(
     return { states, run, running };
 }
 
+// A relation manager's header, which runs its own actions as `own` does, and those of `owned` on the owner.
+export function managerHeaderRun(
+    actions: Action[],
+    owned: RecordRun,
+    own: { run: RecordRun['run']; running: string | undefined },
+): RecordRun {
+    return {
+        states: { ...Object.fromEntries(actions.map(({ name }) => [name, {}])), ...owned.states },
+        run: (action, trigger) => (owned.states[action.name] ? owned : own).run(action, trigger),
+        running: owned.running ?? own.running,
+    };
+}
+
 // What an optimistic action shows at once: the record's own patch from its state, or else the action's, over the row's
 // values.
 function optimisticRow(

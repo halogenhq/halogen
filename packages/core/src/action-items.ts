@@ -14,9 +14,11 @@ export {
 } from './action-slots';
 export { actionLabel, modalText, recordHeading } from './action-words';
 export {
+    type RecordRun,
     type RecordRunOptions,
     type RunResource,
     type SelectedRecords,
+    managerHeaderRun,
     onRecord,
     pageRecord,
     recordActionRun,

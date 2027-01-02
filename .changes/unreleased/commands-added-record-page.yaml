@@ -1,0 +1,3 @@
+kind: Added
+body: "`make:halogen-page Shipping --record=Order` writes a page under a resource's record."
+time: 2027-01-02T13:40:00.000000+07:00
