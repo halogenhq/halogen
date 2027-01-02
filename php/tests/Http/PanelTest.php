@@ -9,9 +9,11 @@ use Halogen\Tests\Fixtures\Admin\HandleInertiaRequests;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\PanelTestCase;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 use function Pest\Laravel\get;
 use function Pest\Laravel\withUnencryptedCookies;
@@ -89,6 +91,15 @@ it("leaves the host's server rendering and page files to its own pages", functio
     config(['inertia.ssr.ensure_bundle_exists' => false, 'inertia.ssr.throw_on_error' => true, 'inertia.pages.ensure_pages_exist' => true]);
 
     get('/admin/login')->assertOk();
+});
+
+it("leaves the host's Inertia to its next page", function () {
+    Inertia::version('of-the-site');
+    $page = fn (): string => (string) Inertia::render('Site', [])->toResponse(Request::create('/', server: ['HTTP_X_INERTIA' => 'true']))->getContent();
+    $before = $page();
+    get('/admin/login')->assertOk();
+
+    expect($page())->toBe($before);
 });
 
 it('paints the theme that the browser asks for', function (array $cookies, array $headers, string $class, string $mode) {
