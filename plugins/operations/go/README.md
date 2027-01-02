@@ -78,7 +78,7 @@ operations.New[models.User]().
 - An export or an import shows as its jobs: a large export has one for each part of its file.
 - A failed job opens its page under Failed jobs, for as long as that page has it.
 - Each job writes a row, so leave out the small jobs that run all day. Name each one as the page shows it: what its `JobName` returns, or its type with its package, such as `example.com/shop/jobs.CountView`.
-- [`halogen:prune`](https://halogenhq.dev/go/docs/0.x/production/queues-and-files) deletes the old rows. Schedule it.
+- [`halogen:prune`](https://halogenhq.dev/go/docs/0.x/production/queues-and-files) deletes the old rows. The panel runs it every hour.
 - If two panels have the plugin, they share the rows, and the shorter time applies.
 - Jobs on the `sync` connection aren't kept.
 

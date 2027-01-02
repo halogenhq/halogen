@@ -7,7 +7,7 @@ description: Decide who may open your panel, and choose the login, account and s
 
 This section is about the people who use your panel: how they log in, what each of them may do, and which records they see.
 
-Your panel uses the users that your application already has. :rust[It takes the same user type that your session guard loads, as in `Panel<User>`.]:go[It takes the same user type that your session loads, as in `halogen.Panel[models.User]`.]:php[It logs them in through the default guard of `config/auth.php`. To use another one, name it with the panel's `guard` method.] You say who may open the panel, then add the account pages that your team needs. Here, your team may also reset a forgotten password and edit their profile:
+Your panel uses the users that your application already has. :rust[It takes the same user type that your session guard loads, as in `Panel<User>`.]:go[It takes the same user type that your session loads, as in `halogen.Panel[models.User]`.]:php[It logs them in through the default guard of `config/auth.php`. To use another one, name it with the panel's `guard` method.] If your application logs its users in some other way, you may [use another guard](#using-another-guard). You say who may open the panel, then add the account pages that your team needs. Here, your team may also reset a forgotten password and edit their profile:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/index.rs#users-and-access/index/1]{meta='title="src/admin/mod.rs" preview="The login form of the panel, with an Email address field, a Password field with a button that reveals it, and a Remember me checkbox."'}
 
@@ -134,6 +134,44 @@ You turn on each account page with a method of the panel. Add the ones that your
 Without a registration page or an invitation, you create each account with the [`make:halogen-user` command](../getting-started/installation.md#creating-a-user) or in your own code.
 :::
 
+## Using another guard
+
+Your application may have a way of its own to log users in, such as your company's sign-on. It knows the user from a token or from something it keeps in the session. Here, the sign-on leaves the employee's ID in the session. :rust[Write Laravel's [request guard](https://laravel.com/rust/docs/0.x/authentication#stateless-authentication) for it:]:go[Write Laravel's [request guard](https://laravel.com/go/docs/0.x/authentication#stateless-authentication) for it:]:php[Write Laravel's [request guard](https://laravel.com/docs/authentication#closure-request-guards) for it:]
+
+::include[../../rust/examples/shop/docs/users-and-access/src/index.rs#users-and-access/index/guard-1]{meta='title="src/http/guards.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/index/guard/guards/sign_on.go#users-and-access/index/guard-1]{meta='title="guards/sign_on.go"'}
+
+::include[../../php/examples/shop/docs/app/Users/SignOn/AppServiceProvider.php#users-and-access/index/guard-1]{meta='title="app/Providers/AppServiceProvider.php"'}
+
+:::php
+Name the guard under `guards` in `config/auth.php`. Its `provider` finds the user again in a queued job:
+
+::include[../../php/examples/shop/docs/app/Users/SignOn/config/auth.php#users-and-access/index/guard-1]{meta='title="config/auth.php"'}
+:::
+
+Then pass it to the panel using the :rust[`guard`]:go[`Guard`]:php[`guard`] method, with :rust[`without_login`]:go[`WithoutLogin`]:php[`withoutLogin`]:
+
+::include[../../rust/examples/shop/docs/users-and-access/src/index.rs#users-and-access/index/guard-2]{meta='title="src/admin/mod.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/index/guard/panel.go#users-and-access/index/guard-2]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/index/guard-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+The panel asks the guard who the user is on each request, then checks your access rule. A guest goes to [your application's login page](login.md#using-your-applications-login-page). When the guard returns another user in the same session, the session gets another ID and CSRF token, as after a login. What your application keeps in it stays. The [activity log](../resources/activity-log.md#logins) has one login for each session of a user.
+
+:rust[The guard may load another type of user than your session guard. The panel then takes that type, as in `Panel<Employee>`.]:go[The guard may load another type of user than your session does. The panel then takes that type, as in `halogen.Panel[models.Employee]`.]:php[The guard may load another model than your session guard. Name its provider in `config/auth.php`.]
+
+### Logging out of another guard
+
+**Log out** ends the session and leads to your login page. If your guard reads something outside the session, such as a token in a cookie of its own, the user is still logged in and comes straight back. Let your login page end that token, or listen for :rust[`LoggedOut`]:go[`LoggedOut`]:php[Laravel's `Logout`] event and revoke it there.
+
+### What another guard leaves out
+
+Some features belong to Laravel's session guard, so the :rust[application doesn't start]:go[application doesn't start]:php[panel's test and `php artisan halogen:doctor` refuse the panel] if you add them beside :rust[`guard`]:go[`Guard`]:php[a guard of another kind]. They are the panel's own login page, [logging in without a password](login.md#logging-in-without-a-password), [social login](social-login.md), [passkey login](multi-factor-authentication.md#sign-in-with-a-passkey), [password resets](password-reset.md), [registration](registration.md):rust[, [email verification](registration.md#email-verification)], [impersonation](impersonation.md), the [idle timeout](login.md#idle-timeout) and the [login lifetime](login.md#login-lifetime). The [profile](profile.md) doesn't show the form that changes the password, nor the devices.
+
+The rest works as it does for any user, [second factors](multi-factor-authentication.md) and [account deletion](profile.md#delete-the-account) included. When the panel asks a user without a password to [confirm it's them](profile.md#what-counts-as-a-confirmation), it looks for a recent login. :rust[Call `record_login` where your application logs the user in.]:go[Call `accounts.RecordLogin` where your application logs the user in.]:php[Dispatch Laravel's `Login` event where your application logs the user in, as in `event(new Login('employees', $user, false))`.] Otherwise this user can't confirm.
+
 ## Several stores in one panel
 
 If your users work for more than one store, [tenancy](tenancy.md) keeps the records of each store apart. You may then let users open a store themselves, give each store its own domain and [charge for it](tenant-domains-and-billing.md).
@@ -145,3 +183,4 @@ If your users work for more than one store, [tenancy](tenancy.md) keeps the reco
 | Access rule | `Panel::new` | `halogen.NewPanel` | `accessFor` | Decide who may open the panel. |
 | Refusal | `Access::deny` | `auth.Deny`, `auth.DenyWithStatus`, `auth.DenyAsNotFound` | `Response::deny`, `Response::denyWithStatus`, `Response::denyAsNotFound` | Refuse a user with a reason. |
 | Everyone | `any_user` | | | Let in every user who logs in. |
+| Guard | `guard` | `Guard` | `guard` | Log users in with a guard of your application's. |

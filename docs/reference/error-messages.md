@@ -27,7 +27,7 @@ Suppose the form of an order lets your team choose a customer. Halogen checks th
 - **When a request arrives.** Only then is the user known, so Halogen checks which customers they may choose.
 :::
 
-The last check has no message. If a field is missing for one user, look at [who may see it](../users/authorization.md#field-authorization), and [test the form](../testing/resources.md#testing-permissions) as that user.
+The last check has no message. If a resource isn't in the sidebar, its policy refuses :rust[`view_any`]:go[`ViewAny`]:php[`viewAny`] to this user. If a field is missing for one user, look at [who may see it](../users/authorization.md#field-authorization), and [test the form](../testing/resources.md#testing-permissions) as that user.
 
 ## Reading the report
 
@@ -41,6 +41,8 @@ the panel at `/admin` can't boot:
 ```
 
 A line starts with the file and the line number to change, which is that of a field, a column, an entry or a menu item. Any other problem of a resource has the line of its `#[halogen::resource]`. A problem of the panel itself, or of several parts together, has no line number.
+
+A few mistakes stop the start before the others are checked, such as a select that takes its options from two places. You then see that message alone, with the line of the call.
 :::
 
 :::go

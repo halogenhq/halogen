@@ -271,13 +271,17 @@ type SecondFactorFailed struct {
 }
 
 // LoggedIn is a user who logged in to the panel, or who came back to it with
-// a remember cookie after their session ended.
+// a remember cookie after their session ended. After a login on a page of
+// the application's, or through the panel's Guard, the first page that the
+// user opens in one of the application's panels dispatches it, once for the
+// session.
 type LoggedIn struct {
 	Panel string
 	Actor string
 	IP    string
-	// Remembered is whether a remember cookie logged the user in. It is
-	// false for the login that asked for the cookie.
+	// Remembered is whether a remember cookie logged the user in on the
+	// panel's own request. It is false for the login that asked for the
+	// cookie.
 	Remembered bool
 }
 

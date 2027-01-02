@@ -288,6 +288,27 @@ final class ManagedResource extends Resource
         $this->host->afterDelete($record);
     }
 
+    /** The trash is the related resource's. */
+    public function beforeRestore(Model $record): void
+    {
+        $this->related->beforeRestore($record);
+    }
+
+    public function afterRestore(Model $record): void
+    {
+        $this->related->afterRestore($record);
+    }
+
+    public function beforeForceDelete(Model $record): void
+    {
+        $this->related->beforeForceDelete($record);
+    }
+
+    public function afterForceDelete(Model $record): void
+    {
+        $this->related->afterForceDelete($record);
+    }
+
     public function createdNotification(Model $record, Notification $notification): ?Notification
     {
         return $this->host->createdNotification($record, $notification);

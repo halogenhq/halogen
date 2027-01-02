@@ -620,7 +620,7 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		DownloadURLs: schema.FileURLs{},
 		IsProfile:    p.profile == pg,
 
-		WithoutPasswordLogin: p.profile == pg && p.accounts.WithoutPasswordLogin,
+		WithoutPasswordLogin: p.profile == pg && !p.changesPassword(),
 	}
 	if err := p.profileFactors(r, &props); err != nil {
 		return web.Fail(err)

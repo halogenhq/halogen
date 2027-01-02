@@ -387,7 +387,7 @@ If your plugin writes a row each time something happens, its table grows until s
 
 ::include[../../php/examples/shop/docs/app/Plugins/Pruning/StockAlerts.php#extending/build-a-plugin/on-prune]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
 
-The function returns how many rows it deleted, and `halogen:prune` prints that number with your name for them, such as "Deleted 12 stock alert emails". :go[The panel's own hourly cleanup runs the function too. ]If the function fails, the command reports the error and goes on with the rest.
+The function returns how many rows it deleted, and `halogen:prune` prints that number with your name for them, such as "Deleted 12 stock alert emails". The panel runs the cleanup every hour. If the function fails, the command reports the error and goes on with the rest.
 
 The function runs once for each panel that has the plugin. If two panels keep the rows for a different time, the shorter one decides.
 
@@ -438,7 +438,7 @@ The :rust[`AnyPanel`]:go[`PanelInfo`]:php[`PanelInfo`] value describes the finis
 |---|---|---|---|
 | Its name and address | `id`, `path`, `domain` | `ID`, `Path`, `Domain`, `BrandName` | `id`, `path`, `domain` |
 | What draws it | `renderer` | `Renderer` | |
-| Who logs in | | | `guard` |
+| Who logs in | `has_guard` | `HasGuard` | `guard` |
 | Its languages | `locale`, `locales` | `Locale`, `Locales` | `locale`, `locales` |
 | The languages of its records | `content_locales` | `ContentLocales` | `contentLocales` |
 | Its tenants | `has_tenancy`, `tenant_model` | `HasTenancy`, `TenantModel` | `tenant` |
@@ -706,7 +706,7 @@ If the panel or another plugin also sets it, the application doesn't start, and 
 
 :rust[`timebox`]:go[`Timebox`]:php[`timebox`] is the [least time that a login takes](../users/login.md#make-every-attempt-take-as-long). Set it only if your plugin makes checking a password slower. :rust[`form_defaults`]:go[`FormDefaults`]:php[`formDefaults`] changes [every form of the panel](../forms/fields.md#setting-panel-defaults), and not only the forms of your plugin.
 
-Decisions about safety belong to the application. :rust[The application doesn't start if a plugin calls `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock`, `assistant` or `content_security_policy_report_only`.]:go[The application doesn't start if a plugin calls `GuestAccess`, `AllowPublicFilesDisk`, `WithoutHistoryEncryption`, `WithoutSessionLock`, `Assistant` or `ContentSecurityPolicyReportOnly`.]:php[The application doesn't start if a plugin sets one of these:]
+Decisions about safety belong to the application. :rust[The application doesn't start if a plugin calls `guard`, `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock`, `assistant` or `content_security_policy_report_only`.]:go[The application doesn't start if a plugin calls `Guard`, `GuestAccess`, `AllowPublicFilesDisk`, `WithoutHistoryEncryption`, `WithoutSessionLock`, `Assistant` or `ContentSecurityPolicyReportOnly`.]:php[The application doesn't start if a plugin sets one of these:]
 
 :::php
 - where the panel is and what draws it: `path`, `domain`, `renderer`, `ssr`, `homeUrl` and `withoutUi`

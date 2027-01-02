@@ -24,7 +24,7 @@ async fn assisted<U: PanelUser, I: PanelId>(
     user: U,
     session: &Session,
 ) -> laravel::Result<Assisted<U>> {
-    Assisted::of(panel.erased(), user, impersonation::is_impersonating(session)).await
+    Assisted::of(panel.erased(), user, impersonation::is_impersonating(panel, session)).await
 }
 
 // A stream's request accepts `text/event-stream`, for which the framework answers invalid input with a redirect back, and

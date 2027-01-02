@@ -919,6 +919,28 @@ async fn a_downloads_link_neither_asks_for_the_current_password_again_nor_holds_
     assert_eq!(file.text(), "June, for []");
 }
 
+#[laravel::test(app = create)]
+async fn a_reload_keeps_its_page_once_the_password_changed_elsewhere(app: Application) -> laravel::Result<()> {
+    let logged_in = login(&app, "ada", "password").await;
+    app.get("/admin").with_cookies_from(&logged_in).await.assert_ok();
+    laravel::resolve::<Members>().await?.change(1, |member| {
+        member.password = Some(PasswordHash::from(PASSWORD.replace("2y", "2b")))
+    });
+    app.get("/admin/profile")
+        .header("x-inertia", "true")
+        .header("x-inertia-partial-component", "Halogen/Account/Profile")
+        .header("x-inertia-partial-data", "user")
+        .with_cookies_from(&logged_in)
+        .await
+        .assert_unauthorized()
+        .assert_exact_json(json!({ "message": "Unauthenticated." }));
+    app.get("/admin/profile")
+        .with_cookies_from(&logged_in)
+        .await
+        .assert_redirect_to("/admin/login");
+    Ok(())
+}
+
 /// The value of the cookie that remembers ada on the site, for a browser whose session ended.
 async fn remember(app: &Application, username: &str) -> (TestResponse, String) {
     let logged_in = app
@@ -962,6 +984,51 @@ async fn a_remember_cookies_login_is_on_the_trail_when_inertia_answers_the_reque
         .await;
     stale.assert_status(409);
     events.assert_dispatched_times::<LoggedIn>(1);
+}
+
+#[laravel::test(app = create)]
+async fn a_login_on_the_applications_page_is_on_the_trail_of_the_panel_it_opens_once(app: Application) {
+    let events = event::fake();
+    let sam = app.get("/sso/callback").await;
+    events.assert_not_dispatched::<LoggedIn>();
+    for path in ["/admin", "/admin", "/site"] {
+        app.get(path).with_cookies_from(&sam).await.assert_ok();
+    }
+    let logged_in = events.dispatched::<LoggedIn>();
+    assert_eq!(logged_in.len(), 1);
+    assert_eq!(
+        (logged_in[0].panel.as_str(), &logged_in[0].actor),
+        ("/admin", &json!(3))
+    );
+    assert!(!logged_in[0].remembered);
+
+    // The application notes another login over the same session.
+    let again = app.get("/sso/callback").with_cookies_from(&sam).await;
+    app.get("/admin").with_cookies_from(&again).await.assert_ok();
+    events.assert_dispatched_times::<LoggedIn>(2);
+}
+
+#[laravel::test(app = create)]
+async fn a_login_on_the_applications_page_is_no_login_to_a_panel_that_denies_the_member(app: Application) {
+    let events = event::fake();
+    let eve = app
+        .post("/login")
+        .json(json!({ "username": "eve", "password": "password" }))
+        .await;
+    app.get("/admin").with_cookies_from(&eve).await.assert_forbidden();
+    events.assert_not_dispatched::<LoggedIn>();
+
+    app.get("/site").with_cookies_from(&eve).await.assert_ok();
+    let logged_in = events.dispatched::<LoggedIn>();
+    assert_eq!(logged_in.len(), 1);
+    assert_eq!(logged_in[0].panel, "/site");
+}
+
+#[laravel::test(app = create)]
+async fn a_member_whom_a_test_acts_as_logs_in_nowhere(app: Application) {
+    let events = event::fake();
+    app.get("/admin").acting_as(&Member::new(1, "ada")).await.assert_ok();
+    events.assert_not_dispatched::<LoggedIn>();
 }
 
 #[laravel::test(app = create)]

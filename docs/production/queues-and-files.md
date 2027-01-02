@@ -145,7 +145,7 @@ The scheduler deletes old files:rust[ and picks up work that a stopped server le
 * * * * * cd /srv/shop && ./shop schedule:run
 ```
 
-Then schedule three commands:
+Your panels put their own cleanup on the schedule, every hour. If you use imports, schedule two more commands:
 :::
 
 :::go
@@ -153,7 +153,7 @@ Then schedule three commands:
 * * * * * cd /srv/shop && ./shop schedule:run
 ```
 
-Each panel schedules its own cleanup every hour. If you use imports, schedule two more commands and pass this function to `Schedule` in your `laravel.Options`:
+Your panels put their own cleanup on the schedule, every hour. If you use imports, schedule two more commands and pass this function to `Schedule` in your `laravel.Options`:
 :::
 
 :::php
@@ -161,7 +161,7 @@ Each panel schedules its own cleanup every hour. If you use imports, schedule tw
 * * * * * cd /srv/shop && php artisan schedule:run
 ```
 
-Then schedule two commands:
+Your panels put their own cleanup on the schedule, every hour. If you use imports, exports or queued actions, schedule one more command, which deletes the records of finished batches:
 :::
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/workers.rs#test-and-deploy/workers/6]{meta='title="src/console/mod.rs"'}
@@ -173,7 +173,7 @@ Then schedule two commands:
 If you would rather keep a process running than use cron, use `schedule:work`.
 
 :::rust
-If several servers run the scheduler, add `on_one_runner()` to each task. This needs a cache they share.
+If several servers run the scheduler, give them a cache they share. Only one of them then cleans up. Add `on_one_runner()` to your own tasks too.
 :::
 
 :::go
@@ -181,7 +181,9 @@ If several servers run the scheduler, give them a cache they share. Only one of 
 :::
 
 :::php
-If several servers run the scheduler, add `onOneServer()` to each task. This needs a cache they share.
+If several servers run the scheduler, give them a cache they share. Only one of them then cleans up. Add `onOneServer()` to your own tasks too.
+
+To clean up at another time, such as once a night, schedule `halogen:prune` yourself. The panels then leave it to your schedule.
 :::
 
 ### What the cleanup deletes [#schedule-halogenprune]

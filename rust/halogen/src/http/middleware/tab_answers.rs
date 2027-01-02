@@ -58,6 +58,16 @@ pub(super) fn take(request: &Request, session: &Session) -> Option<String> {
     tab
 }
 
+// Another user has the session.
+pub(crate) fn forget(session: &Session) {
+    session.forget(WAITING);
+    if session.pull::<String>(FLASHED_BY).is_some() {
+        for key in ANSWER {
+            session.forget(key);
+        }
+    }
+}
+
 // A browser that loads the next page whole names no tab, so what waits there is for whoever asks next.
 pub(super) fn leave(tab: Option<String>, session: &Session, response: &Response) {
     if let Some(tab) = tab.filter(|_| !response.headers().contains_key("x-inertia-location")) {

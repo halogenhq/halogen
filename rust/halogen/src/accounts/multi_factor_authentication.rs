@@ -35,6 +35,9 @@ const PREPARED: &str = "halogen.multi_factor_challenge.prepared";
 // Of whom the panel refused an answer.
 const FAILED: &str = "halogen.multi_factor_challenge.failed";
 
+// Of the authenticator app that the user is setting up.
+pub(crate) const APP_SECRET: &str = "halogen.multi_factor_authentication.app_secret";
+
 const PENDING_MINUTES: i64 = 10;
 
 /// A panel's multi-factor authentication, which [`Panel::multi_factor_authentication`] adds: the

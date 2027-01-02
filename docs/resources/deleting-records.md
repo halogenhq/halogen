@@ -69,7 +69,13 @@ To keep an upload after its record is gone, call :rust[`without_deleting_files_w
 
 After a delete, the [notification](../actions/results-and-undo.md) offers **Restore** to a user who may restore the customer. Deleting a record dispatches `RecordDeleted`, and restoring it dispatches `RecordUpdated`. You may [listen for these events](../reference/events.md) in your application.
 
+To check a record before it's restored or permanently deleted, or to run your own code after, use the [hooks of the trash](lifecycle-hooks.md#trash).
+
 If you [replace the delete](lifecycle-hooks.md#replacing-writes) with a write of your own, that write also decides whether to set the timestamp.
+
+### Using your own restore
+
+Sometimes a restore needs more than a check. For example, your team may have to choose a shelf for a product that comes back. Write [an action of your own](../actions/index.md) for it, with an ability of its own, and return :rust[`false` from the policy's `restore`]:go[`false` from the policy's `Restore`]:php[`false` from the policy's `restore`]. Nobody can then run the built-in restore, so the toast after a delete doesn't offer it.
 
 :::php
 A deleted customer keeps their email address in the table, so a [unique rule](../forms/validation.md) still refuses it for someone else.

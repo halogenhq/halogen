@@ -49,7 +49,7 @@ func handBack(organiser *webtest.Client, meetup *models.Meetup) *webtest.Respons
 	picture := token(uploadFor(organiser, meetup, "hand-back-room", "room_return", webtest.FakeImage("file", "signature.png", 40, 20)))
 
 	return halogentest.CallAction(organiser.WithoutRedirects(), "/admin/forge/meetups/"+itoa(meetup.ID), "hand-back-room",
-		map[string]any{"room_return": map[string]any{"signer": "Quang Dinh", "method": "drawn", "upload": picture}})
+		map[string]any{"room_return": map[string]any{"signer": "Quoc Dat", "method": "drawn", "upload": picture}})
 }
 
 func signedRoom(t *testing.T, client *laraveltest.Client, meetup *models.Meetup) *signature.Signed {
@@ -68,7 +68,7 @@ func TestTheCaretakerSignsThatTheRoomIsBack(t *testing.T) {
 	handBack(tests.As(t, client, models.RoleModerator), meetup).AssertFound()
 
 	signed := signedRoom(t, client, meetup)
-	if signed == nil || signed.Signer != "Quang Dinh" || signed.Statement == nil ||
+	if signed == nil || signed.Signer != "Quoc Dat" || signed.Statement == nil ||
 		signed.CollectedBy == nil || *signed.CollectedBy != tests.Staff(t, client.Context(), models.RoleModerator).AuthIdentifier() {
 		t.Fatalf("the room's return is %+v", signed)
 	}

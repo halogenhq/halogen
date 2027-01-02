@@ -69,6 +69,8 @@ Each rule names the one class that does a job. Go through it from every page, pr
 - **Reach a discussion through `DiscussionAccess`,** which asks the record's policy, or the page's ability, on each request and in each job.
 - **Join a collaborative document through `DocumentAccess`,** which admits whoever the Edit page would let write the field. A save never reads the draft: it checks what the form sent.
 
+- **Ask `PanelGuard::isSession()` before a method of `SessionGuard`,** since a panel may name a guard of any driver. End a login with its `logOut()`, and let `AccountProblems` refuse a feature that needs the session guard.
+
 ## Files
 
 - **Get a stored file's URL from `RecordFiles`,** on every page and in every answer. It signs a private file's only for a user who may view the record, and only for a path that the same answer shows. `FileLinks` checks nobody.

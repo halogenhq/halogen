@@ -199,8 +199,6 @@ it('logs the work of a job', function () {
 });
 
 it('prunes every hour', function () {
-    require dirname(__DIR__).'/docs/routes/prune.php';
-
     $event = collect(app(Schedule::class)->events())->sole(fn (Event $event): bool => str_contains((string) $event->command, 'halogen:prune'));
     expect($event->expression)->toBe('0 * * * *');
 });

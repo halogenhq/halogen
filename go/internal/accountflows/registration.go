@@ -100,6 +100,8 @@ func (a *Accounts) register(r *web.Request) *web.Response {
 		return elsewhere
 	}
 	accounts.RecordLogin(r, user)
+	// The sign-up's own event tells of its login too.
+	accountsession.PutTold(r.Session(), user, user.AuthIdentifier())
 	home := urls.To(r, path)
 	if a.services.Verification {
 		a.services.Verify(r)

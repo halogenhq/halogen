@@ -40,7 +40,7 @@ function handBack(Meetup $meetup): TestResponse
     $picture = UploadedFile::fake()->image('signature.png', 40, 20);
     $token = post("/admin/forge/uploads?resource=meetups&record={$meetup->id}&action=hand-back-room&field=room_return", ['file' => $picture], ['Accept' => 'application/json'])->assertOk()->json('token');
 
-    return postJson("/admin/forge/meetups/{$meetup->id}/actions/hand-back-room", ['room_return' => ['signer' => 'Quang Dinh', 'method' => 'drawn', 'upload' => $token]]);
+    return postJson("/admin/forge/meetups/{$meetup->id}/actions/hand-back-room", ['room_return' => ['signer' => 'Quoc Dat', 'method' => 'drawn', 'upload' => $token]]);
 }
 
 it('keeps the signature of the caretaker who takes the room back', function () {
@@ -49,7 +49,7 @@ it('keeps the signature of the caretaker who takes the room back', function () {
     handBack($meetup)->assertRedirect()->assertSessionHasNoErrors();
 
     $signed = RoomReturn::signature()->find($meetup);
-    expect($signed?->signer)->toBe('Quang Dinh')
+    expect($signed?->signer)->toBe('Quoc Dat')
         ->and($signed?->statement)->toBe('The room was returned in good order.')
         ->and($signed?->collected_by)->toBe((string) $organiser->id)
         ->and($signed?->picture())->toStartWith("\x89PNG");

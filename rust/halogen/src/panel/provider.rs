@@ -5,6 +5,7 @@ use std::sync::Arc;
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::{Providers, ServiceProvider};
+use laravel::schedule::Schedule;
 
 use super::Panel;
 use super::mounted::Panels;
@@ -12,6 +13,7 @@ use crate::PanelUser;
 use crate::accounts::current_password::CurrentPasswordCheck;
 use crate::api::problem::{self, ApiPaths};
 use crate::boot::BootError;
+use crate::console::prune;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::http::routes::{VerifyPages, verify_page_route};
 use crate::panel_id::PanelId;
@@ -134,8 +136,12 @@ impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
         let panel = app.resolve::<Self>().await?;
         let mounted = app.resolve::<Panels>().await?.mount::<U>(Arc::clone(&panel.any));
         let providers = app.resolve::<PluginProviders>().await?;
+        let guard = match &panel.auth.guard {
+            Some(guard) => (guard.problem)(app).await?,
+            None => None,
+        };
         panel
-            .check_with_plugins(app.config(), &providers)
+            .check_with_plugins(app.config(), &providers, guard)
             .map_err(|error| laravel::Error::msg(error.to_string()))?;
         mounted.map_err(laravel::Error::msg)?;
         for plugin in &panel.registered_plugins {
@@ -157,10 +163,16 @@ impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
 }
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
-    // `providers` are those that the application registered for the plugins of its panels.
-    pub(crate) fn check_with_plugins(&self, config: &Config, providers: &PluginProviders) -> Result<(), BootError> {
+    // `providers` are those that the application registered for the plugins of its panels, and `guard` is what is wrong
+    // with the host's.
+    pub(crate) fn check_with_plugins(
+        &self,
+        config: &Config,
+        providers: &PluginProviders,
+        guard: Option<String>,
+    ) -> Result<(), BootError> {
         let mut panel = self.clone();
-        for problem in providers.problems(self) {
+        for problem in providers.problems(self).into_iter().chain(guard) {
             panel.checks.problem(problem);
         }
         panel.check_with(Some(config))
@@ -185,7 +197,18 @@ impl ServiceProvider for SharedServiceProvider {
         app.routing().routes(verify_page_route);
         app.errors()
             .respond(|response, _, _| crate::http::request_id::share_on_failure(response));
+        schedule(app.schedule());
     }
+}
+
+// What the panels run on the application's schedule.
+fn schedule(schedule: &mut Schedule) {
+    // At half past, so that one which the application schedules on the hour comes first and stands for it.
+    schedule
+        .command("halogen:prune")
+        .hourly_at(30)
+        .skip(prune::ran_recently)
+        .on_one_runner();
 }
 
 // The application refuses a route registered twice, and its panels may share a bundle, a theme, a module and a host's

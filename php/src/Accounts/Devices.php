@@ -33,7 +33,7 @@ final readonly class Devices
     /** Null where the profile has no section: it could neither list the devices nor log any out. */
     public function state(Request $request, Authenticatable $user, string $logoutUrl): ?DevicesState
     {
-        if (! $this->panel->accounts->hasDevices || $this->impersonation->isActive($request)) {
+        if (! $this->panel->accounts->hasDevices || ! $this->guard->isSession() || $this->impersonation->isActive($request)) {
             return null;
         }
         $hasPassword = $this->passwords->hasPassword($user);

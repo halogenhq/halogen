@@ -69,6 +69,7 @@ These methods decide where the panel is and who may sign in:
 | `getCurrentPanel` | :rust[`halogen::is_panel::<Warehouse>()`]:go[`panels.CurrentPanel(ctx).ID()`]:php[`CurrentPanel::is('warehouse')`, `CurrentPanel::id()`] |
 | `spa` | Always on |
 | `login` | :rust[`login`, `without_login`]:go[`Login`, `WithoutLogin`]:php[`login`, `withoutLogin`] |
+| `authGuard` | :rust[`guard`, with a type that implements `RequestGuard`]:go[`Guard`, with a function]:php[`guard`] |
 | `registration`, `passwordReset` | :rust[`registration`, `password_reset`]:go[`Registration` with `accounts.NewRegistration`, `PasswordReset`]:php[`registration`, `passwordReset`] |
 | `emailVerification`, `profile` | :rust[`email_verification`, `profile`]:go[`EmailVerification`, `Profile`]:php[`emailVerification`, `profile`] |
 | `multiFactorAuthentication` | :rust[`multi_factor_authentication`, `app`, `email`, `passkeys`]:go[`MultiFactorAuthentication` with `accounts.NewMultiFactorAuthentication`, `App`, `Email`, `Passkeys`]:php[`multiFactorAuthentication` with `MultiFactorAuthentication::make`, `app`, `email`, `passkeys`] |
@@ -169,6 +170,7 @@ These methods run around a save, and link to the pages of a resource:
 |---|---|
 | `beforeCreate`, `afterCreate`, `beforeSave`, `afterSave` | :rust[`before_create`, `after_create`, `before_save`, `after_save`]:go[`BeforeCreate`, `AfterCreate`, `BeforeSave`, `AfterSave`]:php[The same names, on the resource] |
 | `before` and `after` of `DeleteAction` | :rust[`before_delete`, `after_delete`]:go[`BeforeDelete`, `AfterDelete`]:php[`beforeDelete`, `afterDelete`] |
+| `before` and `after` of `RestoreAction` and `ForceDeleteAction` | :rust[`before_restore`, `after_restore`, `before_force_delete`, `after_force_delete`]:go[`BeforeRestore`, `AfterRestore`, `BeforeForceDelete`, `AfterForceDelete`]:php[`beforeRestore`, `afterRestore`, `beforeForceDelete`, `afterForceDelete`] |
 | `mutateFormDataBeforeFill`, `mutateFormDataBeforeCreate`, `mutateFormDataBeforeSave` | :rust[`mutate_before_fill`, `mutate_before_create`, `mutate_before_save`]:go[`MutateBeforeFill`, `MutateBeforeCreate`, `MutateBeforeSave`]:php[`mutateBeforeFill`, `mutateBeforeCreate`, `mutateBeforeSave`] |
 | `handleRecordCreation`, `handleRecordUpdate` | :rust[`create_record`, `save_record`, `delete_record`]:go[`CreateRecordFunc`, `SaveRecordFunc`, `DeleteRecordFunc`]:php[`createRecord`, `saveRecord`, `deleteRecord`] |
 | `getRedirectUrl`, `getCreatedNotification` | :rust[`create_page_redirect`, `edit_page_redirect`, `created_notification`, `saved_notification`]:go[`CreatePageRedirectFunc`, `EditPageRedirectFunc`, `CreatedNotificationFunc`, `SavedNotificationFunc`]:php[`createPageRedirect`, `editPageRedirect`, `createdNotification`, `savedNotification`] |

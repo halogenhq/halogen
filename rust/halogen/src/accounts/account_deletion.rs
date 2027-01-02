@@ -58,7 +58,7 @@ impl<U: PanelUser> AccountDeletion<U> {
         user: &U,
         session: &Session,
     ) -> laravel::Result<Option<String>> {
-        if impersonation::is_impersonating(session) {
+        if impersonation::is_impersonating(panel, session) {
             return Ok(Some(panel.trans("auth.account_deletion.impersonating", &[])));
         }
         match &self.ability {

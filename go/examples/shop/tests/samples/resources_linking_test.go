@@ -15,6 +15,7 @@ import (
 
 	shop "shop/admin"
 	"shop/database/factories"
+	filtered "shop/docs/resources/labels-and-urls/filtered"
 	linking "shop/docs/resources/labels-and-urls/linking/admin"
 	"shop/models"
 	"shop/policies"
@@ -55,5 +56,20 @@ func TestTheLinksLeadToTheirPanelsPages(t *testing.T) {
 	filled := halogentest.ReadFormPage(t, client.ActingAs(&user).Get(create).AssertOK()).Submitted()
 	if filled["customer_id"] != float64(customer.ID) {
 		t.Fatalf("the create form starts with the customer %v", filled["customer_id"])
+	}
+}
+
+func TestACategoryLeadsToItsProducts(t *testing.T) {
+	products := shop.Products()
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		panel := shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(shop.Notifications).
+			Resources(shop.Orders(), shop.Customers(), shop.OrderItems(), products, shop.Categories().Table(filtered.CategoryTable(products)), shop.Tags())
+		options.Packages = []laravel.Package{panel}
+	}))
+	user := client.Create(factories.User)
+	product := client.Create(factories.Product)
+	page := client.ActingAs(&user).Get("/admin/categories").AssertOK()
+	if link := "/admin/products?filter%5Bcategory%5D=" + strconv.FormatInt(product.CategoryID, 10); !strings.Contains(page.Body(), link) {
+		t.Errorf("no category links to %s", link)
 	}
 }

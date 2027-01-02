@@ -215,6 +215,7 @@ fn ui_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             "a navigation",
         ),
         (!panel.navigation.user_menu_groups.is_empty(), "user menu items"),
+        (panel.auth.guard.is_some(), "a guard"),
         (panel.auth.login.is_some(), "a login page"),
         (panel.auth.password_reset.is_some(), "a password reset"),
         (panel.auth.registration.is_some(), "a sign-up page"),

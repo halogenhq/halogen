@@ -127,7 +127,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     if let Some(details) = urls.file_details {
         props.insert("fileDetails", details);
     }
-    if !panel.auth.password_login && panel.is_profile(TypeId::of::<P>()) {
+    if !panel.auth.changes_password() && panel.is_profile(TypeId::of::<P>()) {
         props.insert("withoutPasswordLogin", true);
     }
     if let Some(mfa) = &panel.auth.multi_factor_authentication

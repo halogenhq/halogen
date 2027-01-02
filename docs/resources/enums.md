@@ -139,6 +139,28 @@ If a label isn't enough, a [select](../forms/select.md#adding-descriptions), a [
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/16]{meta='title="app/Admin/CustomerResource.php"'}
 
+## When a row holds another value [#unknown-values]
+
+:::rust
+An enum knows only its own variants. If another application or an old import wrote a value that isn't among them, Laravel can't read the row, and the whole list answers `500`. An empty text is such a value too.
+:::
+
+:::go
+If another application or an old import wrote a value that isn't among your constants, the panel still opens. It shows the value as it's stored, without a label or a color.
+:::
+
+:::php
+An enum knows only its own cases. If another application or an old import wrote a value that isn't among them, Laravel's cast throws an error, and the whole list answers `500`. An empty text is such a value too.
+:::
+
+To find such rows, ask the database which values the column holds:
+
+```sql
+select status, count(*) from orders group by status;
+```
+
+Then correct the rows, or add the missing :rust[variant]:go[constant]:php[case] to your enum.
+
 ## What reads an enum
 
 :::rust

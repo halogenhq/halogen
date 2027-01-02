@@ -24,9 +24,11 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/accountflows"
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/compression"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/maintenance"
 	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/tenant"
@@ -127,14 +129,16 @@ func IsSessionReadOnly(ctx context.Context) bool {
 func (p *panel) stack() web.Stack {
 	session, csrf := p.sessionStack()
 	stack := append(web.Stack{web.WrapMiddleware(compression.Handler), web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
+	if p.account.guard != nil {
+		stack = append(stack, web.MiddlewareFunc(p.runGuard))
+	} else {
+		stack = append(stack, p.users.Session(p.loginField, p.web.Web), web.MiddlewareFunc(p.checkImpersonator), web.MiddlewareFunc(p.endIdleLogin))
+	}
 	stack = append(stack,
-		p.users.Session(p.loginField, p.web.Web),
-		web.MiddlewareFunc(p.checkImpersonator),
-		web.MiddlewareFunc(p.endIdleLogin),
 		web.MiddlewareFunc(panelsession.Loaded),
 		panelsession.Ended{Opens: p.accounts.IsGuestRead},
 		web.MiddlewareFunc(p.localize),
-		web.MiddlewareFunc(p.recordRememberedLogin),
+		web.MiddlewareFunc(p.tellLogin),
 		web.MiddlewareFunc(p.caughtTenant),
 		inertia.Middleware{
 			RootView:       p.viewNamespace() + "::app",
@@ -175,17 +179,33 @@ func (p *panel) impersonatesFrom(ctx context.Context, path string) (bool, error)
 	return false, nil
 }
 
-// Laravel's guard logs the user of a remember cookie in on one request, which Inertia's middleware or the CSRF check,
-// both further in, may answer.
-func (p *panel) recordRememberedLogin(r *web.Request, next web.Next) *web.Response {
-	if auth.ViaRemember(r) {
+// tellLogin dispatches a login that the panel's own pages didn't make, once the panel lets its user in: one on a page of
+// the application's, or of a remember cookie, which Laravel's guard logs in on one request. It runs before Inertia's
+// middleware and the CSRF check, which may answer that request.
+func (p *panel) tellLogin(r *web.Request, next web.Next) *web.Response {
+	remembered := auth.ViaRemember(r)
+	if user := p.users.Current(r); user != nil && (remembered || p.isUntoldLogin(r, user)) {
 		in := r.WithContext(context.WithValue(r.Context(), panelKey{}, p))
 		if p.authorizeAccess(in) == nil {
-			dispatch(in, LoggedIn{Panel: p.path, Actor: auth.ID(r), IP: r.IP(), Remembered: true})
+			actor := accountflows.AtTheKeyboard(r)
+			accountsession.PutTold(r.Session(), user, actor)
+			dispatch(in, LoggedIn{Panel: p.path, Actor: actor, IP: r.IP(), Remembered: remembered})
 		}
 	}
 
 	return next(r)
+}
+
+func (p *panel) isUntoldLogin(r *web.Request, user auth.Authenticatable) bool {
+	if _, held := maintenance.Held(r); held || panelsession.IsReadOnly(r) {
+		return false
+	}
+	// One whom a test acts as isn't in the session.
+	if p.account.guard == nil && !isInSession(r) || accountsession.WasTold(r.Session(), user, accountflows.AtTheKeyboard(r)) {
+		return false
+	}
+
+	return p.factors == nil || !p.factors.IsEnabled(user) || accountflows.HasPassed(r, p.path, user)
 }
 
 // The impersonation link's route catches a tenant's unknown page of one segment, which ServeMux gives it over the tenant's

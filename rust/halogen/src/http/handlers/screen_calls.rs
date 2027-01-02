@@ -81,7 +81,12 @@ pub(crate) async fn called<U: PanelUser, I: PanelId>(
     conversation: &str,
     call: &str,
 ) -> laravel::Result<Screen> {
-    let assisted = Assisted::of(panel.erased(), user.clone(), impersonation::is_impersonating(session)).await?;
+    let assisted = Assisted::of(
+        panel.erased(),
+        user.clone(),
+        impersonation::is_impersonating(panel, session),
+    )
+    .await?;
     let input = assisted.shown_screen(conversation, call).await?;
     serde_json::from_value(serde_json::Value::Object(input)).map_err(|_| laravel::abort(404))
 }
