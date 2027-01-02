@@ -186,12 +186,12 @@ final readonly class ActionProblems
             }
             $ability = $handler->ability();
             if ($ability !== null) {
-                $this->check->abilities->ability($at, $handler instanceof PageAction ? $handler->abilityModel() ?? NoRecord::class : AbilityProblems::gated($resource), $ability, takesRecord: ! $resource instanceof PageResource && ($action->isOnRecords() || $action->kind === ActionKind::Form));
+                $this->check->abilities->ability($at, $handler instanceof PageAction ? $handler->abilityModel() ?? NoRecord::class : AbilityProblems::gated($resource), $ability, takesRecord: $resource instanceof PageResource ? $resource->givesRecord() && $handler instanceof PageAction && $handler->abilityModel() === $resource->abilityModel() : $action->isOnRecords() || $action->kind === ActionKind::Form);
             }
         }
         if ($action->definition instanceof UrlAction && $action->definition->ability !== null) {
             $of = $action->definition->abilityModel;
-            $this->check->abilities->ability($at, $of ?? AbilityProblems::gated($resource), $action->definition->ability, takesRecord: $of === null && $action->isOnRecords());
+            $this->check->abilities->ability($at, $of ?? AbilityProblems::gated($resource), $action->definition->ability, takesRecord: $of === null && ($action->isOnRecords() || $resource instanceof PageResource && $resource->givesRecord()));
         }
         $content = $action->content();
         if ($content !== null) {

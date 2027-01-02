@@ -226,7 +226,7 @@ final readonly class ActionController
         return $this->answer->file($request, $this->resource, $bound, $result, $found);
     }
 
-    public function resourceDownload(Request $request, string $token): Response
+    public function resourceDownload(Request $request, #[RouteParameter('token')] string $token): Response
     {
         $pending = $this->downloads->claim($request, $this->resource, ActionKind::Resource, $token);
         $bound = $this->actions->onResource($this->resource, $pending['action']);

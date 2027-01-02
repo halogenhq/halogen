@@ -66,7 +66,7 @@ final readonly class ActionDownloads
                 default => '.resource-action-download',
             },
             now()->addMinutes(self::MINUTES),
-            [...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]), ...PanelResources::parentParameter($resource, $record), ...($record === null ? [] : ['record' => $record->getRouteKey()]), 'token' => $token],
+            [...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]), ...PanelResources::parentParameter($resource, $record), ...($resource instanceof PageResource ? $resource->values() : []), ...($record === null ? [] : ['record' => $record->getRouteKey()]), 'token' => $token],
             absolute: false,
         );
     }

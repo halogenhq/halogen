@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\CustomPage;
 use Halogen\Dashboard;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\PageActionRan;
@@ -11,11 +12,13 @@ use Halogen\Events\ResourceActionRan;
 use Halogen\Form\Form;
 use Halogen\FormPage;
 use Halogen\Http\Pages\OfRecord;
+use Halogen\I18n\Words;
 use Halogen\Page;
 use Halogen\PanelPage;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
+use Halogen\Support\Name;
 use Halogen\Table\Table;
 use Halogen\Table\TableSource;
 use Halogen\Widgets\NoFilters;
@@ -23,7 +26,11 @@ use Halogen\Widgets\Placement;
 use Halogen\Widgets\Widget;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
+use ReflectionMethod;
 
 /**
  * A page as what runs a form and its actions takes a resource: one that has no records, and that the page's own abilities
@@ -39,6 +46,11 @@ final class PageResource extends Resource
 
     /** @var list<Placement<NoFilters>> */
     public readonly array $added;
+
+    /** @var array<string, string> */
+    private array $values = [];
+
+    private ?Model $record = null;
 
     /** @param list<class-string<Widget<NoFilters>>|Placement<NoFilters>> $added The panel's own widgets, on its home. */
     public function __construct(public private(set) PanelPage $page, array $added = [])
@@ -72,6 +84,62 @@ final class PageResource extends Resource
                 $this->nestIn($holder);
             }
         }
+    }
+
+    public function address(): PageAddress
+    {
+        return new PageAddress($this->declaredPath());
+    }
+
+    /** Whether its slug holds a value, without which it has no URL. */
+    public function hasValues(): bool
+    {
+        return str_contains($this->page->slug(), '{');
+    }
+
+    /** Whether the page says which record its ability is asked of. */
+    public function givesRecord(): bool
+    {
+        return $this->page instanceof CustomPage && (new ReflectionMethod($this->page, 'abilityRecord'))->class !== CustomPage::class;
+    }
+
+    /** The page at the values of the request's URL, which is a 404 without the record that it gives. */
+    public function at(Request $request): self
+    {
+        $route = $request->route();
+        abort_unless($route instanceof Route && $this->page instanceof CustomPage, 404);
+        $found = clone $this;
+        foreach ($this->address()->names() as $name) {
+            $found->values[$name] = (string) $route->originalParameter($name);
+        }
+        $found->record = $this->page->abilityRecord($request);
+        abort_if($found->record === null && $this->givesRecord(), 404);
+
+        return $found;
+    }
+
+    /** @return array<string, string> Those of the URL that the page is at. */
+    public function values(): array
+    {
+        return $this->values;
+    }
+
+    /** With its values where it is at some, which two requests for one page may not share. */
+    public function addressed(): string
+    {
+        return $this->values === [] ? $this->declaredPath() : $this->address()->at($this->values);
+    }
+
+    /** What the page is called, where its own title may read a value that the request has none of. */
+    public function label(): string
+    {
+        return $this->hasValues() && $this->values === [] ? Words::text((new Name(Str::chopEnd(class_basename($this->page), 'Page')))->title()) : $this->page->title();
+    }
+
+    /** The one that the page is of, or that its ability is asked of. */
+    public function record(): ?Model
+    {
+        return $this->parentRecord() ?? $this->record;
     }
 
     /** @return list<Placement<NoFilters>> Those of the panel that the page neither has nor leaves out. */

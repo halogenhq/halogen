@@ -81,7 +81,7 @@ final class AbilityList
         }
         foreach ($this->resources as $resource) {
             if ($resource instanceof PageResource && $resource->parentResource() === null && ! $resource->isPanelsOwn()) {
-                $this->under = [AbilitySubject::Page, $resource->declaredPath(), $resource->page->title()];
+                $this->under = [AbilitySubject::Page, $resource->declaredPath(), $resource->label()];
                 $this->ofPage($resource);
             }
         }

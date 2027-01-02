@@ -218,7 +218,7 @@ final readonly class ActivityReader
         $fields = $this->form->fields($resource, $record);
 
         return new ActivityProjection(
-            $resource instanceof PageResource ? ($resource->isPanelsOwn() ? '' : $resource->page->title()) : $resource->modelLabel(),
+            $resource instanceof PageResource ? ($resource->isPanelsOwn() ? '' : $resource->label()) : $resource->modelLabel(),
             $this->access->form($resource, $fields, $record),
             $record ?? ($resource instanceof PageResource ? new NoRecord : new ($resource->model())),
             $this->actionsOf($resource),

@@ -459,6 +459,8 @@ final readonly class PanelRoutes
         }
         // A tenant that hasn't paid still has its profile, its user's and the menus.
         $open = array_filter([$panel->accounts->profile, $panel->tenancy->profile, PanelActionsPage::class, TenantMenuPage::class]);
+        // Laravel takes the first route that matches, so a page with a fixed segment goes before one with a value there.
+        uasort($resources, fn (Resource $one, Resource $other): int => self::order($one) <=> self::order($other));
         foreach ($resources as $class => $resource) {
             if (is_a($class, MultiFactorAuthenticationProvider::class, true)) {
                 continue;
@@ -713,6 +715,15 @@ final readonly class PanelRoutes
         $router->middleware(BindParent::class)->group(fn (Router $router) => $this->own($router, $class, $resource, self::address($resource), $panel));
     }
 
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<bool>
+     */
+    private static function order(Resource $resource): array
+    {
+        return $resource instanceof PageResource ? $resource->address()->order() : [];
+    }
+
     /** @param class-string $class */
     private function own(Router $router, string $class, PageResource $resource, string $slug, PanelDefinition $panel): void
     {
@@ -772,7 +783,7 @@ final readonly class PanelRoutes
             }
         }
         foreach ($routes as $route) {
-            $route->middleware(AuthorizePage::class.":{$class}");
+            $route->middleware(AuthorizePage::class.":{$class}")->where($page instanceof CustomPage ? $page->where() : []);
         }
         self::name($routes, $class, $resource);
     }

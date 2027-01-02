@@ -25,6 +25,7 @@ use Halogen\Entries\Infolist;
 use Halogen\Export\Exporter;
 use Halogen\Form\Form;
 use Halogen\GlobalSearch\GlobalSearch;
+use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
 use Halogen\I18n\Words;
 use Halogen\Imports\Importer;
@@ -612,7 +613,7 @@ abstract class Resource
             return $this->related->path();
         }
         if ($this->parentRecord === null) {
-            return $this->declaredPath();
+            return $this instanceof PageResource ? $this->addressed() : $this->declaredPath();
         }
         $key = $this->parentRecord->getRouteKey();
 

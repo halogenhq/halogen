@@ -7,6 +7,7 @@ namespace Halogen;
 use Halogen\Accounts\MultiFactorAuthenticationProvider;
 use Halogen\Action\Input;
 use Halogen\Ai\Server;
+use Halogen\Http\PageAddress;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\ReadRecordPage;
 use Halogen\Http\Pages\SavedRecordPage;
@@ -137,9 +138,17 @@ final class PanelResources
 
                 continue;
             }
-            self::requireKebab($resource->slug(), $class);
+            if ($resource instanceof PageResource && $resource->page instanceof CustomPage) {
+                $problem = (new PageAddress($resource->slug()))->problem();
+                if ($problem !== null) {
+                    throw new LogicException("The slug [{$resource->slug()}] of {$class} {$problem}");
+                }
+            } else {
+                self::requireKebab($resource->slug(), $class);
+            }
             self::claim($slugs, self::listPath($resource), $class);
         }
+        self::address($resources, $slugs);
         $actions = $panel->navigation->menuActions();
         if ($actions !== []) {
             $resources[PanelActionsPage::class] = new PageResource(new PanelActionsPage('user-menu', $panel->access, $actions));
@@ -181,6 +190,35 @@ final class PanelResources
             throw new LogicException("{$class} is nested under ".$parent::class.', which is nested itself. Nest it under a resource that has pages of its own.');
         }
         $resource->nestIn($parent);
+    }
+
+    /**
+     * Refuses a custom page under what isn't a page or a cluster, and two that one URL is at.
+     *
+     * @param  array<class-string, \Halogen\Resource<Model>>  $resources
+     * @param  array<string, string>  $slugs  What has each.
+     */
+    private static function address(array $resources, array $slugs): void
+    {
+        $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->page instanceof CustomPage);
+        $addresses = array_map(fn (Resource $page): PageAddress => new PageAddress($page->declaredPath()), $pages);
+        foreach ($addresses as $class => $address) {
+            foreach ($address->prefixes() as $path) {
+                $holder = $slugs[$path] ?? null;
+                $above = $resources[$holder] ?? null;
+                if ($above !== null && ! $above instanceof PageResource) {
+                    throw new LogicException("{$class} has the slug [{$address->path}], which is under the records of {$holder}. Extend RecordPage, and list the page in the resource's recordSubNavigation().");
+                }
+                if ($holder !== null && $holder !== $class && ($above === null ? ! is_a($holder, Cluster::class, true) : $above->path() === '')) {
+                    throw new LogicException("{$class} has the slug [{$address->path}], and {$holder} has what is under [{$path}]. Give it a `slug()` of its own.");
+                }
+            }
+            foreach ($addresses as $other => $theirs) {
+                if ($other !== $class && $address->names() !== [] && $address->isAmbiguousWith($theirs)) {
+                    throw new LogicException("{$class} and {$other} are at the same URLs, as [{$address->path}] and [{$theirs->path}]. Give one a fixed segment of its own.");
+                }
+            }
+        }
     }
 
     /** @param array<string, string> $slugs What has each. */
@@ -274,14 +312,14 @@ final class PanelResources
     }
 
     /**
-     * Those of the panel itself. What a second factor's provider sets up shows on a page and is none.
+     * Those of the panel itself that are at one URL. What a second factor's provider sets up shows on a page and is none.
      *
      * @param  array<Resource<*>>  $resources  By class.
      * @return array<PageResource>
      */
     public static function pagesOf(array $resources): array
     {
-        return array_filter($resources, fn (Resource $resource, int|string $class): bool => $resource instanceof PageResource && $resource->parentResource() === null && ! is_a((string) $class, MultiFactorAuthenticationProvider::class, true), ARRAY_FILTER_USE_BOTH);
+        return array_filter($resources, fn (Resource $resource, int|string $class): bool => $resource instanceof PageResource && $resource->parentResource() === null && ! $resource->hasValues() && ! is_a((string) $class, MultiFactorAuthenticationProvider::class, true), ARRAY_FILTER_USE_BOTH);
     }
 
     /** @return array<class-string, PageResource> Those of a resource's records. */
@@ -360,7 +398,7 @@ final class PanelResources
         $key = $record?->getRouteKey();
         // A simple resource's list opens the modal that its query names.
         [$verb, $parameters] = match (true) {
-            $resource instanceof PageResource => [$verb, []],
+            $resource instanceof PageResource => [$verb, $resource->values()],
             $resource->isSimple() && $verb === 'create' => ['index', ['create' => 1]],
             $resource->isSimple() && $verb === 'edit' => ['index', ['edit' => $key]],
             default => [$verb, $key === null ? [] : ['record' => $key]],
