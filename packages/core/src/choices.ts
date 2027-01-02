@@ -3,7 +3,16 @@
 // `@halogenhq/core/choices`: the values and the options of a select's control and of a list of checkboxes.
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ListData } from '@ui-sdk/core';
-import type { CheckboxListOptions, OptionGroup, OptionsFrom, Select, SelectOption } from './contract.gen';
+import type {
+    CheckboxList,
+    CheckboxListOptions,
+    OptionGroup,
+    OptionsFrom,
+    Radio,
+    Select,
+    SelectOption,
+    ToggleButtons,
+} from './contract.gen';
 import type { Translator } from './i18n';
 import { foldSearch } from './search-fold';
 
@@ -187,6 +196,21 @@ export function offeredValue(value: FormDataConvertible, options: SelectOption[]
     }
     const key = toKey(value);
     return key === null || isOffered(key) ? value : null;
+}
+
+// A record keeps a value whose option is gone, so the field shows each value that it has `held` and no fixed option has,
+// labelled by itself. Options that the server finds have a rule of their own.
+export function withGoneOptions<C extends CheckboxList | Radio | ToggleButtons>(component: C, held: unknown[]): C {
+    const { options = [], optionsFrom } = component;
+    const isFixed =
+        !('boolean' in component && component.boolean) && !('relationship' in component && component.relationship);
+    if (optionsFrom || !isFixed || ('recordOptions' in component && component.recordOptions)) return component;
+    const groups = 'optionGroups' in component ? (component.optionGroups ?? []) : [];
+    const known = new Set([...options, ...groups.flatMap((group) => group.options)].map((option) => option.value));
+    const gone = new Set(held.flat().map(toKey));
+    const missing = [...gone].filter((key) => key !== null && !known.has(key)) as string[];
+    if (missing.length === 0) return component;
+    return { ...component, options: [...options, ...missing.map((key) => ({ value: key, label: key }))] };
 }
 
 // What stands where a field shows its options at once and the server gave none.

@@ -36,7 +36,8 @@ const items = computed(() => [
     ...(column.options ?? []),
 ]);
 const labels = computed(() => Object.fromEntries(items.value.map((item) => [item.value, item.label])));
-const label = computed(() => labels.value[chosen.value] ?? placeholder.value);
+// A value whose option is gone shows as it is.
+const label = computed(() => labels.value[chosen.value] ?? (chosen.value || placeholder.value));
 const isDisabled = (option: string) => column.disabledOptions?.includes(option) ?? false;
 
 function choose(next: string | null) {

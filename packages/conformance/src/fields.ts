@@ -615,12 +615,12 @@ export function runFields({ mount }: FieldsOptions): void {
                 await form.audit();
             });
 
-            it('checks or unchecks every option at once, keeping a value that no option shows', async () => {
-                await form.field(list, ['hidden', 'draft']);
+            it('checks or unchecks every option at once', async () => {
+                await form.field(list, ['draft']);
                 await click(await get('button', 'Select all'));
-                expect(await form.written()).toEqual(['hidden', 'draft', 'published']);
+                expect(await form.written()).toEqual(['draft', 'published']);
                 await click(await get('button', 'Deselect all'));
-                expect(await form.written()).toEqual(['hidden']);
+                expect(await form.written()).toEqual([]);
             });
 
             it('describes its options, filters them by a search, and keeps a disabled or an extra one unchecked', async () => {
@@ -739,6 +739,28 @@ export function runFields({ mount }: FieldsOptions): void {
                 expect(form.requests.map(({ url }) => url)).toEqual(['/admin/posts/fields/title/options?record=1']);
             });
         });
+
+        it.each([
+            { component: 'Radio', role: 'radio', several: false },
+            { component: 'ToggleButtons', role: 'button', several: false },
+            { component: 'CheckboxList', role: 'checkbox', several: true },
+            { component: 'ToggleButtons', role: 'button', several: true },
+        ])(
+            'shows a value whose option is gone, to choose again, in $component with several: $several',
+            async ({ component, role, several }) => {
+                const multiple = several && component === 'ToggleButtons' && { multiple: true };
+                const isChosen = (option: Element) =>
+                    (option.getAttribute('aria-checked') ?? option.getAttribute('aria-pressed')) === 'true';
+                await form.field({ component, options, ...multiple }, several ? ['retired'] : 'retired');
+                expect(isChosen(await get(role, 'retired'))).toBe(true);
+                await click(await get(role, several ? 'retired' : 'Draft'));
+                expect(await form.written()).toEqual(several ? [] : 'draft');
+                expect(isChosen(await get(role, 'retired'))).toBe(false);
+                await click(await get(role, 'retired'));
+                expect(await form.written()).toEqual(several ? ['retired'] : 'retired');
+                await form.audit();
+            },
+        );
 
         describe.each([
             { component: 'Radio', role: 'radio', several: false },

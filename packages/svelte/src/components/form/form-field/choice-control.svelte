@@ -16,7 +16,7 @@
 
 <script lang="ts">
     import { fieldUrl, type FieldProps } from '@halogenhq/core';
-    import { offeredValue, optionsNotice, parentKeys } from '@halogenhq/core/choices';
+    import { offeredValue, optionsNotice, parentKeys, withGoneOptions } from '@halogenhq/core/choices';
     import { untrack } from 'svelte';
     import { FieldDescription } from '@/components/ui/field';
     import { useTranslator } from '@/lib/i18n';
@@ -49,12 +49,15 @@
     );
     const found = $derived(dependent.current);
     const notice = $derived(found && optionsNotice(found, t, parents === null && !disabled ? parent.label : undefined));
+    // One that the user unchecks stays, so that they can check it again.
+    const started = untrack(() => value);
+    const fixed = $derived(withGoneOptions(component, [started, value]));
     const Field = $derived(FIELDS[component.component]);
 </script>
 
 <Field
     {...control}
-    component={found ? { ...component, options: found.options } : component}
+    component={found ? { ...component, options: found.options } : fixed}
     value={found ? offeredValue(value, found.options) : value}
     disabled={disabled || !!found?.loading}
     {onChange}

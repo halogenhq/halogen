@@ -22,11 +22,11 @@ import {
     type OptionLabels,
     type SelectOption,
 } from '@halogenhq/core';
-import { offeredValue, optionsNotice, parentKeys } from '@halogenhq/core/choices';
+import { offeredValue, optionsNotice, parentKeys, withGoneOptions } from '@halogenhq/core/choices';
 import { controlProps, isControlDisabled, onPage, showsReadOnly, hasRoomForLabel } from '@halogenhq/core/form-control';
 import type { PerSize } from '@halogenhq/core/grid';
 import { fieldUpload, type FormFiles } from '@halogenhq/core/upload';
-import { useMemo, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
 import * as checkboxList from '@/components/fields/checkbox-list';
@@ -441,16 +441,19 @@ function ChoiceControl({
     const parents = parentKeys(optionsFrom, parent.value);
     const url = optionsFrom ? fieldUrl(optionsUrl, path, 'options', recordKey) : null;
     const found = useDependentOptions(url, parents, props.value, props.onChange);
-    const options = found ? { options: found.options } : {};
+    // One that the user unchecks stays, so that they can check it again.
+    const [started] = useState(props.value);
+    const fixed = useMemo(() => withGoneOptions(component, [started, props.value]), [component, started, props.value]);
+    const shown = found ? { ...component, options: found.options } : fixed;
     const notice = found && optionsNotice(found, t, parents === null && !props.disabled ? parent.label : undefined);
     const control = found
         ? { ...props, value: offeredValue(props.value, found.options), disabled: props.disabled || found.loading }
         : props;
-    switch (component.component) {
+    switch (shown.component) {
         case 'CheckboxList':
             return (
                 <checkboxList.CheckboxListField
-                    component={{ ...component, ...options }}
+                    component={shown}
                     {...control}
                     optionsUrl={optionsUrl}
                     recordKey={recordKey}
@@ -458,11 +461,11 @@ function ChoiceControl({
                 />
             );
         case 'Radio':
-            return <radio.RadioField component={{ ...component, ...options }} {...control} notice={notice} />;
+            return <radio.RadioField component={shown} {...control} notice={notice} />;
         case 'ToggleButtons':
             return (
                 <>
-                    <toggleButtons.ToggleButtonsField component={{ ...component, ...options }} {...control} />
+                    <toggleButtons.ToggleButtonsField component={shown} {...control} />
                     {notice && <FieldDescription role={notice.role}>{notice.text}</FieldDescription>}
                 </>
             );

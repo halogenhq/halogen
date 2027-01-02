@@ -32,7 +32,8 @@
         ...(column.options ?? []),
     ]);
     const labels = $derived(Object.fromEntries(items.map((item) => [item.value, item.label])));
-    const label = $derived(labels[choice.chosen] ?? choice.placeholder);
+    // A value whose option is gone shows as it is.
+    const label = $derived(labels[choice.chosen] ?? (choice.chosen || choice.placeholder));
     const isDisabled = (option: string) => column.disabledOptions?.includes(option) ?? false;
 
     function choose(next: string | null | undefined) {

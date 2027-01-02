@@ -16,6 +16,7 @@ import {
     optionOf,
     optionsNotice,
     parentKeys,
+    withGoneOptions,
 } from './choices';
 import { translator } from './i18n';
 
@@ -83,6 +84,39 @@ describe('toggleKeys', () => {
     it('checks the rest, then unchecks them all, and leaves the others', () => {
         expect(toggleKeys(['hidden', 'a'], ['a', 'b'])).toEqual(['hidden', 'a', 'b']);
         expect(toggleKeys(['hidden', 'a', 'b'], ['a', 'b'])).toEqual(['hidden']);
+    });
+});
+
+describe('withGoneOptions', () => {
+    const base = { name: 'channels', label: 'Channels', required: false };
+    const web = { value: 'web', label: 'Website' };
+
+    it('adds each value that no option has, once, labelled by itself', () => {
+        const list = {
+            ...base,
+            component: 'CheckboxList' as const,
+            options: [web],
+            optionGroups: [{ label: 'Paper', options: [{ value: 'print', label: 'Print' }] }],
+        };
+        expect(withGoneOptions(list, [['fax', 'print'], ['fax', 3], null]).options).toEqual([
+            web,
+            { value: 'fax', label: 'fax' },
+            { value: '3', label: '3' },
+        ]);
+        expect(withGoneOptions(list, [['web'], []])).toBe(list);
+    });
+
+    it('leaves a yes or no, and options that the server finds', () => {
+        const radio = { ...base, component: 'Radio' as const };
+        const list = { ...base, component: 'CheckboxList' as const };
+        for (const component of [
+            { ...radio, boolean: true },
+            { ...radio, optionsFrom: 'kind' },
+            { ...list, recordOptions: true },
+            { ...list, relationship: { titleAttribute: 'name' } },
+        ]) {
+            expect(withGoneOptions(component, [true, 'fax'])).toBe(component);
+        }
     });
 });
 

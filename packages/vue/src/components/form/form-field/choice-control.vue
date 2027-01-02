@@ -15,7 +15,7 @@ const FIELDS: Record<Choice['component'], Component> = {
 
 <script setup lang="ts">
 import { fieldUrl, type FieldComponent } from '@halogenhq/core';
-import { offeredValue, optionsNotice, parentKeys } from '@halogenhq/core/choices';
+import { offeredValue, optionsNotice, parentKeys, withGoneOptions } from '@halogenhq/core/choices';
 import { computed } from 'vue';
 import type { ControlEmits, ControlProps, FieldValue } from '@/components/fields/props';
 import { FieldDescription } from '@/components/ui/field';
@@ -44,8 +44,11 @@ const notice = computed(
         found.value &&
         optionsNotice(found.value, t, parents.value === null && !disabled ? parent.label.value : undefined),
 );
+// One that the user unchecks stays, so that they can check it again.
+const started = value;
+const fixed = computed(() => withGoneOptions(component, [started, value]));
 const shown = computed(() => ({
-    component: found.value ? { ...component, options: found.value.options } : component,
+    component: found.value ? { ...component, options: found.value.options } : fixed.value,
     value: found.value ? offeredValue(value, found.value.options) : value,
     disabled: disabled || !!found.value?.loading,
     ...(component.component === 'CheckboxList' && { optionsUrl: context.optionsUrl, recordKey: context.recordKey }),
