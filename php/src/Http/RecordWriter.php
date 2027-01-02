@@ -307,7 +307,7 @@ final readonly class RecordWriter
     }
 
     /**
-     * Deletes a record of the trash for good. The hooks of a delete ran as it went there.
+     * Deletes a record of the trash for good.
      *
      * @param  \Halogen\Resource<Model>  $resource
      */
@@ -316,8 +316,13 @@ final readonly class RecordWriter
         return $this->remove($resource, $found, 'force-delete', $batch, function (Model $record) use ($resource): bool {
             $this->access->authorizeRemoval($resource, 'force-delete', $record);
             $this->files->delete($resource, $record);
+            $resource->beforeForceDelete($record);
+            $isDeleted = $record->forceDelete() === true;
+            if ($isDeleted) {
+                $resource->afterForceDelete($record);
+            }
 
-            return $record->forceDelete() === true;
+            return $isDeleted;
         });
     }
 
@@ -328,10 +333,12 @@ final readonly class RecordWriter
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeRemoval($resource, 'restore', $record);
+            $resource->beforeRestore($record);
             if (! Trash::restore($record)) {
                 throw new ConflictHttpException(Catalog::current()->message('resources.failed'));
             }
             $changes = $record->getChanges();
+            $resource->afterRestore($record);
             $this->tenant->check($resource, $record);
             $this->log->write($resource, 'restore', $before, $record, $batch);
 

@@ -159,6 +159,7 @@ pub(super) fn described_column(column: &TokenStream) -> TokenStream {
 pub(super) struct EngineParts<'a> {
     /// What the engine of a relation manager answers in place of a resource's.
     pub(super) related_methods: &'a TokenStream,
+    pub(super) trash_method: &'a TokenStream,
     pub(super) after_save: &'a AfterSave,
     pub(super) title_column: &'a TokenStream,
     pub(super) index_attributes: &'a TokenStream,
@@ -169,6 +170,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
     let (model_field, model_value) = declaration.model_marker();
     let EngineParts {
         related_methods,
+        trash_method,
         after_save,
         title_column,
         index_attributes,
@@ -389,6 +391,8 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
             }
 
             #related_methods
+
+            #trash_method
 
             fn saved_page(
                 &self,

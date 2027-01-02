@@ -160,7 +160,7 @@ Then pass it to the panel using the :rust[`guard`]:go[`Guard`]:php[`guard`] meth
 
 ::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/index/guard-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The panel asks the guard who the user is on each request, then checks your access rule. A guest goes to [your application's login page](login.md#using-your-applications-login-page). When the guard returns another user in the same session, the session gets another ID and CSRF token, as after a login. What your application keeps in it stays.
+The panel asks the guard who the user is on each request, then checks your access rule. A guest goes to [your application's login page](login.md#using-your-applications-login-page). When the guard returns another user in the same session, the session gets another ID and CSRF token, as after a login. What your application keeps in it stays. The [activity log](../resources/activity-log.md#logins) has one login for each session of a user.
 
 :rust[The guard may load another type of user than your session guard. The panel then takes that type, as in `Panel<Employee>`.]:go[The guard may load another type of user than your session does. The panel then takes that type, as in `halogen.Panel[models.Employee]`.]:php[The guard may load another model than your session guard. Name its provider in `config/auth.php`.]
 

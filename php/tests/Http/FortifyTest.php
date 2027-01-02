@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Halogen\Accounts\MultiFactor\AppFactor;
+use Halogen\ActivityLog\ActivityLogEntry;
+use Halogen\PanelDefinition;
 use Halogen\Testing\FakeAuthenticator;
 use Halogen\Tests\Fixtures\Vault\Keeper;
 use Halogen\Tests\FortifyTestCase;
@@ -131,6 +133,46 @@ it('refuses a wrong password before any challenge', function () {
 
     get('/two-factor-challenge')->assertRedirect();
     assertGuest();
+});
+
+/** As on a page of the application's, which no panel serves. */
+function logsInElsewhere(string $email = 'ada@example.com'): void
+{
+    app()->forgetInstance(PanelDefinition::class);
+    post('/login', ['email' => $email, 'password' => 'secret-password'])->assertRedirect();
+}
+
+/** @return list<?string> */
+function loggedIn(): array
+{
+    return array_values(ActivityLogEntry::query()->where('event', 'logged_in')->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): ?string => $entry->user_id)->all());
+}
+
+it('logs a login on Fortify\'s page once the user opens the panel', function () {
+    $ada = Keeper::join();
+    logsInElsewhere();
+    expect(loggedIn())->toBe([]);
+
+    get('/vault/profile')->assertOk();
+    get('/vault/profile')->assertOk();
+    expect(loggedIn())->toBe([(string) $ada->id]);
+
+    post('/logout');
+    logsInElsewhere();
+    get('/vault/profile')->assertOk();
+    expect(loggedIn())->toBe([(string) $ada->id, (string) $ada->id]);
+});
+
+it('logs no login elsewhere of a user whom the panel refuses or a test acts as', function () {
+    Keeper::join(with: ['role' => 'barred']);
+    logsInElsewhere();
+    get('/vault/profile')->assertForbidden();
+    Session::invalidate();
+    Auth::forgetGuards();
+    actingAs(Keeper::join('eve@example.com'));
+    get('/vault/profile')->assertOk();
+
+    expect(loggedIn())->toBe([]);
 });
 
 final class TrustedOffice implements RedirectsIfTwoFactorAuthenticatable

@@ -1,0 +1,3 @@
+kind: Fixed
+body: The toast of an undo or a restore says why it left a record alone, such as a value that another record took, instead of saying that the user may no longer change it.
+time: 2027-01-02T13:21:00.000000+07:00

@@ -48,7 +48,7 @@ use laravel::auth::Access;
 use laravel::validation::{Rules, Unique};
 use serde_json::{Map, Value};
 
-use self::deletes::{DeleteWrite, RecordDelete};
+use self::deletes::{DeleteWrite, RecordDelete, TrashHooks, no_trash};
 use self::records::Records;
 use self::source::{ModelSource, RecordSource};
 use self::viewer::Viewer;
@@ -164,6 +164,15 @@ pub trait ResourceEngine: Send + Sync {
         record: ErasedRecord<'static>,
         write: Option<DeleteWrite<'a>>,
     ) -> laravel::Result<Box<dyn RecordDelete + 'a>>;
+
+    /// The hooks that the viewer's restore of a record in the trash runs.
+    ///
+    /// # Errors
+    ///
+    /// When the resource keeps no trash, or no user is signed in.
+    fn trash_hooks(&self) -> laravel::Result<Box<dyn TrashHooks + '_>> {
+        Err(no_trash(self.slug()))
+    }
 
     /// The page and the toast that the resource's hooks choose for `record`, which a save `created`
     /// or updated.

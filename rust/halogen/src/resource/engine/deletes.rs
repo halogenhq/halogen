@@ -44,6 +44,34 @@ pub fn deleted_twice<'a>(slug: &str) -> BoxFuture<'a, ()> {
     Box::pin(async move { Err(error) })
 }
 
+/// What a resource with a trash runs around a record's restore and its delete for good: each of its
+/// hooks, or `None` for one that it doesn't declare.
+pub trait TrashHooks: Send + Sync {
+    /// The resource's `before_restore`.
+    fn before_restore<'a>(&'a self, record: &'a ErasedRecord<'a>) -> Option<BoxFuture<'a, ()>> {
+        let _ = record;
+        None
+    }
+
+    /// The resource's `after_restore`.
+    fn after_restore<'a>(&'a self, record: &'a ErasedRecord<'a>) -> Option<BoxFuture<'a, ()>> {
+        let _ = record;
+        None
+    }
+
+    /// The resource's `before_force_delete`.
+    fn before_force_delete<'a>(&'a self, record: &'a ErasedRecord<'a>) -> Option<BoxFuture<'a, ()>> {
+        let _ = record;
+        None
+    }
+
+    /// The resource's `after_force_delete`, over a copy of the record as it was.
+    fn after_force_delete<'a>(&'a self, record: &'a ErasedRecord<'a>) -> Option<BoxFuture<'a, ()>> {
+        let _ = record;
+        None
+    }
+}
+
 type Write<T> = Box<dyn Fn(ErasedRecord<'static>) -> BoxFuture<'static, T> + Send + Sync>;
 
 /// The writes of a resource whose records go to the trash: putting one in, taking it out, and
@@ -223,9 +251,11 @@ async fn deleted(
     writer.written().during(dispatch_write(event)).await
 }
 
-/// Takes `record` out of the trash, and dispatches [`RecordUpdated`].
+/// Takes `record` out of the trash between the `before_restore` and `after_restore` of `hooks`, and dispatches
+/// [`RecordUpdated`].
 pub async fn restore(
     deleting: Deleting<'_>,
+    hooks: &dyn TrashHooks,
     written_by: laravel::Result<(String, Value, Origin)>,
     record: ErasedRecord<'static>,
 ) -> laravel::Result<()> {
@@ -238,10 +268,20 @@ pub async fn restore(
     } = deleting;
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
     let before = model.record().copy(&record)?;
-    // In a transaction of its own, so that a restore that the database refuses leaves its caller's usable.
+    // In a transaction of its own, so that a restore that the database or a hook refuses writes nothing and leaves its
+    // caller's usable.
     let connection = model.connection()?;
-    let restored = transaction_on(&connection, (trash.restore)(record));
-    let restored = match Trace::new(slug, "restore").write(restored).await {
+    let restored = transaction_on(&connection, async {
+        if let Some(hook) = hooks.before_restore(&record) {
+            hook.await?;
+        }
+        let restored = Trace::new(slug, "restore").write((trash.restore)(record)).await?;
+        if let Some(hook) = hooks.after_restore(&restored) {
+            hook.await?;
+        }
+        Ok(restored)
+    });
+    let restored = match restored.await {
         Ok(restored) => restored,
         Err(error) => return Err(refused_as_a_whole(error).await),
     };
@@ -258,10 +298,11 @@ pub async fn restore(
     dispatch_as(BuiltinActionName::Restore.as_str(), event).await
 }
 
-/// Deletes `record` from the database through the model, and dispatches [`RecordDeleted`] as `writer`'s. The record's
-/// files go once the delete commits.
+/// Deletes `record` from the database through the model, between the `before_force_delete` and `after_force_delete` of
+/// `hooks`, and dispatches [`RecordDeleted`] as `writer`'s. The record's files go once the delete commits.
 pub async fn force_delete(
     deleting: Deleting<'_>,
+    hooks: &dyn TrashHooks,
     writer: &dyn Writer,
     record: ErasedRecord<'static>,
 ) -> laravel::Result<()> {
@@ -274,14 +315,21 @@ pub async fn force_delete(
     } = deleting;
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
     let files = writer.record_files(None, model, &record).await?;
+    if let Some(hook) = hooks.before_force_delete(&record) {
+        hook.await?;
+    }
     let changes = changes(model, writes, passwords, Some(&record), None)?;
     let key = model.record().key_of(&record)?;
+    let deleted = model.record().copy(&record)?;
     in_use(
         Trace::new(slug, "force-delete")
             .write((trash.force_delete)(record))
             .await,
     )
     .await?;
+    if let Some(hook) = hooks.after_force_delete(&deleted) {
+        hook.await?;
+    }
     let (panel, actor, origin) = writer.written_by()?;
     let event = RecordDeleted {
         panel,
@@ -297,7 +345,7 @@ pub async fn force_delete(
     writer.written().during(dispatch).await
 }
 
-fn no_trash(slug: &str) -> laravel::Error {
+pub(super) fn no_trash(slug: &str) -> laravel::Error {
     laravel::Error::msg(format!("the resource `{slug}` keeps no trash"))
 }
 
@@ -362,7 +410,9 @@ pub fn restore_key<'a>(
         engine.allows(&record, RecordAbility::Restore).await?.authorize()?;
         let title = title_of(engine, &record)?;
         let passwords = Passwords::of_form(engine.edit_form().form);
-        restore(Deleting::of(engine, &passwords, &record)?, written_by, record).await?;
+        let hooks = engine.trash_hooks()?;
+        let deleting = Deleting::of(engine, &passwords, &record)?;
+        restore(deleting, &*hooks, written_by, record).await?;
         Ok(title)
     })
 }

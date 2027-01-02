@@ -361,7 +361,7 @@ When someone replaces or removes a file and saves, Halogen deletes the old file 
 
 Halogen never deletes a file whose name it didn't give, such as one that your application put on the disk itself.
 
-Halogen also deletes files that were uploaded but never saved, after a day. :rust[This needs the [scheduled cleanup](../production/queues-and-files.md#schedule-halogenprune).]:go[This needs the [scheduled cleanup](../production/queues-and-files.md#schedule-halogenprune).]:php[This needs the scheduled `halogen:prune` [command](../production/queues-and-files.md#schedule-halogenprune).]
+Halogen also deletes files that were uploaded but never saved, after a day. This needs the [scheduler](../production/queues-and-files.md#running-the-scheduler).
 
 Before it deletes a file, Halogen searches the forms of the resources in the same panel, and keeps a file that another record still uses. It doesn't search other panels, custom pages, other relation managers or your own tables. If one of them uses the same files, you may keep the files of a deleted record using :rust[`without_deleting_files_with_record`]:go[`WithoutDeletingFilesWithRecord`]:php[`withoutDeletingFilesWithRecord`]:
 

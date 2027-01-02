@@ -1,0 +1,3 @@
+kind: Added
+body: A resource runs hooks around a restore and a permanent delete, which may refuse it with a message, with `before_restore`, `after_restore`, `before_force_delete` and `after_force_delete` in Rust, `BeforeRestore`, `AfterRestore`, `BeforeForceDelete` and `AfterForceDelete` in Go and `beforeRestore`, `afterRestore`, `beforeForceDelete` and `afterForceDelete` in PHP.
+time: 2027-01-02T13:20:00.000000+07:00
