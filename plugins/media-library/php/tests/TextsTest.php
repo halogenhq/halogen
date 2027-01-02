@@ -46,7 +46,8 @@ final class TextsTest extends TestCase
     {
         $boat = $this->stored('photos', ['alt' => 'A red boat', 'credit' => 'Lan', 'focus' => ['x' => 1]]);
         $this->save('photos', $this->kept($boat))->assertValid();
-        $this->assertSame(['alt' => 'A red boat', 'credit' => 'Lan', 'focus' => ['x' => 1]], $boat->refresh()->custom_properties);
+        // MySQL reorders the keys of an object in a JSON column, which `assertEquals` leaves out of account.
+        $this->assertEquals(['alt' => 'A red boat', 'credit' => 'Lan', 'focus' => ['x' => 1]], $boat->refresh()->custom_properties);
         $this->assertArrayNotHasKey('focus', (array) $this->albums()->edit($this->album)->prop('record.photos.0.properties'));
 
         $this->save('photos', $this->kept($boat, ['properties' => ['credit' => null, 'caption' => "At the pier\nin May", 'focus' => 'x']]))->assertValid();
@@ -112,11 +113,11 @@ final class TextsTest extends TestCase
         $logged = fn (): mixed => json_decode((string) DB::table('halogen_activity_log')->latest('id')->value('changes'), true);
 
         $this->save('photos', $this->kept($boat, ['properties' => ['credit' => 'Lan Phan']]))->assertValid();
-        $this->assertSame([['field' => 'photos', 'old' => ['Boat'], 'new' => ['Boat (Credit: Lan Phan)']]], $logged());
+        $this->assertEquals([['field' => 'photos', 'old' => ['Boat'], 'new' => ['Boat (Credit: Lan Phan)']]], $logged());
         $this->save('photos', $this->kept($boat, ['decorative' => true]))->assertValid();
-        $this->assertSame([['field' => 'photos', 'old' => ['Boat (Alternative text: A red boat)'], 'new' => ['Boat (Alternative text: Decorative image)']]], $logged());
+        $this->assertEquals([['field' => 'photos', 'old' => ['Boat (Alternative text: A red boat)'], 'new' => ['Boat (Alternative text: Decorative image)']]], $logged());
         $this->save('photos', $this->kept($boat, ['crop' => ['x' => 5, 'y' => 6, 'width' => 20, 'height' => 10]]))->assertValid();
-        $this->assertSame([['field' => 'photos', 'old' => ['Boat'], 'new' => ['Boat (Cropped: 20 × 10, 5, 6)']]], $logged());
+        $this->assertEquals([['field' => 'photos', 'old' => ['Boat'], 'new' => ['Boat (Cropped: 20 × 10, 5, 6)']]], $logged());
     }
 
     public function test_an_existing_file_brings_its_texts(): void
@@ -126,7 +127,7 @@ final class TextsTest extends TestCase
         $this->assertSame(['mimeType' => 'image/png', 'properties' => ['alt' => 'A red boat', 'caption' => null, 'credit' => 'Lan', 'licence' => null], 'decorative' => false], $options[0]['props']);
 
         $this->save('photos', $this->kept($boat), ['existing' => $boat->uuid, 'name' => 'Again', 'properties' => ['credit' => 'Minh']])->assertValid();
-        $this->assertSame([['alt' => 'A red boat', 'credit' => 'Minh', 'focus' => 'left'], ['alt' => 'A red boat', 'credit' => 'Lan', 'focus' => 'left']], [
+        $this->assertEquals([['alt' => 'A red boat', 'credit' => 'Minh', 'focus' => 'left'], ['alt' => 'A red boat', 'credit' => 'Lan', 'focus' => 'left']], [
             $this->album->refresh()->getMedia('photos')[1]->custom_properties, $boat->refresh()->custom_properties,
         ]);
     }
