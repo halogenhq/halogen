@@ -61,6 +61,9 @@ pub struct DeclaredResource<'a, U> {
     // The panel's, which its boot gives to the resource and so to its lenses and nested copies. A relation manager reads
     // its related resource's.
     translations: Arc<OnceLock<Arc<dyn TranslationDriver>>>,
+    // A nested resource's under every parent, for the reads of those that relate its records. Its own pages, and each
+    // write, need the one parent in the URL.
+    under_any: Arc<OnceLock<Arc<dyn TypedResource<U>>>>,
 }
 
 // The list's table and its lenses' with the filters that the panel adds, in place of the parts', each with the
@@ -100,6 +103,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             added: None,
             ai: None,
             translations: Arc::default(),
+            under_any: Arc::default(),
         }
     }
 
@@ -117,6 +121,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             added: None,
             ai: None,
             translations: Arc::default(),
+            under_any: Arc::default(),
         }
     }
 
@@ -158,6 +163,18 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
     /// The engine that reads and writes the model's records for `user`, or a guest.
     pub fn engine<'e>(&'e self, user: Option<&'e U>) -> Box<dyn ResourceEngine + 'e> {
         self.typed.engine(self, user)
+    }
+
+    // The engine of the records that another resource relates.
+    fn relating_engine<'e>(&'e self, user: Option<&'e U>) -> Box<dyn ResourceEngine + 'e> {
+        self.relating().engine(self, user)
+    }
+
+    fn relating(&self) -> &(dyn TypedResource<U> + 'a) {
+        match self.under_any.get() {
+            Some(typed) => &**typed,
+            None => &*self.typed,
+        }
     }
 
     /// The form that the edit page reads and saves.
@@ -247,6 +264,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             added: self.added.clone(),
             ai: self.ai.clone(),
             translations: Arc::clone(&self.translations),
+            under_any: Arc::default(),
         }))
     }
 
@@ -318,6 +336,7 @@ impl<U: PanelUser> DeclaredResource<'static, U> {
             added: self.added.clone(),
             ai: self.ai.clone(),
             translations: Arc::clone(&self.translations),
+            under_any: Arc::clone(&self.under_any),
         }))
     }
 
@@ -367,6 +386,7 @@ impl<U: PanelUser> DeclaredResource<'static, U> {
             added,
             ai,
             translations: Arc::clone(&self.translations),
+            under_any: Arc::clone(&self.under_any),
         })
     }
 }

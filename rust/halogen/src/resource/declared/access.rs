@@ -293,7 +293,7 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
     }
 
     fn scope(&self, user: Option<&U>, query: ModelQuery) -> ModelQuery {
-        self.typed.scope(user, query)
+        self.relating().scope(user, query)
     }
 
     fn scoped_query(&self, user: &U) -> Option<ModelQuery> {

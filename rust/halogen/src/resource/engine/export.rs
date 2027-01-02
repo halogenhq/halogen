@@ -171,7 +171,9 @@ fn frozen_pages(pages: Pages, keys: Vec<Value>) -> BoxStream<'static, laravel::R
         let Pages { model, matching, shown, related, slug } = pages;
         for wanted in keys.chunks(CHUNK_SIZE as usize) {
             let records = model.with_relations(matching.clone(), &shown, &related);
-            yield Trace::new(&slug, "export").query(by_keys(model, records, wanted)).await?;
+            let mut records = Trace::new(&slug, "export").query(by_keys(model, records, wanted)).await?;
+            model.load_relations(&mut records, &shown, &related).await?;
+            yield records;
         }
     })
 }
