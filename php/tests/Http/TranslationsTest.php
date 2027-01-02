@@ -23,6 +23,7 @@ use Halogen\Table\TextColumn;
 use Halogen\Testing\FakeTranslations;
 use Halogen\Tests\DepotTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Lexicon\SealedTermResource;
 use Halogen\Tests\Fixtures\Lexicon\SummarizedTermResource;
 use Halogen\Tests\Fixtures\Lexicon\Term;
 use Halogen\Tests\Fixtures\Lexicon\TermResource;
@@ -129,6 +130,18 @@ it('writes the languages that a form sends, and keeps the others', function () {
     postJson('/lexicon/terms', ['name' => 'Colon', 'summary' => ['en' => 'Two dots', 'vi' => 'Hai chấm'], 'is_featured' => true])->assertValid();
     expect(Term::query()->where('name', 'Colon')->sole()->only('summary', 'is_featured'))->toEqual(['summary' => ['en' => 'Two dots', 'vi' => 'Hai chấm'], 'is_featured' => true]);
 });
+
+it('keeps the languages of a hidden column that the page shows empty', function (array $sent, array $kept) {
+    lexicon(resource: SealedTermResource::class);
+    $term = newTerm('Dash', ['en' => 'A mark', 'vi' => 'Dấu']);
+    expect((array) data_get(wire(propsOf(get("/lexicon/terms/{$term->id}/edit"), 'ResourcesEditProps')), 'record.summary'))->toBe([]);
+
+    patchJson("/lexicon/terms/{$term->id}", ['name' => 'Dash', 'summary' => $sent], ['If-Match' => '*'])->assertValid()->assertRedirect();
+    expect($term->refresh()->summary)->toEqual($kept);
+})->with([
+    'none filled in' => [['en' => '', 'vi' => null], ['en' => 'A mark', 'vi' => 'Dấu']],
+    'one filled in' => [['en' => 'A line', 'vi' => ''], ['en' => 'A line', 'vi' => 'Dấu']],
+]);
 
 it('finds a term by its text in the language of the page or in the main one', function () {
     $searched = new class extends TermResource
