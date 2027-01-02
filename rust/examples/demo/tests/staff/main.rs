@@ -9,7 +9,7 @@
 //! connect to the newsroom's MCP server with OAuth, what those clients read of the staff, and the
 //! Access page, which shows what a member's role may do of every ability that the panel checks, and the
 //! Permissions plugin's roles, which the editor-in-chief narrows and gives on the Roles page and the Staff list,
-//! the scopes that a token offers a user who creates no record, and the writers' monthly fee statements.
+//! the header of a record page, the scopes that a token offers a user who creates no record, and the writers' monthly fee statements.
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -30,6 +30,7 @@ mod list;
 mod mcp;
 mod oauth;
 mod permissions;
+mod record_page_headers;
 mod relation_managers;
 mod roles;
 mod token_scopes;

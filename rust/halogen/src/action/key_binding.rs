@@ -61,6 +61,9 @@ pub(crate) fn resource_problems(
     ] {
         problems.extend(clashes(&format!("{name}'s {page}"), [&actions[..]], &taken));
     }
+    for (place, actions) in &headers.others {
+        problems.extend(clashes(&format!("{name}'s {place}"), [&actions[..]], &[]));
+    }
     problems
 }
 

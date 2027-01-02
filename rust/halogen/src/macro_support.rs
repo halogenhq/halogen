@@ -254,12 +254,6 @@ pub fn by_route_key<'k, M: ?Sized>(
     page.by_route_key(key, route_key)
 }
 
-/// Whether one of `places`, a resource's rows and record pages' headers, shows
-/// [`ImpersonateAction`](crate::action::ImpersonateAction).
-pub fn offers_impersonation<U: Send + Sync + 'static>(places: &[&ActionsSpec<U>]) -> bool {
-    places.iter().any(|actions| actions.offers_impersonation())
-}
-
 /// The panel, the actor and the origin of a write by `user`, which the write events that the
 /// generated code dispatches carry.
 pub fn written_by<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value, Origin)> {

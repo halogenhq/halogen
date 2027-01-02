@@ -1425,6 +1425,15 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         page: Vec<FieldChange>,
     ) -> BoxFuture<'a, ()>;
 
+    /// The record actions `actions`, which a page of `record` shows beside its edit and View pages, as
+    /// `user` sees them: a [`RecordPage`](crate::RecordPage)'s header.
+    fn header_on<'a>(
+        &'a self,
+        user: &'a U,
+        actions: &'a ActionsSpec<U>,
+        record: &'a ErasedRecord<'a>,
+    ) -> BoxFuture<'a, PageHeader>;
+
     /// Dispatches the event of a run of `action` whose changes the panel can't compare, but those that
     /// the action reported, an action that the panel added to the resource or a form action: an
     /// [`ActionRan`](crate::events::ActionRan) on `record`, a

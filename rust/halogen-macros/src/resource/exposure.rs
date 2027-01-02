@@ -24,6 +24,7 @@ pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
             for name in exposure.actions() {
                 let runs = [&record_actions, &index_actions, &create_actions, &edit_actions, &view_actions]
                     .into_iter()
+                    .chain(sub_navigation.iter().filter_map(::halogen::SubNavigationPage::header_actions))
                     .any(|actions| actions.find(name).is_ok() || actions.find_record_less(name).is_ok())
                     || toolbar_actions.find_record_less(name).is_ok();
                 if !runs {
@@ -36,7 +37,11 @@ pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
             }
             let deletes = exposure.allows(&::halogen::ai::Operation::Delete);
             let delete = <::halogen::action::DeleteAction as ::halogen::action::ActionName>::NAME;
-            if deletes && ![&record_actions, &edit_actions, &view_actions].into_iter().any(|actions| actions.find(delete).is_ok()) {
+            let run = [&record_actions, &edit_actions, &view_actions]
+                .into_iter()
+                .chain(sub_navigation.iter().filter_map(::halogen::SubNavigationPage::header_actions))
+                .any(|actions| actions.find(delete).is_ok());
+            if deletes && !run {
                 problems.push(::std::format!(
                     "{}'s `{hook}` opens deleting a record, which the resource doesn't run: show `DeleteAction` in \
                      `record_actions` or a record page's header actions",

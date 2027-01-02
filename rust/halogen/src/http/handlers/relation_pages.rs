@@ -24,6 +24,7 @@ use crate::resource::{Write, WriteKind, outside_trash};
 use crate::schema::{IconNodes, PageComponent, Status, SubNavigationItem};
 use crate::tenancy::Segments;
 use crate::version::{ExpectedVersion, etag};
+use crate::widgets::{Location, WidgetPage, placed_props};
 use crate::{ErasedRecord, Notification, Panel, RecordAbility, Resource, ResourcePage};
 use crate::{PanelId, PanelUser};
 
@@ -48,11 +49,17 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
                 let title = record_page.label();
                 let frame = RecordFrame {
                     slug: record_page_path(resource.identity().slug(), &key, &page),
+                    key: key.clone(),
                     breadcrumbs: record_breadcrumbs(&panel, &*resource, &owner, &key, title)?,
                     sub_navigation,
                     sub_navigation_badges: sub_navigation_badges(panel.shared(), &user, &resource, &key).await?,
                 };
-                let props = record_page.show(&panel, &user, owner, version, frame).await?;
+                let mut props = record_page
+                    .show(&panel, &user, &*resource, owner, version, frame)
+                    .await?;
+                let widgets = (record_page.header_widgets(), record_page.footer_widgets());
+                let location = Location::Record(WidgetPage::View, key.clone());
+                props.extend(placed_props(panel.shared(), &user, &resource, widgets, location, &request).await?);
                 return Ok(inertia::render(PageComponent::PagesShow, props).into_response());
             }
             SubPage::Relation(manager) if relation_slug(manager.manager().relationship()) == page => {

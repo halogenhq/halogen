@@ -716,6 +716,7 @@ pub(super) fn action_labels<U: PanelUser>(resource: &dyn Resource<U>) -> Vec<(St
         &headers.view,
     ]
     .into_iter()
+    .chain(headers.others.iter().map(|(_, actions)| actions))
     .flatten()
     .flat_map(schema::ActionItem::actions)
     .map(|action| RunLabel::of(action.clone()))
