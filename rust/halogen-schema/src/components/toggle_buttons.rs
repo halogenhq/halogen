@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{FieldBase, GridDirection, Responsive, SelectOption, is_false};
+use super::{FieldBase, GridDirection, OptionsFrom, Responsive, SelectOption, is_false};
 use crate::{ActionSize, Color, Icon};
 
 /// A choice among options shown as buttons, each with its own color and icon. On a list column it
@@ -21,6 +21,9 @@ pub struct ToggleButtons {
     /// and `false`, which the renderer labels with the catalog's `values.true` and `values.false`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<SelectOption>,
+    /// The fields whose values the options depend on, which the renderer loads them for from the
+    /// field-options endpoint.
+    pub options_from: Option<OptionsFrom>,
     /// The color of a chosen option's button, keyed by the option's value. It defaults to `primary`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub colors: BTreeMap<String, Color>,

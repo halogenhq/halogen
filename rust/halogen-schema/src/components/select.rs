@@ -130,7 +130,7 @@ pub enum SelectPosition {
     Bottom,
 }
 
-/// The fields whose values the options of a [`Select`] depend on: one field, sent to the
+/// The fields whose values the options of a choice field depend on: one field, sent to the
 /// field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
 /// order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
