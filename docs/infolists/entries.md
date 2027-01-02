@@ -75,6 +75,14 @@ If only some people need the explanation, use :rust[`tooltip`]:go[`Tooltip`]:php
 
 ::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entries/tooltip]{meta='title="app/Admin/ProductResource.php"'}
 
+If the explanation depends on the record, return it from :rust[`tooltip_with`]:go[`TooltipFunc`]:php[`tooltipUsing`]. Here, an order without a note has no tooltip:
+
+::include[../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entries/tooltip-of-record]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/infolists/entry-basics/admin/labels.go#infolists/entries/tooltip-of-record]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/infolists/entries.php#infolists/entries/tooltip-of-record]{meta='title="app/Admin/OrderResource.php"'}
+
 ## Linking a value
 
 You may turn a value into a link using :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`]. Your function receives the record and returns the address:
@@ -320,21 +328,21 @@ A form only takes an entry that shows the record's own value:
 - a [text entry](text-entry.md) with a stored or calculated value
 - an [icon entry](icon-entry.md), a [color or progress entry](color-and-progress-entries.md) or a [code or key-value entry](code-and-key-value-entries.md) with a stored value
 
-The compiler rejects images, files, sparklines, repeatable entries, related records and loaded values in a form. An entry with a suffix action, `visible_for` or `visible_with` needs an infolist too. If a form holds one of those, the panel fails to start.
+The compiler rejects images, files, sparklines, repeatable entries, related records and loaded values in a form. An entry with a suffix action, `icon_with`, `visible_for` or `visible_with` needs an infolist too. If a form holds one of those, the panel fails to start.
 :::
 
 :::go
 - a [text entry](text-entry.md) with a stored or calculated value, or with the value of a [plugin](text-entry.md#loading-a-value-from-another-service)
 - an [icon entry](icon-entry.md), a [color or progress entry](color-and-progress-entries.md) or a [code or key-value entry](code-and-key-value-entries.md) with a stored value
 
-Images, files, sparklines, repeatable entries, related records and loaded values need an infolist. So does an entry with a suffix action, `VisibleFor` or `VisibleFunc`. If a form holds one of these, the panel fails to start.
+Images, files, sparklines, repeatable entries, related records and loaded values need an infolist. So does an entry with a suffix action, `IconFunc`, `VisibleFor` or `VisibleFunc`. If a form holds one of these, the panel fails to start.
 :::
 
 :::php
 - a [text entry](text-entry.md) with a stored or calculated value
 - an [icon](icon-entry.md), [image](image-entry.md) or [file entry](file-entry.md), a [color or progress entry](color-and-progress-entries.md) or a [code or key-value entry](code-and-key-value-entries.md) with a stored value
 
-Related records, counts, sums and trends need an infolist. So does an entry with a suffix action or `visibleUsing`. If a form holds one of these, the panel doesn't start.
+Related records, counts, sums and trends need an infolist. So does an entry with a suffix action, `iconUsing` or `visibleUsing`. If a form holds one of these, the panel doesn't start.
 :::
 
 To hide an entry of a form from some users, call :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] on the section around it.
@@ -345,7 +353,7 @@ To hide an entry of a form from some users, call :rust[`visible_for`]:go[`Visibl
 |---|---|---|---|---|
 | Label | `label`, `hidden_label`, `inline_label` | `Label`, `HiddenLabel`, `InlineLabel` | `label`, `hiddenLabel`, `inlineLabel` | Change, hide or move the label. |
 | Empty value | `placeholder` | `Placeholder` | `placeholder` | Say what a missing value means. |
-| Help | `helper_text`, `tooltip` | `HelperText`, `Tooltip` | `helperText`, `tooltip` | Explain the value below it or on hover and focus. |
+| Help | `helper_text`, `tooltip`, `tooltip_with` | `HelperText`, `Tooltip`, `TooltipFunc` | `helperText`, `tooltip`, `tooltipUsing` | Explain the value below it or on hover and focus. |
 | Alignment | `alignment` | `Alignment` | `alignment` | Place the value at the start, center or end. |
 | Link | `url_with`, `open_url_in_new_tab` | `URLFunc`, `OpenURLInNewTab` | `urlUsing`, `openUrlInNewTab` | Link the value and open another tab. |
 | Button | `suffix_action`, `suffix_url_action` | `SuffixAction`, `SuffixURLAction` | `suffixAction` | Offer an action or a page after the value. |

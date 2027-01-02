@@ -12,6 +12,7 @@
 
 <script lang="ts">
     import {
+        entryOnRecord,
         isCustomEntry,
         isSafeUrl,
         peekUrl,
@@ -35,7 +36,7 @@
     // the values of an infolist's inline entries in line; a tooltip's trigger is the value's link, or a button around
     // it.
     let {
-        component,
+        component: declared,
         value,
         url,
         values,
@@ -49,7 +50,8 @@
         value: unknown;
         // As the server gave the entry on this record.
         url?: string;
-        // What holds the entry's value, as the record or an item, where a progress entry finds its own maximum.
+        // What holds the entry's value, as the record or an item, with what the entry has on it: a maximum, a currency,
+        // a color, an icon or a tooltip.
         values?: Readonly<Record<string, unknown>>;
         // Whether the entry sits inside a card, where a repeatable entry's items are rows rather than cards of their
         // own.
@@ -64,6 +66,7 @@
         suffixAction?: Snippet<[EntryAction]>;
     } = $props();
 
+    const component = $derived(entryOnRecord(declared, value, values));
     const labelId = $derived(`${idPrefix}${component.name}-label`);
     const href = $derived(url && isSafeUrl(url) ? url : undefined);
     const newTab = $derived(!!component.openUrlInNewTab);

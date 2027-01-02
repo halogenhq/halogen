@@ -95,6 +95,23 @@ func (e *IconEntry) EnumColors[E schema.Colored](values ...E) *IconEntry {
 	return e.Colors(bind.EnumColors(values)...)
 }
 
+// ColorFunc colors the icon with the color that color returns for the
+// record, in place of Colors and the true and false colors, which show for "".
+func (e *IconEntry) ColorFunc[M any](color func(record *M) schema.Color) *IconEntry {
+	e.onRecord.colored(color)
+
+	return e
+}
+
+// IconFunc shows the icon that icon returns for the record, in place of
+// Icons and the true and false icons, which show for "". An infolist's entry
+// alone takes it.
+func (e *IconEntry) IconFunc[M any](icon func(record *M) schema.Icon) *IconEntry {
+	e.onRecord.iconed(icon)
+
+	return e
+}
+
 // Labels sets the words of each value, as table.ValueLabel gives them,
 // which show beside its icon and name it to assistive technology. A
 // later label of a value replaces the earlier one.

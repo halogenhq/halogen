@@ -1143,6 +1143,7 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
             return Form::make([
                 TextEntry::relationship($post->author->name),
                 TextEntry::make($post->title)->suffixAction(Desk\Publish::class),
+                TextEntry::make($post->status)->iconUsing(fn (Post $post): Icon => Icon::Pin),
                 Section::make('Later')->lazy()->schema([TextEntry::make($post->status)->visibleUsing(fn (Post $post): bool => true)]),
             ]);
         }
@@ -1181,6 +1182,7 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
         'form() has visibleUsing() or lazy(), which read the record of an infolist. A form takes visibleWhen().',
         "form(): TextEntry [author__name] shows a relation, an aggregate or an action, which an infolist's entry alone does.",
         "form(): TextEntry [title] shows a relation, an aggregate or an action, which an infolist's entry alone does.",
+        "form(): TextEntry [status] has iconUsing(), which an infolist's entry alone takes. Name each value's icon with icons().",
         'infolist() holds a field, which only a form fills in. Show the value with an entry.',
         "infolist(): Section has actions that an infolist shows nowhere. A section's headerActions() alone show there.",
         'infolist(): TextEntry [title] has openUrlInNewTab() without a URL: call urlUsing().',

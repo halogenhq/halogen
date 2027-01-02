@@ -12,6 +12,7 @@ const ALIGNMENTS: Record<Alignment, string> = {
 
 <script setup lang="ts">
 import {
+    entryOnRecord,
     isCustomEntry,
     isSafeUrl,
     peekUrl,
@@ -46,7 +47,8 @@ const {
     value: unknown;
     // As the server gave the entry on this record.
     url?: string;
-    // What holds the entry's value, as the record or an item, where a progress entry finds its own maximum.
+    // What holds the entry's value, as the record or an item, with what the entry has on it: a maximum, a currency, a
+    // color, an icon or a tooltip.
     values?: Readonly<Record<string, unknown>>;
     // Whether the entry sits inside a card, where a repeatable entry's items are rows rather than cards of their own.
     nested?: boolean;
@@ -62,68 +64,65 @@ const slots = defineSlots<{
     suffixAction?: (scope: EntryAction) => unknown;
 }>();
 
-const labelId = computed(() => `${idPrefix}${component.name}-label`);
+const entry = computed(() => entryOnRecord(component, value, values));
+const labelId = computed(() => `${idPrefix}${entry.value.name}-label`);
 const href = computed(() => (url && isSafeUrl(url) ? url : undefined));
-const newTab = computed(() => !!component.openUrlInNewTab);
+const newTab = computed(() => !!entry.value.openUrlInNewTab);
 const content = computed(() => ({
-    component,
+    component: entry.value,
     value,
     values,
     nested,
-    linked: !!href.value || !!component.tooltip,
+    linked: !!href.value || !!entry.value.tooltip,
 }));
 const opensFiles = computed(
-    () => component.component === 'FileEntry' || ('openable' in component && component.openable === true),
+    () => entry.value.component === 'FileEntry' || ('openable' in entry.value && entry.value.openable === true),
 );
 const holdsControl = computed(
     () =>
         !!href.value ||
-        !!component.tooltip ||
+        !!entry.value.tooltip ||
         opensFiles.value ||
-        ('html' in component && !!component.html) ||
-        ('phone' in component && !!component.phone),
+        ('html' in entry.value && !!entry.value.html) ||
+        ('phone' in entry.value && !!entry.value.phone),
 );
-const copyable = computed(() => !isCustomEntry(component) && 'copyable' in component && !!component.copyable);
+const copyable = computed(() => !isCustomEntry(entry.value) && 'copyable' in entry.value && !!entry.value.copyable);
 const suffix = () =>
-    slots.suffixAction && !isCustomEntry(component) && component.suffixAction?.state
-        ? component.suffixAction
+    slots.suffixAction && !isCustomEntry(entry.value) && entry.value.suffixAction?.state
+        ? entry.value.suffixAction
         : undefined;
 </script>
 
 <template>
     <!-- An inline label sits beside the value once their grid is `sm` wide, as one of a form does. It keeps its column,
         level with the value's first line. -->
-    <Field
-        role="group"
-        :aria-labelledby="labelId"
-        :class="cn('gap-1', component.inlineLabel && '@sm:flex-row @sm:gap-2')"
-    >
+    <Field role="group" :aria-labelledby="labelId" :class="cn('gap-1', entry.inlineLabel && '@sm:flex-row @sm:gap-2')">
         <FieldTitle
             :id="labelId"
             :class="
                 cn(
                     ENTRY_LABEL,
-                    component.hiddenLabel && 'sr-only',
-                    component.inlineLabel && '@sm:w-1/3! @sm:max-w-40 @sm:flex-none @sm:pt-0.5',
+                    entry.hiddenLabel && 'sr-only',
+                    entry.inlineLabel && '@sm:w-1/3! @sm:max-w-40 @sm:flex-none @sm:pt-0.5',
                 )
             "
         >
-            {{ component.label }}
+            {{ entry.label }}
         </FieldTitle>
         <div
             :class="
                 cn(
                     'flex min-w-0 flex-1 flex-col gap-1',
-                    (component.component === 'ImageEntry' || component.component === 'ColorEntry') && '@container',
-                    component.alignment && ALIGNMENTS[component.alignment],
+                    (entry.component === 'ImageEntry' || entry.component === 'ColorEntry') && '@container',
+                    entry.alignment && ALIGNMENTS[entry.alignment],
                 )
             "
         >
-            <EntryRow :beside="copyable || !!suffix() || !!fallback" :fills="component.component === 'CodeEntry'">
-                <Peek :url="values && peekUrl(values, component.name)" :label="component.label" :beside="holdsControl">
+            <EntryRow :beside="copyable || !!suffix() || !!fallback" :fills="entry.component === 'CodeEntry'">
+                <Peek :url="values && peekUrl(values, entry.name)" :label="entry.label" :beside="holdsControl">
                     <!-- A tooltip shows on hover and on focus of its trigger, which it describes: the value's link, or a
                         button. -->
-                    <Tooltip v-if="component.tooltip">
+                    <Tooltip v-if="entry.tooltip">
                         <TooltipTrigger
                             :class="href ? undefined : 'relative block min-w-0 hit-area cursor-default text-start'"
                         >
@@ -140,7 +139,7 @@ const suffix = () =>
                                 </template>
                             </EntryContent>
                         </TooltipTrigger>
-                        <TooltipContent>{{ component.tooltip }}</TooltipContent>
+                        <TooltipContent>{{ entry.tooltip }}</TooltipContent>
                     </Tooltip>
                     <EntryLink v-else-if="href" :url="href" :new-tab="newTab">
                         <EntryContent v-bind="content">
@@ -155,11 +154,11 @@ const suffix = () =>
                 </Peek>
                 <template #beside>
                     <FallbackLocale v-if="fallback" :locale="fallback" />
-                    <CopyButton v-if="copyable" :label="component.label" :value="value" />
+                    <CopyButton v-if="copyable" :label="entry.label" :value="value" />
                     <slot v-if="suffix()" name="suffixAction" v-bind="suffix()!" />
                 </template>
             </EntryRow>
-            <FieldDescription v-if="component.helperText">{{ component.helperText }}</FieldDescription>
+            <FieldDescription v-if="entry.helperText">{{ entry.helperText }}</FieldDescription>
         </div>
     </Field>
 </template>

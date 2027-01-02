@@ -21,7 +21,7 @@ use Illuminate\Support\Collection;
 
 final class IconEntry extends Entry
 {
-    use ShowsEnum, ShowsIcon;
+    use ShowsEnum, ShowsIcon, StatesOnRecord;
 
     private ?IconSize $size = null;
 

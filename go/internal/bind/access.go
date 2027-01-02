@@ -302,6 +302,14 @@ func (a Access) HideEntries(states schema.EntryStates) {
 	for column := range a.hidden {
 		delete(states.URLs, column)
 	}
+	var given map[string]jsontext.Value
+	if json.Unmarshal(states.Values[schema.EntryStatesKey], &given) != nil {
+		return
+	}
+	maps.DeleteFunc(given, func(entry string, _ jsontext.Value) bool { return a.hidden[entry] })
+	if encoded, err := json.Marshal(given, json.Deterministic(true)); err == nil {
+		states.Values[schema.EntryStatesKey] = encoded
+	}
 }
 
 // HideItems removes the values of the hidden fields of each list's items

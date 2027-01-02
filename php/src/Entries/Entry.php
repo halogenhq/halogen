@@ -6,6 +6,7 @@ namespace Halogen\Entries;
 
 use Closure;
 use Halogen\Action\Action;
+use Halogen\Action\Input;
 use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
@@ -21,11 +22,17 @@ use Halogen\Form\TakesPlace;
 use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Alignment;
+use Halogen\Schema\Color;
 use Halogen\Schema\Component;
+use Halogen\Schema\CustomColor;
+use Halogen\Schema\CustomIcon;
 use Halogen\Schema\EntryBase;
+use Halogen\Schema\EntryState;
+use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\Computed;
 use Halogen\Widgets\RelatedTrend;
+use Illuminate\Database\Eloquent\Model;
 
 /** A value of the record, which nobody edits, in an infolist or in a form. */
 abstract class Entry implements FormComponent
@@ -39,6 +46,15 @@ abstract class Entry implements FormComponent
 
     /** @internal */
     public private(set) ?Closure $url = null;
+
+    /** @internal */
+    public protected(set) ?Closure $colorOnRecord = null;
+
+    /** @internal */
+    public protected(set) ?Closure $iconOnRecord = null;
+
+    /** @internal */
+    public private(set) ?Closure $tooltipOnRecord = null;
 
     /**
      * @internal
@@ -168,6 +184,20 @@ abstract class Entry implements FormComponent
         return $this;
     }
 
+    /**
+     * What the record's value shows on hover and focus, or null for the entry's own.
+     *
+     * @template TRecord of object
+     *
+     * @param  Closure(TRecord): (string|null)  $tooltip
+     */
+    public function tooltipUsing(Closure $tooltip): static
+    {
+        $this->tooltipOnRecord = $tooltip;
+
+        return $this;
+    }
+
     public function alignment(Alignment $alignment): static
     {
         $this->alignment = $alignment;
@@ -241,6 +271,19 @@ abstract class Entry implements FormComponent
         $this->suffixAction = $action;
 
         return $this;
+    }
+
+    /** @internal What its closures give the record, or null for nothing. */
+    final public function onRecord(Model|Input $record): ?EntryState
+    {
+        [$color, $icon, $tooltip] = array_map(fn (?Closure $of): mixed => $of === null ? null : $of($record), [$this->colorOnRecord, $this->iconOnRecord, $this->tooltipOnRecord]);
+        $state = new EntryState(
+            $color instanceof Color || $color instanceof CustomColor ? $color : Absent::Property,
+            $icon instanceof Icon || $icon instanceof CustomIcon ? $icon : Absent::Property,
+            is_string($tooltip) && $tooltip !== '' ? $tooltip : Absent::Property,
+        );
+
+        return $state == new EntryState ? null : $state;
     }
 
     /** @internal */

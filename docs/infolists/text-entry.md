@@ -77,6 +77,14 @@ If every value should have the same color, use :rust[`color`]:go[`Color`]:php[`c
 
 A color from :rust[`colors`]:go[`Colors`]:php[`colors`] takes precedence over this one.
 
+If the color depends on more than the value, return it from :rust[`color_with`]:go[`ColorFunc`]:php[`colorUsing`], which receives the whole record. In this example, zero appears in red and quantities from one to nine appear in amber:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/color-of-record]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/color-of-record]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/color-of-record]{meta='title="app/Admin/ProductResource.php"'}
+
 ## Showing a person's avatar
 
 If an entry names a person, you may show their initials before the name using :rust[`avatar`]:go[`Avatar`]:php[`avatar`]:
@@ -114,6 +122,14 @@ To put it after the value, use :rust[`icon_position`]:go[`IconPosition`]:php[`ic
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/13]{meta='title="admin/orders.go"'}
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/13]{meta='title="app/Admin/OrderResource.php"'}
+
+If the icon depends on the record, return it from :rust[`icon_with`]:go[`IconFunc`]:php[`iconUsing`]. Here, a speech bubble marks an order that has a note:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/icon-of-record]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/icon-of-record]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/icon-of-record]{meta='title="app/Admin/OrderResource.php"'}
 
 If the icon should replace the text, use an [icon entry](icon-entry.md).
 
@@ -626,6 +642,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Badge | `badge` | `Badge` | `badge` | Put each value in a badge. |
 | Names and colors | `labels`, `enum_labels`, `colors`, `enum_colors`, `color` | `Labels`, `EnumLabels`, `Colors`, `EnumColors`, `Color` | `labels`, `colors`, `color` | Name and color each value, or color them all. |
 | Icon of each value | `icons`, `enum_icons` | `Icons`, `EnumIcons` | `icons`, `withoutIcons` | Show an icon in each value's badge. |
+| Look by record | `color_with`, `icon_with` | `ColorFunc`, `IconFunc` | `colorUsing`, `iconUsing` | Choose the color or the icon with a function. |
 | Avatar | `avatar` | `Avatar` | `avatar` | Show a person's initials before the name. |
 | Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | `icon`, `iconColor`, `iconPosition` | Show an icon on either side. |
 | Numbers | `numeric`, `money`, `money_with`, `locale` | `Numeric`, `Money`, `MoneyFunc`, `Locale` | `numeric`, `money`, `moneyUsing`, `locale` | Set decimal places, one currency, a currency for each record or a language tag. |

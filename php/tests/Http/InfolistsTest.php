@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
+use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\Section;
 use Halogen\Http\RecordEntries;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Schema\Color;
+use Halogen\Schema\Icon;
 use Halogen\Tests\DeskTestCase;
 use Halogen\Tests\Fixtures\Desk\DossierResource;
+use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Post;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
@@ -131,6 +135,29 @@ it('shows a column as the entry with HTML renders it, whichever entry shows it',
     'plain first' => [false, false],
     'plain in a lazy section' => [true, true],
 ]);
+
+it('gives an entry the color, the icon and the tooltip that its closures read from the record', function () {
+    actingAs(user('admin'));
+    app()->instance(PanelDefinition::class, app(Panels::class)->get('desk'));
+    $post = dossier(['title' => 'Nightly', 'fee' => '80.00'], comments: ['Good', 'Spam']);
+    $columns = new Columns(Post::class);
+    $infolist = Infolist::make([
+        TextEntry::make($columns->title)
+            ->colorUsing(fn (Post $post): Color => Color::Danger)
+            ->iconUsing(fn (Post $post): Icon => Icon::Pin)
+            ->tooltipUsing(fn (Post $post): string => "Paid {$post->fee}"),
+        TextEntry::make($columns->status)->tooltipUsing(fn (Post $post): ?string => null),
+        RepeatableEntry::relationship($columns->comments)->schema(Comment::class, fn (Columns $comment): array => [
+            TextEntry::make($comment->body)->iconUsing(fn (Comment $comment): ?Icon => $comment->body === 'Spam' ? Icon::Trash : null),
+        ]),
+    ]);
+    $states = app(RecordEntries::class)->infolist(app(PanelResources::class)->get(DossierResource::class), $infolist, $post)->states;
+    $sent = json_decode((string) json_encode($states), true);
+
+    expect(data_get($sent, 'values.$entries'))->toBe(['title' => ['color' => 'danger', 'icon' => 'pin', 'tooltip' => 'Paid 80.00']])
+        ->and(data_get($sent, 'values.comments.*.values'))->toBe([['body' => 'Good'], ['body' => 'Spam', '$entries' => ['body' => ['icon' => 'trash']]]])
+        ->and(array_keys((array) data_get($sent, 'iconNodes')))->toEqualCanonicalizing(['pin', 'trash']);
+});
 
 it('refuses more items than the entry allows', function () {
     actingAs(user('admin'));

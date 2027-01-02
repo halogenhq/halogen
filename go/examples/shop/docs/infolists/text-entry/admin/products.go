@@ -71,6 +71,26 @@ func GreenNameInfolist(p *models.Product) *entries.Infolist {
 
 //#endregion infolists/text-entry/15
 
+// StockColorInfolist tells an empty shelf from a low one.
+func StockColorInfolist(p *models.Product) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/color-of-record
+		entries.NewTextEntry(&p.Stock).
+			Numeric(0).
+			ColorFunc(func(product *models.Product) schema.Color {
+				switch {
+				case product.Stock == 0:
+					return schema.ColorDanger
+				case product.Stock < 10:
+					return schema.ColorWarning
+				default:
+					return ""
+				}
+			}),
+		//#endregion infolists/text-entry/color-of-record
+	)
+}
+
 //#region infolists/text-entry/24
 
 // PriceInfolist shows the price with two decimal places.

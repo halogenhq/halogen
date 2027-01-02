@@ -100,6 +100,7 @@ type entry[Self any] struct {
 	placeholder  string
 	helperText   string
 	tooltip      string
+	onRecord     onRecord
 	// The labels of the entry's texts by their prop, which each request reads in its locale.
 	texts           map[string]*i18n.Label
 	alignment       schema.Alignment
@@ -270,6 +271,15 @@ func (e *entry[Self]) Tooltip[T i18n.Words](tooltip T) Self {
 	var key *i18n.Label
 	e.tooltip, key = messages.WordsOf(tooltip)
 	e.setText("tooltip", key)
+
+	return e.self
+}
+
+// TooltipFunc sets the record's tooltip to what tooltip returns for it, in
+// place of Tooltip's, which shows for "".
+func (e *entry[Self]) TooltipFunc[M any](tooltip func(ctx context.Context, record *M) string) Self {
+	e.onRecord.over(reflect.TypeFor[M](), "TooltipFunc")
+	e.onRecord.tooltip = func(ctx context.Context, record any) string { return tooltip(ctx, rows.As[M](record)) }
 
 	return e.self
 }
@@ -504,6 +514,17 @@ func (e *entry[Self]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, err
 			}
 
 			return location, nil
+		}
+	}
+	if given := e.onRecord; len(given.models) > 0 {
+		b.entry.OnRecord = given.state
+		for _, setter := range slices.Sorted(maps.Keys(given.models)) {
+			if model := given.models[setter]; model != probe.Type() {
+				problems = append(problems, fmt.Errorf("the %s entry's %s takes a *%s, but it shows the records of %s: write it over *%s", name, setter, model.Name(), probe.Model(), probe.Model()))
+			}
+		}
+		if given.icon != nil && !place.Infolist {
+			problems = append(problems, fmt.Errorf("the %s entry's IconFunc applies on the View page: put it in the resource's Infolist, or name each value's icon with Icons", name))
 		}
 	}
 	b.entry.SuffixAction = e.suffixAction

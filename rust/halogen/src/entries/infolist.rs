@@ -235,7 +235,13 @@ impl PeekedInfolist<'_> {
         for (name, value) in values {
             match value {
                 Value::Object(mut beside)
-                    if [schema::RECORD_LOCALES, schema::MAX_VALUES, schema::CURRENCIES].contains(&name.as_str()) =>
+                    if [
+                        schema::RECORD_LOCALES,
+                        schema::MAX_VALUES,
+                        schema::CURRENCIES,
+                        schema::ENTRY_STATES,
+                    ]
+                    .contains(&name.as_str()) =>
                 {
                     beside.retain(|entry, _| self.entries.contains(entry.as_str()));
                     if let Some(kept) = states.values.get_mut(&name).and_then(Value::as_object_mut) {
@@ -369,6 +375,9 @@ fn named_icons<'v>(
     values: &'v Map<String, Value>,
     names: &mut Vec<&'v str>,
 ) {
+    let states = values.get(schema::ENTRY_STATES).and_then(Value::as_object);
+    let states = states.into_iter().flat_map(Map::values);
+    names.extend(states.filter_map(|state| state.get("icon")?.as_str()));
     for shown in entries_of(components) {
         let Some(value) = values.get(shown.entry.base().name()) else {
             continue;
@@ -1051,7 +1060,8 @@ impl InfolistSpec {
         self.all_entries().any(|shown| shown.entry.has_private_files())
     }
 
-    /// The drawings of the icons that `values`, a record's by entry name, name in the icon entries.
+    /// The drawings of the icons that `values`, a record's by entry name, name in the icon entries, and of those that the
+    /// entries have on the record.
     pub(crate) fn value_icons(&self, values: &Map<String, Value>) -> schema::IconNodes {
         let mut names = Vec::new();
         named_icons(&self.components, values, &mut names);
@@ -1331,6 +1341,35 @@ mod tests {
         assert_eq!(activity["children"][1]["component"], json!("Fieldset"));
         assert_eq!(activity["children"][2]["lazy"], json!("deeper"));
         assert_eq!(components[5]["children"][0]["children"][0]["name"], json!("tabbed"));
+    }
+
+    #[test]
+    fn a_record_gives_an_entry_its_color_its_icon_and_its_tooltip() {
+        let infolist = Infolist::new().components((
+            TextEntry::new(Post::TITLE)
+                .color_with(|_: &Post| Some(Color::Danger))
+                .icon_with(|_: &Post| Some(Icon::Pin))
+                .tooltip_with(|_: &Post| "Pinned".to_owned()),
+            TextEntry::new(Post::VIEWS).tooltip_with(|_: &Post| None::<String>),
+        ));
+        let states =
+            |access: &InfolistAccess| ready(infolist.spec.entry_states(&record(&Post), &attributes(), access)).unwrap();
+        let shown = states(&InfolistAccess::default());
+        assert_eq!(
+            shown.values[schema::ENTRY_STATES],
+            json!({ "title": { "color": "danger", "icon": "pin", "tooltip": "Pinned" } })
+        );
+        assert!(shown.icon_nodes.contains_key("pin"));
+
+        let mut values = shown.values.clone();
+        Unseen::hiding(&["title"]).leave_out_of(&mut values);
+        assert_eq!(values[schema::ENTRY_STATES], json!({}));
+
+        let access = InfolistAccess {
+            hidden: Unseen::hiding(&["title"]),
+            ..InfolistAccess::default()
+        };
+        assert!(!states(&access).values.contains_key(schema::ENTRY_STATES));
     }
 
     #[test]

@@ -55,6 +55,11 @@ return [
         TextEntry::make($product->stock)->numeric(0)->tooltip("Units on the warehouse's shelf"),
         // #endregion infolists/entries/tooltip
     ]),
+    'infolists/entries/tooltip-of-record' => Infolist::make([
+        // #region infolists/entries/tooltip-of-record
+        TextEntry::make($order->number)->tooltipUsing(fn (Order $order): ?string => $order->notes),
+        // #endregion infolists/entries/tooltip-of-record
+    ]),
     'infolists/entry-basics/7' => Infolist::make([
         // #region infolists/entry-basics/7
         TextEntry::make($customer->email)

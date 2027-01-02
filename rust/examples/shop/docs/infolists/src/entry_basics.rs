@@ -94,6 +94,19 @@ pub mod tooltip {
     }
 }
 
+pub mod tooltip_of_record {
+    use crate::models::*;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components([
+            //#region infolists/entries/tooltip-of-record
+            TextEntry::new(Order::number)
+                .tooltip_with(|order: &Order| order.notes.clone()),
+            //#endregion infolists/entries/tooltip-of-record
+        ])
+    }
+}
+
 pub mod url {
     use crate::models::*;
     use halogen::entries::*;

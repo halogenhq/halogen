@@ -4372,12 +4372,31 @@
             ],
             "type": "object"
         },
+        "EntryState": {
+            "description": "What an entry's closures, such as `tooltip_with`, give one record's value. The record carries it under\n`$entries`, and it wins over the entry's own props.",
+            "properties": {
+                "color": {
+                    "$ref": "#/$defs/Color",
+                    "description": "The color of the value, in place of the entry's colors by value."
+                },
+                "icon": {
+                    "$ref": "./icons.schema.json#/$defs/Icon",
+                    "description": "The icon of the value, in place of the entry's icons by value."
+                },
+                "tooltip": {
+                    "description": "The text shown on hover or focus of the value.",
+                    "type": "string"
+                }
+            },
+            "type": "object",
+            "additionalProperties": false
+        },
         "EntryStates": {
             "description": "What a record's entries show: their values, and the URLs that those with one link to, by entry\nname. A lazy section of an infolist loads its entries' states as one prop.",
             "properties": {
                 "iconNodes": {
                     "$ref": "./icons.schema.json#/$defs/IconNodes",
-                    "description": "The drawings of the icons that the values of the icon entries name. Absent without one, and in the items of a repeated entry."
+                    "description": "The drawings of the icons that the values of the icon entries name, and of those that the entries have on the record. Absent without one, and in the items of a repeated entry."
                 },
                 "urls": {
                     "additionalProperties": {
@@ -4388,7 +4407,7 @@
                 },
                 "values": {
                     "additionalProperties": true,
-                    "description": "The entries' values, by entry name, under `$locales` the content locale that gave each translatable\nentry's value where the shown locale had none, under `$maxValues` the maximum of each progress\nentry that has the record's own, under `$currencies` the currency of each amount that has the record's own,\nand under `$peeks` the peek of each entry that has one, as a record's `$locales`, `$maxValues`,\n`$currencies` and `$peeks`.",
+                    "description": "The entries' values, by entry name, under `$locales` the content locale that gave each translatable\nentry's value where the shown locale had none, under `$maxValues` the maximum of each progress\nentry that has the record's own, under `$currencies` the currency of each amount that has the record's own,\nunder `$peeks` the peek of each entry that has one, and under `$entries` what the closures of each entry give\nthe record, as a record's `$locales`, `$maxValues`, `$currencies`, `$peeks` and `$entries`.",
                     "type": "object"
                 }
             },
