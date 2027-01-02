@@ -163,6 +163,11 @@
                 "flash": { "description": "The page's flash data." },
                 "errors": { "description": "The page's validation errors, by field." },
                 "json": { "description": "A JSON body." },
+                "meta": {
+                    "type": "object",
+                    "description": "The HTML page's <meta> tags: the content of each by its name, or null for a name that the page has no tag of.",
+                    "additionalProperties": { "type": ["string", "null"] }
+                },
                 "body": { "type": "string", "description": "The body as it is, such as an empty one." },
                 "stream": {
                     "type": "array",

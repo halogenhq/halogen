@@ -569,6 +569,15 @@ fn renderer_of(html: &str) -> Option<&str> {
     })
 }
 
+fn meta_of<'a>(html: &'a str, name: &str) -> Option<&'a str> {
+    let named = format!(r#"name="{name}""#);
+    html.split("<meta ")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('>'))
+        .find(|(tag, _)| tag.contains(&named))
+        .and_then(|(tag, _)| tag.split_once(r#"content=""#)?.1.split('"').next())
+}
+
 impl Request {
     fn path(&self, renderer: Option<&str>, captured: &BTreeMap<String, Value>) -> Result<String, &'static str> {
         let path = filled(&self.path, captured);
@@ -704,6 +713,8 @@ struct Expected {
     errors: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     json: Option<Value>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    meta: BTreeMap<String, Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     body: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -802,6 +813,17 @@ impl Expected {
                     capture(json, &body, captured);
                 }
                 Err(_) => problems.push(format!("the body isn't JSON: {}", response.text())),
+            }
+        }
+        for (name, want) in &self.meta {
+            let html = response.text();
+            match (meta_of(&html, name), want) {
+                (None, Value::Null) => {}
+                (Some(content), Value::Null) => {
+                    problems.push(format!("the meta tag {name} is {content:?}, not absent"));
+                }
+                (None, _) => problems.push(format!("the meta tag {name} is missing")),
+                (Some(content), want) => matches(want, &Value::String(content.to_owned()), name, &mut problems),
             }
         }
         if let Some(body) = &self.body
@@ -1134,6 +1156,13 @@ mod tests {
             Ok("/vendor/halogen-fixture/app.css")
         );
         assert!(request.path(renderer_of("<p>No panel</p>"), &BTreeMap::new()).is_err());
+    }
+
+    #[test]
+    fn a_meta_tag_is_found_by_its_name() {
+        let html = r#"<meta charset="utf-8"><meta data-inertia="robots" name="robots" content="noindex">"#;
+        assert_eq!(meta_of(html, "robots"), Some("noindex"));
+        assert_eq!(meta_of(html, "description"), None);
     }
 
     #[test]

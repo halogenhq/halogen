@@ -3,6 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <meta name="robots" content="noindex, nofollow">
         <meta property="csp-nonce" nonce="{{ Vite::cspNonce() }}">
         @if ($imports !== null)
             <script type="importmap" data-cfasync="false" nonce="{{ Vite::cspNonce() }}">{!! $imports !!}</script>
