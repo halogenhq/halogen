@@ -287,9 +287,9 @@ final class OperationsTest extends TestCase
         $page = $this->panel()->resource(ScheduledTaskResource::class)->show($name);
 
         $this->assertSame([
-            ['failed', '3 min 12 s', 1, 'Scheduled command [fine] failed with exit code [1].'],
+            ['failed', "3\u{A0}min 12\u{A0}s", 1, 'Scheduled command [fine] failed with exit code [1].'],
             ['skipped', null, null, null],
-            ['succeeded', '12.3 s', 0, null],
+            ['succeeded', "12.3\u{A0}s", 0, null],
         ], array_map(fn (array $run): array => [$run['values']['outcome'], $run['values']['took'], $run['values']['exit_code'], $run['values']['error']], (array) $page->prop('record.runs')));
         $this->assertStringStartsWith('2026-12-24T07:57:18', $page->prop('record.runs.0.values.started_at'));
         $this->assertStringNotContainsString('secret', (string) json_encode($page->props));
