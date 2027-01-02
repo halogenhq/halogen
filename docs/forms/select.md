@@ -269,7 +269,7 @@ Sometimes you want to show an option without letting anyone choose it. You may d
 
 ::include[../../php/examples/shop/docs/forms/select.php#forms/select/18]{meta='title="app/Admin/OrderResource.php"'}
 
-The server refuses a disabled option too.
+The server refuses a disabled option too. A record that already has the option keeps it until someone chooses another. The same is true of an option that you remove from the list, which the field then shows by its value.
 
 :::rust
 Your function runs for each request. Its second argument gives you the user and their language, so you may disable an option for some people only.

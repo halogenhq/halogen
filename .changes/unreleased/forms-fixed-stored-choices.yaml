@@ -1,0 +1,3 @@
+kind: Fixed
+body: An edit keeps the choice that its record holds in a `Select`, a `Radio`, `ToggleButtons`, a `CheckboxList` or a `SelectColumn`, though its option is disabled or gone. The save failed before. The field and the cell show a value whose option is gone.
+time: 2027-01-02T13:30:00.000000+07:00
