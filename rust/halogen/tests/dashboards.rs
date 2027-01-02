@@ -1,6 +1,7 @@
 //! What the reference app has no place for: a panel whose home is another page (`Panel::home_url`),
 //! and the dashboards that its boot refuses: one at a slug without a title, one beside a `home_url`,
 //! one whose widget is placed on a resource's page, and one that offers a widget which nobody may add.
+//! Beside them, what the page and the test kit say of a widget that fails, in debug mode and outside it.
 
 use halogen::i18n::Label;
 use halogen::testing::prelude::*;
@@ -302,6 +303,17 @@ async fn a_test_that_reads_a_widget_that_fails_fails_with_its_error(app: Applica
 
 #[laravel::test(app = failing_in_production)]
 async fn a_widget_that_fails_keeps_its_error_to_the_log_elsewhere(app: Application) {
-    let page = app.halogen().page::<Failing>().acting_as(&USER).await.assert_halogen();
-    page.reload_only(&["widget:broken"]).await.missing("widget:broken");
+    // `reload_only` refuses a reload that lacks the prop.
+    let response = app
+        .get("/admin/failing")
+        .header("x-inertia", "true")
+        .header("x-inertia-version", app.halogen::<User>().asset_version().await)
+        .header("x-inertia-partial-component", "Halogen/Dashboard")
+        .header("x-inertia-partial-data", "widget:broken")
+        .acting_as(&USER)
+        .await;
+    response.assert_ok().assert_dont_see("no such column");
+    let page = response.assert_inertia();
+    page.missing("widget:broken");
+    assert_eq!(page.page().metadata.rescued_props, ["widget:broken"]);
 }
