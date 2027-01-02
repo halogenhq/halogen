@@ -111,10 +111,21 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
                 match related.iter().find(|(relation, _)| *relation == #name) {
                     ::core::option::Option::Some((_, resource)) => {
                         if resource.authorization().can_view_any(user).await? {
-                            let visible = ::laravel::model::Relation::query(ResourceModel::#relation, |query| {
+                            let visible = || ::laravel::model::Relation::query(ResourceModel::#relation, |query| {
                                 resource.authorization().scope(user, ::halogen::ModelQuery::new(query)).downcast()
                             });
-                            ::laravel::model::ModelList::load(&mut *models, visible).await?;
+                            #[allow(unused_imports)]
+                            use ::halogen::macro_support::{RequiresNoRecord as _, RequiresRecord as _};
+                            let finds = (&&::halogen::macro_support::RelationField(
+                                |record: &ResourceModel| &record.#relation,
+                            ))
+                                .finds();
+                            let forget = |model: &mut ResourceModel| {
+                                if model.#relation.try_loaded().is_some() {
+                                    model.#relation = ::core::default::Default::default();
+                                }
+                            };
+                            ::halogen::macro_support::load_related(&mut *models, finds, forget, visible).await?;
                         } else {
                             is_loaded = false;
                             // The resource's own query may have loaded the relation already.
@@ -222,6 +233,7 @@ fn relation_column(column: &RelationColumn, place: &TokenStream) -> (TokenStream
                     #fact,
                     #related.alone(),
                     #related.relates_one(),
+                    (&&RelationField(|record: &ResourceModel| &record.#relation)).finds(),
                     |record: &ResourceModel| ::halogen::json::to_value(record.#relation.try_loaded()),
                 )
                 .shown_if(|record: &ResourceModel| record.#relation.exists()))),
