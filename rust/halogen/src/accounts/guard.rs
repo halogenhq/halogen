@@ -7,7 +7,6 @@ use laravel::session::Session;
 use serde_json::Value;
 
 use super::{confirmation, multi_factor_authentication as mfa};
-use crate::http::handlers::app_authentication;
 use crate::http::middleware::{RunGuard, tab_answers};
 use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
@@ -57,7 +56,7 @@ pub(crate) fn enter<U: Authenticatable>(
         Some(_) => {
             session.regenerate()?;
             mfa::forget_passed::<U>(session);
-            session.forget(app_authentication::SECRET);
+            session.forget(mfa::APP_SECRET);
             session.forget(confirmation::RETURN);
             session.forget("url.intended");
             tab_answers::forget(session);

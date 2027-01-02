@@ -16,8 +16,6 @@ use crate::schema::props::AppAuthenticationSecret;
 use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};
 
-pub(crate) const SECRET: &str = "halogen.multi_factor_authentication.app_secret";
-
 const SECRET_MINUTES: i64 = 10;
 
 #[derive(Serialize, Deserialize)]
@@ -52,7 +50,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     }
     let secret = app.generate_secret();
     session.put(
-        SECRET,
+        mfa::APP_SECRET,
         PendingSecret {
             secret: laravel::crypt::encrypt_string(&secret)?,
             expires_at: (laravel::now() + SECRET_MINUTES.minutes()).timestamp(),
@@ -80,7 +78,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     attempt(&panel, &user).await?;
     let session = request.session()?;
     let secret = session
-        .get::<PendingSecret>(SECRET)
+        .get::<PendingSecret>(mfa::APP_SECRET)
         .filter(|pending| pending.expires_at >= laravel::now().timestamp())
         .map(|pending| laravel::crypt::decrypt_string(&pending.secret))
         .transpose()?;
@@ -90,7 +88,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let Some(codes) = app.enable(&mut user, secret, &form.code).await? else {
         return Err(invalid(&panel, "code", "auth.multi_factor.challenge.invalid"));
     };
-    session.forget(SECRET);
+    session.forget(mfa::APP_SECRET);
     factor_changed(&panel, &user, &request, "app", true).await?;
     // The code proved the factor, so the session doesn't meet the challenge for it.
     mfa::pass(session, &user).await?;
