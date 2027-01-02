@@ -22,7 +22,7 @@ trait AssertsPageActions
     /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
     public function assertPageActionHidden(UrlAction|string $action): self
     {
-        return $this->assertLacks('page action', WireNames::action($action), $this->pageActions());
+        return $this->assertLacks('page action', DeclaredActions::named($action), $this->pageActions());
     }
 
     /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
