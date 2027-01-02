@@ -212,8 +212,8 @@ final readonly class ResourceProblems
             }
         }
         foreach ($resource->recordSubNavigation() as $page) {
-            if ($page->own !== null && ($resource->isSimple() || $resource->parentResource() !== null)) {
-                $this->check->problems[] = "{$at}: {$page->own} is a page of a record, which a ".($resource->isSimple() ? 'simple' : 'nested').' resource has no place for.';
+            if ($page->own !== null && $resource->isSimple()) {
+                $this->check->problems[] = "{$at}: {$page->own} is a page of a record, which a simple resource has no place for.";
             }
         }
         $pages = array_map(fn (SubNavigationPage $page): string => $page->own ?? $page->manager ?? $page->nested ?? (string) $page->page?->name, $resource->recordSubNavigation());

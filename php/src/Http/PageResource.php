@@ -67,6 +67,10 @@ final class PageResource extends Resource
     {
         if ($this->page instanceof OfRecord) {
             $this->page = $this->page->withRecord($parent);
+            $holder = $this->parentResource()?->around($parent);
+            if ($holder !== null) {
+                $this->nestIn($holder);
+            }
         }
     }
 

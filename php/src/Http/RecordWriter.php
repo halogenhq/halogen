@@ -563,6 +563,7 @@ final readonly class RecordWriter
     public function submit(PageResource $page, Resource $resource, Model $found, Closure $submit): mixed
     {
         [$record, $changes, $result] = StoredRecord::connection($resource, $found)->transaction(function () use ($page, $resource, $found, $submit): array {
+            $this->hold($resource);
             $record = $resource->scopedQuery()->whereKey($found->getKey())->lockForUpdate()->firstOrFail();
             $held = $page->under($record);
             $this->access->authorize($held, 'viewAny');

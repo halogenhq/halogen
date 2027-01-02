@@ -385,7 +385,7 @@ final class PanelResources
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
-     * @return array{}|array{parent: mixed}
+     * @return array{}|array{parent: mixed, grandparent?: mixed}
      */
     public static function parentParameter(Resource $resource, ?Model $record): array
     {
@@ -395,7 +395,9 @@ final class PanelResources
         $parent = $resource->parentRecord() ?? ($record === null ? null : $resource->parentOf($record))
             ?? throw new LogicException('The pages of '.$resource::class.' are under a record of '.$resource->parentResource()::class.'. Name it, as in `indexUrl(parent: $record)`.');
 
-        return ['parent' => $parent->getRouteKey()];
+        $above = self::parentParameter($resource->parentResource(), $parent);
+
+        return [...($above === [] ? [] : ['grandparent' => $above['parent']]), 'parent' => $parent->getRouteKey()];
     }
 
     public function clusterUrl(Cluster $cluster): string

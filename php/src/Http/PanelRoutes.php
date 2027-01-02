@@ -568,7 +568,19 @@ final readonly class PanelRoutes
 
             return;
         }
-        $router->middleware(BindParent::class)->group(fn (Router $router) => $this->records($router, $class, $resource, "{$parent->path()}/{parent}/{$resource->slug()}", $panel));
+        $router->middleware(BindParent::class)->group(fn (Router $router) => $this->records($router, $class, $resource, self::address($resource), $panel));
+    }
+
+    /**
+     * Where the resource or the page is, with the keys of what it is under.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private static function address(Resource $resource, string $key = 'parent'): string
+    {
+        $parent = $resource->parentResource();
+
+        return $parent === null ? $resource->path() : self::address($parent, 'grandparent')."/{{$key}}/{$resource->slug()}";
     }
 
     /**
@@ -698,7 +710,7 @@ final readonly class PanelRoutes
 
             return;
         }
-        $router->middleware(BindParent::class)->group(fn (Router $router) => $this->own($router, $class, $resource, "{$parent->path()}/{parent}/{$resource->slug()}", $panel));
+        $router->middleware(BindParent::class)->group(fn (Router $router) => $this->own($router, $class, $resource, self::address($resource), $panel));
     }
 
     /** @param class-string $class */
