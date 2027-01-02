@@ -65,5 +65,6 @@ it('opens a lens to those whom the policy allows beside its viewAny', function (
     auth()->user()?->forceFill(['role' => 'editor'])->save();
     get(AUDITED_LENS)->assertForbidden();
     get(AUDITED_LENS.'/filters/stage/options')->assertForbidden();
-    expect(data_get(courses(), 'subNavigation.*.url'))->toHaveCount(2)->not->toContain(AUDITED_LENS);
+    $urls = data_get(courses(), 'subNavigation.*.url');
+    expect($urls)->toHaveCount(2)->and($urls)->not->toContain(AUDITED_LENS);
 });
