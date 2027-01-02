@@ -47,7 +47,9 @@ abstract class TestCase extends Testbench
     /** @param Application $app */
     protected function defineEnvironment($app): void
     {
-        $app->make('config')->set('cache.default', 'array');
+        $config = $app->make('config');
+        $config->set('auth.providers.users.model', Member::class);
+        $config->set('cache.default', 'array');
     }
 
     /** As an application does in `bootstrap/app.php`. */
