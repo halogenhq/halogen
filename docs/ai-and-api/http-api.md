@@ -17,6 +17,8 @@ The API is then at `/admin/api`. By default, every resource in it is closed, and
 
 A script signs in with an [access token](access-tokens.md) or through [OAuth](oauth.md). Add at least one of them. Without one, :rust[the panel doesn't start]:go[the panel doesn't start]:php[the panel's [test](../testing/index.md#starting-the-panel) fails, and the panel shows an error while `APP_DEBUG` is on].:php[ The tokens need the `laravel/sanctum` package.] The request runs as the user who owns the token, so your [policies](../users/authorization.md) and validation rules apply.
 
+The API is for scripts, and it only takes a token. A page of your own, such as a customer's list of orders, should read your models through your application's routes instead. Don't call the addresses that the panel's pages use either. They are [for a renderer](../shared/routes.md) of the same release, and may change with the next one.
+
 ## Opening a resource
 
 In the resource's :rust[`api`]:go[`API`]:php[`api`] method, you choose what scripts may do. Here, a script may read and edit orders and ship them, but not create or delete them:

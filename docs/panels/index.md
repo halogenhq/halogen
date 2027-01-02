@@ -85,6 +85,18 @@ When your application starts, Halogen checks everything you registered. For exam
 The test that the installer writes checks everything you registered. For example, if a field takes a column that its table doesn't have, the test fails with a message that tells you what to fix.
 :::
 
+:::rust
+If only some of your installations have a screen, such as the public demo, put it in a [plugin](../plugins/build-a-plugin.md#adding-settings). The plugin reads its settings from the environment, and its `register` adds the screen when they ask for it.
+:::
+
+:::go
+If only some of your installations have a screen, such as the public demo, read the setting where you build the panel, and add the screen inside an `if`.
+:::
+
+:::php
+If only some of your installations have a screen, such as the public demo, read the setting from your configuration in `panel`, and add the screen inside an `if`. Keep its class outside the directory that `discover` reads.
+:::
+
 This is the panel of our example store, :rust[with its logo, its sidebar groups and its resources:]:go[with its logo, its sidebar groups and its resources:]:php[with its resources and its dashboard:]
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/1]{meta='title="src/admin/mod.rs"'}
