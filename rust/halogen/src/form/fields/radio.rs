@@ -746,6 +746,12 @@ mod tests {
         assert_eq!(save(&form, &WRITER, None, json!(2)), Ok(()));
         assert!(seen(&form, &EDITOR).get("disabledOptions").is_none());
         assert_eq!(save(&form, &EDITOR, None, json!(3)), Ok(()));
+        let record = Map::from_iter([("priority".to_owned(), json!(3))]);
+        assert_eq!(
+            save(&form, &WRITER, Some(&record), json!("3")),
+            Ok(()),
+            "the record's own"
+        );
         let before = Form::<Post>::new().components((Radio::new(PRIORITY)
             .disabled_options_with(|value, _| value == "1")
             .options([(2, "Normal"), (1, "Low")]),));

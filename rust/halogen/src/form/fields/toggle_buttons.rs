@@ -708,6 +708,8 @@ mod tests {
         assert_eq!(seen(&form, &WRITER)["disabledOptions"], json!(["php"]));
         assert_eq!(save(&form, &WRITER, None, json!(["rust"])), Ok(()));
         assert!(save(&form, &WRITER, None, json!(["php"])).is_err());
+        let record = Map::from_iter([("tags".to_owned(), json!(["php"]))]);
+        assert_eq!(save(&form, &WRITER, Some(&record), json!(["php", "rust"])), Ok(()));
         assert!(seen(&form, &EDITOR).get("disabledOptions").is_none());
         assert_eq!(save(&form, &EDITOR, None, json!(["php"])), Ok(()));
     }

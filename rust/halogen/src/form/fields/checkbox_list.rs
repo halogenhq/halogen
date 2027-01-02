@@ -747,6 +747,13 @@ mod tests {
             save(&form, &WRITER, None, json!(["rust", "php"])),
             Err(vec!["The selected tags is invalid.".to_owned()])
         );
+        let record = Map::from_iter([("tags".to_owned(), json!(["php", "java"]))]);
+        assert_eq!(
+            save(&form, &WRITER, Some(&record), json!(["rust", "php", "java"])),
+            Ok(()),
+            "what the record holds stays"
+        );
+        assert!(save(&form, &WRITER, Some(&record), json!(["python"])).is_err());
         assert!(seen(&form, &EDITOR).get("disabledOptions").is_none());
         assert_eq!(save(&form, &EDITOR, None, json!(["rust", "php"])), Ok(()));
         assert!(

@@ -1421,7 +1421,8 @@ impl FormSpec {
     }
 }
 
-fn texts(value: &Value) -> Vec<String> {
+// The values that a choice field holds, one or many.
+pub(crate) fn texts(value: &Value) -> Vec<String> {
     match value {
         Value::Array(items) => items.iter().filter_map(option_text).collect(),
         value => option_text(value).into_iter().collect(),
@@ -1812,6 +1813,70 @@ mod tests {
         assert_eq!(seen(&form, &WRITER)["disabledOptions"], json!(["true"]));
         assert_eq!(save(&form, &WRITER, None, json!(false)), Ok(()));
         assert_eq!(save(&form, &WRITER, None, json!(true)), invalid("published"));
+    }
+
+    #[test]
+    fn an_edit_keeps_the_choice_that_the_record_holds_and_no_other() {
+        let form = Form::<Post>::new().components((Select::new(Post::TITLE)
+            .options([("published", "Published"), ("draft", "Draft")])
+            .disabled_options_with(|value, _| value == "draft"),));
+        let holding = |value: Value| Map::from_iter([("title".to_owned(), value)]);
+        let refused = || Err(vec!["The selected title is invalid.".to_owned()]);
+        let (draft, gone) = (holding(json!("draft")), holding(json!("gone")));
+        assert_eq!(save(&form, &WRITER, Some(&draft), json!("draft")), Ok(()));
+        assert_eq!(save(&form, &WRITER, Some(&gone), json!("gone")), Ok(()));
+        for (record, value) in [
+            (None, "draft"),
+            (None, "gone"),
+            (Some(&gone), "draft"),
+            (Some(&draft), "gone"),
+            (Some(&holding(json!("published"))), "draft"),
+        ] {
+            assert_eq!(
+                save(&form, &WRITER, record, json!(value)),
+                refused(),
+                "{record:?}: {value}"
+            );
+        }
+
+        let form = Form::<Post>::new().components((Select::new(Post::TAGS)
+            .options([("rust", "Rust"), ("php", "PHP"), ("go", "Go")])
+            .disabled_options_with(|value, _| value != "rust"),));
+        let record = Map::from_iter([("tags".to_owned(), json!(["php", "java"]))]);
+        let edit = |tags: Value| save(&form, &WRITER, Some(&record), tags).is_ok();
+        assert!(edit(json!(["php", "java", "rust"])) && edit(json!(["java"])) && edit(json!([])));
+        assert!(!edit(json!(["php", "go"])) && !edit(json!(["python"])) && !edit(json!("php")));
+    }
+
+    #[test]
+    fn a_code_that_the_select_offers_no_more_stays() {
+        let form = Form::<Post>::new().components((Select::country(Post::TITLE).only(["VN"]),));
+        let record = Map::from_iter([("title".to_owned(), json!("FR"))]);
+        assert_eq!(save(&form, &WRITER, Some(&record), json!("FR")), Ok(()));
+        assert!(save(&form, &WRITER, Some(&record), json!("DE")).is_err());
+        assert!(save(&form, &WRITER, None, json!("FR")).is_err());
+    }
+
+    #[test]
+    fn an_item_keeps_a_choice_that_an_item_of_its_list_holds() {
+        let form = Form::<Post>::new().components((Repeater::has_many(Post::comments).schema(|item| {
+            item.components((Select::new(Comment::PIN)
+                .options([("a", "A"), ("b", "B"), ("c", "C")])
+                .disabled_options_with(|value, _| value != "a"),))
+        }),));
+        let record = json!({ "comments": [{ "id": 3, "pin": "b" }, { "id": 7, "pin": "gone" }] });
+        let record = record.as_object().unwrap();
+        let edit = |pin: &str| {
+            save(
+                &form,
+                &WRITER,
+                Some(record),
+                json!([{ "id": 3, "pin": pin }, { "id": 7, "pin": "gone" }]),
+            )
+        };
+        assert_eq!((edit("b"), edit("a")), (Ok(()), Ok(())));
+        assert!(edit("c").is_err(), "a disabled option that no item holds");
+        assert!(save(&form, &WRITER, None, json!([{ "pin": "b" }])).is_err());
     }
 
     #[test]

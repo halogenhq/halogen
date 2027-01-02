@@ -807,6 +807,9 @@ impl FormInput {
         if operation == Operation::Edit && record.is_some_and(|record| form.is_disabled_for(record)) {
             access.lock_others(form, &[]);
         }
+        if let Some(record) = record.filter(|_| operation != Operation::Create) {
+            access.keep_choices(form.fields(), record);
+        }
         let keys = ItemKeys::of(form, &input);
         let wording = crate::form::Wording::current().await;
         let lost = match (record, ItemPasswords::of(form.fields())?) {

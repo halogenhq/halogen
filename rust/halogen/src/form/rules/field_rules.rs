@@ -392,6 +392,11 @@ impl FieldRules {
         self.one_of(Choices::Codes(codes.clone()), Allowed::Codes(codes), list);
     }
 
+    /// Whether the field chooses among fixed options or codes.
+    pub(crate) fn is_choice(&self) -> bool {
+        self.choices.is_some()
+    }
+
     /// Whether the field chooses one of fixed options or codes, none of which is an empty text.
     pub(crate) fn offers_no_empty_text(&self) -> bool {
         match &self.choices {
@@ -481,7 +486,11 @@ impl FieldRules {
         let rule = (
             Some(RuleKind::OneOf),
             key_of(RuleKind::OneOf),
-            StoredRule::Built(Rule::custom(OneOf { allowed, list })),
+            StoredRule::Choice(OneOf {
+                allowed,
+                kept: Vec::new(),
+                list,
+            }),
         );
         match self.options {
             Some(index) => self.rules[index] = rule,
@@ -552,8 +561,15 @@ impl FieldRules {
         schema
     }
 
-    // `unique` isn't one of them: only the resource can build it, because it queries the model's table.
-    pub(crate) fn rules(&self, required: bool, wording: Option<&Wording>, others: Option<&Others<'_>>) -> Vec<Rule> {
+    // `unique` isn't one of them: only the resource can build it, because it queries the model's table. `kept` is what
+    // the record holds of a choice field, which an edit may write again whatever the options are.
+    pub(crate) fn rules(
+        &self,
+        required: bool,
+        wording: Option<&Wording>,
+        others: Option<&Others<'_>>,
+        kept: &[String],
+    ) -> Vec<Rule> {
         required
             .then(|| self.required(wording))
             .into_iter()
@@ -580,6 +596,13 @@ impl FieldRules {
                         Some(message) => rule.clone().message(message),
                         None => self.with_message(*kind, *key, rule.clone(), wording),
                     }
+                }
+                (Some(kind), StoredRule::Choice(one_of)) => {
+                    let one_of = OneOf {
+                        kept: kept.to_vec(),
+                        ..one_of.clone()
+                    };
+                    self.with_message(*kind, *key, Rule::custom(one_of), wording)
                 }
                 // The catalog's message comes before the scope, so that the scope's own wins.
                 (Some(kind), StoredRule::Scoped(build)) => {
@@ -612,6 +635,7 @@ pub(crate) enum StoredRule {
     // With the name of the field that it compares with.
     Compared(&'static str, Rule),
     Scoped(Arc<dyn Fn(Option<String>) -> Rule + Send + Sync>),
+    Choice(OneOf),
 }
 
 impl StoredRule {
@@ -619,6 +643,7 @@ impl StoredRule {
         match self {
             Self::Built(rule) | Self::Compared(_, rule) => rule.clone(),
             Self::Scoped(build) => build(message),
+            Self::Choice(one_of) => Rule::custom(one_of.clone()),
         }
     }
 }
@@ -733,8 +758,9 @@ impl ValidationRule for ComparedDays {
 }
 
 #[derive(Debug, Clone)]
-struct OneOf {
+pub(crate) struct OneOf {
     allowed: Allowed,
+    kept: Vec<String>,
     list: bool,
 }
 
@@ -752,10 +778,11 @@ impl OneOf {
             (_, _, Some(boolean)) => boolean.to_string(),
             _ => return false,
         };
-        match &self.allowed {
-            Allowed::Values(values) => values.contains(&text),
-            Allowed::Codes(codes) => codes.accepts(&text),
-        }
+        self.kept.contains(&text)
+            || match &self.allowed {
+                Allowed::Values(values) => values.contains(&text),
+                Allowed::Codes(codes) => codes.accepts(&text),
+            }
     }
 }
 
