@@ -7,9 +7,10 @@
 
 use halogen::entries::Infolist;
 use halogen::form::{Form, TextInput};
+use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::testing::{assert_plugin_conforms, plugin_app};
+use halogen::testing::{FixtureNotification, ImportMapping, ImportOutcome, assert_plugin_conforms, plugin_app};
 use halogen::{Cluster, HasTenants, Panel, PanelUser, Tenant, any_user};
 use halogen_react::React;
 use halogen_tags::{CheckUser, Tags, TagsModel, TagsPage, TagsPlugin, TagsUser};
@@ -20,7 +21,7 @@ use laravel::hash::PasswordHash;
 use laravel::lang;
 use laravel::model::{Changes, Column, Draft, Hooks, model};
 use laravel::testing::prelude::*;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use spatie_tags::spatie_translatable::{self, HasTranslations};
 use spatie_tags::{HasTags, Tag, TagModel};
@@ -96,7 +97,7 @@ impl HasTranslations for Label {
 
 /// An organizer of the meetups: Ada names new topics and keeps the topics' list, and Bao chooses among the topics that
 /// exist.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Organizer {
     pub id: i64,
     pub name: String,
@@ -218,6 +219,24 @@ impl<U: PanelUser> halogen::ResourceHooks for MeetupResource<U> {
     }
 }
 
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, user = Organizer, slug = "meetups", without_tenant_scope)]
+impl halogen::ResourceHooks for ImportedMeetupResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((
+            TextInput::new(Meetup::title).required(),
+            topics().input("topics").new_tags_for(MeetupPolicy::create_topics),
+        ))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title),))
+    }
+
+    fn import(action: ImportAction<Meetup>) -> ImportAction<Meetup> {
+        action.columns([ImportColumn::new(Meetup::title), ImportColumn::related_value("topics")])
+    }
+}
+
 fn plugin() -> TagsPlugin {
     TagsPlugin::default()
         .page(
@@ -234,6 +253,16 @@ fn create() -> Application {
             .renderer::<React>()
             .plugin_with(plugin())
             .resource::<MeetupResource<Organizer>>(),
+    )
+}
+
+fn create_with_import() -> Application {
+    application(
+        Panel::new(any_user::<Organizer>)
+            .renderer::<React>()
+            .database_notifications::<FixtureNotification>()
+            .plugin_with(plugin())
+            .resource::<ImportedMeetupResource>(),
     )
 }
 
@@ -668,6 +697,33 @@ async fn each_publication_keeps_its_own_topics_and_shares_the_languages(app: App
         .await
         .assert_ok()
         .assert_exact_json(json!([{ "value": "Vietnamese", "label": "Vietnamese" }]));
+    Ok(())
+}
+
+#[laravel::test(app = create_with_import)]
+async fn an_import_reads_the_names_of_a_cell(app: Application) -> laravel::Result<()> {
+    topic("Rust").await?;
+    let panel = app.halogen::<Organizer>();
+    let row = || [("Title", "Rust Hanoi"), ("Topics", r#"rust, Go,, Go, "Tea, coffee""#)];
+
+    // Bao names no new topic.
+    let refused = panel
+        .import_row::<ImportedMeetupResource>(&bao(), row(), ImportMapping::new())
+        .await?;
+    assert!(matches!(refused, ImportOutcome::Failed(_)), "{refused:?}");
+    assert_eq!(Meetup::query().count().await?, 0);
+
+    let imported = panel
+        .import_row::<ImportedMeetupResource>(&ada(), row(), ImportMapping::new())
+        .await?;
+    assert_eq!(imported, ImportOutcome::Imported);
+    let meetup = Meetup::query().first_or_fail().await?;
+    app.get(format!("/admin/meetups/{}/edit", meetup.id))
+        .acting_as(&bao())
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("record.topics", json!(["Rust", "Go", "Tea, coffee"]));
     Ok(())
 }
 
