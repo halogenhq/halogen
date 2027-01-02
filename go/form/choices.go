@@ -252,7 +252,7 @@ func (l listIn) Validate(ctx context.Context, field validation.Field) error {
 	if !value.IsValid() || (value.Kind() == reflect.Slice || value.Kind() == reflect.Map) && value.Len() == 0 {
 		return nil
 	}
-	values := slices.Concat(l, validate.Kept(ctx, field.Path))
+	values := slices.Concat([]string(l), validate.Kept(ctx, field.Path))
 	// In refuses an empty text whatever its values are.
 	if field.Value == "" && slices.Contains(values, "") {
 		return nil

@@ -18,11 +18,16 @@ type slot struct {
 	Status string `json:"status"`
 }
 
+type slotBlock struct {
+	Type string         `json:"type"`
+	Data jsontext.Value `json:"data"`
+}
+
 type mailing struct {
-	Status   string            `json:"status"`
-	Channels db.JSON[[]string] `json:"channels"`
-	Slots    db.JSON[[]slot]   `json:"slots"`
-	Sections db.JSON[[]slot]   `json:"sections"`
+	Status   string               `json:"status"`
+	Channels db.JSON[[]string]    `json:"channels"`
+	Slots    db.JSON[[]slot]      `json:"slots"`
+	Sections db.JSON[[]slotBlock] `json:"sections"`
 }
 
 // The mailing holds an option that is disabled, or one that its field offers no more.
@@ -59,7 +64,7 @@ func TestAnEditKeepsTheChoiceThatItsRecordHolds(t *testing.T) {
 			return form.NewCheckboxList(&m.Channels).Options(draft, sent, lost).DisabledOptionsFunc(disabled)
 		}, "channels", `["sent", "gone"]`, `["draft", "gone", "sent"]`, `["sent", "lost"]`},
 		"a multiple select": {func(m *mailing) form.Component {
-			return form.NewSelect(&m.Channels).Options(draft, sent, lost).DisabledOptions("sent", "lost")
+			return form.NewSelect(&m.Channels).Multiple().Options(draft, sent, lost).DisabledOptions("sent", "lost")
 		}, "channels", `["sent", "gone"]`, `["draft", "gone", "sent"]`, `["sent", "lost"]`},
 		"an item": {slots(disabling), "slots", `[{"status": "draft"}, {"status": "sent"}]`, `[{"status": "sent"}, {"status": "draft"}]`, `[{"status": "lost"}]`},
 		"a block": {func(m *mailing) form.Component {
