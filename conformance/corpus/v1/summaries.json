@@ -1,5 +1,5 @@
 {
-    "description": "TextColumn::summarize: a footer of a column's sums, averages, ranges and custom summaries over the page's records and all the matching ones, and each group's summaries under its records.",
+    "description": "The summarize of a TextColumn, a TextInputColumn and a ProgressColumn: a footer of a column's sums, averages, ranges and custom summaries over the page's records and all the matching ones, and each group's summaries under its records.",
     "cases": [
         {
             "name": "a footer that sums and averages the page's fees apart from all the records', and ranges their reading times",
@@ -491,6 +491,157 @@
                         "custom": {
                             "unpaid": 1250.5
                         }
+                    }
+                }
+            }
+        },
+        {
+            "name": "a footer that sums the numbers of inputs, between their affixes, and of bars",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "TextInputColumn",
+                            "name": "reading_time",
+                            "label": "Reading time",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "type": "number",
+                            "nullable": true,
+                            "suffix": "min",
+                            "summarizers": [
+                                {
+                                    "kind": "sum"
+                                },
+                                {
+                                    "kind": "range"
+                                }
+                            ],
+                            "card": "meta"
+                        },
+                        {
+                            "component": "ProgressColumn",
+                            "name": "fee",
+                            "label": "Fee",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "maxValue": 2000,
+                            "summarizers": [
+                                {
+                                    "kind": "sum",
+                                    "label": "Total fees"
+                                }
+                            ],
+                            "card": "meta"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "text": "1,246 min"
+                },
+                {
+                    "text": "6 min to 1,240 min"
+                },
+                {
+                    "text": "Total fees"
+                },
+                {
+                    "text": "3,750.5"
+                }
+            ],
+            "props": {
+                "allSummaries": {
+                    "reading_time": {
+                        "sum": 1246,
+                        "range": {
+                            "min": 6,
+                            "max": 1240
+                        }
+                    },
+                    "fee": {
+                        "sum": 3750.5
                     }
                 }
             }

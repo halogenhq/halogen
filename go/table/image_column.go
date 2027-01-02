@@ -32,6 +32,8 @@ type ImageColumn struct {
 	list    bool
 	named   bool
 	ring    int64
+	newTab  bool
+	cells   cells
 }
 
 // NewImageColumn returns a column of the images that field's column holds:
@@ -163,6 +165,26 @@ func (c *ImageColumn) Openable() *ImageColumn {
 	return c
 }
 
+// URLFunc links each record's image to the URL that url returns for it, in
+// place of the row's link, or to none for "" or a URL that isn't safe to
+// follow. The list runs it on the server, for each row, and an error
+// fails the list. The panel fails to boot when the images are Openable too,
+// which a click also opens, or Decorative, which leaves the link without a
+// name.
+func (c *ImageColumn) URLFunc[M any](url func(ctx context.Context, record *M) (string, error)) *ImageColumn {
+	c.cells.over(reflect.TypeFor[M](), "URLFunc")
+	c.cells.url = urlOver(url)
+
+	return c
+}
+
+// OpenURLInNewTab opens the URL of URLFunc in a new tab.
+func (c *ImageColumn) OpenURLInNewTab() *ImageColumn {
+	c.newTab = true
+
+	return c
+}
+
 // DefaultURL sets the URL of the image shown for a missing value.
 func (c *ImageColumn) DefaultURL(url string) *ImageColumn {
 	c.builtin.DefaultURL = &url
@@ -247,12 +269,23 @@ func (c *ImageColumn) bind(probe *bind.Probe) (bound, error) {
 	case c.builtin.Openable != nil && c.storage == nil:
 		problems = append(problems, fmt.Errorf("the %s column opens its images' files, which it reads from no disk: call Disk", name))
 	}
+	if c.cells.url != nil && c.builtin.Openable != nil {
+		problems = append(problems, fmt.Errorf("the %s column's images open over the page and link to a URL: drop Openable or URLFunc", name))
+	}
+	if c.cells.url != nil && c.builtin.Decorative != nil {
+		problems = append(problems, fmt.Errorf("the %s column links images that are decorative, and a link needs a name: call Alt in place of Decorative", name))
+	}
+	cell, err := c.cells.state(probe, name)
+	problems = append(problems, err)
 	image := c.builtin
 	image.ColumnBase = base
+	if c.newTab {
+		image.OpenURLInNewTab = new(true)
+	}
 	if c.named {
 		image.Lazy = new(true)
 		shown.computed.Lazy = true
 	}
 
-	return bound{base: &image.ColumnBase, label: c.shownLabel(), source: shown, image: true, storage: c.storage, opensImages: c.builtin.Openable != nil, builtin: schema.BuiltinColumn{ImageColumn: &image}}, errors.Join(problems...)
+	return bound{base: &image.ColumnBase, label: c.shownLabel(), source: shown, image: true, storage: c.storage, opensImages: c.builtin.Openable != nil, cell: cell, builtin: schema.BuiltinColumn{ImageColumn: &image}}, errors.Join(problems...)
 }

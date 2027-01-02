@@ -183,7 +183,7 @@ A card leaves out a fact that's empty, unless its column has a placeholder. Once
 
 ## Linking a cell [#url_with]
 
-You may link a text or icon cell to a different address for each record using :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`]. Here, clicking a customer's email address opens a message to them:
+You may link a text, icon or [image](image-column.md#linking-the-photos) cell to a different address for each record using :rust[`url_with`]:go[`URLFunc`]:php[`urlUsing`]. Here, clicking a customer's email address opens a message to them:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/18]{meta='preview="Two linked customer email addresses under the Email heading."'}
 

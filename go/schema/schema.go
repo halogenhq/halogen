@@ -1962,8 +1962,8 @@ type TextColumn struct {
 	WithoutClick *bool `json:"withoutClick,omitzero"`
 }
 
-// Summarizer is a summary of a TextColumn's or an IconColumn's values, whose value a list's
-// summaries carry under its Kind, for the page, for all the matching records and for each group.
+// Summarizer is a summary of a column's values, whose value a list's summaries carry under its
+// Kind, for the page, for all the matching records and for each group.
 type Summarizer struct {
 	// Icons is whether a `count` of an `IconColumn` counts the records of each value that the column
 	// draws an icon for, which the summary's `icons` carries.

@@ -952,6 +952,37 @@ func TestACellLinksOnlyToASafeURL(t *testing.T) {
 	}
 }
 
+func TestAnImageLinksToTheURLOfItsRecord(t *testing.T) {
+	title := func(_ context.Context, s *story) (string, error) { return s.Title, nil }
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewImageColumn(&s.Title).Alt("Cover").URLFunc(title).OpenURLInNewTab())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for url, linked := range map[string]bool{"https://example.com/cover": true, "javascript:alert(1)": false, "": false} {
+		state, err := bound.Cells[0].State(t.Context(), &story{Title: url})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := state != nil && state.URL != nil && *state.URL == url; got != linked {
+			t.Errorf("an image links to %q: %v, not %v", url, got, linked)
+		}
+	}
+	for problem, build := range map[string]func(s *story) *table.ImageColumn{
+		"drop Openable or URLFunc": func(s *story) *table.ImageColumn {
+			return table.NewImageColumn(&s.Title).Alt("Cover").Disk("public").Openable().URLFunc(title)
+		},
+		"call Alt in place of Decorative": func(s *story) *table.ImageColumn {
+			return table.NewImageColumn(&s.Title).Decorative().URLFunc(title)
+		},
+	} {
+		if _, err := bindTable(t, func(s *story) *table.Table { return table.New(build(s)) }); err == nil || !strings.Contains(err.Error(), problem) {
+			t.Errorf("the table binds with %v, which doesn't say %q", err, problem)
+		}
+	}
+}
+
 func TestARowLinksWhereItsTableSays(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).RecordURLFunc(func(_ context.Context, s *story) (string, error) { return "/blog/" + s.Title, nil })

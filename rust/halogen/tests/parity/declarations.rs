@@ -3189,7 +3189,16 @@ fn cell_links() -> Vec<Built> {
                 .open_url_in_new_tab(),
         ))
         .to_schema();
-    vec![Built::table(table)]
+    let images = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            ImageColumn::new(Post::cover)
+                .alt("The post's cover")
+                .url_with(|_: &Post| None)
+                .open_url_in_new_tab(),
+        ))
+        .to_schema();
+    vec![Built::table(table), Built::table(images)]
 }
 
 fn record_peek() -> Vec<Built> {
@@ -3272,7 +3281,23 @@ fn summaries() -> Vec<Built> {
                 .summarize(CustomSummary::<f64>::new("unpaid", laravel::db::col("posts.fee").sum()).label("Unpaid")),
         ))
         .to_schema();
-    vec![Built::table(footer), Built::table(grouped), Built::table(custom)]
+    let inputs_and_bars = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            TextInputColumn::new(Post::reading_time)
+                .suffix("min")
+                .summarize((Sum::new(), Range::new())),
+            ProgressColumn::new(Post::fee)
+                .max_value(2000.0)
+                .summarize(Sum::new().label("Total fees")),
+        ))
+        .to_schema();
+    vec![
+        Built::table(footer),
+        Built::table(grouped),
+        Built::table(custom),
+        Built::table(inputs_and_bars),
+    ]
 }
 
 fn icon_counts() -> Vec<Built> {

@@ -26,6 +26,7 @@ type ProgressColumn struct {
 
 	bar         progress.Bar
 	placeholder string
+	summaries   []summary
 	cells       cells
 }
 
@@ -159,6 +160,7 @@ func (c *ProgressColumn) bind(probe *bind.Probe) (bound, error) {
 		return bound{}, err
 	}
 	fixed, maximum, barErr := c.bar.Bind(probe, shown.field.Column, shown.field.Type)
+	summarizers, summaries, summaryErr := bindSummaries(shown.field, c.kind, c.summaries)
 	cell, err := c.cells.state(probe, shown.field.Column)
 	bar := &schema.ProgressColumn{
 		ColumnBase:  base,
@@ -166,7 +168,8 @@ func (c *ProgressColumn) bind(probe *bind.Probe) (bound, error) {
 		Color:       c.bar.Color,
 		Thresholds:  c.bar.Thresholds,
 		Placeholder: optional.Of(c.placeholder),
+		Summarizers: summarizers,
 	}
 
-	return bound{base: &bar.ColumnBase, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{ProgressColumn: bar}, cell: cell, maximum: maximum}, errors.Join(barErr, err)
+	return bound{base: &bar.ColumnBase, label: c.shownLabel(), source: shown, builtin: schema.BuiltinColumn{ProgressColumn: bar}, cell: cell, maximum: maximum, summaries: summaries}, errors.Join(barErr, summaryErr, err)
 }

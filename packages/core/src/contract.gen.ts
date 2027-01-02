@@ -8173,6 +8173,10 @@ export type ImageColumn = ColumnBase & {
      */
     limit?: number;
     /**
+     * Whether the URL that a row carries for the cell opens in a new tab.
+     */
+    openUrlInNewTab?: boolean;
+    /**
      * Whether an image opens over the page, where the user zooms it and goes on to the others. Each image that the server checked is a `FileDetails` in the value in place of its URL.
      */
     openable?: boolean;
@@ -8354,6 +8358,10 @@ export type TextInputColumn = ColumnBase & {
      */
     suffixIconColor?: Color;
     /**
+     * The summaries of the column that the table's footer and its group rows show, in order.
+     */
+    summarizers?: Summarizer[];
+    /**
      * The input's `type`. It defaults to `text`.
      */
     type?: TextInputType;
@@ -8385,6 +8393,10 @@ export type ProgressColumn = ColumnBase & {
      * The text shown for a blank value.
      */
     placeholder?: string;
+    /**
+     * The summaries of the column that the table's footer and its group rows show, in order.
+     */
+    summarizers?: Summarizer[];
     /**
      * The colors of the bar from a share of its maximum up, where the highest that the value reaches
      * wins.
@@ -13811,7 +13823,7 @@ export interface ColumnBase {
     wrapHeader?: boolean;
 }
 /**
- * A summary of a `TextColumn`'s or an `IconColumn`'s values, whose value a list's summaries carry
+ * A summary of a column's values, whose value a list's summaries carry
  * under its `kind`, for the page, for all the matching records and for each group.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema

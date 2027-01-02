@@ -45,6 +45,31 @@ func TestAColumnCarriesItsSummariesIntoTheSchema(t *testing.T) {
 	}
 }
 
+func TestInputsAndBarsSumUpTheirOwnColumn(t *testing.T) {
+	probe, l := bindProbe[ledger]()
+	bound, err := table.New(
+		table.NewTextInputColumn(&l.Fee).Summarize(table.NewSum()),
+		table.NewProgressColumn(&l.Rating).MaxValue(5).Summarize(table.NewAverage(), table.NewRange()),
+	).BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fee, rating := bound.Summaries["fee"], bound.Summaries["rating"]; len(fee) != 1 || !fee[0].Integer || len(rating) != 2 {
+		t.Errorf("the list sums the fees as %+v and the ratings as %+v", fee, rating)
+	}
+	for want, build := range map[string]func(l *ledger) table.Column{
+		"holds no number, which its sum summary needs": func(l *ledger) table.Column { return table.NewTextInputColumn(&l.Title).Summarize(table.NewSum()) },
+		"which only an IconColumn draws": func(l *ledger) table.Column {
+			return table.NewProgressColumn(&l.Rating).MaxValue(5).Summarize(table.NewCount().Icons())
+		},
+	} {
+		probe, l := bindProbe[ledger]()
+		if _, err := table.New(build(l)).BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the table binds with %v, not a problem that says %q", err, want)
+		}
+	}
+}
+
 func TestADecimalSumsUpAndAveragesAndItsAverageIsADecimal(t *testing.T) {
 	type invoice struct {
 		ID    int64           `json:"id"`

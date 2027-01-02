@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Model;
 /** An input in each row, which writes its text or its number as the user leaves it. */
 final class TextInputColumn extends EditableColumn
 {
+    use SummarizesValues;
+
     private ?InputMode $inputMode = null;
 
     private bool $isEmail = false;
@@ -144,7 +146,7 @@ final class TextInputColumn extends EditableColumn
     /** @internal */
     public function problems(): array
     {
-        return [...parent::problems(), ...array_keys(array_filter([
+        return [...parent::problems(), ...$this->summaryProblems(), ...array_keys(array_filter([
             'has email(), and its column holds a number.' => $this->isEmail && $this->holdsNumber(),
             'has step(), and its column holds text.' => $this->step !== null && ! $this->holdsNumber(),
         ]))];
@@ -168,6 +170,7 @@ final class TextInputColumn extends EditableColumn
             suffix: $this->suffix ?? Absent::Property,
             suffixIcon: $this->suffixIcon ?? Absent::Property,
             suffixIconColor: $this->suffixIconColor ?? Absent::Property,
+            summarizers: $this->summaries(),
             type: match (true) {
                 $this->isEmail => TextInputType::Email,
                 $this->holdsNumber() && ! $isDecimal => TextInputType::Number,

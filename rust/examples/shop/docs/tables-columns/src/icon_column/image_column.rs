@@ -205,6 +205,24 @@ pub mod openable {
     }
 }
 
+pub mod url_with {
+    use crate::models::*;
+    use halogen::table::*;
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        table.columns([
+            //#region tables/image-column/url
+            ImageColumn::new(Product::images)
+                .alt("Product photo")
+                .disk("public")
+                .url_with(|product: &Product| {
+                    Some(format!("https://shop.example/products/{}", product.slug))
+                })
+                .open_url_in_new_tab(),
+            //#endregion tables/image-column/url
+        ])
+    }
+}
+
 pub mod related {
     //#region tables/image-column/related
     use std::collections::HashMap;

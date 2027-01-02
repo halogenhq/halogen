@@ -20,6 +20,7 @@ final readonly class ImageColumn extends WireObject implements BuiltinColumn
         public int|Absent $imageWidth = Absent::Property,
         public bool|Absent $lazy = Absent::Property,
         public int|Absent $limit = Absent::Property,
+        public bool|Absent $openUrlInNewTab = Absent::Property,
         public bool|Absent $openable = Absent::Property,
         public int|Absent $overlap = Absent::Property,
         public int|Absent $ring = Absent::Property,

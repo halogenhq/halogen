@@ -306,3 +306,4 @@ These methods work on a text input:
 | Text | `prefix`, `suffix` | `Prefix`, `Suffix` | `prefix`, `suffix` | Show text inside the input. |
 | Icons | `prefix_icon`, `suffix_icon` | `PrefixIcon`, `SuffixIcon` | `prefixIcon`, `suffixIcon` | Show an icon inside the input. |
 | Icon colors | `prefix_icon_color`, `suffix_icon_color` | `PrefixIconColor`, `SuffixIconColor` | `prefixIconColor`, `suffixIconColor` | Color the icons. |
+| [Summaries](summaries.md#summarizing-inputs-and-bars) | `summarize` | `Summarize` | `summarize` | Show a total or an average below the column. |

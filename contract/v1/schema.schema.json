@@ -6309,6 +6309,10 @@
                             "minimum": 0,
                             "type": "integer"
                         },
+                        "openUrlInNewTab": {
+                            "description": "Whether the URL that a row carries for the cell opens in a new tab.",
+                            "type": "boolean"
+                        },
                         "openable": {
                             "description": "Whether an image opens over the page, where the user zooms it and goes on to the others. Each image that the server checked is a `FileDetails` in the value in place of its URL.",
                             "type": "boolean"
@@ -7751,6 +7755,13 @@
                         "placeholder": {
                             "description": "The text shown for a blank value.",
                             "type": "string"
+                        },
+                        "summarizers": {
+                            "description": "The summaries of the column that the table's footer and its group rows show, in order.",
+                            "items": {
+                                "$ref": "#/$defs/Summarizer"
+                            },
+                            "type": "array"
                         },
                         "thresholds": {
                             "description": "The colors of the bar from a share of its maximum up, where the highest that the value reaches\nwins.",
@@ -10045,7 +10056,7 @@
             ]
         },
         "Summarizer": {
-            "description": "A summary of a `TextColumn`'s or an `IconColumn`'s values, whose value a list's summaries carry\nunder its `kind`, for the page, for all the matching records and for each group.",
+            "description": "A summary of a column's values, whose value a list's summaries carry\nunder its `kind`, for the page, for all the matching records and for each group.",
             "type": "object",
             "properties": {
                 "icons": {
@@ -11214,6 +11225,13 @@
                         "suffixIconColor": {
                             "$ref": "#/$defs/Color",
                             "description": "The color of the suffix icon."
+                        },
+                        "summarizers": {
+                            "description": "The summaries of the column that the table's footer and its group rows show, in order.",
+                            "items": {
+                                "$ref": "#/$defs/Summarizer"
+                            },
+                            "type": "array"
                         },
                         "type": {
                             "$ref": "#/$defs/TextInputType",
