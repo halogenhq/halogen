@@ -809,6 +809,25 @@ fn select_parents() -> Vec<Built> {
     )]
 }
 
+fn choice_parents() -> Vec<Built> {
+    vec![Built::form(
+        Form::<Post>::new()
+            .components((
+                Select::new(Post::status).options([("draft", "Draft"), ("published", "Published")]),
+                Radio::new(Post::category)
+                    .options_with(Post::status, |_status: String| async { Ok([("rust", "Rust")]) }),
+                CheckboxList::new(Post::tags)
+                    .options_with((Post::status, Post::category), |_: (String, String)| async {
+                        Ok([("rust", "Rust")])
+                    }),
+                ToggleButtons::new(Post::channels)
+                    .multiple()
+                    .options_with(Post::status, |_status: String| async { Ok([("web", "Website")]) }),
+            ))
+            .to_schema(),
+    )]
+}
+
 fn checkbox() -> Vec<Built> {
     vec![Built::form(
         Form::<Post>::new()
@@ -3913,6 +3932,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("save-buttons", save_buttons),
         ("conditions", conditions),
         ("select-parents", select_parents),
+        ("choice-parents", choice_parents),
         ("checkbox-list", checkbox_list),
         ("radio", radio),
         ("hidden", hidden),

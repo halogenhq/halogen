@@ -262,36 +262,8 @@ impl<M, V: FormValue> Select<M, V> {
             self.spec.disabled.is_none(),
             "the `{name}` select disables options, which `options_from` can't load"
         );
-        let names: Vec<Cow<'static, str>> = parents.names();
-        assert!(
-            names.iter().all(|parent| parent != name),
-            "the options of the `{name}` select can't depend on the select itself"
-        );
-        let load = move |parents: Vec<Value>| -> BoxFuture<'static, Vec<SelectOption>> {
-            let Some(parents) = P::values(parents) else {
-                return Box::pin(async { Ok(Vec::new()) });
-            };
-            let options = options(parents);
-            Box::pin(async move {
-                options
-                    .await?
-                    .into_iter()
-                    .map(|(value, label)| {
-                        let value = serde_json::to_value(value).ok().and_then(as_text).ok_or_else(|| {
-                            laravel::abort_with(
-                                500,
-                                format!("an option of the `{name}` select must serialize to a string or a number"),
-                            )
-                        })?;
-                        Ok(SelectOption::new(value, label))
-                    })
-                    .collect()
-            })
-        };
-        self.spec.field.set_options_from(OptionsFrom {
-            parents: names,
-            load: Arc::new(load),
-        });
+        let options = OptionsFrom::new(name, "select", parents, options);
+        self.spec.field.set_options_from(options);
         self.spec.settle_details();
         self
     }
@@ -938,10 +910,7 @@ impl SelectSpec {
                 ignore_record: options.is_ignoring_record(),
             }),
             options_from: match (self.field.options_from(), self.field.morph()) {
-                (Some(options), _) => Some(match options.parents.as_slice() {
-                    [parent] => schema::OptionsFrom::Field(parent.to_string()),
-                    parents => schema::OptionsFrom::Fields(parents.iter().map(ToString::to_string).collect()),
-                }),
+                (Some(options), _) => Some(options.to_schema()),
                 (None, Some(morph)) => Some(schema::OptionsFrom::Field(morph.kind.into())),
                 (None, None) => None,
             },
@@ -953,13 +922,13 @@ impl SelectSpec {
 
 field!(Select<V, R>, SelectSpec);
 
-/// A column type that a select's options can depend on (see [`Select::options_with`]), and the
+/// A column type that a field's options can depend on (see [`Select::options_with`]), and the
 /// type of the value that the options are loaded for: a nullable column's is the type inside the
 /// `Option`, since a parent without a value has no options.
 #[diagnostic::on_unimplemented(
-    message = "a select's options can't depend on a column of type `{Self}`",
-    label = "this column can't be the parent of a select's options",
-    note = "`Select::options_with` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one"
+    message = "a field's options can't depend on a column of type `{Self}`",
+    label = "this column can't be the parent of a field's options",
+    note = "`options_with` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one"
 )]
 pub trait ParentValue: FormValue {
     /// The value that the parent field's options submit.
@@ -1011,13 +980,13 @@ fn parent_value<T: ParentValue>(value: Value) -> Option<T::Value> {
     T::filled(input?)
 }
 
-/// A field that a select's options depend on: a column of the `Form<M>` whose type is a [`ParentValue`],
+/// A field that another field's options depend on: a column of the `Form<M>` whose type is a [`ParentValue`],
 /// or a field of the form around the item, from [`outer_field`](crate::form::outer_field). `K` only
 /// tells the two apart and is always inferred.
 #[diagnostic::on_unimplemented(
-    message = "a select's options can't depend on `{Self}`",
+    message = "a field's options can't depend on `{Self}`",
     label = "this isn't a column that the options can depend on",
-    note = "`Select::options_with` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one"
+    note = "`options_with` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one"
 )]
 pub trait Parent<M, K> {
     /// The field's column type.
@@ -1047,13 +1016,13 @@ impl<M, T: ParentValue> Parent<M, FieldRef<M, T>> for FieldRef<M, T> {
     }
 }
 
-/// The fields that a select's options depend on (see [`Select::options_with`]): one [`Parent`], such as
+/// The fields that a field's options depend on (see [`Select::options_with`]): one [`Parent`], such as
 /// `Post::category_id`, or a tuple of 2 to 4 of them, such as `(Booking::venue_id, Booking::floor)`.
 /// `K` only tells one field from a tuple and is always inferred.
 #[diagnostic::on_unimplemented(
-    message = "a select's options can't depend on `{Self}`",
+    message = "a field's options can't depend on `{Self}`",
     label = "this isn't a column, or a tuple of 2 to 4 columns, that the options can depend on",
-    note = "`Select::options_with` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one, or a tuple of 2 to 4 such columns"
+    note = "`options_with` takes a column of text, a number, a boolean, a date or a timestamp, or an `Option` of one, or a tuple of 2 to 4 such columns"
 )]
 pub trait Parents<M, K> {
     /// What the options are loaded for: the column's [`ParentValue::Value`], or a tuple of them.
@@ -1113,6 +1082,56 @@ pub(crate) struct OptionsFrom {
 }
 
 impl OptionsFrom {
+    // The options that `options` gives for the values of `parents`, of the field `name`, a `kind` such as "select".
+    #[track_caller]
+    pub(super) fn new<M, P, K, F, Fut, I, O, L>(name: &'static str, kind: &'static str, parents: P, options: F) -> Self
+    where
+        P: Parents<M, K>,
+        F: Fn(P::Value) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<I>> + Send + 'static,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        let names = parents.names();
+        assert!(
+            names.iter().all(|parent| parent != name),
+            "the options of the `{name}` {kind} can't depend on the {kind} itself"
+        );
+        let load = move |parents: Vec<Value>| -> BoxFuture<'static, Vec<SelectOption>> {
+            let Some(parents) = P::values(parents) else {
+                return Box::pin(async { Ok(Vec::new()) });
+            };
+            let options = options(parents);
+            Box::pin(async move {
+                options
+                    .await?
+                    .into_iter()
+                    .map(|(value, label)| {
+                        let value = serde_json::to_value(value).ok().and_then(as_text).ok_or_else(|| {
+                            laravel::abort_with(
+                                500,
+                                format!("an option of the `{name}` {kind} must serialize to a string or a number"),
+                            )
+                        })?;
+                        Ok(SelectOption::new(value, label))
+                    })
+                    .collect()
+            })
+        };
+        Self {
+            parents: names,
+            load: Arc::new(load),
+        }
+    }
+
+    pub(super) fn to_schema(&self) -> schema::OptionsFrom {
+        match self.parents.as_slice() {
+            [parent] => schema::OptionsFrom::Field(parent.to_string()),
+            parents => schema::OptionsFrom::Fields(parents.iter().map(ToString::to_string).collect()),
+        }
+    }
+
     pub(crate) fn parents(&self) -> impl Iterator<Item = &str> {
         self.parents.iter().map(Cow::as_ref)
     }
@@ -1507,7 +1526,7 @@ mod tests {
     use super::*;
     use crate::form::{
         CheckboxList, FieldAccess, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater,
-        TextInput, Wording, located, outer_field,
+        TextInput, ToggleButtons, Wording, located, outer_field,
     };
     use crate::i18n::tests::localized as application;
     use crate::model_column::fixtures::{Comment, Post};
@@ -2402,6 +2421,37 @@ mod tests {
         assert!(check(json!({ "title": "cd", "cities": [] })));
         assert!(!check(json!({ "title": "ab", "cities": ["a", "c"] })));
         assert!(!check(json!({ "title": "cd", "cities": ["a"] })));
+    }
+
+    #[test]
+    fn a_choice_that_shows_every_option_is_checked_as_a_selects() {
+        let tags = || Column::<Json<Vec<String>>>("tags", PhantomData);
+        let options =
+            |title: String| async move { Ok([("a", "A"), ("b", "B")].into_iter().filter(move |_| title == "ab")) };
+        let forms = [
+            Form::<Post>::new().components((CheckboxList::new(tags()).options_with(Post::TITLE, options),)),
+            Form::<Post>::new().components((ToggleButtons::new(tags()).multiple().options_with(Post::TITLE, options),)),
+            Form::<Post>::new().components((Radio::new(ROOM).options_with(Post::TITLE, options),)),
+        ];
+        for (form, (field, several)) in forms.iter().zip([("tags", true), ("tags", true), ("room", false)]) {
+            let chosen = |value: &str| if several { json!([value]) } else { json!(value) };
+            let check = |title: &str, value: &str| {
+                let input = Map::from_iter([("title".to_owned(), json!(title)), (field.to_owned(), chosen(value))]);
+                let keys = ItemKeys::default();
+                ready(
+                    form.spec
+                        .check_dependent_options(Operation::Create, &input, &keys, None),
+                )
+                .is_ok()
+            };
+            assert!(check("ab", "a"), "{field}");
+            assert!(!check("ab", "c"), "{field}");
+            assert!(!check("cd", "a"), "{field}");
+            assert_eq!(
+                self::options(form, field, json!("ab")).map(|options| options.len()),
+                Some(2)
+            );
+        }
     }
 
     const FLOOR: Column<i32> = Column("floor", PhantomData);

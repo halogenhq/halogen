@@ -7,7 +7,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{as_text, labelled, options_problem};
+use super::select::{OptionsFrom, Parents, as_text, labelled, options_problem};
 use crate::form::field::DisabledFn;
 use crate::form::{DefaultWith, Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Offer, RelatedValue, field};
 use crate::i18n::{KeyLabels, Label};
@@ -172,8 +172,8 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     ///
     /// # Panics
     ///
-    /// When the list is a relationship's or a related value's, or when a value isn't one the column takes or repeats
-    /// another, so that the panel fails to boot.
+    /// When the list loads its options, or when a value isn't one the column takes or repeats another, so that the
+    /// panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         self.spec.assert_fixed_options();
@@ -223,6 +223,48 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         }
         self.spec.fixed = true;
         self.spec.allow_options();
+        self
+    }
+
+    /// Gets the options from the value of another field of the form, or of several, as
+    /// [`Select::options_with`](super::select::Select::options_with) does:
+    ///
+    /// ```ignore
+    /// CheckboxList::new(Customer::delivery_days)
+    ///     .options_with(Customer::country, |country: String| async move { Ok(delivery_days(&country)) })
+    /// ```
+    ///
+    /// The page loads the options for the parent's value, and again a moment after it changes, which drops a choice
+    /// that the new options don't include. A write may only choose among the options of the parents' values, and an
+    /// edit may keep the choice and the parents that the record holds.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set or some are disabled, or when a parent is the field's own column, so that the
+    /// panel fails to boot.
+    #[track_caller]
+    pub fn options_with<P, K, F, Fut, I, O, L>(mut self, parents: P, options: F) -> Self
+    where
+        P: Parents<M, K>,
+        F: Fn(P::Value) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<I>> + Send + 'static,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        let name = self.spec.field.name();
+        self.spec.assert_fixed_options();
+        assert!(
+            !self.spec.fixed,
+            "the options of the `{name}` checkbox list are already set"
+        );
+        assert!(
+            !self.spec.field.disables_options(),
+            "the `{name}` checkbox list disables options, which `options_with` loads for each request"
+        );
+        let options = OptionsFrom::new(name, "checkbox list", parents, options);
+        self.spec.field.set_options_from(options);
+        self.spec.settle_details();
         self
     }
 
@@ -392,8 +434,8 @@ impl<M, V> CheckboxList<M, V> {
     ///
     /// # Panics
     ///
-    /// When the list is a relationship's, whose options load as the user asks for them, or a related value's, whose
-    /// options disable their own, so that the panel fails to boot.
+    /// When the list is a relationship's or loads its options with [`options_with`](Self::options_with), or is a
+    /// related value's, whose options disable their own, so that the panel fails to boot.
     #[track_caller]
     pub fn disabled_options_with(
         mut self,
@@ -401,7 +443,9 @@ impl<M, V> CheckboxList<M, V> {
     ) -> Self {
         let name = self.spec.field.name();
         assert!(
-            self.spec.field.relationship().is_none() && !self.spec.record_options,
+            self.spec.field.relationship().is_none()
+                && !self.spec.record_options
+                && self.spec.field.options_from().is_none(),
             "the `{name}` checkbox list loads its options, which it can't disable"
         );
         let disabled: Arc<DisabledFn> = Arc::new(disabled);
@@ -464,6 +508,10 @@ impl CheckboxListSpec {
             !self.record_options,
             "the `{name}` checkbox list gets its options from its related value"
         );
+        assert!(
+            self.field.options_from().is_none(),
+            "the `{name}` checkbox list gets its options from `options_with`"
+        );
     }
 
     #[track_caller]
@@ -492,11 +540,14 @@ impl CheckboxListSpec {
             ("a description", self.descriptions.keys().collect()),
             ("an icon", self.icons.keys().collect()),
         ];
-        let given = self.fixed || self.record_options || self.field.relationship().is_some();
+        let given = self.fixed
+            || self.record_options
+            || self.field.relationship().is_some()
+            || self.field.options_from().is_some();
         let problem = options_problem(
             &self.field,
             given,
-            "`options`, `enum_options` or `option_groups`",
+            "`options`, `enum_options`, `option_groups` or `options_with`",
             &values,
             details,
         );
@@ -546,6 +597,7 @@ impl CheckboxListSpec {
                 ..Relationship::default()
             }),
             record_options: self.record_options,
+            options_from: self.field.options_from().map(OptionsFrom::to_schema),
         }
     }
 }
@@ -646,7 +698,7 @@ mod tests {
             form.spec.check(&[]),
             Err(SchemaError::NoOptions {
                 field: ["tags"],
-                sources: "`options`, `enum_options` or `option_groups`",
+                sources: "`options`, `enum_options`, `option_groups` or `options_with`",
             })
         );
     }
@@ -905,5 +957,41 @@ mod tests {
         assert_eq!(error.to_string(), "The tags field has more than 500 items.");
         assert!(write(tags().max_items_for_processing(2), 3).is_err());
         assert!(write(tags().max_items_for_processing(600), 600).is_ok());
+    }
+
+    fn dependent() -> CheckboxList<Post, Json<Vec<String>>> {
+        CheckboxList::new(Post::TAGS).options_with(Post::TITLE, |_: String| async { Ok([("rust", "Rust")]) })
+    }
+
+    #[test]
+    fn options_follow_another_field() {
+        let schema = schema(dependent());
+        assert_eq!(schema["optionsFrom"], "title");
+        assert!(schema.get("options").is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "the options of the `tags` checkbox list are already set")]
+    fn options_have_one_source() {
+        let _ = tags().options_with(Post::TITLE, |_: String| async { Ok([("rust", "Rust")]) });
+    }
+
+    #[test]
+    #[should_panic(expected = "the `tags` checkbox list gets its options from `options_with`")]
+    fn options_of_another_field_take_no_fixed_ones() {
+        let _ = dependent().options([("go", "Go")]);
+    }
+
+    #[test]
+    fn options_of_another_field_take_no_descriptions() {
+        let form = Form::<Post>::new().components((dependent().descriptions([("rust", "Systems")]),));
+        assert_eq!(
+            form.spec.check(&[]),
+            Err(SchemaError::UnmatchedOption {
+                field: ["tags"],
+                detail: "a description",
+                value: "rust".into(),
+            })
+        );
     }
 }

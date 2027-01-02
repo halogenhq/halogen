@@ -1270,6 +1270,10 @@ impl Field {
         self.disabled_options = Some(DisabledOptions { values, disabled });
     }
 
+    pub(crate) fn disables_options(&self) -> bool {
+        self.disabled_options.is_some()
+    }
+
     pub(crate) fn set_disabled_values(&mut self, values: Vec<String>) {
         if let Some(options) = &mut self.disabled_options {
             options.values = values;

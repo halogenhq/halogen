@@ -752,7 +752,7 @@ impl FormInput {
     /// model's typed column. On create, a field whose column is in `required_on_create` is also
     /// required, because the insert would fail without it. A row of an import writes its columns even
     /// where the page shows them disabled or read-only (see
-    /// [`ImportAction`](crate::import::ImportAction)). Once they pass, a select whose options depend
+    /// [`ImportAction`](crate::import::ImportAction)). Once they pass, a field whose options depend
     /// on other fields must choose among those of their values (see
     /// [`Select::options_with`](crate::form::Select::options_with)), and one whose options the server
     /// finds as the user types, values that it labels (see
