@@ -143,6 +143,7 @@ func shopLogin(route *routing.Router, _ *config.Config) {
 		return auth.RedirectIntended("/")
 	})
 	route.Get("/two-factor-challenge", func(*web.Request) *web.Response { return web.NoContent() }).Name("two-factor.challenge")
+	route.Get("/token", func(r *web.Request) *web.Response { return web.Text(r.Session().Token()) })
 	route.Post("/staff-login", func(r *web.Request) *web.Response {
 		user := newColleague(shopperWithoutPassword, "ada")
 		if err := auth.Login(r, user, false); err != nil {
@@ -311,6 +312,33 @@ func TestASecondFactorFollowsTheGuard(t *testing.T) {
 	browser.PostJSON(challenge, map[string]any{"provider": "sms", "code": "123456"}).AssertRedirectContains("/portal/orders")
 	browser.Get("/portal/orders").AssertOK()
 	client.Client.NewBrowser().WithoutRedirects().Get(challenge).AssertRedirect("/portal")
+}
+
+func TestTheNextUserOfAGuardInheritsNothingFromTheSession(t *testing.T) {
+	sms := halogentest.NewFakeMultiFactorAuthenticationProvider[shopper]("sms")
+	sms.Enable(&shopper{ID: 6})
+	sms.Enable(&shopper{ID: 7})
+	client, _ := portalClient(t, func(panel *halogen.Panel[shopper]) *halogen.Panel[shopper] {
+		return panel.MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().Provider(sms))
+	})
+	const challenge = "/portal/multi-factor-authentication/challenge"
+	browser := client.Client.NewBrowser().WithoutRedirects()
+	first, next := browser.WithHeader("X-Shopper", "7"), browser.WithHeader("X-Shopper", "6")
+	code := map[string]any{"provider": "sms", "code": "123456"}
+
+	first.Get("/portal/orders").AssertRedirect(challenge)
+	first.PostJSON(challenge, code).AssertRedirectContains("/portal/orders")
+	first.PostJSON("/portal/confirm-password", code).AssertStatus(http.StatusCreated)
+	closesOrders(first).AssertRedirect("/portal/profile")
+	token := browser.Get("/token").Body
+
+	next.Get("/portal/orders").AssertRedirect(challenge)
+	if browser.Get("/token").Body == token {
+		t.Error("the next user has the CSRF token of the one before")
+	}
+	next.PostJSON(challenge, code).AssertRedirectContains("/portal/orders")
+	closesOrders(next).AssertStatus(http.StatusLocked)
+	first.Get("/portal/orders").AssertRedirect(challenge)
 }
 
 func TestAGuardsUserVerifiesTheirEmailAddress(t *testing.T) {

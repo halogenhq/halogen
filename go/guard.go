@@ -48,7 +48,11 @@ func (p *panel) runGuard(r *web.Request, next web.Next) *web.Response {
 		return next(r)
 	}
 
-	return panelsession.Guard{Guard: p.account.guard}.Handle(r, next)
+	return panelsession.Guard{Guard: p.account.guard}.Handle(r, func(r *web.Request) *web.Response {
+		p.accounts.Enter(r, p.id)
+
+		return next(r)
+	})
 }
 
 // Laravel's session guard alone changes a password and ends the other sessions that it opened.

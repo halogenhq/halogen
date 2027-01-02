@@ -187,6 +187,25 @@ it('asks for the second factor after the guard', function () {
     sends('GET', '/portal/orders')->assertOk();
 });
 
+it('leaves nothing in the session for the next user of the guard', function () {
+    [$ada, $eve] = [Customer::join(), Customer::join('eve@example.com')];
+    app()->instance(Riddle::class, (new FakeMultiFactorAuthenticationProvider('riddle'))->enable($ada)->enable($eve));
+    $challenge = '/portal/multi-factor-authentication/challenge';
+    $passes = fn (Customer $customer, string $at): TestResponse => sends('POST', $at, ['X-Customer' => $customer->id], ['provider' => 'riddle', 'code' => '123456']);
+
+    sends('GET', '/portal/orders', ['X-Customer' => $ada->id])->assertRedirect($challenge);
+    $passes($ada, $challenge)->assertRedirect('/portal/orders');
+    $passes($ada, '/portal/confirm-password')->assertSessionHasNoErrors();
+    expect(closesOrders($ada)->status())->not->toBe(423);
+    [$id, $token] = [Session::getId(), Session::token()];
+
+    sends('GET', '/portal/orders', ['X-Customer' => $eve->id])->assertRedirect($challenge);
+    expect(Session::getId())->not->toBe($id)->and(Session::token())->not->toBe($token);
+    $passes($eve, $challenge)->assertRedirect('/portal/orders');
+    closesOrders($eve)->assertStatus(423);
+    sends('GET', '/portal/orders', ['X-Customer' => $ada->id])->assertRedirect($challenge);
+});
+
 it('keeps the guard\'s user to their tenants', function () {
     $ada = Customer::join();
     $shops = Publication::unguarded(fn (): array => [Publication::query()->create(['name' => 'Compiler', 'slug' => 'compiler']), Publication::query()->create(['name' => 'Linker', 'slug' => 'linker'])]);

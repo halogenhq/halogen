@@ -45,6 +45,15 @@ func answerTab(r *web.Request, next web.Next) *web.Response {
 	return response
 }
 
+// ForgetAnswers drops the answers to the tabs of a user whose session another
+// has.
+func ForgetAnswers(s *session.Session) {
+	s.Forget(waitingAnswers)
+	if _, ok := s.Pull[string](flashedBy); ok {
+		s.Forget(answerKeys...)
+	}
+}
+
 func takeAnswer(s *session.Session, tab string, now int64) {
 	waiting, _ := s.Pull[map[string]answer](waitingAnswers)
 	maps.DeleteFunc(waiting, func(_ string, a answer) bool { return a.Until <= now })

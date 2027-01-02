@@ -16,7 +16,7 @@ use crate::schema::props::AppAuthenticationSecret;
 use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};
 
-const SECRET: &str = "halogen.multi_factor_authentication.app_secret";
+pub(crate) const SECRET: &str = "halogen.multi_factor_authentication.app_secret";
 
 const SECRET_MINUTES: i64 = 10;
 

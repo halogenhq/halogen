@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 use super::run_guard::BeforeGuard;
 use super::{BlockSession, is_held, request_user, tab_answers, unauthenticated};
 use crate::PanelUser;
-use crate::accounts::{idle, impersonation};
+use crate::accounts::{guard, idle, impersonation};
 use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
 
@@ -169,7 +169,12 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
             let mut request = request;
             let session = request.session()?.clone();
             let before = match request.extensions_mut().remove::<BeforeGuard>() {
-                Some(BeforeGuard(contents)) => contents,
+                Some(BeforeGuard(contents)) => {
+                    if let Some(user) = request_user::<U>(&request).await? {
+                        guard::enter(&self.0, &session, &user, is_session_read_only(&request))?;
+                    }
+                    contents
+                }
                 None => contents(&session),
             };
             if !is_held(&request) {

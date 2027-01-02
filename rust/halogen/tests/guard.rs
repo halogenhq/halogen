@@ -33,6 +33,7 @@ use support::tenants::{ANVIL, FORGE, Publication};
 const PASSWORD: &str = "$2y$04$/rGE.HeQ77SzipRofmaSX.SlJfeUVEcgQZUQwsXq2Ocp0PsNHQ.Gm";
 
 const CUSTOMER: i64 = 7;
+const NEXT: i64 = 6;
 const WITHOUT_PASSWORD: i64 = 8;
 const BLOCKED: i64 = 9;
 
@@ -183,8 +184,10 @@ async fn login(session: Session, Params(id): Params<i64>) -> laravel::Result<Red
     Ok(Redirect::intended(show_login, ()))
 }
 
-async fn staff_login(auth: Auth<User>) -> laravel::Result<Redirect> {
-    auth.login(&User::new(CUSTOMER, "Ann")).await?;
+async fn staff_login(auth: Auth<User>, session: Session) -> laravel::Result<Redirect> {
+    let user = User::new(WITHOUT_PASSWORD, "Ann");
+    auth.login(&user).await?;
+    record_login(&session, &user)?;
     Ok(Redirect::to("/admin"))
 }
 
@@ -240,6 +243,12 @@ async fn reload(app: &Application, request: TestRequest) -> TestRequest {
         .header("x-inertia-partial-data", "orders")
 }
 
+fn close_orders(app: &Application) -> TestRequest {
+    app.post("/portal/user-menu/actions/close-orders")
+        .header("accept", "application/json")
+        .json(json!({}))
+}
+
 fn boot_report(panel: &Panel<Customer, Portal>) -> String {
     let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| assert_panel_boots(panel)))
         .expect_err("the panel boots");
@@ -278,6 +287,13 @@ async fn a_user_of_the_session_guard_is_a_guest(app: Application) {
         .with_cookies_from(&staff)
         .await
         .assert_redirect_to("/login");
+
+    // Their login confirms nothing for the customer with their ID.
+    close_orders(&app)
+        .header("x-customer", WITHOUT_PASSWORD.to_string())
+        .with_cookies_from(&staff)
+        .await
+        .assert_status(423);
 }
 
 #[laravel::test(app = create)]
@@ -373,11 +389,7 @@ async fn a_logout_ends_the_session_and_leads_to_the_applications_login(app: Appl
 
 #[laravel::test(app = create)]
 async fn a_user_confirms_with_their_password_or_their_recent_login(app: Application) {
-    let close = || {
-        app.post("/portal/user-menu/actions/close-orders")
-            .header("accept", "application/json")
-            .json(json!({}))
-    };
+    let close = || close_orders(&app);
     let customer = app.post(format!("/login/{CUSTOMER}")).await;
     close().with_cookies_from(&customer).await.assert_status(423);
     app.post("/portal/confirm-password")
@@ -439,12 +451,56 @@ async fn acting_as_logs_a_user_in_without_the_guard(app: Application) -> laravel
 fn with_second_factor() -> Application {
     let sms = FakeMultiFactorAuthenticationProvider::new("sms");
     sms.enable(&Customer::find(CUSTOMER));
+    sms.enable(&Customer::find(NEXT));
     configure(panel().multi_factor_authentication(MultiFactorAuthentication::new().provider(sms))).create()
+}
+
+const CHALLENGE: &str = "/portal/multi-factor-authentication/challenge";
+
+#[laravel::test(app = with_second_factor)]
+async fn the_next_user_inherits_nothing_from_the_session(app: Application) {
+    let orders = |id: i64| app.get("/portal/orders").header("x-customer", id.to_string());
+    let pass = |id: i64, path: &str| {
+        app.post(path)
+            .header("x-customer", id.to_string())
+            .json(json!({ "provider": "sms", "code": "123456" }))
+    };
+    let close = |id: i64| close_orders(&app).header("x-customer", id.to_string());
+
+    let asked = orders(CUSTOMER).await;
+    asked.assert_redirect_to(CHALLENGE);
+    let passed = pass(CUSTOMER, CHALLENGE).with_cookies_from(&asked).await;
+    passed.assert_redirect_to("/portal/orders");
+    let confirmed = pass(CUSTOMER, "/portal/confirm-password")
+        .with_cookies_from(&passed)
+        .await;
+    confirmed.assert_status(201);
+    let closed = close(CUSTOMER).with_cookies_from(&confirmed).await;
+    assert_ne!(closed.status(), 423, "{}", closed.text());
+
+    let asked = orders(NEXT)
+        .with_cookies_from(&confirmed)
+        .with_session(json!({
+            "halogen.multi_factor_authentication.app_secret": { "secret": "of the customer before" },
+            "halogen.password_confirmation.return": "/portal/profile",
+        }))
+        .await;
+    asked
+        .assert_redirect_to(CHALLENGE)
+        .assert_session_missing("halogen.multi_factor_authentication.app_secret")
+        .assert_session_missing("halogen.password_confirmation.return");
+    assert_ne!(asked.session("_token"), confirmed.session("_token"));
+    let passed = pass(NEXT, CHALLENGE).with_cookies_from(&asked).await;
+    passed.assert_redirect_to("/portal/orders");
+    close(NEXT).with_cookies_from(&passed).await.assert_status(423);
+    orders(CUSTOMER)
+        .with_cookies_from(&passed)
+        .await
+        .assert_redirect_to(CHALLENGE);
 }
 
 #[laravel::test(app = with_second_factor)]
 async fn a_second_factor_follows_the_guard(app: Application) {
-    const CHALLENGE: &str = "/portal/multi-factor-authentication/challenge";
     let customer = app.post(format!("/login/{CUSTOMER}")).await;
     let asked = app.get("/portal/orders").with_cookies_from(&customer).await;
     asked.assert_redirect_to(CHALLENGE);
