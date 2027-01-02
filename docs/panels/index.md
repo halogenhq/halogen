@@ -306,7 +306,7 @@ It runs before Halogen asks the user to verify their email or enter a second fac
 In a panel with [tenants](../users/tenancy.md), use :rust[`tenant_middleware`]:go[`TenantMiddleware`]:php[`tenantMiddleware`] for code that needs the tenant. It runs once Halogen has checked that the user belongs to it.
 
 :::warning
-None of these run for the [HTTP API](../ai-and-api/http-api.md) or the [MCP server](../ai-and-api/mcp-server.md). Put a rule that they share in a [policy](../users/authorization.md).
+None of these run for :php[the links of uploaded files, ]the [HTTP API](../ai-and-api/http-api.md) or the [MCP server](../ai-and-api/mcp-server.md). Put a rule that they share in a [policy](../users/authorization.md).
 :::
 
 ### Keeping a value for the whole request
@@ -382,6 +382,8 @@ If something fails during a save, the user sees a short message and keeps what t
 Pass a status that means an error. You can't change `422`, because validation errors appear on the fields themselves. If an error already carries a message for the user, such as a policy's refusal, they see that message instead.
 
 If the session has expired, the message includes a **Log in** button. The user may log in and save again. If no answer comes, such as while your application restarts behind a proxy, a message says so and the user may try again.
+
+Something in front of your application, such as a firewall, may refuse a request too. The user then sees a message with its status instead of the firewall's own page, or the message that you set for that status.
 
 If you prefer a full error page when a save fails, use :rust[`without_error_notifications`]:go[`WithoutErrorNotifications`]:php[`withoutErrorNotifications`]:
 

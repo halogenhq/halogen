@@ -571,6 +571,7 @@ type expected struct {
 	Flash     jsontext.Value `json:"flash,omitzero"`
 	Errors    jsontext.Value `json:"errors,omitzero"`
 	JSON      jsontext.Value `json:"json,omitzero"`
+	Meta      map[string]any `json:"meta,omitzero"`
 	Body      *string        `json:"body,omitzero"`
 	Stream    jsontext.Value `json:"stream,omitzero"`
 	// ResetLink keeps the URL of the case's last password reset email.
@@ -637,6 +638,18 @@ func readRedirect(location string) map[string]any {
 	return map[string]any{"url": address, "query": parameters}
 }
 
+var metaTag = regexp.MustCompile(`<meta [^>]*\bname="([^"]+)"[^>]*\bcontent="([^"]*)"`)
+
+func metaOf(html, name string) (string, bool) {
+	for _, tag := range metaTag.FindAllStringSubmatch(html, -1) {
+		if tag[1] == name {
+			return tag[2], true
+		}
+	}
+
+	return "", false
+}
+
 func (e expected) check(r *request, response *webtest.Response, captured map[string]any) ([]string, *contract.Page) {
 	var problems []string
 	if response.Status != e.Status {
@@ -687,6 +700,18 @@ func (e expected) check(r *request, response *webtest.Response, captured map[str
 			checkDrawings(body, "json", &problems)
 			match(want, body, "json", &problems)
 			capture(want, body, captured)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(e.Meta)) {
+		content, present := metaOf(response.Body, name)
+		switch want := e.Meta[name]; {
+		case want == nil && !present:
+		case want == nil:
+			problems = append(problems, fmt.Sprintf("the meta tag %s is %q, not absent", name, content))
+		case !present:
+			problems = append(problems, fmt.Sprintf("the meta tag %s is missing", name))
+		default:
+			match(want, content, name, &problems)
 		}
 	}
 	if e.Body != nil && response.Body != *e.Body {

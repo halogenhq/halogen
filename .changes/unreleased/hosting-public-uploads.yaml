@@ -1,0 +1,3 @@
+kind: Fixed
+body: In PHP, a public upload to an S3 bucket that doesn't allow ACLs, as AWS creates one, is stored instead of failing.
+time: 2027-01-02T13:25:17.000000+07:00

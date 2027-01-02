@@ -55,6 +55,21 @@ fn address_of(url: &str, domain: Option<&str>, path: &str) -> String {
     parsed.as_str().trim_end_matches('/').to_owned()
 }
 
+// The pages' own paths carry no host, while a link that the host's code builds may name the application's.
+pub(crate) fn path_of(url: &str) -> &str {
+    let root = laravel::url::to("/");
+    match url.strip_prefix(root.trim_end_matches('/')) {
+        Some(path) if path.starts_with('/') => path,
+        _ => url,
+    }
+}
+
+// Without the request's own address, which behind a proxy that the application doesn't trust is the one that the proxy
+// asked for.
+pub(crate) fn vendor_asset(namespace: &str, path: &str) -> String {
+    path_of(&laravel::url::vendor_asset(namespace, path)).to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

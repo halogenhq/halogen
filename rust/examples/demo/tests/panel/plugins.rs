@@ -178,12 +178,12 @@ async fn writers_read_the_banner_on_post_edit_pages_and_guests_get_none(app: App
             listed[..],
             [(extensions, 0), (notice, 1), (photos, 1..), (emails, 1), (maps, 2), (barcodes, 3), (signature, 2)]
                 if extensions.starts_with("/build/halogen-extensions/extensions.js?id=")
-                    && notice.starts_with("http://localhost/vendor/headline-notice/headline-notice.js?id=")
-                    && photos.starts_with("http://localhost/vendor/media-library-panel/media-library.js?id=")
-                    && emails.starts_with("http://localhost/vendor/email-texts-panel/email-texts.js?id=")
-                    && maps.starts_with("http://localhost/vendor/maps-panel/maps.js?id=")
-                    && barcodes.starts_with("http://localhost/vendor/barcodes-panel/barcodes.js?id=")
-                    && signature.starts_with("http://localhost/vendor/signature-panel/signature.js?id=")
+                    && notice.starts_with("/vendor/headline-notice/headline-notice.js?id=")
+                    && photos.starts_with("/vendor/media-library-panel/media-library.js?id=")
+                    && emails.starts_with("/vendor/email-texts-panel/email-texts.js?id=")
+                    && maps.starts_with("/vendor/maps-panel/maps.js?id=")
+                    && barcodes.starts_with("/vendor/barcodes-panel/barcodes.js?id=")
+                    && signature.starts_with("/vendor/signature-panel/signature.js?id=")
         ),
         "{listed:?}"
     );

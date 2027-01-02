@@ -4,6 +4,7 @@
 import { router } from '@inertiajs/core';
 import type { Action, DatabaseNotification, Notification, SharedProps } from './contract.gen';
 import type { Translator } from './i18n';
+import { barrierOf } from './session-ended';
 import { isPanelUrl } from './url';
 import { isWriting, subscribeToVisits } from './writes';
 
@@ -109,8 +110,7 @@ export function createDatabaseNotifications(initial: DatabaseNotificationsOption
                     [COUNT]: all ? 0 : Math.max(0, total + unread(after) - unread(before)),
                 };
             },
-            // `followSession` answers an ended session.
-            onHttpException: ({ status }) => (status === 401 ? undefined : fail()),
+            onHttpException: (response) => (barrierOf(response) ? undefined : fail()),
             onNetworkError: fail,
             onFinish,
         });

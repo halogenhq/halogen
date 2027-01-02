@@ -9,9 +9,12 @@ use Halogen\Tests\Fixtures\Admin\HandleInertiaRequests;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\PanelTestCase;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
+use Inertia\Inertia;
 
 use function Pest\Laravel\get;
 use function Pest\Laravel\withUnencryptedCookies;
@@ -39,7 +42,7 @@ it('loads the bundle, the page and the messages first, and the other pages once 
 
         return $found[1];
     };
-    $file = fn (string $name): string => "http://localhost/vendor/halogen-plain/{$name}";
+    $file = fn (string $name): string => "/vendor/halogen-plain/{$name}";
 
     expect($links('stylesheet'))->toBe([$file('fonts.css'), $file('app.css')])
         ->and($links('modulepreload'))->toBe(['/admin/lang/en.js', $file('assets/shell-A1.js'), $file('assets/Login-B2.js'), $file('assets/form-C3.js')])
@@ -65,6 +68,21 @@ it("sends a strict policy with a nonce of the response's own, which the page's t
     expect($nonces[0] === $nonces[1])->toBeFalse();
 });
 
+it("names its own files without the address of the request, or at the application's own asset URL", function (string $root, ?string $assets, string $origin) {
+    URL::forceRootUrl($root);
+    URL::useAssetOrigin($assets);
+    $html = (string) get('http://localhost/admin/login')->getContent();
+
+    preg_match_all('~(?:href|src)="([^"]*/vendor/[^"]*)"~', $html, $files);
+    expect($files[1])->not->toBeEmpty()
+        ->and(array_filter($files[1], fn (string $url): bool => ! str_starts_with($url, "{$origin}/vendor/halogen-plain/")))->toBe([]);
+})->with([
+    'behind a proxy that it does not trust' => ['http://admin.example.com', null, ''],
+    'under a path' => ['http://example.com/app', null, '/app'],
+    'on its CDN' => ['https://admin.example.com', 'https://cdn.example.com/build', 'https://cdn.example.com/build'],
+    'at the address that the proxy has' => ['http://admin.example.com', 'https://admin.example.com', 'https://admin.example.com'],
+]);
+
 it("allows the stylesheets and the fonts of the CDN that serves the application's assets", function () {
     config(['app.asset_url' => 'https://cdn.example.com/build']);
     app('url')->useAssetOrigin('https://cdn.example.com/build');
@@ -89,6 +107,15 @@ it("leaves the host's server rendering and page files to its own pages", functio
     config(['inertia.ssr.ensure_bundle_exists' => false, 'inertia.ssr.throw_on_error' => true, 'inertia.pages.ensure_pages_exist' => true]);
 
     get('/admin/login')->assertOk();
+});
+
+it("leaves the host's Inertia to its next page", function () {
+    Inertia::version('of-the-site');
+    $page = fn (): string => (string) Inertia::render('Site', [])->toResponse(Request::create('/', server: ['HTTP_X_INERTIA' => 'true']))->getContent();
+    $before = $page();
+    get('/admin/login')->assertOk();
+
+    expect($page())->toBe($before);
 });
 
 it('paints the theme that the browser asks for', function (array $cookies, array $headers, string $class, string $mode) {
@@ -124,6 +151,26 @@ it('serves the bundle compressed, tagged and kept', function () {
         ->and($keeps('/vendor/halogen-plain/assets/shell-A1.js'))->toBeTrue();
 });
 
+it('compresses its pages, unless the application is debugged', function () {
+    $page = get('/admin/login', ['Accept-Encoding' => 'gzip'])->assertOk()->assertHeader('Content-Encoding', 'gzip');
+    expect(gzdecode((string) $page->getContent()))->toContain('<html lang="en"');
+
+    config(['app.debug' => true]);
+    get('/admin/login', ['Accept-Encoding' => 'gzip'])->assertOk()->assertHeaderMissing('Content-Encoding')->assertSee('<html lang="en"', escape: false);
+});
+
+it('has Vapor encode what it compresses', function (string $path) {
+    $header = 'X-Vapor-Base64-Encode';
+    get($path, ['Accept-Encoding' => 'gzip'])->assertHeader('Content-Encoding', 'gzip')->assertHeaderMissing($header);
+    $_ENV['VAPOR_SSM_PATH'] = '/shop-production';
+    try {
+        get($path, ['Accept-Encoding' => 'gzip'])->assertHeader('Content-Encoding', 'gzip')->assertHeader($header, 'True');
+        get($path)->assertHeaderMissing('Content-Encoding')->assertHeaderMissing($header);
+    } finally {
+        unset($_ENV['VAPOR_SSM_PATH']);
+    }
+})->with(['/admin/login', '/admin/lang/vi.js']);
+
 it("serves nothing but the bundle's files", function (string $file) {
     get("/vendor/halogen-plain/{$file}")->assertNotFound();
 })->with(['missing.css', 'app.css.br', 'assets', '', '../Models/Post.php', '../../../composer.json', '%2e%2e/%2e%2e/%2e%2e/composer.json', "app.css\0.js"]);
@@ -150,7 +197,7 @@ it('publishes the bundle where the page looks for it', function () {
         Artisan::call('vendor:publish', ['--tag' => 'laravel-assets']);
 
         expect(File::get("{$published}/app.css"))->toBe("body{color:red}\n");
-        get('/admin/login')->assertSee(asset('vendor/halogen-plain/app.css'), escape: false);
+        get('/admin/login')->assertSee('"/vendor/halogen-plain/app.css', escape: false);
     } finally {
         File::deleteDirectory($published);
     }

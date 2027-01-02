@@ -14,12 +14,18 @@ use Halogen\Tests\Fixtures\Archive\BinderResource;
 use Halogen\Tests\Fixtures\Archive\Paper;
 use Halogen\Tests\Fixtures\Archive\PaperResource;
 use Halogen\Tests\Fixtures\Archive\ReadingPanelProvider;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\File;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\Config;
+use League\Flysystem\Filesystem;
+use League\Flysystem\Local\LocalFilesystemAdapter;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\getJson;
@@ -44,6 +50,42 @@ describe('a waiting upload', function () {
             ->and(Storage::disk('local')->get((string) $paper->cover))->toBe(png())
             ->and(Storage::disk('local')->allFiles(Uploads::DIRECTORY))->toBe([]);
     });
+
+    it('goes to a public bucket without the permission that AWS refuses by default', function (array $config, string $disk, string $field, ?string $sent) {
+        $root = Storage::disk($disk)->path('');
+        config(["filesystems.disks.{$disk}" => ['driver' => 'bucket', ...$config]]);
+        $seen = [];
+        Storage::extend('bucket', function (Application $app, array $config) use ($root, &$seen): FilesystemAdapter {
+            $files = new class($root, $seen) extends LocalFilesystemAdapter
+            {
+                /** @param list<string|null> $seen */
+                public function __construct(string $location, private array &$seen)
+                {
+                    parent::__construct($location);
+                }
+
+                public function writeStream(string $path, $contents, Config $config): void
+                {
+                    /** @var string|null $visibility */
+                    $visibility = $config->get(Config::OPTION_VISIBILITY);
+                    $this->seen[] = $visibility;
+                    parent::writeStream($path, $contents, $config);
+                }
+            };
+
+            return new FilesystemAdapter(new Filesystem($files, Arr::only($config, 'visibility')), $files, $config);
+        });
+        Storage::forgetDisk($disk);
+        actingAs(user('admin'));
+
+        postJson('/archive/papers', ['title' => 'Summer', $field => token(sent(png()), $field)])->assertRedirect();
+
+        expect(end($seen))->toBe($sent);
+    })->with([
+        'by its policy' => [[], 'public', 'poster', null],
+        'as the disk itself asks' => [['visibility' => 'public'], 'public', 'poster', 'public'],
+        'and a private one as private' => [[], 'local', 'cover', 'private'],
+    ]);
 
     it('belongs to its user, panel, session, field and day', function (Closure $other) {
         actingAs(user('editor'));

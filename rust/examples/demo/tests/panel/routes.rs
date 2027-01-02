@@ -233,7 +233,7 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
     );
     // The Headline notice plugin's, which it embeds and the panel serves as its vendor assets, immutable at its hash.
     assert!(
-        notice.starts_with("http://localhost/vendor/headline-notice/headline-notice.js?id="),
+        notice.starts_with("/vendor/headline-notice/headline-notice.js?id="),
         "{notice}"
     );
     app.get(notice.as_str())
@@ -282,7 +282,7 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         "signature-panel/signature-entry",
         "signature-panel/signature-field",
     ]
-    .map(|name| format!("http://localhost/vendor/{name}.js"));
+    .map(|name| format!("/vendor/{name}.js"));
     assert_eq!(mapped, modules.iter().map(String::as_str).collect());
     for url in &modules {
         let hashed = imports[url].as_str().expect("a URL");

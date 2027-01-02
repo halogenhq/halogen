@@ -27,7 +27,7 @@ pub async fn set_password(
 }
 //#endregion users-and-access/password-reset/set-password
 
-mod set_password {
+mod password_command {
     use app::models::User;
     use laravel::hash;
     use laravel::testing::prelude::*;

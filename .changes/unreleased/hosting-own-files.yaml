@@ -1,0 +1,3 @@
+kind: Fixed
+body: The panel's own scripts and stylesheets load behind a proxy that your application doesn't trust, whatever address the application sees. In PHP, those at an `ASSET_URL` stay there.
+time: 2027-01-02T13:25:20.000000+07:00

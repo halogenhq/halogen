@@ -9,6 +9,7 @@ use Halogen\Action\InputClass;
 use Halogen\Form\Field;
 use Halogen\FormPage;
 use Halogen\Notification;
+use Halogen\Support\KeyedHash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -68,7 +69,7 @@ abstract class SettingsPage extends FormPage
         ksort($payloads);
 
         // Keyed, since the browser gets it and some of the values are not for it.
-        return substr(hash_hmac('sha256', serialize($payloads), config()->string('app.key')), 0, 32);
+        return substr(KeyedHash::of(serialize($payloads)), 0, 32);
     }
 
     /** @param TSettings $data */
