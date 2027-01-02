@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Halogen\Tests\Fixtures\Festival\Gig;
+use Halogen\Tests\Fixtures\Festival\Hall;
 use Halogen\Tests\Fixtures\Festival\Slot;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\RosterTestCase;
@@ -67,4 +69,23 @@ it('shows the private file of a related record to whom its own policy lets view 
     expect($policy->asked)->toBe(['Opening', 'Closing']);
     WireTestCase::wire($this->token, 'GET', "{$path}/files/slots.0.poster")->assertOk();
     WireTestCase::wire($this->token, 'GET', "{$path}/files/slots.1.poster")->assertNotFound();
+});
+
+it('reads the related record of a layout in the API, with its file, as its own policy decides', function () {
+    /** @var RosterTestCase $this */
+    $plan = kept('plans', 'a', 'png');
+    Storage::disk('local')->put($plan, png());
+    $hall = Hall::query()->create(['name' => 'Roundhouse', 'email' => 'desk@roundhouse.test', 'plan' => $plan]);
+    $gig = Gig::query()->create(['title' => 'Opening', 'hall_id' => $hall->id]);
+    $path = "/roster/api/gigs/{$gig->id}";
+
+    WireTestCase::wire($this->token, 'GET', $path)->assertOk()
+        ->assertJsonPath('hall.name', 'Roundhouse')
+        ->assertJsonPath('hall.plan', "http://localhost{$path}/files/hall.plan")
+        ->assertJsonPath('promoter', null);
+    WireTestCase::wire($this->token, 'GET', "{$path}/files/hall.plan")->assertOk();
+
+    $stringer = WireTestCase::token(WireTestCase::editor('stringer'), 'roster');
+    WireTestCase::wire($stringer, 'GET', $path)->assertOk()->assertJsonPath('title', 'Opening')->assertJsonMissingPath('hall');
+    WireTestCase::wire($stringer, 'GET', "{$path}/files/hall.plan")->assertNotFound();
 });

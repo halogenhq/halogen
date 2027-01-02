@@ -1771,7 +1771,8 @@ type Table struct {
 	// PaginationPageOptions is the page sizes that the per-page selector offers, the only ones a
 	// request may ask for.
 	PaginationPageOptions []int64 `json:"paginationPageOptions"`
-	// PollingInterval is how often the list reloads its records, in milliseconds.
+	// PollingInterval is how often the list reloads its records, in milliseconds: once a second at
+	// most. A list whose props are live needs it only while the panel's socket isn't open.
 	PollingInterval *int64 `json:"pollingInterval,omitzero"`
 	// PollingToggle is whether the list offers its viewer to pause and resume the polling, which the
 	// browser keeps per user.
@@ -2129,7 +2130,8 @@ type Widget struct {
 	// PlaceholderHeight is the height in pixels of the placeholder that holds the widget's place while
 	// its data loads, rather than the one its component takes.
 	PlaceholderHeight *int64 `json:"placeholderHeight,omitzero"`
-	// PollingInterval is how often its data reloads, in milliseconds.
+	// PollingInterval is how often its data reloads, in milliseconds. A widget whose prop is live
+	// needs it only while the panel's socket isn't open.
 	PollingInterval *int64 `json:"pollingInterval,omitzero"`
 	// VisibleFrom is the size of the dashboard's grid from which the widget shows, so that a narrower
 	// one leaves it out.

@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
 	"go.laravel.com/cache"
+	"go.laravel.com/config"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -288,7 +289,14 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 	if run.Queue != "" {
 		pending = pending.OnQueue(run.Queue)
 	}
-	followed := followedRun{ID: run.ID, Kind: followedAction, Label: run.Label, Records: int64(len(keys)), HasParts: run.chunks() > 1}
+	followed := followedRun{
+		ID:       run.ID,
+		Kind:     followedAction,
+		Queue:    run.Queue,
+		Label:    run.Label,
+		Records:  int64(len(keys)),
+		HasParts: run.chunks() > 1,
+	}
 	if err := pg.panel.followRun(ctx, run.Origin, followed); err != nil {
 		return "", "", errors.Join(err, run.release(ctx))
 	}
@@ -423,6 +431,7 @@ func (run *queuedRun) runChunk(ctx context.Context, chunk int, user auth.Authent
 		return err
 	}
 	if isFirst {
+		pg.panel.beginRun(req, run.Origin, run.ID)
 		dispatch(req, run.started(req, pg.panel))
 	}
 	gathered, tell := gather(req)
@@ -849,11 +858,15 @@ type followedRun struct {
 	ID   string       `json:"id"`
 	Kind followedKind `json:"kind"`
 	// Batch is empty until the run's batch is dispatched, and for an import, whose workflow has the import's ID.
-	Batch     string    `json:"batch,omitzero"`
-	Label     string    `json:"label"`
-	Records   int64     `json:"records"`
-	HasParts  bool      `json:"hasParts,omitzero"`
-	StartedAt time.Time `json:"startedAt"`
+	Batch string `json:"batch,omitzero"`
+	// Queue is the queue that the run names, or empty for the connection's default.
+	Queue    string    `json:"queue,omitzero"`
+	Label    string    `json:"label"`
+	Records  int64     `json:"records"`
+	HasParts bool      `json:"hasParts,omitzero"`
+	QueuedAt time.Time `json:"queuedAt"`
+	// StartedAt is when its first job began, and zero while it waits for a worker.
+	StartedAt time.Time `json:"startedAt,omitzero"`
 	// Notification is how the run went, and Progress and IsCancelled what it came to by then.
 	Notification *schema.Notification `json:"notification,omitzero"`
 	EndedAt      time.Time            `json:"endedAt,omitzero"`
@@ -868,7 +881,7 @@ func (p *panel) queuedRunsKey(ctx context.Context, tenant, user string) string {
 // followRun has the pages follow run from before its first job, which may end it at once. An import that its user tries
 // again takes its earlier try's place.
 func (p *panel) followRun(ctx context.Context, at origin, run followedRun) error {
-	run.StartedAt = date.Now(ctx)
+	run.QueuedAt = date.Now(ctx)
 
 	return changeRuns(ctx, p.queuedRunsKey(ctx, at.TenantKey, at.Owner), func(_ context.Context, runs []followedRun) ([]followedRun, error) {
 		return append(slices.DeleteFunc(runs, func(followed followedRun) bool { return followed.ID == run.ID }), run), nil
@@ -887,6 +900,23 @@ func (p *panel) followBatch(ctx context.Context, at origin, id string, batch que
 		run.Batch = string(batch)
 		return nil
 	})
+}
+
+// beginRun tells the pages that the run's first job began. Each later job of it finds that it has.
+func (p *panel) beginRun(ctx context.Context, at origin, id string) {
+	runs, _, err := cache.Get[[]followedRun](ctx, p.queuedRunsKey(ctx, at.TenantKey, at.Owner))
+	if err != nil {
+		laravel.Report(ctx, err)
+		return
+	}
+	if !slices.ContainsFunc(runs, func(run followedRun) bool { return run.ID == id && run.isWaiting() }) {
+		return
+	}
+	p.changeRun(ctx, at, id, func(ctx context.Context, run *followedRun) error {
+		run.StartedAt = date.Now(ctx)
+		return nil
+	})
+	p.announceRun(ctx, at.Owner, id)
 }
 
 func (p *panel) hasBatch(ctx context.Context, at origin, id string) (bool, error) {
@@ -958,7 +988,7 @@ func (f *followedRun) state(ctx context.Context) (runState, error) {
 		return runState{}, err
 	}
 	if !found {
-		batch = &queue.Batch{TotalJobs: 1, PendingJobs: 1, FinishedAt: &f.StartedAt}
+		batch = &queue.Batch{TotalJobs: 1, PendingJobs: 1, FinishedAt: &f.QueuedAt}
 	}
 	// An export's batch is cancelled by the job that failed.
 	state := runState{isCancelled: f.Kind == followedAction && batch.Cancelled(), isOver: batch.Finished()}
@@ -991,6 +1021,19 @@ func (f *followedRun) canCancel(state runState) bool {
 	return f.Notification == nil && !state.isCancelled && (f.Kind == followedImport || f.Kind == followedAction && f.Batch != "")
 }
 
+func (f *followedRun) isWaiting() bool {
+	return f.Notification == nil && f.StartedAt.IsZero()
+}
+
+// workerCommand is the command of a worker that takes the run.
+func (f *followedRun) workerCommand() string {
+	if f.Queue == "" {
+		return "laravel queue:work"
+	}
+
+	return "laravel queue:work --queue=" + f.Queue
+}
+
 func (f *followedRun) hasLeft(now time.Time, state runState) bool {
 	if f.Notification != nil {
 		return now.Sub(f.EndedAt) >= endedRunLifetime
@@ -1004,7 +1047,7 @@ func (f *followedRun) hasLeft(now time.Time, state runState) bool {
 		// Its last job writes the whole file after the batch.
 		wait += finishTries * (exportPlanTimeout + finishBackoff)
 	}
-	since := f.StartedAt
+	since := f.QueuedAt
 	if state.overAt.After(since) {
 		since = state.overAt
 	}
@@ -1032,6 +1075,7 @@ func (p *panel) queuedRuns(ctx context.Context, tenant, user, base string) ([]sc
 		shows := schema.QueuedRun{
 			ID:           run.ID,
 			IsCancelled:  state.isCancelled,
+			IsWaiting:    run.isWaiting(),
 			Label:        run.Label,
 			Notification: run.Notification,
 			Progress:     state.progress,
@@ -1039,6 +1083,12 @@ func (p *panel) queuedRuns(ctx context.Context, tenant, user, base string) ([]sc
 		}
 		if run.canCancel(state) {
 			shows.CancelURL = new(urls.To(ctx, base+"/queued-runs/"+url.PathEscape(run.ID)))
+		}
+		if run.isWaiting() {
+			shows.Progress = nil
+			if config.From(ctx).App.Debug {
+				shows.WorkerCommand = run.workerCommand()
+			}
 		}
 		shown = append(shown, shows)
 	}

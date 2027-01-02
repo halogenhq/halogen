@@ -1242,7 +1242,7 @@
                     "type": "string"
                 },
                 "pollingInterval": {
-                    "description": "How often the open sheet asks for new messages, in seconds, in a panel that doesn't broadcast:\nnone when the prop is live.",
+                    "description": "How often the open sheet asks for new messages, in seconds. A prop that is live needs it only while the panel's socket\nisn't open.",
                     "minimum": 0,
                     "type": "integer"
                 },
@@ -3912,11 +3912,25 @@
             "type": "object"
         },
         "WidgetData": {
-            "description": "The data of a page's widgets, each under its prop, `widget:{name}`, which loads apart from the page. Each widget's data is its kind's own.",
+            "description": "The data of a page's widgets, each under its prop, `widget:{name}`, which loads apart from the page. Each widget's data is its kind's own, or a `WidgetFailure`.",
             "type": "object",
             "patternProperties": {
                 "^widget:.+$": true
             },
+            "additionalProperties": false
+        },
+        "WidgetFailure": {
+            "description": "What the prop of a widget holds in place of its data where that failed, for the developer: only while the application\nruns in its framework's debug mode. Everywhere else, Inertia's `rescuedProps` names the prop and no error is sent.",
+            "type": "object",
+            "properties": {
+                "widgetError": {
+                    "description": "The error's message.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "widgetError"
+            ],
             "additionalProperties": false
         },
         "WidgetProp": {

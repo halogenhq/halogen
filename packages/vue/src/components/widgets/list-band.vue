@@ -6,7 +6,7 @@ const ChartKey = lazyPart(() => import('@/components/widgets/chart/chart-key.vue
 </script>
 
 <script setup lang="ts">
-import { BAND_FOLDS_BELOW, type Chart, type Widget, widgetProp } from '@halogenhq/core';
+import { BAND_FOLDS_BELOW, type Chart, type Widget, widgetError, widgetProp } from '@halogenhq/core';
 import { usePage } from '@inertiajs/vue3';
 import { ChevronDownIcon } from '@lucide/vue';
 import { computed, inject, ref, useId, type ComponentPublicInstance } from 'vue';
@@ -33,7 +33,10 @@ const id = useId();
 const title = useId();
 const page = usePage();
 const prop = computed(() => widgetProp(widget.name));
-const data = computed(() => page.props[prop.value] as Chart | undefined);
+const data = computed(() => {
+    const held = page.props[prop.value];
+    return widgetError(held) === undefined ? (held as Chart | undefined) : undefined;
+});
 // The band folds as a whole, so its chart has no toggle of its own.
 const controlled = computed(() => data.value && { ...data.value, collapsible: undefined });
 

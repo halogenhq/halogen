@@ -76,7 +76,7 @@ router.on('flash', ({ detail: { flash } }) => {
 router.on('httpException', ({ detail: { response } }) => {
     const flash = isObject(response.data) ? (response.data as Partial<Page>).flash : undefined;
     keepIconNodes(flash);
-    const refusal = refusalToast(current.panel, translator(current), response.status);
+    const refusal = refusalToast(current.panel, translator(current), response);
     const notifications = response.status === 429 && flash?.toasts?.length ? flash.toasts : refusal ? [refusal] : [];
     if (notifications.length === 0) return;
     notifications.forEach((notification) => void toast(notification));

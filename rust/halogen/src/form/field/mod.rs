@@ -92,6 +92,8 @@ pub struct Field {
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
     nullable: bool,
+    // What the page shows the field at without a value, where that isn't a blank one: a slider's lowest.
+    lowest: Option<Value>,
     needs_value: bool,
     needs_choice: bool,
     default: Option<Value>,
@@ -190,6 +192,7 @@ impl Field {
             column_start: Responsive::default(),
             column_order: Responsive::default(),
             nullable,
+            lowest: None,
             needs_value: false,
             needs_choice: false,
             default: None,
@@ -492,6 +495,20 @@ impl Field {
         // A layout whose related record is `null`, as in the edit page's record without one, writes none.
         let names_no_record = self.edits_related_record() && value.is_null();
         (!self.password || !is_blank(value)) && !names_no_record
+    }
+
+    /// Whether `value` is what the page shows the field with when it has no value.
+    pub(crate) fn is_empty_on_page(&self, value: &Value) -> bool {
+        match value {
+            Value::Bool(value) => !value,
+            Value::Array(items) if items.is_empty() => true,
+            Value::Object(values) if values.values().all(is_blank) => true,
+            value => is_blank(value) || self.lowest.as_ref() == Some(value),
+        }
+    }
+
+    pub(crate) fn set_lowest(&mut self, value: Value) {
+        self.lowest = Some(value);
     }
 
     /// The JSON Schema 2020-12 of the value that the field takes, which a client that writes without

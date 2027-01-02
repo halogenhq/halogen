@@ -6128,8 +6128,8 @@ export interface Discussion {
      */
     latest?: string;
     /**
-     * How often the open sheet asks for new messages, in seconds, in a panel that doesn't broadcast:
-     * none when the prop is live.
+     * How often the open sheet asks for new messages, in seconds. A prop that is live needs it only while the panel's socket
+     * isn't open.
      */
     pollingInterval?: number;
     /**
@@ -6739,7 +6739,7 @@ export interface RelationManagerTables {
     [k: string]: RelationManagerTable;
 }
 /**
- * The data of a page's widgets, each under its prop, `widget:{name}`, which loads apart from the page. Each widget's data is its kind's own.
+ * The data of a page's widgets, each under its prop, `widget:{name}`, which loads apart from the page. Each widget's data is its kind's own, or a `WidgetFailure`.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "WidgetData".
@@ -6750,6 +6750,19 @@ export interface WidgetData {
      * via the `patternProperty` "^widget:.+$".
      */
     [k: string]: unknown;
+}
+/**
+ * What the prop of a widget holds in place of its data where that failed, for the developer: only while the application
+ * runs in its framework's debug mode. Everywhere else, Inertia's `rescuedProps` names the prop and no error is sent.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "WidgetFailure".
+ */
+export interface WidgetFailure {
+    /**
+     * The error's message.
+     */
+    widgetError: string;
 }
 /**
  * A table's page of records: numbered with a total, numbered without one, or by cursor.
@@ -14574,7 +14587,8 @@ export interface Widget {
      */
     placeholderHeight?: number;
     /**
-     * How often its data reloads, in milliseconds.
+     * How often its data reloads, in milliseconds. A widget whose prop is live needs it only while the panel's socket isn't
+     * open.
      */
     pollingInterval?: number;
     /**
@@ -15534,7 +15548,8 @@ export interface Table {
      */
     paginationPageOptions: number[];
     /**
-     * How often the list reloads its records, in milliseconds: once a second at most.
+     * How often the list reloads its records, in milliseconds: once a second at most. A list whose props are live needs it only
+     * while the panel's socket isn't open.
      */
     pollingInterval?: number;
     /**
@@ -17551,6 +17566,10 @@ export interface QueuedRun {
      */
     isCancelled: boolean;
     /**
+     * Whether the queue has started none of its jobs yet.
+     */
+    isWaiting: boolean;
+    /**
      * The action's label, such as "Unsubscribe", or the transfer's, such as "Import Subscribers".
      */
     label: string;
@@ -17559,13 +17578,18 @@ export interface QueuedRun {
      */
     notification?: Notification;
     /**
-     * How much of it has run, from 0 to 100. Absent where it has no parts to count, such as an action on no record.
+     * How much of it has run, from 0 to 100. Absent while it waits, and where it has no parts to count, such as an action on no record.
      */
     progress?: number;
     /**
      * How many records or rows it runs on: 0 for an action on no record, whose title is its label alone.
      */
     records: number;
+    /**
+     * The command that starts a worker for its queue, for the developer: only while the run waits, and only while the
+     * application runs in its framework's debug mode. Absent everywhere else.
+     */
+    workerCommand?: string;
 }
 /**
  * The props that every page of the panel shares.

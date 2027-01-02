@@ -123,13 +123,19 @@ Files on the disk named `public` have public URLs. On any other disk, the form s
 
 ::include[../../php/examples/shop/docs/forms/file-upload.php#forms/file-upload/3]{meta='title="app/Admin/ProductResource.php"'}
 
-This only chooses the kind of URL. It doesn't change the permissions of the bucket. To show the bucket's images in the form, allow the disk in your [content security policy](../production/security.md#allowing-the-files-of-a-disk).
+This only chooses the kind of URL. It doesn't change the permissions of the bucket, whose policy has to let anyone read the files.:php[ If your bucket uses ACLs instead, set the disk's `visibility` to `public` in `config/filesystems.php`, and Laravel stores each file with a public one.] To show the bucket's images in the form, allow the disk in your [content security policy](../production/security.md#allowing-the-files-of-a-disk).
 
 The form shows a private file only to a user who may view the record that holds it. For [related records](repeater.md#editing-related-records) that the form edits, the policy of each one decides.
 
 :::php
 Until someone saves the form, an upload waits on your application's default disk. This disk must be private, or uploads fail. You may choose another one using the panel's `filesDisk` method.
 :::
+
+### Using files that you already have
+
+Your table may already hold the names of files, such as `chair.jpg`. The form shows a file if its column holds the path from the root of the disk. If your column holds the name alone, add a disk to your configuration whose root is the folder of the files, and pass it to :rust[`disk`]:go[`Disk`]:php[`disk`]. Leave out :rust[`directory`]:go[`Directory`]:php[`directory`], so the files that your team uploads go to the same folder.
+
+A file upload can't use a column that holds whole URLs, such as those of an image service. Edit it with a [text input](text-input.md#asking-for-an-email-address-phone-number-or-url) and show it in an [image column](../tables/image-column.md#reading-files-from-a-disk) without a disk.
 
 ## Limiting what your team may upload
 
@@ -352,6 +358,8 @@ Halogen puts each of these files in a random folder of its own, so two files may
 ## Keeping or removing stored files [#keep-or-remove-stored-files]
 
 When someone replaces or removes a file and saves, Halogen deletes the old file from the disk. When a record is permanently deleted, its files are deleted too. If the save or the delete fails, the record keeps its files.
+
+Halogen never deletes a file whose name it didn't give, such as one that your application put on the disk itself.
 
 Halogen also deletes files that were uploaded but never saved, after a day. This needs the [scheduler](../production/queues-and-files.md#running-the-scheduler).
 

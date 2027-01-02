@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-    import { BAND_FOLDS_BELOW, type Chart, type Widget, widgetProp } from '@halogenhq/core';
+    import { BAND_FOLDS_BELOW, type Chart, type Widget, widgetError, widgetProp } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
     import { getContext } from 'svelte';
@@ -34,7 +34,8 @@
     const title = `${id}-title`;
     const page = usePage();
     const prop = $derived(widgetProp(widget.name));
-    const data = $derived(page.props[prop] as Chart | undefined);
+    const held = $derived(page.props[prop]);
+    const data = $derived(widgetError(held) === undefined ? (held as Chart | undefined) : undefined);
     // The band folds as a whole, so its chart has no toggle of its own.
     const controlled = $derived(data && { ...data, collapsible: undefined });
 

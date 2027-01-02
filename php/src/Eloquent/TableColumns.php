@@ -28,22 +28,28 @@ final class TableColumns
         return in_array(self::kind($model, $column), [ValueKind::Text, null], true);
     }
 
+    /** Whether PostgreSQL holds a UUID in the column, which it refuses to compare with any other text. */
+    public static function isUuid(Model $model, string $column): bool
+    {
+        return $model->getConnection()->getDriverName() === 'pgsql' && (self::of($model)[$column]['isUuid'] ?? false);
+    }
+
     /** Null where the engine's type doesn't tell. */
     public static function kind(Model $model, string $column): ?ValueKind
     {
         return ValueKind::tryFrom(self::of($model)[$column]['kind'] ?? '');
     }
 
-    /** @return array<string, array{nullable: bool, kind: string|null}> */
+    /** @return array<string, array{nullable: bool, kind: string|null, isUuid?: bool}> */
     private static function of(Model $model): array
     {
         $connection = $model->getConnection();
 
-        return Cache::remember(
+        return Cache::memo()->remember(
             'halogen.columns:'.hash('sha256', (string) json_encode([$connection->getName(), $connection->getDatabaseName(), $connection->getTablePrefix(), $model->getTable()])),
             self::SECONDS,
             fn (): array => array_map(
-                fn (array $column): array => ['nullable' => $column['nullable'], 'kind' => ValueKind::ofColumn($column)?->value],
+                fn (array $column): array => ['nullable' => $column['nullable'], 'kind' => ValueKind::ofColumn($column)?->value, 'isUuid' => $column['type_name'] === 'uuid'],
                 array_column($connection->getSchemaBuilder()->getColumns($model->getTable()), null, 'name'),
             ),
         );

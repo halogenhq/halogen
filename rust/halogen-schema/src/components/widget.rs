@@ -99,7 +99,8 @@ pub struct Widget {
     /// How many of the page's widget columns it spans, one unless set.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub column_span: Responsive<ColumnSpan>,
-    /// How often its data reloads, in milliseconds.
+    /// How often its data reloads, in milliseconds. A widget whose prop is live needs it only while the
+    /// panel's socket isn't open.
     pub polling_interval: Option<u64>,
     /// Whether its data comes with the page rather than right after it.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -113,6 +114,16 @@ pub struct Widget {
     /// The height in pixels of the placeholder that holds the widget's place while its data loads,
     /// rather than the one its component takes.
     pub placeholder_height: Option<u32>,
+}
+
+/// What the prop of a widget holds in place of its data where that failed, for the developer: only
+/// while the application runs in its framework's debug mode. Everywhere else, Inertia's
+/// `rescuedProps` names the prop and no error is sent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WidgetFailure {
+    /// The error's message.
+    pub widget_error: String,
 }
 
 /// What a widget shows when it has nothing to show: a heading, with a description, an icon and a

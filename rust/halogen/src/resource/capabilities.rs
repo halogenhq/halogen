@@ -403,6 +403,10 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// Whether the model's table holds `rows` rows or more, which counts no more of them.
     fn holds_rows(&self, rows: u64) -> BoxFuture<'_, bool>;
 
+    /// Whether the list's search calls PostgreSQL's `unaccent`, which the connection lacks, as
+    /// `halogen:doctor` reports it.
+    fn lacks_unaccent(&self) -> BoxFuture<'_, bool>;
+
     /// The relationships of the form's selects, of its has-many repeaters and of the table's filters,
     /// with their related models' `TypeId`s: a select's by its foreign key column, and a repeater's
     /// and a filter's by its relation.

@@ -20,9 +20,11 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/table"
 
@@ -411,6 +413,36 @@ func TestEachPublicationKeepsItsOwnTopicsAndSharesTheLanguages(t *testing.T) {
 		AssertJSON([]map[string]any{})
 	client.ActingAs(&ada).GetJSON("/admin/anvil/meetups/fields/languages/options?search=Viet").AssertOK().
 		AssertJSON([]map[string]any{{"value": "Vietnamese", "label": "Vietnamese"}})
+}
+
+func TestAnImportReadsTheNamesOfACell(t *testing.T) {
+	importing := meetupsResource().Import(func(m *meetup) *imports.Importer {
+		return imports.New(imports.NewColumn(&m.Title), imports.NewColumn(&m.Topics))
+	})
+	client := newApp(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).
+		DatabaseNotifications(databasenotifications.New("notifications")).
+		Plugins(plugin()).Resources(importing))
+	ctx := client.Context()
+	topic(t, ctx, "Rust")
+	row := [][2]string{{"Title", "Rust Hanoi"}, {"Topics", `rust, Go,, Go, "Tea, coffee"`}}
+
+	// Bao names no new topic.
+	refused, err := halogentest.ImportRow(t, ctx, "admin", "", "meetups", &bao, row, nil)
+	if err != nil || refused == halogentest.ImportOutcomeImported() {
+		t.Fatalf("Bao's row is %s: %v", refused, err)
+	}
+	client.AssertDatabaseCount("meetups", 0)
+
+	imported, err := halogentest.ImportRow(t, ctx, "admin", "", "meetups", &ada, row, nil)
+	if err != nil || imported != halogentest.ImportOutcomeImported() {
+		t.Fatalf("Ada's row is %s: %v", imported, err)
+	}
+	saved, err := model.Query[meetup]().First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&bao).Get("/admin/meetups/"+key(saved.ID)+"/edit").AssertOK().
+		AssertProp("record.topics", []string{"Rust", "Go", "Tea, coffee"})
 }
 
 func TestADeletedMeetupLeavesNoAssignmentBehind(t *testing.T) {

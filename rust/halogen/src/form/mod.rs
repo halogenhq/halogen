@@ -10,6 +10,7 @@ pub(crate) mod input;
 pub(crate) mod item_passwords;
 pub(crate) mod json_schema;
 mod layouts;
+pub(crate) mod left_empty;
 pub(crate) mod live;
 pub(crate) mod options;
 pub(crate) mod passwords;
@@ -585,6 +586,16 @@ impl FieldAccess {
             .collect();
         self.left_out.extend(left_out);
         self.lock_others(form, part);
+    }
+
+    /// Locks the fields that `keeps` names, whose value the page didn't show.
+    pub(crate) fn keep(&mut self, form: &FormSpec, keeps: impl Fn(&str) -> bool) {
+        for field in form.fields().filter(|field| keeps(field.name())) {
+            if !self.is_locked(field.name()) {
+                self.left_out.push(field.name());
+                self.lock(field.name());
+            }
+        }
     }
 
     pub(crate) fn left_out(&self) -> &[&'static str] {

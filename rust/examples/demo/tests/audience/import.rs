@@ -329,7 +329,9 @@ async fn an_import_is_followed_and_cancelled_among_the_organizers_runs(app: Appl
         .assert_halogen();
     page.equals("queuedRuns.0.label", "Import Subscribers")
         .equals("queuedRuns.0.records", 250)
-        .equals("queuedRuns.0.progress", 0)
+        .equals("queuedRuns.0.isWaiting", true)
+        .missing("queuedRuns.0.progress")
+        .equals("queuedRuns.0.workerCommand", "laravel queue:work")
         .missing("queuedRuns.0.notification")
         .equals("queuedRuns.0.isCancelled", false);
     let id = page

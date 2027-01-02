@@ -17,6 +17,7 @@ use Halogen\Http\RecordValues;
 use Halogen\Http\RecordVersion;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedRecords;
+use Halogen\Http\SentForm;
 use Halogen\Http\StaleRecord;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
@@ -106,7 +107,7 @@ final readonly class OptionFormController
     public function update(Request $request, OptionSave $save): Response
     {
         try {
-            return $this->choose($save, $this->writer->update($save->related, $save->updated(), $request->request->all(), fn (): ?string => $save->version, isWhole: true));
+            return $this->choose($save, $this->writer->update($save->related, $save->updated(), $request->request->all(), fn (): ?string => $save->version, as: SentForm::Whole));
         } catch (StaleRecord $stale) {
             $stale->flash();
 

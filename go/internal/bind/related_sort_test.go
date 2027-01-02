@@ -35,7 +35,7 @@ func TestARelatedColumnsSortComparesItsTextInTheColumnsCollation(t *testing.T) {
 		want    string
 	}{
 		{db.Postgres, true, `"writer__name"."halogen_related_value" collate "C"`},
-		{db.MySQL, true, "`writer__name`.`halogen_related_value` collate utf8mb4_bin"},
+		{db.MySQL, true, "convert(`writer__name`.`halogen_related_value` using utf8mb4) collate utf8mb4_bin"},
 		{db.SQLite, false, `"writer__name"."halogen_related_value" collate nocase`},
 	} {
 		terms := relatedTerms(c.dialect, table.Related["writer__name"], "", ordering{text: true, binary: c.binary}, false)

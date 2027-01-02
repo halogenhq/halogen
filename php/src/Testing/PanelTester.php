@@ -208,7 +208,10 @@ final readonly class PanelTester
             $page = $this->reload($path, $page, $prop);
         }
         $data = $page->prop($prop);
-        Assert::assertIsArray($data, "The widget [{$widget}] answered nothing: its data failed.{$page->cause()}");
+        $failed = "The widget [{$widget}] answered nothing: its data failed.{$page->cause()}";
+        Assert::assertIsArray($data, $failed);
+        // In debug mode the page says why, in place of the data.
+        Assert::assertArrayNotHasKey('widgetError', $data, $failed);
 
         return $data;
     }

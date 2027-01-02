@@ -418,18 +418,22 @@ type QueuedRun struct {
 	// IsCancelled is whether the user cancelled it. The job that runs still finishes before the run
 	// ends.
 	IsCancelled bool `json:"isCancelled"`
+	// IsWaiting is whether the queue has started none of its jobs yet.
+	IsWaiting bool `json:"isWaiting"`
 	// Label is the action's label, such as "Unsubscribe", or the transfer's, such as "Import
 	// Subscribers".
 	Label string `json:"label"`
 	// Notification is how it went, as the user's database notification says it. Absent while the run
 	// goes on.
 	Notification *Notification `json:"notification,omitzero"`
-	// Progress is how much of it has run, from 0 to 100. Absent where it has no parts to count, such as
-	// an action on no record.
+	// Progress is how much of it has run, from 0 to 100. Absent while it waits, and where it has no
+	// parts to count, such as an action on no record.
 	Progress *int `json:"progress,omitzero"`
 	// Records is how many records or rows it runs on: 0 for an action on no
 	// record, whose title is its label alone.
 	Records int64 `json:"records"`
+	// WorkerCommand is the command of a worker that takes it. In debug mode alone, while it waits.
+	WorkerCommand string `json:"workerCommand,omitzero"`
 }
 
 // RenderHook is a place in the panel's layout where a component of an asset module renders, as

@@ -43,10 +43,15 @@ final readonly class FileStorage
             || $this->visibility === null && config("filesystems.disks.{$this->name()}.visibility") === FileVisibility::Public->value;
     }
 
-    /** What Laravel stores a file with. */
-    public function visibility(): string
+    /**
+     * The options that Laravel stores a file with. AWS refuses the ACL that `public` asks for on a bucket of its
+     * defaults, where the bucket's policy makes its files public, so only the disk's own configuration asks for it.
+     *
+     * @return array{visibility?: string}
+     */
+    public function options(): array
     {
-        return ($this->isPublic() ? FileVisibility::Public : FileVisibility::Private)->value;
+        return $this->isPublic() ? [] : ['visibility' => FileVisibility::Private->value];
     }
 
     /** For the boot check. */

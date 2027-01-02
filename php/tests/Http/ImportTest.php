@@ -164,6 +164,16 @@ it('takes back its file of failed rows', function () {
         ]);
 });
 
+it('leaves out the old reasons of a file made in another language', function () {
+    [, $editor] = depot();
+    import("Reference,Email,Lỗi\nF-1,nope,Trường email phải là một địa chỉ email hợp lệ.");
+
+    expect(failed($editor))->toBe([
+        ['Reference', 'Email', 'Error'],
+        ['F-1', 'nope', 'The email field must be a valid email address.'],
+    ]);
+});
+
 it('keeps to the tenant and to what the user sees', function () {
     [$publication, $editor] = depot('editor');
     $mill = publication('mill');
@@ -346,6 +356,17 @@ it('writes the rows around one that the database or the application refuses', fu
     Exceptions::assertReported(fn (RuntimeException $failure): bool => $failure->getMessage() === 'courier.pem: No such file or directory');
 });
 
+it('tries no row again whose own text reads as a failure of the server', function (string $phrase) {
+    [, $editor] = depot();
+    config(['queue.default' => 'database']);
+    Order::creating(fn (Order $order) => $order->setRawAttributes(['reference' => null] + $order->getAttributes()));
+    import("Reference,Email,Note\nF-1,a@example.com,{$phrase}");
+    work();
+
+    expect(told($editor))->toMatchArray(['title' => 'Import finished', 'body' => '0 rows imported. 1 row failed.'])
+        ->and(array_slice(failed($editor), 1))->toBe([['F-1', 'a@example.com', $phrase, 'Something went wrong with this row']]);
+})->with(['Lost connection', 'database is locked']);
+
 it('tries a row again where the cache that locks its record was away', function () {
     [, $editor] = depot();
     config(['queue.default' => 'database']);
@@ -403,7 +424,7 @@ it('goes on after the rows that it wrote', function () {
     OrderResource::$fails = 'c@example.com';
     import("Reference,Email\nF-1,a@example.com\nF-2,b@example.com\nF-3,c@example.com\nF-4,d@example.com\nF-5,e@example.com");
     [$run] = runsOf();
-    expect($run)->toMatchArray(['label' => 'Import Orders', 'records' => 5, 'progress' => 0, 'isCancelled' => false])->and($run)->not->toHaveKey('notification');
+    expect($run)->toMatchArray(['label' => 'Import Orders', 'records' => 5, 'isCancelled' => false, 'isWaiting' => true])->and($run)->not->toHaveKeys(['progress', 'notification']);
     workOnce();
     expect(runsOf()[0]['progress'])->toBe(40);
     while (! isset(runsOf()[0]['notification'])) {
@@ -419,7 +440,7 @@ it('goes on after the rows that it wrote', function () {
     Order::query()->update(['note' => 'once']);
     OrderResource::$fails = null;
     resume($retryUrl)->assertRedirect('http://localhost/depot/forge/orders');
-    expect(runsOf()[0])->toMatchArray(['id' => $id, 'progress' => 60])->and(runsOf()[0])->not->toHaveKey('notification');
+    expect(runsOf()[0])->toMatchArray(['id' => $id, 'isWaiting' => true])->and(runsOf()[0])->not->toHaveKeys(['progress', 'notification']);
     // A second click while it goes on starts nothing.
     resume($retryUrl);
     expect(DB::table('job_batches')->count())->toBe(2)->and(runsOf())->toHaveCount(1);

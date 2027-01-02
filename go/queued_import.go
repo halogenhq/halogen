@@ -493,6 +493,7 @@ func (im *queuedImport) runChunk(ctx context.Context, id workflow.RunID, chunk i
 	if err != nil {
 		return err
 	}
+	p.beginRun(ctx, im.Origin, im.ID)
 	written, tell := gather(ctx)
 	defer tell()
 	if err := resource.importChunk(written, p, im, chunk); err != nil {

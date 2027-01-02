@@ -8,6 +8,7 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
+use Halogen\Form\Toggle;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -24,7 +25,7 @@ final class HallResource extends Resource
 
     public function form(Columns $hall): Form
     {
-        return Form::make([TextInput::make($hall->name)->required()]);
+        return Form::make([TextInput::make($hall->name)->required(), TextInput::make($hall->door_code)->required(), Toggle::make($hall->is_guarded)]);
     }
 
     public function table(Columns $hall): Table

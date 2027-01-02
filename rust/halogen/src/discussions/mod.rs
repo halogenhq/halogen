@@ -68,8 +68,8 @@
 //! In a panel that broadcasts, each post, edit and delete broadcasts a [`DiscussionChanged`], with the
 //! message's ID alone, on the context's private channel, `halogen.{panel}.{resource}.{key}` or
 //! `halogen.{panel}.{page}`, which the panel authorizes under the context's read access. Each page
-//! that shows the discussion reloads its `discussion` prop as its user. Elsewhere, an open sheet
-//! polls.
+//! that shows the discussion reloads its `discussion` prop as its user. While the socket isn't open,
+//! an open sheet polls.
 //!
 //! `halogen:prune` deletes the messages of the records that no longer exist.
 

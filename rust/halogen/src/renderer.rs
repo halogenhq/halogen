@@ -197,7 +197,7 @@ impl PanelRenderer {
     }
 
     pub(crate) fn url(&self, file: &str) -> String {
-        laravel::url::vendor_asset(&self.namespace(), file)
+        crate::url::vendor_asset(&self.namespace(), file)
     }
 
     pub(crate) fn hash(&self, file: &str) -> Option<String> {
@@ -210,7 +210,7 @@ impl PanelRenderer {
         let urls = |files: Vec<String>| -> Vec<String> {
             files
                 .into_iter()
-                .map(|file| laravel::url::to(&format!("/vendor/{namespace}/{file}")))
+                .map(|file| format!("/vendor/{namespace}/{file}"))
                 .collect()
         };
         let PageChunks { preloads, prefetches } = (self.chunks)(component);

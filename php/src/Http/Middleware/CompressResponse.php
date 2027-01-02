@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http\Middleware;
 
 use Closure;
+use Halogen\Http\CompressedBody;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -24,7 +25,8 @@ final readonly class CompressResponse
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
-        if ($response instanceof StreamedResponse || $response instanceof BinaryFileResponse || $response->headers->has('Content-Encoding')
+        // Debugbar and Telescope read the answer, and can't read a compressed one.
+        if (config()->boolean('app.debug') || $response instanceof StreamedResponse || $response instanceof BinaryFileResponse || $response->headers->has('Content-Encoding')
             || preg_match('#^(text/html|application/json)\b#', (string) $response->headers->get('Content-Type')) !== 1) {
             return $response;
         }
@@ -35,8 +37,7 @@ final readonly class CompressResponse
         }
         $compressed = gzencode($body);
         if ($compressed !== false) {
-            $response->setContent($compressed);
-            $response->headers->set('Content-Encoding', 'gzip');
+            CompressedBody::send($response, $compressed, 'gzip');
             $response->headers->remove('Content-Length');
         }
 

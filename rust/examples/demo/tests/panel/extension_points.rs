@@ -29,7 +29,7 @@ async fn the_plugins_stylesheet_follows_the_panels(app: Application) -> laravel:
         .or_else(|| html.find("app.css?id="))
         .expect("the panel's stylesheet");
     let plugin = html
-        .find(r#"<link rel="stylesheet" href="http://localhost/vendor/headline-notice/headline-notice.css?id="#)
+        .find(r#"<link rel="stylesheet" href="/vendor/headline-notice/headline-notice.css?id="#)
         .expect("the plugin's stylesheet");
     assert!(
         theme < plugin,

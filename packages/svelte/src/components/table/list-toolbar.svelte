@@ -15,7 +15,7 @@
 
     const HIDDEN_FROM = { '3xl': '@3xl/list:hidden', '4xl': '@4xl/list:hidden' };
 
-    // How often a live list polls in a panel that no Reverb server reaches, in milliseconds.
+    // How often a live list without an interval of its own polls while no socket reaches it, in milliseconds.
     const LIVE_POLLING = 15_000;
 </script>
 
@@ -64,6 +64,7 @@
     import { useTranslator } from '@/lib/i18n';
     import { useAuth, usePanel } from '@/lib/panel-context.svelte';
     import { useInlineChips } from '@/lib/use-inline-chips.svelte';
+    import { useIsLive } from '@/lib/use-polling.svelte';
 
     // The list's toolbar holds the searches as the user types them, so that a keystroke draws it alone, not the rows.
     let {
@@ -178,11 +179,12 @@
         search();
     }
 
-    // A list that polls reloads its records alone, so its query, and with it the selection, stays. A list of a panel
-    // that broadcasts refreshes as its records change, or polls when no Reverb server reaches it.
+    // A list that polls reloads its records alone, so its query, and with it the selection, stays. A live list
+    // refreshes as its records change, and polls while the socket that says so isn't open.
     const live = $derived(embedded ? undefined : resource.table.live);
+    const fed = useIsLive(() => LIST_PROPS);
     const polling = $derived(
-        resource.table.pollingInterval ?? (live && !panel.current.broadcasting ? LIVE_POLLING : undefined),
+        fed.current && !embedded ? undefined : (resource.table.pollingInterval ?? (live ? LIVE_POLLING : undefined)),
     );
     // The Display button holds the sort, the group and the columns.
     // A calendar has its own order, and shows no column.

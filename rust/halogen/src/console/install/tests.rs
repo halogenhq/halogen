@@ -271,24 +271,29 @@ fn the_next_steps_lead_to_a_login() {
     let project = skeleton();
     install(&project, Options::default());
     assert_eq!(
-        next_steps(&project.project(), "http://localhost:8000/admin"),
+        next_steps(&project.project(), "http://localhost:8000/admin", false),
         "Your panel is ready. Next:\n\n  1. laravel migrate\n  2. laravel make:halogen-user --verified\n  \
          3. laravel dev\n\nThen open http://localhost:8000/admin\n\
          Docs: https://halogenhq.dev/rust/docs/0.x/getting-started/quickstart"
     );
 
+    assert!(next_steps(&project.project(), "", true).ends_with(
+        "\nThe search needs an extension of PostgreSQL: \
+         https://halogenhq.dev/rust/docs/0.x/reference/databases#turning-on-accents-in-postgresql"
+    ));
+
     let unverified = USER_RS.replace("    pub email_verified_at: Option<Timestamp>,\n", "");
     project.write(USER_MODEL, &unverified);
-    assert!(next_steps(&project.project(), "").contains("2. laravel make:halogen-user\n"));
+    assert!(next_steps(&project.project(), "", false).contains("2. laravel make:halogen-user\n"));
 
     let agents = "\nFor your coding agent: laravel halogen:install --agents";
     project.write(
         ".agents/skills/validation-and-input/SKILL.md",
         "---\nname: validation-and-input\n---\n",
     );
-    assert!(next_steps(&project.project(), "").ends_with(agents));
+    assert!(next_steps(&project.project(), "", false).ends_with(agents));
     project.write(SKILL, SKILL_SOURCE);
-    assert!(!next_steps(&project.project(), "").contains(agents));
+    assert!(!next_steps(&project.project(), "", false).contains(agents));
 }
 
 #[test]

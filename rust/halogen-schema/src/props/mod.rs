@@ -150,11 +150,15 @@ pub struct QueuedRun {
     /// How many records or rows it runs on: 0 for an action on no record, whose title is its label
     /// alone.
     pub records: u64,
-    /// How much of it has run, from 0 to 100. Absent where it has no parts to count, such as an action
-    /// on no record.
+    /// How much of it has run, from 0 to 100. Absent while it waits, and where it has no parts to
+    /// count, such as an action on no record.
     pub progress: Option<u8>,
     /// Whether the user cancelled it. The job that runs still finishes before the run ends.
     pub is_cancelled: bool,
+    /// Whether the queue has started none of its jobs yet.
+    pub is_waiting: bool,
+    /// The command of a worker that takes it. In debug mode alone, while it waits.
+    pub worker_command: Option<String>,
     /// The URL that cancels it, with a `DELETE`. Absent once it ended or was cancelled, and for an
     /// export.
     pub cancel_url: Option<String>,

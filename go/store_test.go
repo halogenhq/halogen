@@ -702,7 +702,9 @@ func TestTheRowsOfAWidgetLeadWhereTheTablesRecordURLSays(t *testing.T) {
 	if to, ok := urls["draft.png"]; !ok || to != nil {
 		t.Errorf("a row without an address leads to %v", to)
 	}
-	home.ReloadOnly("widget:scoped-clippings").AssertOK().AssertPropMissing("widget:scoped-clippings")
+	home.ReloadOnly("widget:scoped-clippings").AssertOK().AssertProp("widget:scoped-clippings", map[string]any{
+		"widgetError": "halogen: the TableWidget of clippings has a Scope, which narrows a model's query, and a store reads its records: remove it, and narrow them with a Filter of the table",
+	})
 }
 
 func TestAWidgetsRowsLeadToTheViewPageOfASimpleResourceWithoutAnEditModal(t *testing.T) {

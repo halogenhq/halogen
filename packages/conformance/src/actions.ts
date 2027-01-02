@@ -522,9 +522,12 @@ export function runActions({ mount }: ActionsOptions): void {
                 await push('Archive');
                 const { onHttpException } = runs()[0].options;
                 const data = { props: { error: { status: 403, message: 'Only moderators archive.' } } };
-                expect(onHttpException!({ status: 403, data } as never)).toBe(false);
+                expect(onHttpException!({ status: 403, data, headers: {} } as never)).toBe(false);
                 await find({ text: 'Only moderators archive.' });
-                expect(onHttpException!({ status: 401, data: '{}' } as never), 'an ended session').toBeUndefined();
+                expect(
+                    onHttpException!({ status: 401, data: '{}', headers: {} } as never),
+                    'an ended session',
+                ).toBeUndefined();
             });
 
             it('asks in a form what it needs, and before it drops what the user typed', async () => {

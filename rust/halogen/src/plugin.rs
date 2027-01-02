@@ -578,7 +578,7 @@ impl AssetModule {
     // The vendor route serves a file as immutable at its own hash only.
     pub(crate) fn versioned_url(&self) -> String {
         match &self.source {
-            Source::Embedded { namespace, path, .. } => laravel::url::vendor_asset(namespace, path),
+            Source::Embedded { namespace, path, .. } => crate::url::vendor_asset(namespace, path),
             Source::Public(module) => module.versioned_url(),
         }
     }
@@ -596,7 +596,7 @@ impl AssetModule {
                     .chunks
                     .iter()
                     .map(|chunk| {
-                        let url = laravel::url::vendor_asset(namespace, chunk);
+                        let url = crate::url::vendor_asset(namespace, chunk);
                         (
                             url.split_once('?').map_or(url.as_str(), |(url, _)| url).to_owned(),
                             url.clone(),
@@ -606,7 +606,7 @@ impl AssetModule {
                 preloads: files
                     .preloads
                     .iter()
-                    .map(|chunk| laravel::url::vendor_asset(namespace, chunk))
+                    .map(|chunk| crate::url::vendor_asset(namespace, chunk))
                     .collect(),
             },
             Source::Public(_) => Versioned {
@@ -722,7 +722,7 @@ impl Stylesheet {
         match self {
             Self::Public(file) => file.versioned_url(),
             Self::External(url) => url.to_string(),
-            Self::Embedded { namespace, path, .. } => laravel::url::vendor_asset(namespace, path),
+            Self::Embedded { namespace, path, .. } => crate::url::vendor_asset(namespace, path),
         }
     }
 }

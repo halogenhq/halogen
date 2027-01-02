@@ -4,6 +4,7 @@ import { memo } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTimeZone } from '@/lib/format';
 import { useDirection, useTranslator } from '@/lib/i18n';
+import { useIsLive } from '@/hooks/use-polling';
 import { PanelProvider, useAuth, usePanel } from '@/lib/panel-context';
 import { catalogOf, english } from '@/test/catalog';
 import { PageContext, reload, visit, type SharedPage } from '@/test/page';
@@ -14,7 +15,7 @@ vi.mock('@inertiajs/react', async (original) => ({
 }));
 vi.unmock('@/lib/panel-context');
 
-const rendered = vi.fn<(part: 'brand' | 'user' | 'words') => void>();
+const rendered = vi.fn<(part: 'brand' | 'user' | 'words' | 'live') => void>();
 
 const Brand = memo(function Brand() {
     rendered('brand');
@@ -31,6 +32,11 @@ const Words = memo(function Words() {
     rendered('words');
     const t = useTranslator();
     return <p dir={useDirection()}>{`${t('pages.dashboard.title')} ${useTimeZone()}`}</p>;
+});
+
+const Live = memo(function Live() {
+    rendered('live');
+    return <p>{useIsLive(['records']) ? 'Live' : 'Polls'}</p>;
 });
 
 const page = {
@@ -57,6 +63,7 @@ const on = (page: SharedPage) => (
             <Brand />
             <User />
             <Words />
+            <Live />
         </PanelProvider>
     </PageContext>
 );
@@ -106,6 +113,17 @@ describe('what every page of a panel shares', () => {
         );
         expect(screen.getByText('لوحة التحكم Asia/Riyadh').getAttribute('dir')).toBe('rtl');
         expect(renders().user).toBe(1);
+    });
+
+    it('renders what polls only as the socket takes its props on', () => {
+        const live = () => ({ records: { listeners: [{ channel: { name: 'halogen.admin.posts' } }] } });
+        const withLive = (liveProps?: unknown) => on({ ...visit(page), liveProps } as SharedPage);
+        const { rerender } = render(withLive());
+        expect(screen.getByText('Polls')).toBeTruthy();
+        rerender(withLive(live()));
+        expect(screen.getByText('Live')).toBeTruthy();
+        rerender(withLive(live()));
+        expect(rendered.mock.calls.flat().filter((part) => part === 'live')).toHaveLength(2);
     });
 
     it('says what a component outside a provider misses', () => {

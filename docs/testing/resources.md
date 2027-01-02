@@ -33,6 +33,8 @@ Read a list with `ReadList`, a form with `ReadFormPage` and a View page with `Re
 Call `resource` on the panel, then open a page with `index`, `create`, `show` or `edit`. Each returns the page with its assertions.
 
 Name a record by its model or its key. Name a column or a field by its name, or with `Columns` as in your resource. Check any other value of the page with `assertProp` and `assertMissingProp`, or read it with `prop`.
+
+If you check a panel's page with Inertia's own `assertInertia`, pass `false` as the second argument of `component`, as in `component('Halogen/Resources/Index', false)`. Inertia looks for a page's file in your application, and the panel's pages are in the package.
 :::
 
 ## Testing the list [#tables]
@@ -594,8 +596,10 @@ Each kind of widget has its own helper: `StatsOverviewData`, `ChartData`, `Table
 :::
 
 :::php
-The `widgetData` method returns what the browser receives, and fails the test if the widget fails. If the widget is on another page, pass the path of that page, such as `reports`.
+The `widgetData` method returns what the browser receives. If the widget is on another page, pass the path of that page, such as `reports`.
 :::
+
+If the widget fails, so does the test. While `APP_DEBUG` is on, its message holds the error.
 
 If a role may not see a widget, check this with :rust[`assert_widget_hidden`]:go[`AssertWidgetHidden`]:php[`assertWidgetHidden`]. If the dashboard has filters, their values are in `filters`, and the labels of the chosen records are in `optionLabels`. Wrong values are in `filterErrors`.
 

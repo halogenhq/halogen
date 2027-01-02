@@ -25,7 +25,7 @@ final class DashboardLayout extends Model
 {
     use HasUlids;
 
-    protected $table = 'dashboard_layouts';
+    protected $table = 'halogen_dashboard_layouts';
 
     /** @return array<string, string> */
     protected function casts(): array

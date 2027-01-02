@@ -8,7 +8,7 @@ import { yieldToWrites } from './writes';
 /** @internal */
 export const QUEUED_RUNS = 'queuedRuns';
 
-// How often the runs reload in a panel that doesn't broadcast, in milliseconds.
+// How often the runs reload while no socket brings them, in milliseconds.
 /** @internal */
 export const RUNS_INTERVAL = 3000;
 
@@ -20,10 +20,16 @@ export const isGoing = (run: QueuedRun) => !run.notification;
 export const runTitle = (run: QueuedRun, t: Translator) =>
     run.records > 0 ? t('actions.queued.records', { label: run.label, count: run.records }) : run.label;
 
+// How long a run waits before the developer hears that no worker takes it, in milliseconds.
+const WORKER_WAIT = 10_000;
+
 // What stands for a run whose progress nothing measures.
 /** @internal */
-export const runState = (run: QueuedRun, t: Translator) =>
-    t(run.isCancelled ? 'actions.queued.cancelling' : 'actions.queued.running');
+export function runState({ isCancelled, isWaiting, workerCommand }: QueuedRun, t: Translator): string {
+    if (isCancelled) return t('actions.queued.cancelling');
+    if (workerCommand) return t('actions.queued.no_worker', { command: workerCommand });
+    return t(isWaiting ? 'actions.queued.waiting' : 'actions.queued.running');
+}
 
 /** @internal */
 export function cancelRun({ cancelUrl }: QueuedRun): void {
@@ -67,6 +73,11 @@ export function createQueuedRuns() {
     let told: Told | undefined;
     // The runs that this document saw going on, and whether they were cancelled.
     const going = new Map<string, boolean>();
+    // What the server last said of the runs, whose commands for the developer `runs` holds back at first, as a worker takes
+    // most of them within seconds.
+    let received: QueuedRun[] = [];
+    const overdue = new Set<string>();
+    const waits = new Map<string, ReturnType<typeof setTimeout>>();
     const listeners = new Set<() => void>();
     const toastId = (id: string) => `run:${id}`;
 
@@ -74,6 +85,31 @@ export function createQueuedRuns() {
         const { [id]: _, ...rest } = told ?? {};
         told = state ? { ...rest, [id]: state } : rest;
         writeTold(told);
+    };
+
+    const publish = () => {
+        runs = received.map((run) =>
+            run.workerCommand && !overdue.has(run.id) ? { ...run, workerCommand: undefined } : run,
+        );
+        listeners.forEach((listener) => listener());
+    };
+
+    const followWaits = () => {
+        const waiting = new Set(received.filter((run) => run.workerCommand).map(({ id }) => id));
+        for (const [id, timer] of waits) {
+            if (waiting.has(id)) continue;
+            clearTimeout(timer);
+            waits.delete(id);
+            overdue.delete(id);
+        }
+        for (const id of waiting) {
+            if (waits.has(id)) continue;
+            const giveUp = () => {
+                overdue.add(id);
+                publish();
+            };
+            waits.set(id, setTimeout(giveUp, WORKER_WAIT));
+        }
     };
 
     const start = (run: QueuedRun, { t, toast }: Follower) => {
@@ -120,14 +156,15 @@ export function createQueuedRuns() {
 
     return {
         follow(next: QueuedRun[] | null | undefined, follower: Follower): void {
-            runs = next ?? [];
+            received = next ?? [];
+            followWaits();
             if (!told) {
                 told =
                     readTold() ??
-                    Object.fromEntries(runs.filter((run) => !isGoing(run)).map(({ id }) => [id, 'ended']));
+                    Object.fromEntries(received.filter((run) => !isGoing(run)).map(({ id }) => [id, 'ended']));
                 writeTold(told);
             }
-            listeners.forEach((listener) => listener());
+            publish();
             for (const id of going.keys()) {
                 if (runs.some((run) => run.id === id)) continue;
                 going.delete(id);

@@ -439,8 +439,8 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 	tryAgain()
 	tryAgain()
 	runs := moderator.Get(list).Prop[[]schema.QueuedRun]("queuedRuns")
-	if len(runs) != 1 || runs[0].Notification != nil || runs[0].IsCancelled {
-		t.Errorf("the moderator follows %v, not the one import that goes on", runs)
+	if len(runs) != 1 || runs[0].Notification != nil || runs[0].IsCancelled || !runs[0].IsWaiting {
+		t.Errorf("the moderator follows %v, not the one import that waits again", runs)
 	}
 
 	// It stops once more, and their runs try it again as the notification does.
@@ -494,7 +494,8 @@ func TestASecondImportWaitsForTheFirst(t *testing.T) {
 	page := linh.Get(list).
 		AssertProp("queuedRuns.0.label", "Import Subscribers").
 		AssertProp("queuedRuns.0.records", 1).
-		AssertProp("queuedRuns.0.progress", 0).
+		AssertProp("queuedRuns.0.isWaiting", true).
+		AssertPropMissing("queuedRuns.0.progress").
 		AssertPropMissing("queuedRuns.0.notification")
 	halogentest.Import(linh.WithHeader("Accept", "application/json"), list, "meetup.csv", sheet, nil).
 		AssertUnprocessable().

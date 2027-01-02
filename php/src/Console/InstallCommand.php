@@ -123,6 +123,9 @@ final class InstallCommand extends Command
         $this->newLine();
         $this->line('  Then open '.ServerAddress::opened($id));
         $this->line('  Docs: https://halogenhq.dev/php/docs/0.x/getting-started/quickstart');
+        if (config('database.connections.'.config()->string('database.default').'.driver') === 'pgsql') {
+            $this->line('  The search needs an extension of PostgreSQL: https://halogenhq.dev/php/docs/0.x/reference/databases#turning-on-accents-in-postgresql');
+        }
         // Boost installs the skill itself.
         if ($files->isDirectory($this->laravel->basePath('.agents/skills')) && ! $files->exists($this->laravel->basePath('.agents/'.self::SKILL)) && ! InstalledVersions::isInstalled('laravel/boost')) {
             $this->line('  For your coding agent: php artisan halogen:install'.($id === 'admin' ? '' : " {$id}").' --agents');
@@ -145,14 +148,21 @@ final class InstallCommand extends Command
         $this->components->info("The migrations for --{$kept} published.");
     }
 
-    // Published again a migration takes another date, and creates its table twice.
+    // Published again a migration takes another date, and creates its table twice. One of the application's that names the
+    // table, as one that renamed it does, comes after its creation.
     private function isPublished(Filesystem $files, string $tag): bool
     {
+        /** @var list<string> $own */
+        $own = $files->glob($this->laravel->databasePath('migrations/*.php'));
         foreach (ServiceProvider::pathsToPublish(HalogenServiceProvider::class, $tag) as $from => $to) {
             /** @var list<string> $migrations */
             $migrations = $files->isDirectory($from) ? $files->glob("{$from}/*.php") : [$from];
-            if (array_any($migrations, fn (string $migration): bool => $files->glob($this->laravel->databasePath('migrations/*_'.preg_replace('/^[\d_]+_/', '', basename($migration)))) !== [])) {
-                return true;
+            foreach ($migrations as $migration) {
+                $name = preg_replace('/^[\d_]+_/', '', basename($migration));
+                $table = Str::match('/^create_(.+)_tables?\.php$/', (string) $name);
+                if (array_any($own, fn (string $file): bool => str_ends_with($file, "_{$name}") || str_contains($files->get($file), "'{$table}'"))) {
+                    return true;
+                }
             }
         }
 

@@ -37,6 +37,20 @@ if (panel.broadcasting) await realtime.connect(panel.broadcasting)
 
 `connect` returns the Pusher client, and asks for access to each channel. `notify` receives the notifications for the user.
 
+### When the socket is lost
+
+Core watches the connection that `connect` opens. `isSocketLost()` says whether the socket is lost, and `subscribeToSocket` calls you when that changes. Poll the props that the socket would reload for as long as it is lost:
+
+```ts
+import { isSocketLost, subscribeToSocket } from '@halogenhq/core'
+
+const unsubscribe = subscribeToSocket(() => (isSocketLost() ? poll.start() : poll.stop()))
+```
+
+After a working connection, each tab hears of a loss and of a return at a random moment within 15 seconds, so that the tabs don't all ask at once. Inertia then reloads each live prop once.
+
+### Using another client
+
 If you use another client, ask for access yourself. Send a `POST` request to `authEndpoint` before you listen to a channel:
 
 ```json

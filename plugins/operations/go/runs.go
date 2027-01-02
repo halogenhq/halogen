@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -321,16 +322,22 @@ func took(ctx context.Context, milliseconds *int64) *string {
 		return nil
 	}
 	length := time.Duration(*milliseconds) * time.Millisecond
+	var text string
 	switch {
 	case length < time.Second:
-		return new(lang.Get(ctx, ":count ms", "count", *milliseconds))
+		text = lang.Get(ctx, ":count ms", "count", *milliseconds)
 	case length < time.Minute:
 		tenths := *milliseconds / 100
-		return new(lang.Get(ctx, ":count s", "count", strconv.FormatInt(tenths/10, 10)+"."+strconv.FormatInt(tenths%10, 10)))
+		text = lang.Get(ctx, ":count s", "count", strconv.FormatInt(tenths/10, 10)+"."+strconv.FormatInt(tenths%10, 10))
 	default:
-		return new(lang.Get(ctx, ":minutes min :seconds s", "minutes", int64(length/time.Minute), "seconds", int64(length%time.Minute/time.Second)))
+		text = lang.Get(ctx, ":minutes min :seconds s", "minutes", int64(length/time.Minute), "seconds", int64(length%time.Minute/time.Second))
 	}
+
+	return new(beforeUnit.ReplaceAllString(text, "\u00a0$1"))
 }
+
+// A line breaks before a number alone, so that none parts a number from its unit.
+var beforeUnit = regexp.MustCompile(` (\D)`)
 
 // starter is who started a run: the path of its panel and the user's key.
 type starter struct{ panel, user string }

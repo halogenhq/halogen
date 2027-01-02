@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedRun } from './contract.gen';
 import catalog from '../lang/en.json';
 import { replacePlaceholders, type Translator } from './i18n';
-import { cancelRun, createQueuedRuns } from './queued-runs';
+import { cancelRun, createQueuedRuns, runState } from './queued-runs';
 import type { ToastNotification } from './toast-options';
 
 const run = (overrides: Partial<QueuedRun> = {}): QueuedRun => ({
@@ -13,6 +13,7 @@ const run = (overrides: Partial<QueuedRun> = {}): QueuedRun => ({
     records: 250,
     progress: 40,
     isCancelled: false,
+    isWaiting: false,
     cancelUrl: '/admin/queued-runs/a',
     ...overrides,
 });
@@ -66,6 +67,40 @@ describe('a background run', () => {
         expect(toast).toHaveBeenCalledTimes(2);
         expect(toast).toHaveBeenLastCalledWith({ ...finished, id: 'run:a', duration: undefined });
         expect(reload).toHaveBeenCalledExactlyOnceWith({ except: ['queuedRuns'] });
+    });
+
+    it('says that it waits, and names the command of a worker once none has taken it for a while', () => {
+        vi.useFakeTimers();
+        const { runs, toast, follow } = opened();
+        const state = () => runState(runs.getSnapshot()[0], t);
+        const waiting = run({ progress: undefined, isWaiting: true, workerCommand: 'queue:work --queue=backups' });
+        follow(waiting);
+        expect(state()).toBe('Waiting in the queue');
+        expect(toast).toHaveBeenLastCalledWith(expect.objectContaining({ body: 'Waiting in the queue' }));
+
+        vi.advanceTimersByTime(6000);
+        follow(waiting);
+        const heard = vi.fn();
+        runs.subscribe(heard);
+        vi.advanceTimersByTime(4000);
+        expect(heard).toHaveBeenCalledOnce();
+        expect(state()).toContain('Run queue:work --queue=backups');
+
+        follow(run({ progress: undefined }));
+        expect(state()).toBe('Running in the background');
+        expect(toast).toHaveBeenCalledOnce();
+        vi.useRealTimers();
+    });
+
+    it('keeps the command of a worker that takes it in time to itself', () => {
+        vi.useFakeTimers();
+        const { runs, follow } = opened();
+        follow(run({ isWaiting: true, workerCommand: 'queue:work' }));
+        follow(run({ progress: 0 }));
+        vi.advanceTimersByTime(60_000);
+        expect(runs.getSnapshot()[0].workerCommand).toBeUndefined();
+        expect(vi.getTimerCount()).toBe(0);
+        vi.useRealTimers();
     });
 
     it('reloads the counts of the menu once it ends, which no other reload brings', () => {

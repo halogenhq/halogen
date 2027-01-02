@@ -31,7 +31,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 `usePolling` is the one way to poll, in every renderer: it rests between two reloads, stops during a write and yields to one. `useIsWriting` and `useIsVisiting` read the counts.
 
 - **Back and Forward** draw the page that the history kept, with no request. Once the tab has written, `writes.ts` then reloads what the page shows: the props that it has loaded, but the schemas, the values of lazy columns and a list or a timeline that scrolled past its first page. An edit page's record reloads through `createLiveRecord`, which merges it into the form and its draft. A visit of the user cancels the reload, and a redirect takes the page's place in the history.
-- **A failed visit** keeps its page. `refusalToast` words what a page can't explain, and a `429` shows the toast that it flashed. A proxy's answer, such as a 502 as the server restarts, fails its request like a lost connection (`gateway.ts`).
+- **A failed visit** keeps its page. `refusalToast` words what a page can't explain, such as a firewall's `403`, which has no JSON, and a `429` of the panel's shows the toast that it flashed. A proxy's answer, such as a 502 as the server restarts, and the empty 200 that Safari makes up fail their request like a lost connection (`gateway.ts`).
 - **Optimistic writes** are Inertia's optimistic visits, in three places: an editable cell (`columns/cell-write.tsx`), an action without input (`postRun` in core's `action-run.ts`) and a reorder. Inertia rolls them back, and the cell shows its own error. An action patches the list's or the embedded table's rows. A page without rows has nothing to patch.
 - **Precognition** has its own client, which `form-session.ts` drives.
 - **The assistant's requests** are the panel's own, with its session and CSRF token, and none is an Inertia visit but a screen's page. A running answer holds no write's turn.
@@ -41,10 +41,11 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 A write and a request that only reads the session get a `401` once the session has ended. It isn't an Inertia page, so Inertia hands it to the cancelable `httpException` event, which says nothing of the visit. `followSession` (`session-ended.ts`) takes it there, once, before the app:
 
 - **A form that isn't saved keeps the page**, under one toast with a link to the login in another tab. The login sets the session's and the `XSRF-TOKEN` cookies, which each request reads as it goes, so the next save passes.
-- **Any other page visits its own URL**, which the server sends to the login and back.
+- **Any other page visits its own URL**, or the one that the user was opening, which the server sends to the login and back.
+- **A `401` to that visit is a proxy's**, since the panel leads a visit to its login. The browser then loads the page, which the proxy leads to its own login. So it does at Cloudflare's challenge, whose answer has `cf-mitigated`. It loads once until a visit succeeds, which `sessionStorage` holds, and a second refusal shows the toast.
 - **Which forms aren't saved** comes from `useUnsavedChanges`, the hook of the prompt before leaving, through `holdUnsavedForm`. A form that calls the hook needs nothing else.
 - **A poll goes on** and shows no second toast. The first visit that succeeds dismisses it.
-- **An `onHttpException` of a visit** runs before the event, and `false` from it stops the event. Let a `401` through, as `keepPageOnRefusal` does.
+- **An `onHttpException` of a visit** runs before the event, and `false` from it stops the event. Let what `barrierOf` tells of through, as `keepPageOnRefusal` does.
 - **A JSON request's `401`** never reaches the event. Where a refusal would show, call `endSession`, as the form session, `uploadFile`, `createActionModal` and the conversation do.
 
 ## A server that runs another version
@@ -63,4 +64,5 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 - **An event carries keys,** never a record, and the browser reloads the props under its user's policy.
 - **A list** counts the changes and offers Refresh, so that no row moves under the user. One that refreshes by itself reloads.
 - **An edit page** reloads the record alone and merges it field by field (`live-record.ts`), and the form's presence channel shares the field that a user is in, never its value (`record-presence.ts`). `use-live-record.ts` and `use-field-focus.ts` subscribe to them.
+- **Polling waits for the socket.** The server sends every interval, and `useIsLive` tells whether the socket reloads a prop, so that its poll stops. `followSocket` in `realtime.ts` decides when the socket is lost and spreads the tabs over 15 seconds after a loss and a return. Never poll a live prop without it.
 - The events' names are core's, checked against the contract's `BroadcastEvent`.

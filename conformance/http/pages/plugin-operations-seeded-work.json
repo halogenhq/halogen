@@ -96,7 +96,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/View",
                 "props": {
-                    "record": { "runs": [{ "values": { "outcome": "succeeded", "took": "48.2 giây", "$etc": true }, "$etc": true }], "$etc": true },
+                    "record": { "runs": [{ "values": { "outcome": "succeeded", "took": "48.2\u00a0giây", "$etc": true }, "$etc": true }], "$etc": true },
                     "$etc": true
                 }
             }

@@ -102,8 +102,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// broadcast connection, which is Reverb's in production. Each list reloads its records under
     /// its user's own query scope and policy, so the broadcast carries IDs alone. The panel authorizes
     /// its private channels at `POST {path}/broadcasting/auth`, behind its own middleware, and adds the
-    /// Reverb server's origin to its Content Security Policy's `connect-src`. Without a Reverb
-    /// connection, as with `BROADCAST_CONNECTION=log`, a list polls its records instead.
+    /// Reverb server's origin to its Content Security Policy's `connect-src`. While a page's
+    /// socket isn't open, as with `BROADCAST_CONNECTION=log`, its lists poll instead.
     pub fn broadcasting(mut self) -> Self {
         self.http.broadcasting = true;
         self

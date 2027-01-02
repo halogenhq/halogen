@@ -207,15 +207,8 @@ pub(crate) struct PageAnswer {
     resource: SchemaAnswer,
     // None for a guest, who has no form.
     form: Option<PageForm>,
-    live: Option<PageLive>,
-}
-
-// How a page of the panel follows the records' writes.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-struct PageLive {
-    broadcasting: bool,
-    // Whether the browser hears the writes, so that the list needn't poll.
-    connected: bool,
+    // Whether the page's panel broadcasts, which makes its lists live.
+    is_broadcasting: Option<bool>,
 }
 
 impl PageAnswer {
@@ -233,7 +226,7 @@ impl PageAnswer {
         Ok(Self {
             resource: answer,
             form,
-            live: None,
+            is_broadcasting: None,
         })
     }
 
@@ -247,10 +240,7 @@ impl PageAnswer {
                 url: Some(panel.link(&format!("/{}", resource.identity().slug()))),
             });
         }
-        self.live = Some(PageLive {
-            broadcasting: panel.http.broadcasting,
-            connected: crate::broadcast::is_connected(panel),
-        });
+        self.is_broadcasting = Some(panel.http.broadcasting);
         self
     }
 
@@ -292,13 +282,8 @@ impl PageAnswer {
         if is_guest {
             without_related_filters(table);
         }
-        if let Some(live) = self.live {
-            table.live = live.broadcasting.then(|| table.live.unwrap_or_default());
-            // A live list reloads on the writes it follows rather than on an interval, as a live widget does.
-            if live.broadcasting && live.connected {
-                table.polling_interval = None;
-                table.polling_toggle = false;
-            }
+        if let Some(is_broadcasting) = self.is_broadcasting {
+            table.live = is_broadcasting.then(|| table.live.unwrap_or_default());
         }
         schema
     }

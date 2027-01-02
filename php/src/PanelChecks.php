@@ -12,11 +12,13 @@ use Halogen\Assistant\AssistantProblems;
 use Halogen\Attributes\AttributeProblems;
 use Halogen\Authorization\AbilityList;
 use Halogen\Collaboration\CollaborationProblems;
+use Halogen\Eloquent\SearchExtension;
 use Halogen\Eloquent\UserTable;
 use Halogen\Form\Field;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\DashboardLayouts;
+use Halogen\Http\ListViews;
 use Halogen\Http\PanelStylesheets;
 use Halogen\Http\RenderHooks;
 use Halogen\Http\ResourceAccess;
@@ -89,7 +91,7 @@ final readonly class PanelChecks
             ...$this->activity->declared($panel, $resources),
             ...$this->container->make(TenancyProblems::class, ['panel' => $panel])->problems(),
             ...$this->container->make(TranslationProblems::class, ['panel' => $panel])->problems($resources),
-            ...($withSchema ? $this->tables($panel, $resources) : []),
+            ...($withSchema ? [...$this->tables($panel, $resources), ...SearchExtension::problems($resources)] : []),
         ];
         $withSchema ? $this->declarations->checkWithSchema($checked, $panel, $problems) : $this->declarations->check($checked, $panel, $problems, $served);
 
@@ -104,6 +106,6 @@ final readonly class PanelChecks
      */
     public function tables(PanelDefinition $panel, array $resources): array
     {
-        return [...CollaborationProblems::migrated($panel, $resources), ...ProgramProblems::migrated($panel), ...AssistantProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel), ...DashboardLayouts::migrated($panel), ...UserTable::problems($panel)];
+        return [...CollaborationProblems::migrated($panel, $resources), ...ProgramProblems::migrated($panel), ...AssistantProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel), ...ListViews::migrated($panel), ...DashboardLayouts::migrated($panel), ...UserTable::problems($panel)];
     }
 }

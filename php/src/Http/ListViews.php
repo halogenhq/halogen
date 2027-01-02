@@ -37,6 +37,16 @@ final readonly class ListViews
 
     public function __construct(private PanelDefinition $panel, private CurrentTenant $tenant, private ResourceAccess $access) {}
 
+    /** @return list<string> What the database lacks of them. */
+    public static function migrated(PanelDefinition $panel): array
+    {
+        $view = new SavedView;
+
+        return ! $panel->savesViews || $view->getConnection()->getSchemaBuilder()->hasTable($view->getTable()) ? [] : [
+            "The database has no table [{$view->getTable()}]: run `php artisan vendor:publish --tag=halogen-saved-views-migrations`, then `php artisan migrate`.",
+        ];
+    }
+
     public function isKept(ListTable $table): bool
     {
         return $this->panel->savesViews && $table->declared->hasSavedViews;

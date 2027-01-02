@@ -1,0 +1,3 @@
+kind: Changed
+body: "In PHP, the panel sends its pages uncompressed while `APP_DEBUG` is on, so Debugbar shows on them and Telescope records what they hold."
+time: 2027-01-02T13:20:32+07:00
