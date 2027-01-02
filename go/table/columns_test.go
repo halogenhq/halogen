@@ -702,6 +702,10 @@ func TestAFilterAndATabShowOnlyToTheUsersWhomTheyAreFor(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).
 			Filters(table.NewTernaryFilter(&s.Featured).VisibleFor(admins), table.NewTernaryFilter(&s.PublishedAt)).
+			FiltersFormSchema(
+				table.NewFiltersSection("Home page").Filters("featured"),
+				table.NewFiltersGrid(2).Filters("published_at"),
+			).
 			Tabs(table.NewTab("drafts").Filter(&s.Status, "draft").VisibleFor(admins), table.NewTab("all")).
 			DefaultTab("drafts")
 	})
@@ -717,6 +721,9 @@ func TestAFilterAndATabShowOnlyToTheUsersWhomTheyAreFor(t *testing.T) {
 		filters, tabs := len(declared.Filters), len(declared.Tabs)
 		if (filters == 2) != admin || (tabs == 2) != admin || filters == 0 || tabs == 0 || (declared.DefaultTab != nil) != admin {
 			t.Errorf("admin=%v sees the filters %+v and the tabs %+v, opened on %v", admin, declared.Filters, declared.Tabs, declared.DefaultTab)
+		}
+		if laid := declared.FiltersFormSchema; (len(laid) == 2) != admin || !slices.Equal(laid[len(laid)-1].Filters, []string{"published_at"}) {
+			t.Errorf("admin=%v reads the filters laid out in %+v", admin, laid)
 		}
 		q := bind.ParseQuery("tab=drafts&filter[featured]=1&filter[published_at]=1", list)
 		if (len(q.Filters) == 2) != admin || len(q.Filters) == 0 {

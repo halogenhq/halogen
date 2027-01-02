@@ -1142,6 +1142,7 @@ func (t *Table) Withheld(columns []string) Withheld {
 func (w Withheld) Table(declared schema.Table) schema.Table {
 	if len(w.RefusedFilters) > 0 {
 		declared.Filters = slices.DeleteFunc(slices.Clone(declared.Filters), func(filter schema.Filter) bool { return slices.Contains(w.RefusedFilters, filter.Name) })
+		declared.FiltersFormSchema = LaidOutFilters(declared)
 	}
 	if len(w.RefusedTabs) > 0 {
 		declared.Tabs = slices.DeleteFunc(slices.Clone(declared.Tabs), func(tab schema.TableTab) bool { return slices.Contains(w.RefusedTabs, tab.Name) })
@@ -1158,6 +1159,7 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 	declared.Filters = slices.DeleteFunc(slices.Clone(declared.Filters), func(filter schema.Filter) bool {
 		return !slices.Contains(w.Filters, filter.Name)
 	})
+	declared.FiltersFormSchema = LaidOutFilters(declared)
 	for i, filter := range declared.Filters {
 		if kept, ok := w.Constraints[filter.Name]; ok {
 			declared.Filters[i].Props = maps.Clone(filter.Props)
@@ -1186,6 +1188,22 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 	}
 
 	return declared
+}
+
+// LaidOutFilters returns how table's filters form lays out the filters that
+// table has, without a part that lays out none of them.
+func LaidOutFilters(table schema.Table) []schema.FiltersFormComponent {
+	var parts []schema.FiltersFormComponent
+	for _, part := range table.FiltersFormSchema {
+		part.Filters = slices.DeleteFunc(slices.Clone(part.Filters), func(name string) bool {
+			return !slices.ContainsFunc(table.Filters, func(filter schema.Filter) bool { return filter.Name == name })
+		})
+		if len(part.Filters) > 0 {
+			parts = append(parts, part)
+		}
+	}
+
+	return parts
 }
 
 // SearchNames returns the labels of names, columns that ?search= looks in,

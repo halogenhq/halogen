@@ -724,10 +724,12 @@ impl halogen::ResourceHooks for PostResource {
                     .preload()
                     .empty_option()
                     .empty_option_label("Uncategorized"),
+                // A moderator writes none.
                 QueryFilter::new("mine")
                     .label("My posts")
                     .toggle()
                     .promoted()
+                    .visible_for(ability!(PostPolicy::create))
                     .query_with(|query: Builder<Post>, user: &User| query.filter(Post::user_id.eq(user.id))),
                 // The desk finds the posts that have waited in review since before a day.
                 DateFilter::new(Post::submitted_at).label("Submitted for review"),

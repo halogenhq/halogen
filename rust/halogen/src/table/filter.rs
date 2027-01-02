@@ -469,6 +469,8 @@ pub(crate) struct FiltersForm {
     pub width: Option<schema::Width>,
     pub max_height: Option<String>,
     pub parts: Vec<Arc<dyn FiltersFormPart>>,
+    // The filters that the parts may name and the user doesn't see.
+    pub withheld: Vec<&'static str>,
 }
 
 /// A grid of some of a table's filters in its filters form, in columns of its own:
@@ -635,6 +637,22 @@ pub(crate) fn is_css_length(height: &str) -> bool {
                 .all(|character| character.is_ascii_digit() || character == '.')
             && number.parse::<f64>().is_ok_and(|number| number > 0.0)
     })
+}
+
+/// The parts of a filters form with the filters that `is_shown` keeps, without a part that has none of them.
+pub(crate) fn shown_parts(
+    mut parts: Vec<schema::FiltersFormComponent>,
+    is_shown: impl Fn(&str) -> bool,
+) -> Vec<schema::FiltersFormComponent> {
+    parts.retain_mut(|part| {
+        let filters = match part {
+            schema::FiltersFormComponent::Grid(grid) => &mut grid.filters,
+            schema::FiltersFormComponent::Section(section) => &mut section.filters,
+        };
+        filters.retain(|name| is_shown(name));
+        !filters.is_empty()
+    });
+    parts
 }
 
 pub(crate) fn filters_form_problems(owner: &str, table: &schema::Table) -> Vec<String> {

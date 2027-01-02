@@ -415,6 +415,7 @@ The map ends with the [planned phases](#planned-phases), what waits on a feature
 |---|---|---|
 | Tabs with icons and counts | The comments' moderation queue, and the posts that nobody took on or that the site will publish by itself. Cases `lists/tab-counts` and `lists/tab-query`. | [Add tabs to a list](../../docs/tables/tabs-and-saved-views.md) |
 | A tab shown to some users | The posts that nobody took on are for the editors, who assign them. Writers, contributors and moderators see no such tab. Case `lists/a-tab-that-its-reader-doesnt-see`. | [Show a tab to some users](../../docs/tables/tabs-and-saved-views.md#visible-for) |
+| A filter shown to some users | "My posts" is for those who write them. A moderator has no such filter, and the form's layout doesn't name it. Case `resources/posts-as-moderator`. | [Show a filter to some users](../../docs/tables/filters.md#visible-for) |
 | Default sorts, on one column or two | The newest comments first, and the posts by stage and then date, as the newsroom works. Case `lists/sort-and-pages`. | [Sort a table](../../docs/tables/searching.md) |
 | A sort that no column holds | The meetups by their next occurrence, then the cancelled ones, then the past. | [Sort a table](../../docs/tables/searching.md) |
 | Missing values last, or first, and text in either case | A draft without a date comes after the published posts both ways, and unscheduled issues lead. | [Sort a table](../../docs/tables/searching.md) |

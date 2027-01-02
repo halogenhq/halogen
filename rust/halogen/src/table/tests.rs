@@ -1037,6 +1037,10 @@ fn a_filter_and_a_tab_show_only_to_the_users_whom_they_are_for() {
                 .visible_for(view_rating),
             TernaryFilter::new(Post::FEATURED),
         ))
+        .filters_form_schema((
+            FiltersSection::new("Website").filters(["published"]),
+            FiltersGrid::new(2).filters(["featured"]),
+        ))
         .tabs([
             Tab::new("unpublished")
                 .filter(Post::PUBLISHED, false)
@@ -1049,6 +1053,7 @@ fn a_filter_and_a_tab_show_only_to_the_users_whom_they_are_for() {
     let admin = seen_by(true);
     assert_eq!(names(&admin.to_schema().filters), ["published", "featured"]);
     assert_eq!(names(&admin.to_schema().tabs), ["unpublished", "all"]);
+    assert_eq!(admin.to_schema().filters_form_schema.len(), 2);
     let asked = on([("published", "1"), ("featured", "1")]);
     assert_eq!(admin.constraints(Some("all"), asked.clone()).len(), 2);
 
@@ -1056,6 +1061,11 @@ fn a_filter_and_a_tab_show_only_to_the_users_whom_they_are_for() {
     let schema = writer.to_schema();
     assert_eq!(names(&schema.filters), ["featured"]);
     assert_eq!(names(&schema.tabs), ["all"]);
+    assert_eq!(schema.filters_form_schema.len(), 1);
+    assert_eq!(
+        serde_json::to_value(&schema.filters_form_schema[0]).unwrap()["filters"],
+        json!(["featured"])
+    );
     assert_eq!(schema.default_tab, None);
     assert_eq!(
         writer.constraints(Some("unpublished"), asked),

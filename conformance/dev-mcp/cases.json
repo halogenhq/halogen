@@ -204,6 +204,12 @@
                             "method": "CategoryPolicy::view_any"
                         },
                         {
+                            "component": "filter",
+                            "name": "mine",
+                            "decides": "visible",
+                            "method": "PostPolicy::create"
+                        },
+                        {
                             "component": "tab",
                             "name": "needs_review",
                             "decides": "visible",

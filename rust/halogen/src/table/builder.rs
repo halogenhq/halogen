@@ -711,6 +711,10 @@ impl TableSpec {
                     .unwrap_or_else(|| Arc::clone(filter))
             })
             .collect();
+        let hidden_filters = access.hidden_filters.iter();
+        table.filters_form.withheld = hidden_filters
+            .map(|&position| self.filters[position].filter().name())
+            .collect();
         if !access.hidden_tabs.is_empty() {
             let tabs = self.tabs.iter().enumerate();
             let shown = tabs.filter(|(position, _)| !access.hidden_tabs.contains(position));
