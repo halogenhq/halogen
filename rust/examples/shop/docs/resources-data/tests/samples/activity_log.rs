@@ -37,17 +37,6 @@ mod record_background_work {
     //#endregion resources/activity-log/7
 }
 
-mod prune_verify_history {
-    //#region resources/activity-log/8
-    use laravel::schedule::{self, Schedule};
-
-    #[schedule::tasks]
-    fn schedule(schedule: &mut Schedule) {
-        schedule.command("halogen:prune").hourly();
-    }
-    //#endregion resources/activity-log/8
-}
-
 mod prune_verify_history_2 {
     //#region resources/activity-log/9
     use app::admin::resources::OrderResource;

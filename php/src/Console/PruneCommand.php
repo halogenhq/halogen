@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
+use Carbon\CarbonInterface;
 use Closure;
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\OAuth\AuthorizationServer;
@@ -22,14 +23,17 @@ use Halogen\Resource;
 use Halogen\Transfers\TransferFiles;
 use Halogen\Transfers\TransferProblems;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Console\Isolatable;
 use Illuminate\Contracts\Container\Container;
 use Throwable;
 
-final class PruneCommand extends Command
+final class PruneCommand extends Command implements Isolatable
 {
     protected $signature = 'halogen:prune';
 
     protected $description = 'Delete the uploads that no form saved within a day, the files of exports, imports and actions, the drafts and the entries of the activity log past their retention, the messages about records that are gone, the conversations with the assistant past theirs, the tokens that stopped working over a day ago, and what the panels\' plugins no longer keep';
+
+    protected $isolated = true;
 
     private bool $hasFailed = false;
 
@@ -63,6 +67,12 @@ final class PruneCommand extends Command
         }
 
         return $this->hasFailed ? self::FAILURE : self::SUCCESS;
+    }
+
+    /** Past the longest prune, so that a run which a crash stopped keeps the next one off for a few hours at most. */
+    public function isolationLockExpiresAt(): CarbonInterface
+    {
+        return now()->addHours(6);
     }
 
     private function pruneTransfers(PanelDefinition $panel, TransferProblems $transfers, Container $container): void

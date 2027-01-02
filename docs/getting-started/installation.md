@@ -531,9 +531,8 @@ Then delete what Halogen and you added for the panel:
 
 :::rust
 1. The panel in `src/admin`, its line in `src/app.rs`, its tests in `tests/admin`, and the command that creates users. The compiler then finds what is left, such as `halogen::HasLabel` on an enum.
-2. The `halogen:prune` task in your schedule.
-3. The models of the [panel's tables](#dropping-the-tables), such as your `ActivityEntry`.
-4. The crates, with your plugins:
+2. The models of the [panel's tables](#dropping-the-tables), such as your `ActivityEntry`.
+3. The crates, with your plugins:
 
 ```sh
 cargo remove halogen halogen-{renderer}
@@ -552,7 +551,7 @@ go mod tidy
 :::php
 1. The provider in `app/Providers`, its line in `bootstrap/providers.php`, its test, and the resources in `app/Admin`.
 2. Every other use of `Halogen\` in `app`, such as a color of an enum. Search for it before you remove the package.
-3. The `halogen:prune` task in `routes/console.php`, and the folders that start with `halogen-` in `public/vendor`.
+3. The folders that start with `halogen-` in `public/vendor`.
 4. The package, with your plugins:
 
 ```sh

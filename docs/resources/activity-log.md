@@ -349,21 +349,7 @@ You may link to the page with a filter for one person using :rust[`ActivityUrl`]
 
 By default, the log keeps every entry. You may set how long to keep them using :rust[`activity_log_retention`]:go[`ActivityLogRetention`]:php[`activityLogRetention`], as in the setup above. :rust[The length of time must be more than zero.]:go[The length of time must be more than zero.]:php[It takes a number of days.] The [`halogen:prune`](../production/queues-and-files.md#schedule-halogenprune) command then deletes older ones.
 
-:::rust
-Run the command every hour from your application's schedule:
-:::
-
-:::go
-The panel adds this command to your schedule and runs it every hour. You only need to run the scheduler.
-:::
-
-:::php
-Run the command every hour from your application's schedule:
-:::
-
-::include[../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/8]{meta='title="src/schedule.rs"'}
-
-::include[../../php/examples/shop/docs/routes/prune.php#resources/activity-log/8]{meta='title="routes/console.php"'}
+The panel puts this command on your schedule and runs it every hour. You only need to run the [scheduler](../production/queues-and-files.md#running-the-scheduler).
 
 ## Testing the log
 
