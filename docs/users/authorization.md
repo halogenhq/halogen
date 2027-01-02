@@ -280,6 +280,8 @@ The [Permissions plugin](https://halogenhq.dev/plugins/permissions) saves roles 
 You may also use [Spatie's package](https://spatie.be/docs/laravel-permission) without the plugin. Your policies then ask for a permission, as in `return $user->can('edit products');`. The panel asks the policy, so it follows the roles that you already have. The rule that opens the panel may do the same, as in `$user->can('open the admin panel')`.
 
 Don't give a permission the name of a policy's method, such as `update`. The package answers before your policies, so a user with that permission could update every kind of record.
+
+If you turned on the package's `teams`, it only finds the roles of the current team. Choose the team in the rule that opens the panel, which runs before your policies. Call `setPermissionsTeamId($user->current_team_id)` there, before you ask for a permission. In a panel with [tenants](tenancy.md), take the plugin, which makes the tenant the team.
 :::
 
 ## Opening pages to guests [#guest-access]

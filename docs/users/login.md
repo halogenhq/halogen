@@ -322,6 +322,8 @@ You can't use `Login` and `WithoutLogin` on the same panel.
 
 :::php
 When your page has checked who the user is, log them in with `Auth::login`. Then return `redirect()->intended('/admin')`, which sends them back to the page they asked for.
+
+The panel's own form checks the password with your user provider, and looks the user up by the column of `loginField`. A provider that asks a directory, such as LdapRecord's, needs the directory's name for that field, so log those users in on your page.
 :::
 
 If your application doesn't log users in to Laravel's session, [give the panel your own guard](index.md#using-another-guard) too.
