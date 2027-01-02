@@ -208,8 +208,9 @@ func (d *Dashboard[U, F]) Widgets(widgets ...WidgetItem) *Dashboard[U, F] {
 	return d
 }
 
-// HeaderActions sets the actions in the dashboard's header, page actions
-// that run on no record.
+// HeaderActions sets the actions in the dashboard's header, which run on no
+// record: an action.NewPageAction, or an action.NewPageURLAction that opens a
+// URL.
 func (d *Dashboard[U, F]) HeaderActions(items ...action.Item) *Dashboard[U, F] {
 	d.engine.actions = items
 
@@ -640,8 +641,8 @@ func (d *dashboard) runAction(r *web.Request, panel *panel) *web.Response {
 	if err := d.authorize(r); err != nil {
 		return web.Fail(err)
 	}
-	action, ok := findAction(d.boundActions, r.PathValue("action"))
-	if !ok || action.Kind != bind.ActionPage {
+	action, ok := findPageAction(d.boundActions, r.PathValue("action"))
+	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
 

@@ -21,9 +21,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// HeaderActions sets the actions in the page's header, page actions that
-// run on no record, at POST {panel}/{slug}/actions/{action}, under the
-// page's ability and each action's own.
+// HeaderActions sets the actions in the page's header, which run on no
+// record, at POST {panel}/{slug}/actions/{action}, under the page's ability
+// and each action's own: an action.NewPageAction, or an
+// action.NewPageURLAction that opens a URL.
 func (pg *Page[D, U]) HeaderActions(items ...action.Item) *Page[D, U] {
 	pg.engine.headerActions = items
 

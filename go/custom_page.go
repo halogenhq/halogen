@@ -245,7 +245,8 @@ func (c *CustomPage[U]) MaxContentWidth(width schema.Width) *CustomPage[U] {
 }
 
 // HeaderActions sets the actions in the page's header, which run on no
-// record, such as an action.NewPageAction. The panel draws them in the
+// record: an action.NewPageAction, or an action.NewPageURLAction that opens a
+// URL. The panel draws them in the
 // header, whatever draws the page's content, and runs them at
 // {panel}/{slug}/actions/{action} under the page's Authorize and the
 // action's own.
@@ -362,7 +363,9 @@ func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionIte
 		for _, action := range bind.Actions([]bind.ActionItem{item}) {
 			name := action.Schema.Name
 			switch {
-			case action.Kind != bind.ActionPage:
+			case action.Kind == bind.ActionURL && !action.OnPage:
+				problems = append(problems, action.Site.At(fmt.Errorf("its header actions hold the %s action, whose URL isn't a page's: declare it with action.NewPageURLAction", name)))
+			case action.Kind != bind.ActionPage && action.Kind != bind.ActionURL:
 				problems = append(problems, action.Site.At(fmt.Errorf("its header actions hold the %s action, which isn't a page's: declare it with action.NewPageAction", name)))
 			case seen[name]:
 				problems = append(problems, action.Site.At(fmt.Errorf("its header actions hold the %s action twice: show it once", name)))
@@ -502,17 +505,17 @@ func (c *customPage) runAction(p *panel, r *web.Request) *web.Response {
 // user and the place that the action runs at, as the page's own route finds them, for a queued run's job.
 func (p *panel) headerAction(path, name string) (*bind.Action, func(context.Context) error, runPlace, bool) {
 	for _, d := range p.dashboards {
-		if action, ok := findAction(d.boundActions, name); ok && action.Kind == bind.ActionPage && strings.TrimPrefix(d.path(), "/") == path {
+		if action, ok := findPageAction(d.boundActions, name); ok && strings.TrimPrefix(d.path(), "/") == path {
 			return action, d.authorize, d.actionPlace(action, name), true
 		}
 	}
 	for _, pg := range p.pages {
-		if action, ok := findAction(pg.boundHeader, name); ok && pg.path() == path {
+		if action, ok := findPageAction(pg.boundHeader, name); ok && pg.path() == path {
 			return action, pg.allows, onPage(path, action, name), true
 		}
 	}
 	for _, c := range p.customPages {
-		if action, ok := findAction(c.bound, name); ok && c.slug == path {
+		if action, ok := findPageAction(c.bound, name); ok && c.slug == path {
 			return action, c.authorize, onPage(path, action, name), true
 		}
 	}
@@ -520,8 +523,15 @@ func (p *panel) headerAction(path, name string) (*bind.Action, func(context.Cont
 	return nil, nil, runPlace{}, false
 }
 
+// findPageAction finds the action name of a page's header that runs on the server, which a URL action doesn't.
+func findPageAction(bound []bind.ActionItem, name string) (*bind.Action, bool) {
+	action, ok := findAction(bound, name)
+
+	return action, ok && action.Kind == bind.ActionPage
+}
+
 func runHeaderAction(p *panel, r *web.Request, bound []bind.ActionItem, slug string) *web.Response {
-	action, ok := findAction(bound, r.PathValue("action"))
+	action, ok := findPageAction(bound, r.PathValue("action"))
 	if !ok {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
@@ -531,7 +541,7 @@ func runHeaderAction(p *panel, r *web.Request, bound []bind.ActionItem, slug str
 
 // headerDownload answers the link of a download that the header of the page at slug holds.
 func headerDownload(p *panel, r *web.Request, bound []bind.ActionItem, slug string) *web.Response {
-	find := func(name string) (*bind.Action, bool) { return findAction(bound, name) }
+	find := func(name string) (*bind.Action, bool) { return findPageAction(bound, name) }
 
 	return (&resourcePages{panel: p}).downloadAlone(r, find, func(action *bind.Action, sent string) runPlace { return onPage(slug, action, sent) })
 }

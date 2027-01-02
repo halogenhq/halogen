@@ -394,6 +394,8 @@ func placeProblem(place actionPlace, action *bind.Action) string {
 	case bind.ActionURL:
 		resourceURL := action.Schema.ResourceAction != nil && *action.Schema.ResourceAction
 		switch {
+		case action.OnPage:
+			return "which opens a URL from a page's header: declare it with action.NewURLAction for a record's, or with action.NewResourceURLAction for a list's or a create page's header"
 		case resourceURL && !recordLess:
 			return "which opens a URL for the user on no record: show it in IndexHeaderActions or CreateHeaderActions"
 		case !resourceURL && (recordLess || place == placeToolbar):

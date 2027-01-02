@@ -188,6 +188,8 @@ type Action struct {
 	// LabelKey is the catalog key of a built-in's label, which the page
 	// words in the request's locale.
 	LabelKey string
+	// OnPage marks the URL action of a page's header, which reads the page's user.
+	OnPage bool
 	// LabelReplace is the values of the label's :placeholders.
 	LabelReplace map[string]string
 	// LabelFunc, when set, returns the label in the language of ctx.

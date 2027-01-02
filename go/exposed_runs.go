@@ -768,7 +768,7 @@ func (p *panel) panelRun(name string) (panelRun, bool) {
 		return panelRun{panel: p, action: action}, true
 	}
 	for _, page := range p.pages {
-		if action, ok := findAction(page.boundHeader, name); ok && action.Kind == bind.ActionPage {
+		if action, ok := findPageAction(page.boundHeader, name); ok {
 			return panelRun{panel: p, action: action, page: page}, true
 		}
 	}
