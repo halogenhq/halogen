@@ -91,6 +91,7 @@ it('asks the policy about the record of the page', function () {
 });
 
 it('shows the page without the data of a widget that fails', function () {
+    config(['app.debug' => false]);
     actingAs(user('admin'));
     $broken = article(['title' => 'Broken']);
     $page = pageOf(get("/desk/stories/{$broken->id}")->assertOk());
@@ -106,7 +107,7 @@ it('says why a widget fails in debug mode', function () {
     $page = pageOf(get("/desk/stories/{$broken->id}")->assertOk());
 
     Exceptions::assertReported(fn (RuntimeException $failure): bool => $failure->getMessage() === 'No byline.');
-    expect($page)->not->toHaveKey('rescuedProps')->and(data_get($page, 'props.widget:byline'))->toBe(['widgetError' => 'No byline.']);
+    expect($page)->not->toHaveKey('rescuedProps')->and(data_get($page, 'props.widget:byline'))->toEqual((object) ['widgetError' => 'No byline.']);
 });
 
 it('lists the records of a resource, within its query and as its policy lets', function () {

@@ -350,7 +350,7 @@ describe('a page\'s discussion', function () {
         $courier = publication('courier');
         $id = idOf(says('/bureau/forge/wire/discussion'));
         expect(DB::table(Messages::TABLE)->value('context_key'))->toBe((string) $publication->id)
-            ->and(data_get(wire(propsOf(get('/bureau/forge/wire')->assertOk(), 'PagesShowProps')), 'discussion'))->toEqual(['url' => '/bureau/forge/wire/discussion', 'canPost' => true, 'latest' => $id]);
+            ->and(data_get(wire(propsOf(get('/bureau/forge/wire')->assertOk(), 'PagesShowProps')), 'discussion'))->toEqual(['url' => '/bureau/forge/wire/discussion', 'canPost' => true, 'latest' => $id, 'pollingInterval' => 10]);
         subscribe('private-halogen.bureau.forge.wire', '/bureau/forge')->assertOk();
         subscribe('private-halogen.bureau.courier.wire', '/bureau/forge')->assertForbidden();
 
