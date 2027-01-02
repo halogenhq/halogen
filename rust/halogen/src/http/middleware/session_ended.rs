@@ -4,7 +4,8 @@ use laravel::http::{Method, Middleware, Next, StatusCode};
 use laravel::prelude::*;
 use serde_json::json;
 
-use super::{is_held, is_session_read_only, request_user};
+use super::read_session::is_sent_by_page;
+use super::{is_held, request_user};
 use crate::PanelUser;
 use crate::accounts::idle;
 
@@ -25,7 +26,7 @@ impl<U: PanelUser> Middleware for SessionEnded<U> {
         crate::macro_support::boxed(move || async move {
             let is_write = !matches!(*request.method(), Method::GET | Method::HEAD);
             let is_visit = request.header("x-inertia").is_some();
-            let keeps_page = request.expects_json() || (is_visit && (is_write || is_session_read_only(&request)));
+            let keeps_page = request.expects_json() || (is_visit && (is_write || is_sent_by_page(&request)));
             if !keeps_page || is_held(&request) || request_user::<U>(&request).await?.is_some() {
                 return Ok(next.run(request).await);
             }

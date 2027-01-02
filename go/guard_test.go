@@ -176,7 +176,7 @@ func asItIs(panel *halogen.Panel[shopper]) *halogen.Panel[shopper] { return pane
 var pageVersion = regexp.MustCompile(`"version":"([0-9a-f]{16})"`)
 
 func reloadOrders(browser *webtest.Client) *webtest.Response {
-	version := pageVersion.FindStringSubmatch(browser.WithHeader("X-Shopper", "7").Get("/portal/profile").AssertOK().Body)
+	version := pageVersion.FindStringSubmatch(browser.NewBrowser().WithHeader("X-Shopper", "7").Get("/portal/profile").AssertOK().Body)
 
 	return browser.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version[1]).
 		WithHeader("X-Inertia-Partial-Component", "Orders").WithHeader("X-Inertia-Partial-Data", "orders").Get("/portal/orders")

@@ -221,7 +221,7 @@ type Ended struct {
 // Handle calls next for a user, a guest's visit and what Opens names.
 func (m Ended) Handle(r *web.Request, next web.Next) *web.Response {
 	isWrite := r.Method != http.MethodGet && r.Method != http.MethodHead
-	keepsPage := r.ExpectsJSON() || isVisit(r) && (isWrite || IsReadOnly(r))
+	keepsPage := r.ExpectsJSON() || isVisit(r) && (isWrite || readOf(r) != nil)
 	_, held := maintenance.Held(r)
 	if !keepsPage || held || auth.Check(r) || m.Opens != nil && m.Opens(r) {
 		return next(r)
