@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"path"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -169,6 +170,26 @@ func TestAPasswordResetByEmailKeepsTheUserOfAnotherTypeWithTheID(t *testing.T) {
 
 	phone.Get("/admin/profile").AssertRedirect("/admin/login")
 	customer.Get("/shop").AssertOK()
+}
+
+func TestAReloadKeepsItsPageOnceThePasswordChangedElsewhere(t *testing.T) {
+	ada := newColleague(1, "ada")
+	users := &colleagues{rows: []*colleague{ada}}
+	client := laraveltest.New(t, laravel.Options{
+		Packages: []laravel.Package{halogen.NewPanel("admin", letIn[colleague]).Renderer(halogentest.NewFixtureRenderer()).
+			LoginField("username").Timebox(time.Millisecond)},
+		Users: []laravel.UserProvider{laravel.Users[colleague](users)},
+	})
+	phone := loggedInBrowser(t, client, "admin", "ada")
+	phone.Get("/admin").AssertOK()
+	if err := users.change(ada, func(row *colleague) { row.Password = strings.Replace(row.Password, "2y", "2b", 1) }); err != nil {
+		t.Fatal(err)
+	}
+
+	phone.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Partial-Component", "Halogen/Dashboard").
+		WithHeader("X-Inertia-Partial-Data", "widgets").Get("/admin").
+		AssertUnauthorized().AssertExactJSON(map[string]any{"message": "Unauthenticated."})
+	phone.Get("/admin").AssertRedirect("/admin/login")
 }
 
 func TestADevicesLogoutTakesThePassword(t *testing.T) {

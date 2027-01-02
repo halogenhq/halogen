@@ -70,7 +70,7 @@ pub(crate) async fn store<U: HasImpersonation, I: PanelId>(
     };
     let denied = |key| Access::deny(panel.trans(key, &[]));
     let is_own = link.by == Some(user_param(&impersonator)?);
-    let access = if !is_own || impersonation::is_impersonating(&session) || !impersonator.can_impersonate() {
+    let access = if !is_own || impersonation::is_impersonating(&panel, &session) || !impersonator.can_impersonate() {
         denied("auth.impersonation.denied")
     } else if user.auth_id() == impersonator.auth_id() || !user.can_be_impersonated() {
         denied("auth.impersonation.protected")
@@ -100,7 +100,8 @@ pub(crate) async fn destroy<U: HasImpersonation, I: PanelId>(
     session: Session,
     request: Request,
 ) -> laravel::Result<Redirect> {
-    let Some((id, impersonation)) = impersonation::impersonator::<U>(&session).zip(Impersonation::of(&session)) else {
+    let Some((id, impersonation)) = impersonation::impersonator::<U>(&session).zip(Impersonation::of(&panel, &session))
+    else {
         return Err(laravel::abort(404));
     };
     laravel::abort_unless(impersonation.is_in(&panel) && impersonation.is_as(&user)?, 404)?;

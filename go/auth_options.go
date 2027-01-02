@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
@@ -20,6 +21,8 @@ import (
 const defaultTimebox = 500 * time.Millisecond
 
 type accountOptions struct {
+	// guard is the host's own, nil for Laravel's session guard.
+	guard                      web.Middleware
 	login                      *accountsession.Page[accounts.LoginFields]
 	requestPasswordReset       *accountsession.Page[accounts.RequestPasswordResetFields]
 	resetPassword              *accountsession.Page[accounts.ResetPasswordFields]
@@ -216,7 +219,14 @@ func (p *panel) passwordlessProblems() []error {
 }
 
 func (p *panel) accountProblems() []error {
-	return slices.Concat(p.passwordResetProblems(), p.emailVerificationProblems(), p.accountPageProblems(), p.loginProblems(), p.passwordlessProblems())
+	logins := p.guardProblems
+	if p.account.guard == nil {
+		logins = func() []error {
+			return slices.Concat(p.loginProblems(), p.passwordlessProblems())
+		}
+	}
+
+	return slices.Concat(p.passwordResetProblems(), p.emailVerificationProblems(), p.accountPageProblems(), logins())
 }
 
 // The sign-up page's password fields, beside the host's own.

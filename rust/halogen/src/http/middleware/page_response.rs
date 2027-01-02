@@ -7,7 +7,7 @@ use super::maintenance::maintenance_page;
 use super::page_expired::check_forgery;
 use super::share_navigation::{Viewer, takes_navigation};
 use super::version_missing::{misses_version, refused};
-use crate::accounts::idle;
+use crate::accounts::{idle, impersonation};
 use crate::macro_support::boxed;
 use crate::{Admin, Panel, PanelId, PanelUser, navigation};
 
@@ -29,7 +29,7 @@ impl<U: PanelUser, P: PanelId> Middleware for PageResponse<U, P> {
             }
             let impersonated = request
                 .session()
-                .is_ok_and(crate::accounts::impersonation::is_impersonating);
+                .is_ok_and(|session| impersonation::is_impersonating(&self.0, session));
             let is_visit = request.header("x-inertia").is_some();
             let response = match maintenance_page(&self.0, &request) {
                 Some(page) => page,

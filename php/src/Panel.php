@@ -421,7 +421,7 @@ final class Panel
         return $this;
     }
 
-    /** The guard of `config/auth.php` that the users log in to. The application's default, unless set. */
+    /** The guard of `config/auth.php` that the users log in to. The application's default, unless set. One that isn't Laravel's session guard needs `withoutLogin()`. */
     public function guard(string $guard): self
     {
         $this->plugins->hostSets(__FUNCTION__);
@@ -1195,10 +1195,10 @@ final class Panel
             throw new LogicException("The [{$this->id}] panel has multi-factor authentication without a factor: add `app()`, `email()`, `passkeys()` or a `provider()`.");
         }
         if ($accounts->hasPasskeyLogin && ($accounts->login === null || $accounts->multiFactor?->hasPasskeys !== true)) {
-            throw new LogicException("The [{$this->id}] panel's `passkeyLogin()` needs its login page and passkeys: add `multiFactorAuthentication(MultiFactorAuthentication::make()->passkeys())`.");
+            throw new LogicException("The [{$this->id}] panel's `passkeyLogin()` needs its login page and passkeys: leave it out, or add `multiFactorAuthentication(MultiFactorAuthentication::make()->passkeys())`.");
         }
         if ($accounts->socialProviders !== [] && $accounts->login === null) {
-            throw new LogicException("The [{$this->id}] panel's `socialLogin()` shows its buttons on the login page: leave out `withoutLogin()`.");
+            throw new LogicException("The [{$this->id}] panel's `socialLogin()` shows its buttons on the login page: leave out `socialLogin()` or `withoutLogin()`.");
         }
         if (! $accounts->hasPasswordLogin) {
             $this->checkPasswordless($accounts);

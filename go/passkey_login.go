@@ -44,7 +44,7 @@ func (p *Panel[U]) PasskeyLogin() *Panel[U] {
 }
 
 func (p *panel) passkeyLoginProblems() []error {
-	if !p.account.passkeyLogin {
+	if !p.account.passkeyLogin || p.account.guard != nil {
 		return nil
 	}
 	var problems []error

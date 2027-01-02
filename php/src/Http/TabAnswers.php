@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Contracts\Support\MessageBag as MessageBagContract;
 use Illuminate\Http\Request;
 use Illuminate\Session\Store;
@@ -65,6 +66,15 @@ final class TabAnswers
         $tab = self::tab($request);
         if ($tab !== '' && ! $response->headers->has(Header::LOCATION)) {
             $session->put(self::FLASHED_BY, $tab);
+        }
+    }
+
+    // Another user has the session.
+    public static function forget(Session $session): void
+    {
+        $session->forget(self::WAITING);
+        if ($session->pull(self::FLASHED_BY) !== null) {
+            $session->forget([SessionKey::FLASH_DATA, 'errors']);
         }
     }
 

@@ -919,6 +919,28 @@ async fn a_downloads_link_neither_asks_for_the_current_password_again_nor_holds_
     assert_eq!(file.text(), "June, for []");
 }
 
+#[laravel::test(app = create)]
+async fn a_reload_keeps_its_page_once_the_password_changed_elsewhere(app: Application) -> laravel::Result<()> {
+    let logged_in = login(&app, "ada", "password").await;
+    app.get("/admin").with_cookies_from(&logged_in).await.assert_ok();
+    laravel::resolve::<Members>().await?.change(1, |member| {
+        member.password = Some(PasswordHash::from(PASSWORD.replace("2y", "2b")))
+    });
+    app.get("/admin/profile")
+        .header("x-inertia", "true")
+        .header("x-inertia-partial-component", "Halogen/Account/Profile")
+        .header("x-inertia-partial-data", "user")
+        .with_cookies_from(&logged_in)
+        .await
+        .assert_unauthorized()
+        .assert_exact_json(json!({ "message": "Unauthenticated." }));
+    app.get("/admin/profile")
+        .with_cookies_from(&logged_in)
+        .await
+        .assert_redirect_to("/admin/login");
+    Ok(())
+}
+
 /// The value of the cookie that remembers ada on the site, for a browser whose session ended.
 async fn remember(app: &Application, username: &str) -> (TestResponse, String) {
     let logged_in = app

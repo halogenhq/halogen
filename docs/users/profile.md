@@ -69,10 +69,6 @@ SESSION_DRIVER=database
 
 With another driver, the section has its button alone.
 
-:::rust
-A user who comes in through a request guard of your own has no session in that table, so they see no list.
-:::
-
 :::go
 A session holds its user's ID without their type. If your panels or your other pages log in several types of user, the section has its button alone.
 :::
@@ -80,6 +76,8 @@ A session holds its user's ID without their type. If your panels or your other p
 :::php
 A session holds the ID of the user of your default guard. The list appears if the panel uses that guard and your other session guards have the same provider. Otherwise the section has its button alone.
 :::
+
+A panel that [uses another guard](index.md#using-another-guard) has neither this section nor the form that changes the password.
 
 **Log out other devices** asks for the user's password, then ends every session but this one. The tries count toward the five a minute of the password section.:php[ Pages outside the panel log the user out too if they use Laravel's `AuthenticateSession` middleware.] Access tokens and connected apps keep working. A user without a password sees the list alone, and so does everyone if the panel is [without a password login](login.md#logging-in-without-a-password).
 

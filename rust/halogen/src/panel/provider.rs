@@ -134,8 +134,12 @@ impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
         let panel = app.resolve::<Self>().await?;
         let mounted = app.resolve::<Panels>().await?.mount::<U>(Arc::clone(&panel.any));
         let providers = app.resolve::<PluginProviders>().await?;
+        let guard = match &panel.auth.guard {
+            Some(guard) => (guard.problem)(app).await?,
+            None => None,
+        };
         panel
-            .check_with_plugins(app.config(), &providers)
+            .check_with_plugins(app.config(), &providers, guard)
             .map_err(|error| laravel::Error::msg(error.to_string()))?;
         mounted.map_err(laravel::Error::msg)?;
         for plugin in &panel.registered_plugins {
@@ -157,10 +161,16 @@ impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
 }
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
-    // `providers` are those that the application registered for the plugins of its panels.
-    pub(crate) fn check_with_plugins(&self, config: &Config, providers: &PluginProviders) -> Result<(), BootError> {
+    // `providers` are those that the application registered for the plugins of its panels, and `guard` is what is wrong
+    // with the host's.
+    pub(crate) fn check_with_plugins(
+        &self,
+        config: &Config,
+        providers: &PluginProviders,
+        guard: Option<String>,
+    ) -> Result<(), BootError> {
         let mut panel = self.clone();
-        for problem in providers.problems(self) {
+        for problem in providers.problems(self).into_iter().chain(guard) {
             panel.checks.problem(problem);
         }
         panel.check_with(Some(config))

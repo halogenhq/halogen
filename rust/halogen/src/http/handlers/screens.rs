@@ -238,7 +238,7 @@ pub(crate) async fn admitted<U: PanelUser>(
     session: &Session,
 ) -> laravel::Result<Screens<U>> {
     let store = panel.ai.screens.clone().ok_or_else(|| laravel::abort(404))?;
-    if impersonation::is_impersonating(session) || !assistant(panel)?.admits(user).await? {
+    if impersonation::is_impersonating(panel, session) || !assistant(panel)?.admits(user).await? {
         return Err(laravel::abort(404));
     }
     Ok(store)

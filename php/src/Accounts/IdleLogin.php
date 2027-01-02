@@ -44,7 +44,7 @@ final readonly class IdleLogin
     /** Counts the request, or ends the login that it came too late for, and tells whether it did. */
     public function check(Request $request): bool
     {
-        if (Auth::user() === null || ! $this->isHeld($request) || ! $this->isLimited()) {
+        if (! $this->isLimited() || Auth::user() === null || ! $this->isHeld($request)) {
             return false;
         }
         [$limit, $lifetime] = [$this->panel->accounts->idleSeconds, $this->panel->accounts->lifetimeSeconds];
@@ -77,7 +77,7 @@ final readonly class IdleLogin
     /** The user whom the application logs in for each request, as a test does. They aren't in the session, though another user may be, and are never idle. */
     public function acting(Request $request): ?string
     {
-        return Auth::user() === null || $this->isHeld($request) || ! $this->isLimited() ? null : $this->user($request);
+        return ! $this->isLimited() || Auth::user() === null || $this->isHeld($request) ? null : $this->user($request);
     }
 
     /** An impersonation puts one who acts in the session, whose time counts from there. */

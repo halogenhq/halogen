@@ -10,7 +10,7 @@ Read `stack.go` from the outside in when deciding where a request can stop.
 
 1. Wrap the response in `internal/compression` and set `Content-Security-Policy` inside it. Documents, JSON and SVG can use gzip. Skip streams of events, raster images, fonts and CSV downloads.
 2. Take `EncryptCookies` and `StartSession` from the host. Add the panel's plain cookies to the exceptions. Put `panelsession.Write` ahead of `panelsession.Start` so writers acquire the session lock before loading data (D38).
-3. Restore the user with the host's remember settings. Run `panelsession.Loaded` and `panelsession.Ended` before Inertia and CSRF. An expired session can then produce a 401 for a JSON request, Inertia write or read-only visit. This lets the browser keep an unsaved form.
+3. Restore the user with the host's remember settings, or run the host's own `Guard` in place of the session guard and its checks. Never run it on a request held for maintenance. Run `panelsession.Loaded` and `panelsession.Ended` before Inertia and CSRF. An expired session can then produce a 401 for a JSON request, Inertia write or read-only visit. This lets the browser keep an unsaved form.
 4. Resolve the locale. For a returning user admitted through a remember cookie, `recordRememberedLogin` dispatches `LoggedIn`. `caughtTenant` recovers the tenant segment when needed. Pass the view, shared props, version, error page and history settings to `inertia.Middleware`.
 5. `rootView` supplies the panel on the request context. Collect toasts, enter the account scope and run the host's `ValidateCSRFToken` inside Inertia so an expired page can return with a toast. Run middleware added through `Panel.Middleware` last.
 

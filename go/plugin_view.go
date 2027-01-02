@@ -30,6 +30,9 @@ type PanelInfo struct {
 	// whose ID names it, as a plugin's asset module does, and whose stubs
 	// the generators write the panel's components from.
 	Renderer Renderer
+	// HasGuard is whether the application's own Guard logs the panel's users
+	// in, and not Laravel's session guard.
+	HasGuard bool
 	// Locale is the locale that the panel speaks unless its LocaleFunc picks
 	// another, such as en.
 	Locale string
@@ -90,6 +93,7 @@ func (p *panel) Info() PanelInfo {
 		Domain:    p.serving.domain,
 		BrandName: p.brandName,
 		Renderer:  p.renderer,
+		HasGuard:  p.account.guard != nil,
 		Locale:    p.languages.panelLocale,
 		Resources: make([]Labels, len(p.resources)),
 		Plugins:   p.pluginIDs(),

@@ -66,8 +66,8 @@ final class StartSession extends Middleware
         }
         /** @var Response $response */
         $response = $next($request);
-        // The guard logged a remembered user in, and destroyed the session before it.
-        if ($session->getId() !== $id) {
+        // The guard logged a remembered user in, and destroyed the session before it, or the application's own wrote to it.
+        if ($session->getId() !== $id || $request->attributes->getBoolean(AuthenticateSession::class)) {
             $this->addCookieToResponse($response, $session);
             $session->save();
         }

@@ -18,7 +18,7 @@ pub(crate) async fn state<U: PanelUser>(
     user: &U,
     request: &Request,
 ) -> laravel::Result<Option<DevicesState>> {
-    if !panel.auth.devices || impersonation::is_impersonating(request.session()?) {
+    if !panel.auth.has_devices() || impersonation::is_impersonating(panel, request.session()?) {
         return Ok(None);
     }
     let logout_url = confirmation::password_of(panel, user).map(|_| panel.url("/devices"));

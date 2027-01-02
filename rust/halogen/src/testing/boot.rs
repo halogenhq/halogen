@@ -30,7 +30,7 @@ pub fn assert_panel_boots<U: PanelUser, P: PanelId>(panel: &Panel<U, P>) {
             let config = laravel::config();
             panel
                 .with_plugins(Some(&config))
-                .check_with_plugins(&config, &PluginProviders::of(panel))
+                .check_with_plugins(&config, &PluginProviders::of(panel), None)
         }
         None => panel.with_plugins(None).check(),
     };

@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
@@ -109,7 +110,7 @@ func (p *panel) isDeletingAccounts() bool {
 
 // Why the user on r may not delete their account: they act as another, or the ability refuses them.
 func (p *panel) accountDeletionDenial(r *web.Request) (*string, error) {
-	if isImpersonating(r) {
+	if accountflows.IsImpersonated(r) {
 		return new(p.trans(r, "auth.account_deletion.impersonating", nil)), nil
 	}
 	if p.accountDeletion.ability == nil {
@@ -167,7 +168,7 @@ func (p *panel) deleteAccount(r *web.Request) *web.Response {
 	}
 	slog.WarnContext(r, "Panel account deleted", "panel", deleted.Panel, "actor", deleted.Actor, "ip", deleted.IP)
 	// No other device's remember cookie finds the user any more, and Logout would write their row.
-	if err := auth.LogoutCurrentDevice(r); err != nil {
+	if err := p.endLogin(r, auth.LogoutCurrentDevice); err != nil {
 		return web.Fail(err)
 	}
 	NewNotification(p.trans(r, "auth.account_deletion.deleted", nil)).Status(schema.StatusSuccess).send(r)

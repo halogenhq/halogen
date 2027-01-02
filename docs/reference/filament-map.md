@@ -69,6 +69,7 @@ These methods decide where the panel is and who may sign in:
 | `getCurrentPanel` | :rust[`halogen::is_panel::<Warehouse>()`]:go[`panels.CurrentPanel(ctx).ID()`]:php[`CurrentPanel::is('warehouse')`, `CurrentPanel::id()`] |
 | `spa` | Always on |
 | `login` | :rust[`login`, `without_login`]:go[`Login`, `WithoutLogin`]:php[`login`, `withoutLogin`] |
+| `authGuard` | :rust[`guard`, with a type that implements `RequestGuard`]:go[`Guard`, with a function]:php[`guard`] |
 | `registration`, `passwordReset` | :rust[`registration`, `password_reset`]:go[`Registration` with `accounts.NewRegistration`, `PasswordReset`]:php[`registration`, `passwordReset`] |
 | `emailVerification`, `profile` | :rust[`email_verification`, `profile`]:go[`EmailVerification`, `Profile`]:php[`emailVerification`, `profile`] |
 | `multiFactorAuthentication` | :rust[`multi_factor_authentication`, `app`, `email`, `passkeys`]:go[`MultiFactorAuthentication` with `accounts.NewMultiFactorAuthentication`, `App`, `Email`, `Passkeys`]:php[`multiFactorAuthentication` with `MultiFactorAuthentication::make`, `app`, `email`, `passkeys`] |
