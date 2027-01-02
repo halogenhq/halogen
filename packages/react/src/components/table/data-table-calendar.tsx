@@ -321,6 +321,12 @@ export function DataTableCalendar({
                             <span>{day.text}</span>
                         )
                     }
+                    eventContent={({ event, timeText, timeClass, titleClass }) => (
+                        <>
+                            {timeText && <bdi className={timeClass}>{timeText}</bdi>}{' '}
+                            <bdi className={titleClass}>{event.title || '\u00a0'}</bdi>
+                        </>
+                    )}
                     datesSet={({ start, end }) => {
                         days.current = { start, end };
                     }}

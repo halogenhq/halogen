@@ -23,7 +23,14 @@
     import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
     import { announce } from '@ui-sdk/core';
     import { firstDayOfWeek } from '@ui-sdk/core/date';
-    import type { CalendarOptions, DayCellInfo, DayHeaderInfo, EventInput, ListDayHeaderInnerInfo } from 'fullcalendar';
+    import type {
+        CalendarOptions,
+        DayCellInfo,
+        DayHeaderInfo,
+        EventDisplayInfo,
+        EventInput,
+        ListDayHeaderInnerInfo,
+    } from 'fullcalendar';
     import { Button } from '@/components/patterns/button';
     import { Segment, Segmented } from '@/components/patterns/segmented';
     import { useRows } from '@/components/table/data-table-cells';
@@ -312,6 +319,10 @@
                     {:else}
                         <span>{day.text}</span>
                     {/if}
+                {/snippet}
+                {#snippet eventContent({ event, timeText, timeClass, titleClass }: EventDisplayInfo)}
+                    {#if timeText}<bdi class={timeClass}>{timeText}</bdi>{/if}
+                    <bdi class={titleClass}>{event.title || '\u00a0'}</bdi>
                 {/snippet}
             </FullCalendar>
         {/key}
