@@ -782,7 +782,7 @@ impl Field {
     /// it, then the ones its modifiers and `rule` added, in order. `unique` is left to the resource,
     /// which builds it for the model's table.
     pub fn rules(&self) -> Vec<Rule> {
-        self.rules.rules(self.is_required(), None, None)
+        self.rules.rules(self.is_required(), None, None, &[])
     }
 
     pub(crate) fn base(&self) -> FieldBase {

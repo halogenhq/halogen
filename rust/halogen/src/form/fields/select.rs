@@ -18,7 +18,7 @@ use crate::codes::{CodeOptions, unique};
 use crate::form::with_attribute;
 use crate::form::word;
 use crate::form::{
-    DefaultWith, Field, FieldRef, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions,
+    DefaultWith, Field, FieldRef, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Offer,
     Operation, RuleKind, SchemaError, field, fields_of_page, item_fields, item_fields_of_page, shown_item_fields,
 };
 use crate::i18n::{KeyLabels, Label};
