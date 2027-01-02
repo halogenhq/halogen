@@ -228,6 +228,30 @@ it('compares the end of a range that the record keeps', function () {
     expect(row())->toMatchArray(['starts_at' => null, 'ends_at' => null]);
 });
 
+it('keeps the choice that the record holds though its option is disabled or gone, and no other', function (string $field, mixed $held, mixed $kept, mixed $other) {
+    $meetup = stored();
+    DB::table('meetups')->update([$field => is_array($held) ? json_encode($held) : $held]);
+
+    patchJson("/community/meetups/{$meetup->id}", ['noise' => 4, $field => $kept])->assertValid()->assertRedirect();
+    patchJson("/community/meetups/{$meetup->id}", [$field => $other])->assertOnlyJsonValidationErrors($field);
+    postJson('/community/meetups', meetup([$field => $kept]))->assertOnlyJsonValidationErrors($field);
+})->with([
+    'a disabled option of a list' => ['topics', ['go'], ['rust', 'go'], ['go', 'cobol']],
+    'an option of a list that is gone' => ['topics', ['cobol'], ['rust', 'cobol'], ['cobol', 'go']],
+    'an option that is gone' => ['seats', 30, '30', '31'],
+    'an icon that is gone' => ['icon', 'newspaper', 'newspaper', 'bell'],
+    'a number of a list that is gone' => ['rooms', [3], ['3'], ['4']],
+    'a code that the field offers no more' => ['languages', ['vi'], ['en', 'vi'], ['vi', 'fr']],
+]);
+
+it('keeps the type of a number whose option is gone from a list', function () {
+    $meetup = stored();
+    DB::table('meetups')->update(['rooms' => '[3]']);
+
+    patchJson("/community/meetups/{$meetup->id}", ['rooms' => ['3']])->assertValid()->assertRedirect();
+    expect(row()['rooms'])->toBe('[3]');
+});
+
 it('decides on each request which options are disabled', function () {
     config(['meetups.without_php' => true]);
     postJson('/community/meetups', meetup(['topics' => ['php']]))->assertOnlyJsonValidationErrors('topics');

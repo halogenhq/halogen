@@ -5,6 +5,11 @@ namespace Acme\Announcements\Tests;
 // #region test-and-deploy/test-extensions/tests-own-user
 class AnnouncementsTest extends TestCase
 {
+    protected function defineEnvironment($app): void
+    {
+        $app['config']->set('auth.providers.users.model', Colleague::class);
+    }
+
     public function test_the_plugin_conforms(): void
     {
         $this->assertPluginConforms('announcements');

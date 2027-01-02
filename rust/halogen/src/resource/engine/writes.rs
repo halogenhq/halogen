@@ -851,7 +851,9 @@ async fn update_or_preview(
                 return conflict(engine, writer, &record, theirs).await;
             }
         }
-        if let Some((field, message)) = write.refusal.take() {
+        if let Some((field, message)) = write.refusal.take()
+            && !is_own_choice(&edit, &record, write.values.get(&field), &field)?
+        {
             let mut errors = InvalidInput::new();
             errors.add(&field, message);
             return Err(errors.into());
@@ -995,6 +997,17 @@ async fn update_or_preview(
         }
         updated => updated,
     }
+}
+
+// Whether `sent` is what the record holds already, which it keeps though the cell offers it no more.
+fn is_own_choice(
+    edit: &EditForm<'_>,
+    record: &ErasedRecord<'_>,
+    sent: Option<&Value>,
+    column: &str,
+) -> laravel::Result<bool> {
+    let sent = sent.and_then(option_text);
+    Ok(sent.is_some() && sent == option_text(&edit.record.attribute(record, column)?))
 }
 
 // Refuses the write of a cell that is disabled on `record`, and a move of a card that the board's rule does.

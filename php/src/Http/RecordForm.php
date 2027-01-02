@@ -463,7 +463,7 @@ final readonly class RecordForm
     }
 
     /**
-     * Refuses a change of the form that takes the choice of an item it doesn't send out of its select's options.
+     * Refuses a change of the form that takes the choice of an item it doesn't send out of its field's options.
      *
      * @param  array<string, Field>  $fields
      * @param  array<string, mixed>  $sent
@@ -476,7 +476,7 @@ final readonly class RecordForm
         $lists = array_values(array_filter($fields, fn (Field $field): bool => $field instanceof ListField && isset($stored[$field->name()])));
         $paths = [];
         foreach (FormTree::values($lists, $stored) as $at) {
-            if ($at->field instanceof Select && array_any($at->field->parentsOfOptions(), fn (string $name): bool => str_starts_with($name, FieldValue::OUTER))) {
+            if (array_any($at->field->parentsOfOptions(), fn (string $name): bool => str_starts_with($name, FieldValue::OUTER))) {
                 $paths[] = $at->path;
             }
         }

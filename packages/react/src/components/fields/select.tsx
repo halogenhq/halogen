@@ -6,13 +6,12 @@ import {
     type Select,
     type SelectOption,
 } from '@halogenhq/core';
-import { toKey, toKeys, toList, listData, isLocked, offeredValue, type SelectChoice } from '@halogenhq/core/choices';
+import { toKey, parentKeys, toList, listData, isLocked, type SelectChoice } from '@halogenhq/core/choices';
 import { codeName, codeOptions } from '@halogenhq/core/codes';
 import { hasRoomForLabel } from '@halogenhq/core/form-control';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { SelectClear } from '@ui-sdk/react/select';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { useLabelInside } from '@/components/fields/field-label';
 import {
     Chips,
@@ -27,8 +26,8 @@ import { type Related, RelationshipMultiple, RelationshipSingle } from '@/compon
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { FieldDescription } from '@/components/ui/field';
 import { Select as SelectRoot, SelectContent, SelectValue } from '@/components/ui/select';
+import { useDependentOptions } from '@/hooks/use-dependent-options';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
-import { getJson } from '@/lib/http';
 import { useLanguage, useTranslator } from '@/lib/i18n';
 
 // `optionsUrl` is the URL of the form's owner, such as a resource or an action, under which a relationship or dependent
@@ -61,7 +60,7 @@ export function SelectField(props: Props) {
     // A boolean select sends `true` and `false` rather than their keys.
     const onChange = (next: FormDataConvertible) =>
         props.onChange(boolean && typeof next === 'string' ? next === 'true' : next);
-    const parents = typeof optionsFrom === 'string' ? toKey(parentValue) : toKeys(parentValue);
+    const parents = parentKeys(optionsFrom, parentValue);
     const dependent = useDependentOptions(optionsFrom && !remote ? url : null, parents, value, onChange);
     // A search for the options of other fields' values has nothing to find while one of them has none.
     const searchesNothing = remote && !!optionsFrom && parents === null;
@@ -181,58 +180,6 @@ export function SelectField(props: Props) {
             {dependent?.failed && <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>}
         </>
     );
-}
-
-// How long a dependent select waits for its parents' values to settle.
-export const DEBOUNCE_MS = 250;
-
-type DependentOptions = { options: SelectOption[]; loading: boolean; loaded: boolean; failed: boolean };
-
-// Sends one parent's value as `?parent=3`, and several as `?parent[]=3&parent[]=en`: at once for the values the form
-// starts with, and once a parent's changes pause, which drops the choices that the new options don't include. `parents`
-// is `null` while a parent has no value. The result is `null` for a select whose options don't depend on a field.
-function useDependentOptions(
-    url: string | null,
-    parents: string | string[] | null,
-    value: FormDataConvertible,
-    onChange: (value: FormDataConvertible) => void,
-): DependentOptions | null {
-    // The parents' values as the query that the options load for, empty while one has no value.
-    const parent = parents === null ? '' : JSON.stringify(parents);
-    const found = useAsyncOptions<SelectOption>(
-        (query, { signal }) =>
-            url === null
-                ? Promise.resolve([])
-                : getJson<SelectOption[]>(url, { params: { parent: JSON.parse(query) as string | string[] }, signal }),
-        // An empty query, as while a parent has no value, clears the options at once and loads nothing.
-        { debounce: DEBOUNCE_MS, query: parent, immediate: url !== null && parent !== '', minLength: 1 },
-    );
-    // The choice the form starts with stands until a parent changes, as the server keeps it alongside its parents.
-    const initial = useRef(parent);
-    const changed = useRef(false);
-    const [loaded, setLoaded] = useState(false);
-    const { items, status, setQuery } = found;
-    useEffect(() => {
-        if (url === null || (parent === initial.current && !changed.current)) return;
-        changed.current = true;
-        setQuery(parent);
-    }, [url, parent, setQuery]);
-    const dropOthers = useEffectEvent(() => {
-        const kept = offeredValue(value, items);
-        if (kept !== value) onChange(kept);
-    });
-    // The options of the parents that the form holds have come, or failed to.
-    const settled = status !== 'loading' && found.query === parent;
-    useEffect(() => {
-        if (!settled) return;
-        setLoaded(true);
-        if (changed.current && status !== 'error') dropOthers();
-    }, [settled, status, items]);
-
-    if (url === null) return null;
-    const failed = status === 'error';
-    // A failed load keeps the items of the parents before, which these don't offer.
-    return { options: failed ? [] : items, loading: status === 'loading', loaded, failed };
 }
 
 export type SingleProps = { choice: Choice; value: string | null; onChange: (key: string | null) => void };

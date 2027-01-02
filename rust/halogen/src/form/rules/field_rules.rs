@@ -15,6 +15,7 @@ use crate::form::Operation;
 use crate::form::fields::date_range_picker::Moment;
 use crate::form::json_schema::{ULID, anchored, array_of, one_of, schema, type_of, typed};
 use crate::i18n::Label;
+use crate::icon_nodes;
 use crate::schema::InputMode;
 
 // `Rules` can't be read back or serialized (laravel/rust-framework#369), so the hints are kept beside the rules they
@@ -392,6 +393,16 @@ impl FieldRules {
         self.one_of(Choices::Codes(codes.clone()), Allowed::Codes(codes), list);
     }
 
+    /// Takes the names of `only`, or of every icon that something draws where it is empty.
+    pub(crate) fn one_of_icons(&mut self, only: Vec<String>) {
+        self.allow(Allowed::Icons(only), false);
+    }
+
+    /// Whether the field chooses among fixed options, codes or icons.
+    pub(crate) fn is_choice(&self) -> bool {
+        self.options.is_some()
+    }
+
     /// Whether the field chooses one of fixed options or codes, none of which is an empty text.
     pub(crate) fn offers_no_empty_text(&self) -> bool {
         match &self.choices {
@@ -478,10 +489,18 @@ impl FieldRules {
 
     fn one_of(&mut self, choices: Choices, allowed: Allowed, list: bool) {
         self.choices = Some((choices, list));
+        self.allow(allowed, list);
+    }
+
+    fn allow(&mut self, allowed: Allowed, list: bool) {
         let rule = (
             Some(RuleKind::OneOf),
             key_of(RuleKind::OneOf),
-            StoredRule::Built(Rule::custom(OneOf { allowed, list })),
+            StoredRule::Choice(OneOf {
+                allowed,
+                kept: Vec::new(),
+                list,
+            }),
         );
         match self.options {
             Some(index) => self.rules[index] = rule,
@@ -492,7 +511,8 @@ impl FieldRules {
         }
     }
 
-    pub(crate) fn json_schema(&self, base: Schema) -> Schema {
+    // `disabled` is what `disabled_options_with` keeps the user from choosing.
+    pub(crate) fn json_schema(&self, base: Schema, disabled: &[String]) -> Schema {
         let mut schema = match &self.choices {
             Some((Choices::Codes(codes), list)) => match codes.only() {
                 Some(only) => {
@@ -508,6 +528,7 @@ impl FieldRules {
                     Some(base.clone())
                 };
                 let kind = kind.as_ref().and_then(type_of).map(str::to_owned);
+                let choices: Vec<_> = choices.iter().filter(|(text, _)| !disabled.contains(text)).collect();
                 let mut options = if choices.is_empty() {
                     Schema::try_from(serde_json::json!({ "enum": [] })).expect("an enum is a schema")
                 } else {
@@ -550,8 +571,15 @@ impl FieldRules {
         schema
     }
 
-    // `unique` isn't one of them: only the resource can build it, because it queries the model's table.
-    pub(crate) fn rules(&self, required: bool, wording: Option<&Wording>, others: Option<&Others<'_>>) -> Vec<Rule> {
+    // `unique` isn't one of them: only the resource can build it, because it queries the model's table. `kept` is what
+    // the record holds of a choice field, which an edit may write again whatever the options are.
+    pub(crate) fn rules(
+        &self,
+        required: bool,
+        wording: Option<&Wording>,
+        others: Option<&Others<'_>>,
+        kept: &[String],
+    ) -> Vec<Rule> {
         required
             .then(|| self.required(wording))
             .into_iter()
@@ -578,6 +606,13 @@ impl FieldRules {
                         Some(message) => rule.clone().message(message),
                         None => self.with_message(*kind, *key, rule.clone(), wording),
                     }
+                }
+                (Some(kind), StoredRule::Choice(one_of)) => {
+                    let one_of = OneOf {
+                        kept: kept.to_vec(),
+                        ..one_of.clone()
+                    };
+                    self.with_message(*kind, *key, Rule::custom(one_of), wording)
                 }
                 // The catalog's message comes before the scope, so that the scope's own wins.
                 (Some(kind), StoredRule::Scoped(build)) => {
@@ -610,6 +645,7 @@ pub(crate) enum StoredRule {
     // With the name of the field that it compares with.
     Compared(&'static str, Rule),
     Scoped(Arc<dyn Fn(Option<String>) -> Rule + Send + Sync>),
+    Choice(OneOf),
 }
 
 impl StoredRule {
@@ -617,6 +653,7 @@ impl StoredRule {
         match self {
             Self::Built(rule) | Self::Compared(_, rule) => rule.clone(),
             Self::Scoped(build) => build(message),
+            Self::Choice(one_of) => Rule::custom(one_of.clone()),
         }
     }
 }
@@ -626,6 +663,7 @@ impl std::fmt::Debug for StoredRule {
         match self {
             Self::Built(rule) | Self::Compared(_, rule) => rule.fmt(f),
             Self::Scoped(_) => f.write_str("Scoped"),
+            Self::Choice(one_of) => one_of.fmt(f),
         }
     }
 }
@@ -731,8 +769,9 @@ impl ValidationRule for ComparedDays {
 }
 
 #[derive(Debug, Clone)]
-struct OneOf {
+pub(crate) struct OneOf {
     allowed: Allowed,
+    kept: Vec<String>,
     list: bool,
 }
 
@@ -740,6 +779,7 @@ struct OneOf {
 enum Allowed {
     Values(Vec<String>),
     Codes(CodeOptions),
+    Icons(Vec<String>),
 }
 
 impl OneOf {
@@ -750,10 +790,13 @@ impl OneOf {
             (_, _, Some(boolean)) => boolean.to_string(),
             _ => return false,
         };
-        match &self.allowed {
-            Allowed::Values(values) => values.contains(&text),
-            Allowed::Codes(codes) => codes.accepts(&text),
-        }
+        self.kept.contains(&text)
+            || match &self.allowed {
+                Allowed::Values(values) => values.contains(&text),
+                Allowed::Codes(codes) => codes.accepts(&text),
+                Allowed::Icons(only) if only.is_empty() => icon_nodes::is_drawn(&text),
+                Allowed::Icons(only) => only.contains(&text),
+            }
     }
 }
 

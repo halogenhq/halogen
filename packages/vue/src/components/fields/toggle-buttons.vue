@@ -82,6 +82,7 @@ function choose(next: string[]) {
                 joined && 'max-sm:w-full',
                 layout?.className,
                 layout && 'gap-2',
+                options.length === 0 && 'absolute',
             )
         "
         :style="style"

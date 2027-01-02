@@ -82,10 +82,10 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
         Vec::new()
     }
 
-    /// The JSON Schema of the join row's values that an attach writes, its `join_row_form`'s, which a
-    /// client that attaches without the panel's pages fills in. None by default, as without one.
-    fn join_row_schema(&self) -> Option<Value> {
-        None
+    /// The JSON Schema of the join row's values that an attach by `user` writes, its `join_row_form`'s,
+    /// which a client that attaches without the panel's pages fills in. None by default, as without one.
+    fn join_row_schema<'a>(&'a self, _user: &'a U) -> BoxFuture<'a, Option<Value>> {
+        Box::pin(async { Ok(None) })
     }
 
     /// Lists in `list` what the manager's parts check, which the panel lists under its owner's
@@ -449,10 +449,11 @@ pub fn link_actions(attaches: bool, associates: bool, places: &[Vec<ActionItem>]
     .collect()
 }
 
-/// The JSON Schema of the join row's values that `form`, a manager's `join_row_form`, takes on an attach.
-pub fn join_row_schema(form: &FormSpec) -> Value {
-    form.json_schema(Operation::Create, &crate::form::FieldAccess::default())
-        .to_value()
+/// The JSON Schema of the join row's values that `form`, a manager's `join_row_form`, takes of `user` on an attach.
+pub async fn join_row_schema<U: Send + Sync + 'static>(form: &FormSpec, user: &U) -> laravel::Result<Value> {
+    Ok(form
+        .json_schema(Operation::Create, &form.access(user).await?)
+        .to_value())
 }
 
 #[cfg(test)]
@@ -521,6 +522,23 @@ mod tests {
                 { "slug": "tutorials", "name": "Tutorials", "lead_editor": null },
             ])
         );
+    }
+
+    #[test]
+    fn the_schema_of_a_join_row_names_the_options_that_its_user_may_choose() {
+        use crate::form::{Form, Select};
+        use crate::model_column::fixtures::Post;
+
+        let form = Form::<Post>::new().components((Select::new(Post::TITLE)
+            .options([("lead", "Lead"), ("guest", "Guest")])
+            .disabled_options_with(|value, offer| {
+                value == "lead" && offer.user::<Editor>().is_some_and(|editor| !editor.is_admin)
+            }),));
+        let choices = |is_admin| {
+            let schema = ready(join_row_schema(&form.spec, &Editor { is_admin })).unwrap();
+            schema["properties"]["title"]["oneOf"].as_array().map(Vec::len)
+        };
+        assert_eq!((choices(true), choices(false)), (Some(2), Some(1)));
     }
 
     #[test]

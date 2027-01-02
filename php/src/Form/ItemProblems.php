@@ -253,7 +253,7 @@ final readonly class ItemProblems
             foreach ($form->fields as $field) {
                 $of = "{$here}: ".DeclarationCheck::kindOf($field)." [{$field->name()}]";
                 $isOwn = ! $field->column instanceof RelatedColumn && $field->column->model() === $block && ! $field instanceof ListField && ! $field instanceof HoldsFiles && ! ($field instanceof CustomField && $field->takesFiles()) && ! $field->isWriteOnly() && ! $field->column->isInput
-                    && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null) && ! $field instanceof MorphKey && ! ($field instanceof Select && $field->parentsOfOptions() !== [])
+                    && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null) && ! $field instanceof MorphKey && $field->parentsOfOptions() === []
                     && $field->abilities === [] && $field->editableAbility === null && ! ($field instanceof TagsInput && $field->newTagsAbility !== null) && $field->afterStateUpdated === null;
                 if (! $isOwn) {
                     $this->check->problems[] = "{$of} asks the server as the user fills it in, and the form of a block has only its own values. Remove it.";

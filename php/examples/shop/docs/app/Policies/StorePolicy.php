@@ -4,27 +4,27 @@ declare(strict_types=1);
 
 namespace Docs\Policies;
 
-use App\Models\User;
+use Illuminate\Contracts\Auth\Authenticatable;
 
 /** Lets the team manage what a store has. */
 final class StorePolicy
 {
-    public function viewAny(User $user): bool
+    public function viewAny(Authenticatable $user): bool
     {
         return true;
     }
 
-    public function create(User $user): bool
+    public function create(Authenticatable $user): bool
     {
         return true;
     }
 
-    public function update(User $user): bool
+    public function update(Authenticatable $user): bool
     {
         return true;
     }
 
-    public function delete(User $user): bool
+    public function delete(Authenticatable $user): bool
     {
         return true;
     }

@@ -6,12 +6,15 @@ use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordUpdated;
+use Halogen\Form\CheckboxList;
 use Halogen\Form\Form;
 use Halogen\Form\FormState;
 use Halogen\Form\KeyValue;
+use Halogen\Form\Radio;
 use Halogen\Form\Repeater;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
+use Halogen\Form\ToggleButtons;
 use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -198,6 +201,37 @@ describe('items in a column', function () {
         patchJson("/festival/festivals/{$festival->id}", $speaks('iron'))->assertJsonValidationErrors('speakers.0.topic');
         patchJson("/festival/festivals/{$festival->id}", $speaks('steel'))->assertRedirect();
     });
+
+    it('shows the options of another field as buttons, and takes no other', function (bool $asRadio) {
+        app()->instance(FestivalResource::class, new class($asRadio) extends FestivalResource
+        {
+            public function __construct(private readonly bool $asRadio) {}
+
+            public function form(Columns $festival): Form
+            {
+                $acts = fn (string $programme): array => $programme === 'folk' ? ['fiddle' => 'Fiddle', 'harp' => 'Harp'] : [];
+
+                return Form::make([
+                    TextInput::make($festival->title)->required(),
+                    TextInput::make($festival->programme)->nullable(),
+                    ($this->asRadio ? Radio::make($festival->notes) : ToggleButtons::make($festival->notes))->nullable()->optionsUsing($acts, $festival->programme),
+                    CheckboxList::make($festival->speakers)->optionsUsing($acts, $festival->programme),
+                ]);
+            }
+        });
+        foreach (['notes', 'speakers'] as $name) {
+            expect(getJson("/festival/festivals/fields/{$name}/options?parent=folk")->assertOk()->json('*.value'))->toBe(['fiddle', 'harp'])
+                ->and(getJson("/festival/festivals/fields/{$name}/options?parent=")->assertOk()->json())->toBe([]);
+        }
+
+        $sent = ['title' => 'Midsummer', 'programme' => 'folk', 'notes' => 'harp', 'speakers' => ['harp', 'fiddle']];
+        postJson('/festival/festivals', ['programme' => 'rock'] + $sent)->assertJsonValidationErrors(['notes', 'speakers']);
+        postJson('/festival/festivals', ['speakers' => ['harp', 'drums']] + $sent)->assertOnlyJsonValidationErrors(['speakers']);
+        postJson('/festival/festivals', $sent)->assertValid()->assertRedirect();
+        $festival = Festival::query()->latest('id')->firstOrFail();
+        expect($festival->notes)->toBe('harp')->and($festival->speakers)->toBe(['harp', 'fiddle']);
+        patchJson("/festival/festivals/{$festival->id}", ['programme' => 'rock'])->assertJsonValidationErrors(['notes', 'speakers']);
+    })->with(['a radio' => true, 'toggle buttons' => false]);
 
     it('labels the choices that an item which the user adds starts with', function () {
         app()->instance(FestivalResource::class, new class extends FestivalResource

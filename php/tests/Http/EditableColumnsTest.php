@@ -137,6 +137,10 @@ it('takes the options that a select offers', function () {
     writeCell($repair, 'stage', ['waiting'])->assertUnprocessable();
     writeCell($repair, 'stage', null)->assertUnprocessable();
     expect($repair->refresh()->stage)->toBe(Stage::OnBench);
+
+    $done = repair(['stage' => Stage::Done]);
+    writeCell($done, 'stage', 'done')->assertRedirect();
+    writeCell($done, 'stage', 'lost')->assertUnprocessable();
 });
 
 it('chooses a related record that the user lists', function () {

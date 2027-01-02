@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{FieldBase, GridDirection, Responsive, SelectOption, is_false};
+use super::{FieldBase, GridDirection, OptionsFrom, Responsive, SelectOption, is_false};
 use crate::Icon;
 
 /// A choice of one option among radio buttons, all shown at once.
@@ -20,6 +20,9 @@ pub struct Radio {
     /// and `false`, which the renderer labels with the catalog's `values.true` and `values.false`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<SelectOption>,
+    /// The fields whose values the options depend on, which the renderer loads them for from the
+    /// field-options endpoint.
+    pub options_from: Option<OptionsFrom>,
     /// The text shown under an option's label, keyed by the option's value.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub descriptions: BTreeMap<String, String>,

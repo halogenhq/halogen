@@ -6,14 +6,14 @@ import { untrack } from 'svelte';
 import { getJson } from '@/lib/http.svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
 
-// How long a dependent select waits for its parents' values to settle.
+// How long a field waits for its parents' values to settle.
 const DEBOUNCE_MS = 250;
 
 export type DependentOptions = { options: SelectOption[]; loading: boolean; loaded: boolean; failed: boolean };
 
 // Sends one parent's value as `?parent=3`, and several as `?parent[]=3&parent[]=en`: at once for the values the form
 // starts with, and once a parent's changes pause, which drops the choices that the new options don't include. `parents`
-// is `null` while a parent has no value. The result is `null` for a select whose options don't depend on a field.
+// is `null` while a parent has no value. The result is `null` for a field whose options don't depend on a field.
 export function useDependentOptions(
     url: () => string | null,
     parents: () => string | string[] | null,

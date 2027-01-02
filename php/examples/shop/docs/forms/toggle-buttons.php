@@ -11,6 +11,7 @@ use App\Models\Product;
 use Docs\Forms\ToggleButtons\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
+use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
 use Halogen\Schema\ActionSize;
 use Halogen\Schema\Color;
@@ -28,6 +29,17 @@ return [
         // #region forms/checkbox-list/toggle-buttons-4
         ToggleButtons::boolean($order->gift_wrap)->grouped(),
         // #endregion forms/checkbox-list/toggle-buttons-4
+    ]),
+    'forms/checkbox-list/toggle-buttons-dependent' => Form::make([
+        // #region forms/checkbox-list/toggle-buttons-dependent
+        Toggle::make($order->gift_wrap),
+        // An express order leaves before anyone can wrap it.
+        ToggleButtons::make($order->shipping_method)->optionsUsing(fn (string $giftWrap): array => [
+            'standard' => 'Standard',
+            'pickup' => 'Pickup',
+            ...($giftWrap === 'true' ? [] : ['express' => 'Express']),
+        ], $order->gift_wrap),
+        // #endregion forms/checkbox-list/toggle-buttons-dependent
     ]),
     'forms/checkbox-list/toggle-buttons-5' => Form::make([
         // #region forms/checkbox-list/toggle-buttons-5

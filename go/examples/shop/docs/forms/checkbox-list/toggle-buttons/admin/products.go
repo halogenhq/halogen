@@ -24,6 +24,32 @@ func GiftWrap(o *models.Order) *form.Form {
 
 //#endregion forms/checkbox-list/toggle-buttons-4
 
+//#region forms/checkbox-list/toggle-buttons-dependent
+
+// methodsFor returns the methods for an order, which may be a gift. An
+// express order leaves before anyone can wrap it.
+func methodsFor(_ context.Context, parents []string) ([]schema.SelectOption, error) {
+	methods := []schema.SelectOption{
+		{Value: "standard", Label: "Standard"},
+		{Value: "pickup", Label: "Pickup"},
+	}
+	if giftWrap := parents[0] == "true"; !giftWrap {
+		methods = append(methods, schema.SelectOption{Value: "express", Label: "Express"})
+	}
+
+	return methods, nil
+}
+
+// GiftShipping offers the methods that a gift may ship by.
+func GiftShipping(o *models.Order) *form.Form {
+	return form.New(
+		form.NewToggle(&o.GiftWrap),
+		form.NewToggleButtons(&o.ShippingMethod).OptionsFunc(methodsFor, &o.GiftWrap),
+	)
+}
+
+//#endregion forms/checkbox-list/toggle-buttons-dependent
+
 //#region forms/checkbox-list/toggle-buttons-5
 
 var newsletterIcons = map[string]schema.Icon{

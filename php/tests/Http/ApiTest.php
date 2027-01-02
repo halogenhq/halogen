@@ -15,6 +15,8 @@ use Halogen\Entries\SparklineEntry;
 use Halogen\Entries\TextEntry;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\Form\Form;
+use Halogen\Form\Select;
+use Halogen\Form\TextInput;
 use Halogen\Http\Answers;
 use Halogen\Panels;
 use Halogen\Schema\AiScope;
@@ -191,6 +193,30 @@ it("validates a write with the form's rules and answers what the token may read"
     WireTestCase::wire($token, 'DELETE', "{$path}/{$desk->article->id}")->assertStatus(428);
     WireTestCase::wire($token, 'DELETE', "{$path}/{$desk->article->id}", headers: ['If-Match' => '*'])->assertNoContent();
     expect(Article::query()->whereKey($desk->article->id)->exists())->toBeFalse();
+});
+
+it('keeps the choice that the record holds though its option is disabled', function () {
+    $desk = new Desk;
+    app()->instance(WiredArticleResource::class, new class extends ArticleResource
+    {
+        public function form(Columns $article): Form
+        {
+            return Form::make([
+                TextInput::make($article->title)->required(),
+                Select::make($article->section)->options(['news' => 'News', 'culture' => 'Culture', 'obituaries' => 'Obituaries'])->disabledOptions('culture', 'obituaries'),
+            ]);
+        }
+
+        public function api(Columns $article): ApiAccess
+        {
+            return ApiAccess::read()->update();
+        }
+    });
+    $desk->article->forceFill(['section' => 'culture'])->save();
+    $write = fn (string $section): TestResponse => WireTestCase::wire(WireTestCase::token($desk->ada), 'PATCH', "/wire/forge/api/articles/{$desk->article->id}", ['title' => 'Owning', 'section' => $section], ['If-Match' => '*']);
+
+    $write('culture')->assertOk()->assertJsonPath('section', 'culture')->assertJsonPath('title', 'Owning');
+    $write('obituaries')->assertUnprocessable()->assertJsonPath('errors.*.pointer', ['/section']);
 });
 
 it('writes over the version that the client read alone', function () {

@@ -767,6 +767,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::checkbox_list::option_groups::form(Form::new())),
         ),
         (
+            "forms/checkbox-list/dependent",
+            form_scene(forms_fields::checkbox_list::dependent::form(Form::new())),
+        ),
+        (
             "forms/checkbox-list/bulk-toggleable",
             form_scene(forms_fields::checkbox_list::bulk_toggleable::form(
                 Form::new(),
@@ -1017,6 +1021,12 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             )),
         ),
         (
+            "forms/checkbox-list/radio-dependent",
+            form_scene(forms_fields::checkbox_list::radio::dependent::form(
+                Form::new(),
+            )),
+        ),
+        (
             "forms/checkbox-list/radio-default",
             form_scene(forms_fields::checkbox_list::radio::default::form(
                 Form::new(),
@@ -1036,7 +1046,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/checkbox-list/radio-8",
-            form_scene(forms_fields::checkbox_list::radio::disabled_options::form(
+            seen_form_scene(forms_fields::checkbox_list::radio::disabled_options::form(
                 Form::new(),
             )),
         ),
@@ -1192,7 +1202,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/select/18",
-            form_scene(forms_fields::select::disabled_options::form(Form::new())),
+            seen_form_scene(forms_fields::select::disabled_options::form(Form::new())),
         ),
         (
             "forms/select/placeholder",
@@ -1367,6 +1377,12 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             )),
         ),
         (
+            "forms/checkbox-list/toggle-buttons-dependent",
+            form_scene(forms_fields::checkbox_list::toggle_buttons::dependent::form(
+                Form::new(),
+            )),
+        ),
+        (
             "forms/checkbox-list/toggle-buttons-5",
             form_scene(forms_fields::checkbox_list::toggle_buttons::multiple::form(
                 Form::new(),
@@ -1394,7 +1410,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/checkbox-list/toggle-buttons-9",
-            form_scene(
+            seen_form_scene(
                 forms_fields::checkbox_list::toggle_buttons::disabled_options::form(
                     Form::new(),
                 ),

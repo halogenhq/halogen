@@ -6,8 +6,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{as_text, labelled, options_problem};
-use crate::form::{DefaultWith, Field, FormValue, field};
+use super::select::{OptionsFrom, Parents, as_text, labelled, options_problem};
+use crate::form::{DefaultWith, Field, FormValue, Offer, field};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, HasIcon, enum_options};
@@ -43,7 +43,6 @@ struct RadioSpec {
     inline: bool,
     columns: Responsive<u8>,
     grid_direction: Option<GridDirection>,
-    disabled: Option<Arc<DisabledFn>>,
 }
 
 impl<M, V> std::fmt::Debug for Radio<M, V> {
@@ -89,7 +88,6 @@ impl<M, V: FormValue> Radio<M, V> {
             inline: false,
             columns: Responsive::default(),
             grid_direction: None,
-            disabled: None,
         };
         spec.settle_details();
         Self {
@@ -114,6 +112,10 @@ impl<M, V: FormValue> Radio<M, V> {
         assert!(
             !self.spec.is_yes_or_no(),
             "the `{name}` radio chooses Yes or No with `boolean`, which takes no other options"
+        );
+        assert!(
+            self.spec.field.options_from().is_none(),
+            "the options of the `{name}` radio are already set"
         );
         for (value, label) in options {
             let (value, sent) = serde_json::to_value(value).ok().and_then(choice).unwrap_or_else(|| {
@@ -169,11 +171,52 @@ impl<M, V: FormValue> Radio<M, V> {
     {
         let name = self.spec.field.name();
         assert!(
-            !self.spec.fixed && !self.spec.boolean,
+            !self.spec.fixed && !self.spec.boolean && self.spec.field.options_from().is_none(),
             "the options of the `{name}` radio are already set"
         );
         self.spec.boolean = true;
         self.spec.allow_options();
+        self
+    }
+
+    /// Gets the options from the value of another field of the form, or of several, as
+    /// [`Select::options_with`](super::select::Select::options_with) does:
+    ///
+    /// ```ignore
+    /// Radio::new(Order::shipping_method)
+    ///     .options_with(Order::shipping_country, |country: String| async move { Ok(shipping_methods(&country)) })
+    /// ```
+    ///
+    /// The page loads the options for the parent's value, and again a moment after it changes, which drops a choice
+    /// that the new options don't include. A write may only choose among the options of the parents' values, and an
+    /// edit may keep the choice and the parents that the record holds.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set or some are disabled, or when a parent is the field's own column, so that the
+    /// panel fails to boot.
+    #[track_caller]
+    pub fn options_with<P, K, F, Fut, I, O, L>(mut self, parents: P, options: F) -> Self
+    where
+        P: Parents<M, K>,
+        F: Fn(P::Value) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<I>> + Send + 'static,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        let name = self.spec.field.name();
+        assert!(
+            !self.spec.fixed && !self.spec.boolean && self.spec.field.options_from().is_none(),
+            "the options of the `{name}` radio are already set"
+        );
+        assert!(
+            !self.spec.field.disables_options(),
+            "the `{name}` radio disables options, which `options_with` loads for each request"
+        );
+        let options = OptionsFrom::new(name, "radio", parents, options);
+        self.spec.field.set_options_from(options);
+        self.spec.settle_details();
         self
     }
 
@@ -297,28 +340,39 @@ impl<M, V> Radio<M, V> {
         self
     }
 
-    /// Shows the options whose value `disabled` holds for, given as text, but lets no one choose
-    /// them, which the server refuses too, as in `disabled_options_with(|value| value == "sent")`.
-    pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
-        self.spec.disabled = Some(Arc::new(disabled));
-        self.spec.allow_options();
+    /// Shows the options that `disabled` holds for, given each option's value as text and the request's
+    /// [`Offer`], its user and locale, but keeps the user from choosing them, which the server refuses
+    /// too. The panel asks it on each request, for the page's schema and for the save:
+    ///
+    /// ```ignore
+    /// .disabled_options_with(|value, offer| value == "sent" && !offer.user::<User>().is_some_and(User::is_editor))
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// When the options come from [`options_with`](Self::options_with), so that the panel fails to boot.
+    #[track_caller]
+    pub fn disabled_options_with(
+        mut self,
+        disabled: impl Fn(&str, &Offer<'_>) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        assert!(
+            self.spec.field.options_from().is_none(),
+            "the `{}` radio loads its options, which it can't disable",
+            self.spec.field.name()
+        );
+        let values = self.spec.values();
+        self.spec.field.set_disabled_options(values, Arc::new(disabled));
         self
     }
 }
 
 impl RadioSpec {
-    fn disabled_values(&self) -> Vec<String> {
-        match &self.disabled {
-            Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
-            None => Vec::new(),
-        }
-    }
-
+    // A disabled option stays among those that the rule allows: the request's `disabled_options_with` refuses it.
     fn allow_options(&mut self) {
-        let disabled = self.disabled_values();
-        let values = self.values().into_iter().filter(|value| !disabled.contains(value));
-        let allowed = labelled(values, &self.options, &self.option_labels);
+        let allowed = labelled(self.values(), &self.options, &self.option_labels);
         self.field.rules_mut().one_of_options(allowed, false);
+        self.field.set_disabled_values(self.values());
         self.settle_details();
     }
 
@@ -339,8 +393,8 @@ impl RadioSpec {
             ("a description", self.descriptions.keys().collect()),
             ("an icon", self.icons.keys().collect()),
         ];
-        let sources = "`options`, `enum_options` or `boolean`";
-        let given = self.fixed || self.boolean;
+        let sources = "`options`, `enum_options`, `boolean` or `options_with`";
+        let given = self.fixed || self.boolean || self.field.options_from().is_some();
         let problem = options_problem(&self.field, given, sources, &self.values(), details);
         self.field.set_option_problem(problem);
     }
@@ -364,6 +418,7 @@ impl RadioSpec {
             field: self.field.base(),
             nullable: self.field.is_nullable(),
             options,
+            options_from: self.field.options_from().map(OptionsFrom::to_schema),
             descriptions: self
                 .descriptions
                 .iter()
@@ -379,14 +434,13 @@ impl RadioSpec {
             inline: self.inline,
             columns: self.columns,
             grid_direction: self.grid_direction,
-            disabled_options: self.disabled_values(),
+            // The request's `FieldAccess` gives those of `disabled_options_with`.
+            disabled_options: Vec::new(),
         }
     }
 }
 
 field!(Radio<V>, RadioSpec);
-
-type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
 pub(super) fn choice(value: Value) -> Option<(String, Value)> {
     match value {
@@ -402,6 +456,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
+    use crate::form::fields::readers::{EDITOR, Reader, WRITER, save, seen};
     use crate::form::{Form, FormComponentSpec, Operation, SchemaError};
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
@@ -626,7 +681,7 @@ mod tests {
             form.spec.check(&[]),
             Err(SchemaError::NoOptions {
                 field: ["visibility"],
-                sources: "`options`, `enum_options` or `boolean`",
+                sources: "`options`, `enum_options`, `boolean` or `options_with`",
             })
         );
         let form = Form::<Post>::new().components((Radio::new(Post::PUBLISHED).boolean(),));
@@ -682,14 +737,25 @@ mod tests {
 
     #[test]
     fn a_disabled_option_shows_but_is_refused() {
-        let disabled = || priority().disabled_options_with(|value| value == "3");
-        assert_eq!(schema(disabled())["disabledOptions"], json!(["3"]));
-        assert_eq!(errors(disabled(), json!(3)), ["The selected priority is invalid."]);
-        assert!(errors(disabled(), json!(2)).is_empty());
-        let before = Radio::new(PRIORITY)
-            .disabled_options_with(|value| value == "1")
-            .options([(2, "Normal"), (1, "Low")]);
-        assert_eq!(errors(before, json!(1)).len(), 1);
+        let invalid = || Err(vec!["The selected priority is invalid.".to_owned()]);
+        let form = Form::<Post>::new().components((priority().disabled_options_with(|value, offer| {
+            value == "3" && offer.user::<Reader>().is_some_and(|reader| !reader.editor)
+        }),));
+        assert_eq!(seen(&form, &WRITER)["disabledOptions"], json!(["3"]));
+        assert_eq!(save(&form, &WRITER, None, json!(3)), invalid());
+        assert_eq!(save(&form, &WRITER, None, json!(2)), Ok(()));
+        assert!(seen(&form, &EDITOR).get("disabledOptions").is_none());
+        assert_eq!(save(&form, &EDITOR, None, json!(3)), Ok(()));
+        let record = Map::from_iter([("priority".to_owned(), json!(3))]);
+        assert_eq!(
+            save(&form, &WRITER, Some(&record), json!("3")),
+            Ok(()),
+            "the record's own"
+        );
+        let before = Form::<Post>::new().components((Radio::new(PRIORITY)
+            .disabled_options_with(|value, _| value == "1")
+            .options([(2, "Normal"), (1, "Low")]),));
+        assert_eq!(save(&before, &WRITER, None, json!(1)), invalid());
     }
 
     #[test]
@@ -699,5 +765,27 @@ mod tests {
             (&laid_out["columns"], &laid_out["gridDirection"]),
             (&json!({ "default": 1, "md": 2, "2xl": 3 }), &json!("column"))
         );
+    }
+
+    #[test]
+    fn options_follow_another_field() {
+        let radio = Radio::new(PRIORITY).options_with(Post::TITLE, |_: String| async { Ok([(1, "Low")]) });
+        let schema = schema(radio);
+        assert_eq!(schema["optionsFrom"], "title");
+        assert!(schema.get("options").is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "the options of the `priority` radio are already set")]
+    fn options_have_one_source() {
+        let _ = priority().options_with(Post::TITLE, |_: String| async { Ok([(1, "Low")]) });
+    }
+
+    #[test]
+    #[should_panic(expected = "the `priority` radio loads its options, which it can't disable")]
+    fn options_of_another_field_cant_be_disabled() {
+        let _ = Radio::<Post, _>::new(PRIORITY)
+            .options_with(Post::TITLE, |_: String| async { Ok([(1, "Low")]) })
+            .disabled_options_with(|value, _| value == "1");
     }
 }

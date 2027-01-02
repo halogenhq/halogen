@@ -9026,6 +9026,11 @@ export type Radio = FieldBase & {
      * and `false`, which the renderer labels with the catalog's `values.true` and `values.false`.
      */
     options?: SelectOption[];
+    /**
+     * The fields whose values the options depend on, which the renderer loads them for from the
+     * field-options endpoint.
+     */
+    optionsFrom?: OptionsFrom;
 };
 /**
  * A field that shows nothing and writes its value: the record's own on the edit page, or its
@@ -9253,6 +9258,11 @@ export type ToggleButtons = FieldBase & {
      * and `false`, which the renderer labels with the catalog's `values.true` and `values.false`.
      */
     options?: SelectOption[];
+    /**
+     * The fields whose values the options depend on, which the renderer loads them for from the
+     * field-options endpoint.
+     */
+    optionsFrom?: OptionsFrom;
     /**
      * The buttons' size. It defaults to a form control's, `md`.
      */
@@ -9542,9 +9552,14 @@ export type CheckboxList = FieldBase & {
     optionGroups?: OptionGroup[];
     /**
      * The options, in the order they are shown, before those of the groups. A relationship's, and those
-     * of `recordOptions`, are loaded from the field-options endpoint instead.
+     * of `recordOptions` and `optionsFrom`, are loaded from the field-options endpoint instead.
      */
     options?: SelectOption[];
+    /**
+     * The fields whose values the options depend on, which the renderer loads them for from the
+     * field-options endpoint.
+     */
+    optionsFrom?: OptionsFrom;
     /**
      * Whether the options are those of a related value, which the server decides for each record and
      * request: the field-options endpoint answers them as `CheckboxListOptions`, for the record that
@@ -11777,7 +11792,7 @@ export type Operation = 'create' | 'edit' | 'view';
  */
 export type OptionLabel = string | SelectOption[] | IconNodes;
 /**
- * The fields whose values the options of a `Select` depend on: one field, sent to the
+ * The fields whose values the options of a choice field depend on: one field, sent to the
  * field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
  * order.
  *

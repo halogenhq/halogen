@@ -1,0 +1,80 @@
+{
+    "description": "A Radio, a CheckboxList and ToggleButtons whose options follow the values of other fields.",
+    "cases": [
+        {
+            "name": "choices that show every option and wait for the values of other fields",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "options": [
+                            {
+                                "value": "draft",
+                                "label": "Draft"
+                            },
+                            {
+                                "value": "published",
+                                "label": "Published"
+                            }
+                        ],
+                        "name": "status",
+                        "label": "Status",
+                        "required": true
+                    },
+                    {
+                        "component": "Radio",
+                        "optionsFrom": "status",
+                        "name": "category",
+                        "label": "Category",
+                        "required": false,
+                        "nullable": true
+                    },
+                    {
+                        "component": "CheckboxList",
+                        "optionsFrom": [
+                            "status",
+                            "category"
+                        ],
+                        "name": "tags",
+                        "label": "Tags",
+                        "required": false,
+                        "default": []
+                    },
+                    {
+                        "component": "ToggleButtons",
+                        "optionsFrom": "status",
+                        "multiple": true,
+                        "name": "channels",
+                        "label": "Channels",
+                        "required": false,
+                        "default": []
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Status"
+                },
+                {
+                    "role": "radiogroup",
+                    "name": "Category"
+                },
+                {
+                    "role": "group",
+                    "name": "Tags"
+                },
+                {
+                    "role": "group",
+                    "name": "Channels"
+                }
+            ]
+        }
+    ]
+}

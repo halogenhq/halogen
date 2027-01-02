@@ -61,6 +61,22 @@ Each key is a heading, and its value holds the options under it.
 
 You may also add options without a heading using :rust[`options`]:go[`Options`]:php[`options`]. They come before the groups. A value may only appear once, even in different groups.
 
+### Options that depend on another field
+
+Sometimes the options depend on another field. You may load them using the :rust[`options_with`]:go[`OptionsFunc`]:php[`optionsUsing`] method. In this example, only customers in the United States are offered the coupons:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/dependent]{meta='title="src/admin/resources/customers.rs" preview="A customer in the United States, with New arrivals, Back in stock and Offers under Newsletters, and New arrivals and Offers checked."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/dependent]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/dependent]{meta='title="app/Admin/CustomerResource.php"'}
+
+Until the user chooses a country, the list asks them to choose one. When they change the country, Halogen loads the options again and unchecks those that aren't among them. When the form is saved, the server checks each value against the options for that country.
+
+You may also depend on [several fields](conditional-fields.md#dependent-options), or on a field of the [form around an item](select.md#depending-on-the-form-around-an-item) of a repeater.
+
+You can't group or disable options that depend on another field.
+
 ## Setting the default options
 
 You may check some options in advance on the create page using the :rust[`default`]:go[`Default`]:php[`default`] method:
@@ -137,7 +153,7 @@ Sometimes you want to show an option without letting anyone check it. You may do
 
 ::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/7]{meta='title="app/Admin/CustomerResource.php"'}
 
-The server refuses a disabled option too.
+The server refuses a disabled option too. A record that already has the option keeps it until someone chooses another. The same is true of an option that you remove from the list, which the field then shows by its value.
 
 :::rust
 Your function runs for each request. Its second argument gives you the user and their language, so you may disable an option for some people only.
@@ -300,6 +316,7 @@ A checkbox list also has the [methods that all fields share](fields.md).
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Choices | `options`, `enum_options`, `option_groups` | `Options`, `EnumOptions`, `OptionGroups` | `options`, `CheckboxList::enum`, `optionGroups` | Supply value and label pairs, enum choices or named groups. |
+| Dependent choices | `options_with` | `OptionsFunc` | `optionsUsing` | Load the options from the values of other fields. |
 | Starting options | `default`, `default_with` | `Default`, `DefaultFunc` | `default`, `defaultUsing` | Check options in advance on the create page. |
 | Bulk selection | `bulk_toggleable` | `BulkToggleable` | `bulkToggleable` | Add a link that checks or clears every option. |
 | Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | `minItems`, `maxItems` | Bound the number of checked options. |

@@ -17,6 +17,7 @@ final readonly class ToggleButtons extends WireObject implements BuiltinComponen
      * @param  list<string>|Absent  $disabledOptions
      * @param  Map<CustomIcon|Icon>|Absent  $icons
      * @param  list<SelectOption>|Absent  $options
+     * @param  list<string>|string|Absent  $optionsFrom
      * @param  Map<string>|Absent  $tooltips
      */
     public function __construct(
@@ -33,6 +34,7 @@ final readonly class ToggleButtons extends WireObject implements BuiltinComponen
         public bool|Absent $multiple = Absent::Property,
         public bool|Absent $nullable = Absent::Property,
         public array|Absent $options = Absent::Property,
+        public array|string|Absent $optionsFrom = Absent::Property,
         public ActionSize|Absent $size = Absent::Property,
         public Map|Absent $tooltips = Absent::Property,
     ) {}

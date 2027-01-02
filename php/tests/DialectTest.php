@@ -30,7 +30,7 @@ function server(string $version): PDO
 }
 
 it('writes a search and a sort in the SQL of the engine', function (string $driver, string $version, string $where, string $ascending, string $descending) {
-    Cache::shouldReceive('remember')->andReturn(['title' => ['nullable' => true, 'kind' => 'text']]);
+    Cache::shouldReceive('memo->remember')->andReturn(['title' => ['nullable' => true, 'kind' => 'text']]);
     config(['database.connections.other' => ['driver' => $driver, 'database' => 'blog', 'prefix' => '']]);
     DB::connection('other')->setPdo(server($version));
 
@@ -52,7 +52,7 @@ it('writes a search and a sort in the SQL of the engine', function (string $driv
 ]);
 
 it('leaves the index of a column that takes no null, or no text, of use', function (string $driver, string $version, string $title, string $fee, SortDirection $direction) {
-    Cache::shouldReceive('remember')->andReturn(['title' => ['nullable' => false, 'kind' => 'text'], 'fee' => ['nullable' => false, 'kind' => 'a number'], 'id' => ['nullable' => false, 'kind' => 'a number']]);
+    Cache::shouldReceive('memo->remember')->andReturn(['title' => ['nullable' => false, 'kind' => 'text'], 'fee' => ['nullable' => false, 'kind' => 'a number'], 'id' => ['nullable' => false, 'kind' => 'a number']]);
     config(['database.connections.other' => ['driver' => $driver, 'database' => 'blog', 'prefix' => '']]);
     DB::connection('other')->setPdo(server($version));
 
@@ -115,7 +115,7 @@ it('puts the records without a value last in both directions', function () {
 });
 
 it('compares codes as they are written in the SQL of the engine', function (string $driver, string $version, string $where, string $ascending, string $descending) {
-    Cache::shouldReceive('remember')->andReturn(['title' => ['nullable' => true, 'text' => true]]);
+    Cache::shouldReceive('memo->remember')->andReturn(['title' => ['nullable' => true, 'text' => true]]);
     config(['database.connections.other' => ['driver' => $driver, 'database' => 'blog', 'prefix' => '']]);
     DB::connection('other')->setPdo(server($version));
 

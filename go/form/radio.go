@@ -59,6 +59,19 @@ func (r *Radio) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) *Radio
 	return r
 }
 
+// OptionsFunc finds the options from the values of fields, other fields of
+// the form, as [Select.OptionsFunc] does. The radio shows every one of
+// them, so keep a long list for a select:
+//
+//	form.NewRadio(&p.Method).OptionsFunc(func(ctx context.Context, parents []string) ([]schema.SelectOption, error) {
+//		return methodsOf(ctx, parents[0])
+//	}, &p.Country)
+func (r *Radio) OptionsFunc(options func(ctx context.Context, parents []string) ([]schema.SelectOption, error), fields ...any) *Radio {
+	r.dependentOptions = dependentOptions{optionsFunc: options, optionsFrom: fields}
+
+	return r
+}
+
 // Boolean chooses Yes or No for a bool column.
 func (r *Radio) Boolean() *Radio {
 	r.boolean = true
@@ -161,13 +174,16 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	if r.boolean && (valueType(column.Type).Kind() != reflect.Bool || r.fixed) {
 		problems = append(problems, fmt.Errorf("the %s radio chooses Yes or No, which needs a bool column and no options", column.Column))
 	}
-	if !r.boolean && !r.fixed {
-		problems = append(problems, fmt.Errorf("the %s radio names no source of options: call Options, EnumOptions or Boolean", column.Column))
+	if !r.boolean && !r.fixed && r.optionsFunc == nil {
+		problems = append(problems, fmt.Errorf("the %s radio names no source of options: call Options, EnumOptions, Boolean or OptionsFunc", column.Column))
 	}
 	problems = append(problems, r.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(r.descriptions.words), "icon": keysOf(r.icons)})...)
-	own := []validation.Rule{r.rule()}
-	if r.boolean {
+	var own []validation.Rule
+	switch {
+	case r.boolean:
 		own = r.booleanRules()
+	case r.optionsFunc == nil:
+		own = []validation.Rule{r.rule()}
 	}
 	r.needsChoice = needsChoice(column.Type, r.values()...)
 	resolved, err := r.resolve(probe, own...)
@@ -177,7 +193,16 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	if resolved.base.Default, err = bind.OptionValue(resolved.base.Default); err != nil {
 		problems = append(problems, err)
 	}
-	problems = append(problems, defaultProblem(column.Column, resolved.base.Default, r.values()))
+	if r.optionsFunc == nil {
+		problems = append(problems, defaultProblem(column.Column, resolved.base.Default, r.values()))
+	}
+	input := resolved.input
+	input.Choice = true
+	withoutEmptyChoice(&input, column.Type, r.values())
+	optionsFrom, err := r.follow(probe, column.Column, &input)
+	if err != nil {
+		problems = append(problems, err)
+	}
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}
@@ -188,11 +213,9 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 		GridDirection: r.gridDirection,
 		Icons:         iconsOfCards(r.cards, r.icons),
 		Options:       r.options,
+		OptionsFrom:   optionsFrom,
 	}
 	setFlags(map[**bool]bool{&radio.Boolean: r.boolean, &radio.Cards: r.cards, &radio.Inline: r.inline, &radio.Nullable: isNullable(column.Type)})
-	input := resolved.input
-	input.Choice = true
-	withoutEmptyChoice(&input, column.Type, r.values())
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Radio: radio})
 
 	return component, []bind.Input{input}, err

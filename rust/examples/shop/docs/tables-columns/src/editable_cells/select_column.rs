@@ -72,7 +72,7 @@ pub mod disabled_options {
             // An order ships through Mark as shipped, which also records when it left.
             SelectColumn::new(Order::status)
                 .enum_options()
-                .disabled_options_with(|value: &str| value == "shipped"),
+                .disabled_options_with(|value, _| value == "shipped"),
             //#endregion tables/editable-cells/select-column-5
         ])
     }

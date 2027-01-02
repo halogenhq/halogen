@@ -524,7 +524,8 @@ impl Field {
             Some(items) => items.json_schema(self.name, operation, access),
             None => self.value_json_schema.map_or_else(any, |schema| schema()),
         };
-        let mut value = self.rules.json_schema(base);
+        let disabled = access.disabled_options_of(self.name).unwrap_or_default();
+        let mut value = self.rules.json_schema(base, disabled);
         if self.translatable {
             value = self.locales_json_schema(value, operation);
         } else if self.nullable {
@@ -802,7 +803,7 @@ impl Field {
     /// it, then the ones its modifiers and `rule` added, in order. `unique` is left to the resource,
     /// which builds it for the model's table.
     pub fn rules(&self) -> Vec<Rule> {
-        self.rules.rules(self.is_required(), None, None)
+        self.rules.rules(self.is_required(), None, None, &[])
     }
 
     pub(crate) fn base(&self) -> FieldBase {
@@ -1314,6 +1315,10 @@ impl Field {
     // A choice field's options that the request's user may not choose, as `disabled_options_with` decides for them.
     pub(crate) fn set_disabled_options(&mut self, values: Vec<String>, disabled: Arc<DisabledFn>) {
         self.disabled_options = Some(DisabledOptions { values, disabled });
+    }
+
+    pub(crate) fn disables_options(&self) -> bool {
+        self.disabled_options.is_some()
     }
 
     pub(crate) fn set_disabled_values(&mut self, values: Vec<String>) {

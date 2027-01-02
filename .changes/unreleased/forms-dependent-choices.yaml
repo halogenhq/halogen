@@ -1,0 +1,3 @@
+kind: Added
+body: A radio, a checkbox list and toggle buttons can load their options from the values of other fields, with `options_with` in Rust, `OptionsFunc` in Go and `optionsUsing` in PHP.
+time: 2027-01-02T05:34:03.11051Z

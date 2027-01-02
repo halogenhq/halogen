@@ -28,6 +28,7 @@ func init() {
 		"v1/morph-to-select.json":            morphToSelect,
 		"v1/tree-select.json":                treeSelect,
 		"v1/checkbox-list.json":              checkboxList,
+		"v1/choice-parents.json":             choiceParents,
 		"v1/radio.json":                      radio,
 		"v1/toggle-buttons.json":             toggleButtons,
 		"v1/tags-input.json":                 tagsInput,

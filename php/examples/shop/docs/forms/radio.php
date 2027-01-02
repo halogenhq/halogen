@@ -8,6 +8,7 @@ use Docs\Forms\Radio\OrderResource;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\Radio;
+use Halogen\Form\Select;
 use Halogen\Schema\GridDirection;
 use Illuminate\Support\Facades\Auth;
 
@@ -24,6 +25,17 @@ return [
         // #region forms/checkbox-list/radio-5
         Radio::boolean($order->gift_wrap)->label('Gift wrap')->inline(),
         // #endregion forms/checkbox-list/radio-5
+    ]),
+    'forms/checkbox-list/radio-dependent' => Form::make([
+        // #region forms/checkbox-list/radio-dependent
+        Select::make($order->shipping_country)->options(['Canada' => 'Canada', 'United States' => 'United States']),
+        // A customer collects an order from the counter in New York.
+        Radio::make($order->shipping_method)->optionsUsing(fn (string $country): array => [
+            'standard' => 'Standard',
+            'express' => 'Express',
+            ...($country === 'United States' ? ['pickup' => 'Pickup'] : []),
+        ], $order->shipping_country),
+        // #endregion forms/checkbox-list/radio-dependent
     ]),
     'forms/checkbox-list/radio-default' => Form::make([
         // #region forms/checkbox-list/radio-default

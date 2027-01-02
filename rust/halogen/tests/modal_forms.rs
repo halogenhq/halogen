@@ -1,13 +1,13 @@
 //! The fields of an action's modal ask at the action's own address, wherever the action stands: a
 //! record's row, the modal it opens from, the list's selection, a dashboard and the user menu. A live
-//! field asks what its change does, and a select whose options the server finds asks for them. Each
+//! field asks what its change does, and a field whose options the server finds asks for them. Each
 //! request is authorized as the run is, runs nothing and writes no session. The run checks the choices
-//! of the modal's own selects, though no form of the panel has them. The dialog of an export or an import asks for its
+//! of the modal's own fields, though no form of the panel has them. The dialog of an export or an import asks for its
 //! options as a modal does, and the choices that they and the items added to a list start with come with their labels.
 
 use halogen::action::{Actions, BulkActions, FooterAction, PageAction, PageActions, PanelAction};
 use halogen::export::ExportAction;
-use halogen::form::{Form, FormState, Repeater, Select, TextInput};
+use halogen::form::{CheckboxList, Form, FormState, Radio, Repeater, Select, TextInput, ToggleButtons};
 use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::store::{Capability, RecordStore};
@@ -101,6 +101,9 @@ pub struct StampInput {
     carrier: String,
     number: String,
     service: Option<String>,
+    speed: Option<String>,
+    returns: Option<String>,
+    extras: Option<Json<Vec<String>>>,
     depot: Option<String>,
 }
 
@@ -141,6 +144,9 @@ fn stamp<M: 'static>(definition: ActionDefinition<M, StampInput>) -> ActionDefin
             .after_state_updated(number_it),
         TextInput::new(StampInput::number).required(),
         Select::new(StampInput::service).options_with(StampInput::carrier, services),
+        Radio::new(StampInput::speed).options_with(StampInput::carrier, services),
+        ToggleButtons::new(StampInput::returns).options_with(StampInput::carrier, services),
+        CheckboxList::new(StampInput::extras).options_with(StampInput::carrier, services),
         Select::new(StampInput::depot)
             .default("hn")
             .search_results_with(depots)
@@ -343,16 +349,23 @@ async fn a_select_of_every_actions_modal_answers_its_options_as_its_run_is_autho
     page.assert_ok();
     for url in ACTIONS {
         let options = |query: &str, user: &User| app.get(format!("{url}/fields/{query}")).acting_as(user);
-        options("service/options?parent=VNP", &EDITOR)
-            .with_cookies_from(&page)
-            .await
-            .assert_ok()
-            .assert_header_missing("set-cookie")
-            .assert_exact_json(json!([
-                { "value": "ems", "label": "EMS" },
-                { "value": "parcel", "label": "Parcel post" },
-            ]));
-        options("service/options", &EDITOR).await.assert_exact_json(json!([]));
+        for field in ["service", "speed", "returns", "extras"] {
+            options(&format!("{field}/options?parent=VNP"), &EDITOR)
+                .with_cookies_from(&page)
+                .await
+                .assert_ok()
+                .assert_header_missing("set-cookie")
+                .assert_exact_json(json!([
+                    { "value": "ems", "label": "EMS" },
+                    { "value": "parcel", "label": "Parcel post" },
+                ]));
+            options(&format!("{field}/options"), &EDITOR)
+                .await
+                .assert_exact_json(json!([]));
+            options(&format!("{field}/options?parent=VNP"), &WRITER)
+                .await
+                .assert_forbidden();
+        }
         options("depot/options?search=hano", &EDITOR)
             .await
             .assert_exact_json(json!([{ "value": "hn", "label": "Hanoi" }]));
@@ -527,10 +540,20 @@ async fn a_page_names_the_choices_that_an_item_added_to_its_lists_starts_with(ap
 }
 
 #[laravel::test(app = create)]
-async fn a_run_checks_the_choices_of_the_modals_selects(app: Application) {
+async fn a_run_checks_the_choices_of_the_modals_fields(app: Application) {
     for url in ACTIONS {
-        for (service, depot, refused) in [("ems", "hn", "service"), ("express", "sg", "depot")] {
-            let input = json!({ "carrier": "GHN", "number": "1", "service": service, "depot": depot });
+        for (refused, choice) in [
+            ("service", json!("ems")),
+            ("speed", json!("ems")),
+            ("returns", json!("ems")),
+            ("extras", json!(["express", "ems"])),
+            ("depot", json!("sg")),
+        ] {
+            let mut input = json!({
+                "carrier": "GHN", "number": "1", "service": "express", "speed": "express", "returns": "express",
+                "extras": ["express"], "depot": "hn",
+            });
+            input[refused] = choice;
             let body = match url {
                 "/admin/parcels/bulk-actions/stamp" => json!({ "keys": ["hanoi"], "input": input }),
                 _ => input,

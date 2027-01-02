@@ -3,7 +3,17 @@
 // `@halogenhq/core/choices`: the values and the options of a select's control and of a list of checkboxes.
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ListData } from '@ui-sdk/core';
-import type { CheckboxListOptions, OptionGroup, Select, SelectOption } from './contract.gen';
+import type {
+    CheckboxList,
+    CheckboxListOptions,
+    OptionGroup,
+    OptionsFrom,
+    Radio,
+    Select,
+    SelectOption,
+    ToggleButtons,
+} from './contract.gen';
+import type { Translator } from './i18n';
 import { foldSearch } from './search-fold';
 
 export function toKey(value: unknown) {
@@ -14,6 +24,12 @@ export function toKey(value: unknown) {
 export function toKeys(values: unknown): string[] | null {
     const keys = Array.isArray(values) ? values.map(toKey) : [];
     return keys.length > 0 && keys.every((key) => key !== null) ? (keys as string[]) : null;
+}
+
+// The values of the fields that options depend on, as the field-options endpoint takes them: one field's, or the list of
+// several's, and `null` while one of them has none.
+export function parentKeys(from: OptionsFrom | undefined, value: unknown): string | string[] | null {
+    return Array.isArray(from) ? toKeys(value) : toKey(value);
 }
 
 export function toList(value: unknown) {
@@ -180,4 +196,33 @@ export function offeredValue(value: FormDataConvertible, options: SelectOption[]
     }
     const key = toKey(value);
     return key === null || isOffered(key) ? value : null;
+}
+
+// A record keeps a value whose option is gone, so the field shows each value that it has `held` and no fixed option has,
+// labelled by itself. Options that the server finds have a rule of their own.
+export function withGoneOptions<C extends CheckboxList | Radio | ToggleButtons>(component: C, held: unknown[]): C {
+    const { options = [], optionsFrom } = component;
+    const isFixed =
+        !('boolean' in component && component.boolean) && !('relationship' in component && component.relationship);
+    if (optionsFrom || !isFixed || ('recordOptions' in component && component.recordOptions)) return component;
+    const groups = 'optionGroups' in component ? (component.optionGroups ?? []) : [];
+    const known = new Set([...options, ...groups.flatMap((group) => group.options)].map((option) => option.value));
+    const gone = new Set(held.flat().map(toKey));
+    const missing = [...gone].filter((key) => key !== null && !known.has(key)) as string[];
+    if (missing.length === 0) return component;
+    return { ...component, options: [...options, ...missing.map((key) => ({ value: key, label: key }))] };
+}
+
+// What stands where a field shows its options at once and the server gave none.
+export type OptionsNotice = { text: string; role?: 'alert' };
+
+// `waitsFor` labels the field that needs a value before there are options.
+export function optionsNotice(
+    { options, loaded, failed }: { options: SelectOption[]; loaded: boolean; failed: boolean },
+    t: Translator,
+    waitsFor?: string,
+): OptionsNotice | null {
+    if (failed) return { text: t('forms.fields.select.failed'), role: 'alert' };
+    if (waitsFor !== undefined) return { text: t('forms.fields.select.waiting', { label: waitsFor }) };
+    return loaded && options.length === 0 ? { text: t('forms.fields.select.empty') } : null;
 }
