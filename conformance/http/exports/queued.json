@@ -1,7 +1,8 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An export whose file doesn't stream is queued: an admin exports the mailing list as a workbook, the subscribers' first format, and goes back to the list, which follows the export among the user's runs.",
+    "description": "An export whose file doesn't stream is queued: an admin exports the mailing list as a workbook, the subscribers' first format, and goes back to the list, which follows the export among the user's runs. No worker runs in this case, so it waits.",
     "persona": "admin",
+    "env": { "QUEUE_CONNECTION": "database" },
     "steps": [
         {
             "request": { "method": "GET", "path": "/admin/forge/subscribers" },

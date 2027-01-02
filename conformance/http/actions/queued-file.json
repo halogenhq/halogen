@@ -1,7 +1,8 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An admin asks for the fee statements of the whole staff in one file, which the queue makes. The panel returns to the list, which follows the run, and an editor, who sees no fees, is refused.",
+    "description": "An admin asks for the fee statements of the whole staff in one file, which the queue makes. The panel returns to the list, which follows the run that waits for a worker, and an editor, who sees no fees, is refused.",
     "persona": "admin",
+    "env": { "QUEUE_CONNECTION": "database" },
     "steps": [
         {
             "request": { "method": "GET", "path": "/admin/forge/staff" },
