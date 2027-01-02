@@ -14,6 +14,7 @@ mod impersonation;
 mod index;
 mod login;
 mod mfa;
+mod password_reset;
 mod profile;
 mod registration;
 mod social_login;

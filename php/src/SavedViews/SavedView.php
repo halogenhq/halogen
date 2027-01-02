@@ -28,7 +28,7 @@ final class SavedView extends Model
 {
     use HasUlids;
 
-    protected $table = 'saved_views';
+    protected $table = 'halogen_saved_views';
 
     /** @return array<string, string> */
     protected function casts(): array

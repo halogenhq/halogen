@@ -94,6 +94,18 @@ Sometimes a user shouldn't see a record at all. You may narrow the resource's qu
 A function that needs the query alone goes to `Scope`, as in `Scope(models.Published)`. If you use both, both apply. When `QueryFunc` returns an error, the request fails with it.
 :::
 
+::::php
+The query starts with the global scopes of your model. If one of them hides records from your site that your team should see, lift it here:
+
+::include[../../php/examples/shop/docs/app/Authorization/EveryProduct/ProductResource.php#users-and-access/authorization/scoping-1]{meta='title="app/Admin/ProductResource.php"'}
+
+A column of a related record still follows the scopes of the related model.
+
+:::warning
+Name the scope that you lift. `withoutGlobalScopes` removes all of them, and one may keep the records of your customers apart.
+:::
+::::
+
 The list, the search, every page of a record and every save start from this query. If a user opens the address of a record outside it, they get a `404`.
 
 A filter or a tab isn't a scope. It only helps a user find records, and they may remove it.
@@ -282,6 +294,8 @@ The [Permissions plugin](https://halogenhq.dev/plugins/permissions) saves roles 
 You may also use [Spatie's package](https://spatie.be/docs/laravel-permission) without the plugin. Your policies then ask for a permission, as in `return $user->can('edit products');`. The panel asks the policy, so it follows the roles that you already have. The rule that opens the panel may do the same, as in `$user->can('open the admin panel')`.
 
 Don't give a permission the name of a policy's method, such as `update`. The package answers before your policies, so a user with that permission could update every kind of record.
+
+If you turned on the package's `teams`, it only finds the roles of the current team. Choose the team in the rule that opens the panel, which runs before your policies. Call `setPermissionsTeamId($user->current_team_id)` there, before you ask for a permission. In a panel with [tenants](tenancy.md), take the plugin, which makes the tenant the team.
 :::
 
 ## Opening pages to guests [#guest-access]

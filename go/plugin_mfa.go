@@ -17,6 +17,7 @@ import (
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountflows"
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
@@ -184,6 +185,7 @@ func (p *panel) finishLogin(r *web.Request, user auth.Authenticatable, remember 
 
 func (p *panel) loggedIn(r *web.Request, user auth.Authenticatable) *web.Response {
 	accounts.RecordLogin(r, user)
+	accountsession.PutTold(r.Session(), user, user.AuthIdentifier())
 	if p.factors != nil && p.factors.IsEnabled(user) {
 		accountflows.Pass(r, user)
 	}

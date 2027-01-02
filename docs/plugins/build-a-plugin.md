@@ -387,7 +387,7 @@ If your plugin writes a row each time something happens, its table grows until s
 
 ::include[../../php/examples/shop/docs/app/Plugins/Pruning/StockAlerts.php#extending/build-a-plugin/on-prune]{meta='title="app/Admin/Plugins/StockAlerts.php"'}
 
-The function returns how many rows it deleted, and `halogen:prune` prints that number with your name for them, such as "Deleted 12 stock alert emails". :go[The panel's own hourly cleanup runs the function too. ]If the function fails, the command reports the error and goes on with the rest.
+The function returns how many rows it deleted, and `halogen:prune` prints that number with your name for them, such as "Deleted 12 stock alert emails". The panel runs the cleanup every hour. If the function fails, the command reports the error and goes on with the rest.
 
 The function runs once for each panel that has the plugin. If two panels keep the rows for a different time, the shorter one decides.
 

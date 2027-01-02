@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use halogen::accounts::{HasAccountDeletion, HasImpersonation, MultiFactorAuthentication, record_login};
 use halogen::action::PanelAction;
-use halogen::events::LoggedOut;
+use halogen::events::{LoggedIn, LoggedOut};
 use halogen::form::Form;
 use halogen::testing::prelude::*;
 use halogen::testing::{FakeMultiFactorAuthenticationProvider, assert_panel_boots, assert_security_event};
@@ -300,6 +300,23 @@ async fn a_user_of_the_session_guard_is_a_guest(app: Application) {
         .with_cookies_from(&staff)
         .await
         .assert_status(423);
+}
+
+#[laravel::test(app = create)]
+async fn a_user_whom_the_guard_lets_in_is_on_the_trail_once_a_session(app: Application) {
+    let events = laravel::event::fake();
+    let orders = |id: i64| app.get("/portal/orders").header("x-customer", id.to_string());
+
+    let first = orders(CUSTOMER).await;
+    orders(CUSTOMER).with_cookies_from(&first).await.assert_ok();
+    orders(BLOCKED).with_cookies_from(&first).await.assert_forbidden();
+    let next = orders(NEXT).with_cookies_from(&first).await;
+    orders(NEXT).with_cookies_from(&next).await.assert_ok();
+
+    let logged_in = events.dispatched::<LoggedIn>();
+    let actors: Vec<_> = logged_in.iter().map(|login| &login.actor).collect();
+    assert_eq!(actors, [&json!(CUSTOMER), &json!(NEXT)]);
+    assert!(logged_in.iter().all(|login| login.panel == "/portal"));
 }
 
 #[laravel::test(app = create)]

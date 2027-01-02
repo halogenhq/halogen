@@ -352,6 +352,14 @@ final class HttpCase
                 ? [...self::undrawn($json, 'json'), ...$this->matcher->problems($expected->json, $json, 'json')]
                 : ["the body isn't JSON: {$body}"])];
         }
+        foreach ((array) ($expected->meta ?? []) as $name => $value) {
+            $content = preg_match('/<meta [^>]*\bname="'.preg_quote((string) $name, '/').'"[^>]*\bcontent="([^"]*)"/', $body, $found) === 1 ? $found[1] : null;
+            $problems = [...$problems, ...match (true) {
+                $value === null => $content === null ? [] : ["the meta tag {$name} is \"{$content}\", not absent"],
+                $content === null => ["the meta tag {$name} is missing"],
+                default => $this->matcher->problems($value, $content, "the meta tag {$name}"),
+            }];
+        }
         if (isset($expected->body) && $body !== $expected->body) {
             $problems[] = 'the body is '.$this->text(json_encode($body)).', not '.$this->text(json_encode($expected->body));
         }

@@ -77,7 +77,7 @@ use self::relation_filters::relation_filters;
 use self::relations::relations;
 use self::resource_impl::{ResourceImpl, typed_impl};
 use self::saving::{Facts, Saving, save_items, write_facts};
-use self::soft_deleting::{SoftDeleting, soft_deleting};
+use self::soft_deleting::{SoftDeleting, TrashHooks, soft_deleting};
 use self::tenancy::tenancy;
 use self::version::Version;
 use self::writes::write_helpers;
@@ -397,6 +397,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         trash,
         ..
     } = soft_deleting(&args, &context);
+    let trash_hooks = TrashHooks::of(declaration)?;
     let delete_record_write = delete_record_write(declaration, &lifecycle, model_delete);
     let (page_heading, words_records) = page_heading(declaration)?;
 
@@ -521,6 +522,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         declaration,
         EngineParts {
             related_methods: &kind.related_methods,
+            trash_method: &trash_hooks.engine_method,
             after_save: &after_save,
             title_column: &title_column,
             index_attributes: &index_attributes,
@@ -565,6 +567,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         form_records,
         lifecycle.extra_input_columns.unwrap_or_default(),
         trash_items,
+        trash_hooks.items,
         children.items,
         finders(&saving.creates_itself, user),
         column_types(),

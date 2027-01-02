@@ -47,7 +47,7 @@ mod openapi;
 mod package_scripts;
 #[cfg(feature = "generators")]
 mod project;
-mod prune;
+pub(crate) mod prune;
 #[cfg(all(test, feature = "generators"))]
 mod scratch;
 mod ssr;

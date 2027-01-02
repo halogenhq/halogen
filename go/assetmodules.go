@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	laravel "go.laravel.com"
-	"go.laravel.com/view"
 
 	"halogenhq.dev/halogen/internal/assets"
 	"halogenhq.dev/halogen/internal/bundle"
@@ -291,17 +290,17 @@ func (m *AssetModule) publicFiles() []assets.PublicFile {
 func (m *AssetModule) load(ctx context.Context, stylesheetHashes []string, imports *assets.ImportMap) (urls, stylesheets []string) {
 	if m.isEmbedded() {
 		// The vendor route serves each file as immutable at its own hash only.
-		urls = append(urls, view.VendorAsset(ctx, m.namespace, m.path))
+		urls = append(urls, assets.VendorURL(ctx, m.namespace, m.path))
 		for _, chunk := range m.loaded.Chunks {
-			versioned := view.VendorAsset(ctx, m.namespace, chunk)
+			versioned := assets.VendorURL(ctx, m.namespace, chunk)
 			plain, _, _ := strings.Cut(versioned, "?")
 			imports.Add(plain, versioned)
 		}
 		for _, chunk := range m.loaded.Preloads {
-			urls = append(urls, view.VendorAsset(ctx, m.namespace, chunk))
+			urls = append(urls, assets.VendorURL(ctx, m.namespace, chunk))
 		}
 		for _, path := range m.stylesheets {
-			stylesheets = append(stylesheets, view.VendorAsset(ctx, m.namespace, path))
+			stylesheets = append(stylesheets, assets.VendorURL(ctx, m.namespace, path))
 		}
 
 		return urls, stylesheets
@@ -525,7 +524,7 @@ func (a *panelAssets) head(ctx context.Context, renderer RendererBundle, shown p
 	}
 	var imports assets.ImportMap
 	for _, shared := range renderer.modules() {
-		imports.Add(shared.Specifier, view.VendorAsset(ctx, renderer.vendorNamespace(), shared.Entry))
+		imports.Add(shared.Specifier, assets.VendorURL(ctx, renderer.vendorNamespace(), shared.Entry))
 	}
 	var urls []string
 	for i, module := range a.modules {

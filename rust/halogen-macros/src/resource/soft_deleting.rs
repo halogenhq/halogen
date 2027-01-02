@@ -1,7 +1,7 @@
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 
-use super::Context;
+use super::{Context, Declaration};
 use crate::args::Args;
 
 pub(super) struct SoftDeleting {
@@ -69,7 +69,7 @@ pub(super) fn soft_deleting(args: &Args, context: &Context) -> SoftDeleting {
                     let slug: &str = &::halogen::macro_support::bound_slug(&(#labels).slug);
                     let record = ::halogen::ErasedRecord::owned(slug, ::core::clone::Clone::clone(record));
                     let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts(), passwords: passwords(), title: ::halogen::macro_support::event_title::<ResourceModel>(&record, reported_title(&record)?, reported_column()).await? };
-                    ::halogen::macro_support::restore(deleting, ::halogen::macro_support::written_by(user), record).await
+                    ::halogen::macro_support::restore(deleting, &TrashHooks { user }, ::halogen::macro_support::written_by(user), record).await
                 }
 
                 async fn force_delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
@@ -77,7 +77,7 @@ pub(super) fn soft_deleting(args: &Args, context: &Context) -> SoftDeleting {
                     let record = ::halogen::ErasedRecord::owned(slug, ::core::clone::Clone::clone(record));
                     let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts(), passwords: passwords(), title: ::halogen::macro_support::event_title::<ResourceModel>(&record, reported_title(&record)?, reported_column()).await? };
                     let writer = ::halogen::macro_support::Writing::new(user, &[]);
-                    ::halogen::macro_support::force_delete(deleting, &writer, record).await
+                    ::halogen::macro_support::force_delete(deleting, &TrashHooks { user }, &writer, record).await
                 }
             }
         },
@@ -98,5 +98,115 @@ pub(super) fn soft_deleting(args: &Args, context: &Context) -> SoftDeleting {
                 ::std::boxed::Box::pin(record.delete())
             },
         ))),
+    }
+}
+
+/// The hooks around a restore and a delete for good, and the engine's method that gives them.
+#[derive(Default)]
+pub(super) struct TrashHooks {
+    pub(super) items: TokenStream,
+    pub(super) engine_method: TokenStream,
+}
+
+impl TrashHooks {
+    pub(super) fn of(declaration: &Declaration) -> syn::Result<Self> {
+        let Declaration {
+            args, user, manager, ..
+        } = *declaration;
+        let declared = [
+            "before_restore",
+            "after_restore",
+            "before_force_delete",
+            "after_force_delete",
+        ]
+        .into_iter()
+        .filter_map(|name| declaration.function(name));
+        if args.soft_deletes.is_none() {
+            return match declared.into_iter().next().filter(|_| manager.is_none()) {
+                Some(hook) => Err(syn::Error::new_spanned(
+                    &hook.sig.ident,
+                    format!(
+                        "`{}` runs on a record in the trash, which needs `soft_deletes = ..` in `#[halogen::resource]`",
+                        hook.sig.ident
+                    ),
+                )),
+                None => Ok(Self::default()),
+            };
+        }
+        let methods = declared.map(|hook| {
+            let (name, call) = (&hook.sig.ident, declaration.call(hook));
+            quote! {
+                fn #name<'a>(
+                    &'a self,
+                    record: &'a ::halogen::ErasedRecord<'a>,
+                ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ()>> {
+                    ::core::option::Option::Some(::std::boxed::Box::pin(async move {
+                        #call(record.downcast_ref()?, self.user).await
+                    }))
+                }
+            }
+        });
+        Ok(Self {
+            items: quote! {
+                /// The hooks that a restore and a delete for good by `user` run.
+                struct TrashHooks<'a> {
+                    #[allow(dead_code)]
+                    user: &'a #user,
+                }
+
+                impl ::halogen::macro_support::TrashHooks for TrashHooks<'_> {
+                    #(#methods)*
+                }
+            },
+            engine_method: quote! {
+                fn trash_hooks(
+                    &self,
+                ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::macro_support::TrashHooks + '_>> {
+                    let user = self.user.ok_or_else(|| ::laravel::abort(403))?;
+                    ::core::result::Result::Ok(::std::boxed::Box::new(TrashHooks { user }))
+                }
+            },
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hook_of_the_trash_needs_soft_deletes() {
+        let resource = |args: TokenStream, name: &str| {
+            let hook = quote::format_ident!("{name}");
+            crate::resource::expand(
+                quote!(model = Post, policy = PostPolicy, #args),
+                quote!(
+                    impl halogen::ResourceHooks for PostResource {
+                        fn table(table: Table<Post>) -> Table<Post> {
+                            table
+                        }
+
+                        async fn #hook(post: &Post, user: &User) -> laravel::Result<()> {
+                            Ok(())
+                        }
+                    }
+                ),
+            )
+        };
+        for name in [
+            "before_restore",
+            "after_restore",
+            "before_force_delete",
+            "after_force_delete",
+        ] {
+            assert!(resource(quote!(soft_deletes = Post::deleted_at), name).is_ok());
+            let error = resource(TokenStream::new(), name).expect_err("refused").to_string();
+            assert!(
+                error.contains(&format!(
+                    "`{name}` runs on a record in the trash, which needs `soft_deletes"
+                )),
+                "{error}"
+            );
+        }
     }
 }

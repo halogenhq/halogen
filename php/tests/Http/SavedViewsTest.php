@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Doctor\Checkup;
 use Halogen\Eloquent\Columns;
 use Halogen\SavedViews\SavedView;
 use Halogen\Schema\Map;
@@ -17,8 +18,10 @@ use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Workshop\RepairResource;
+use Halogen\Tests\MigratedTables;
 use Halogen\Tests\WorkshopTestCase;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\AssertionFailedError;
 
 use function Pest\Laravel\actingAs;
@@ -52,6 +55,8 @@ function keptOf(string $query): string
 
     return urldecode($kept);
 }
+
+afterEach(fn () => MigratedTables::$paths = []);
 
 beforeEach(function () {
     actingAs(user('editor'));
@@ -205,4 +210,12 @@ it('is saved, read, changed and deleted with the test kit', function () {
     switchTo(User::query()->where('role', 'editor')->sole());
     $repairs->deleteView($id)->assertRedirect('/workshop/repairs');
     $list->index()->assertSavedViewMissing('Settled');
+});
+
+it('asks for the table that keeps them', function () {
+    $findings = fn (): string => json_encode(app(Checkup::class)->reports()['panels'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+    expect($findings())->not->toContain('[halogen_saved_views]');
+
+    Schema::drop('halogen_saved_views');
+    expect($findings())->toContain('The database has no table [halogen_saved_views]: run `php artisan vendor:publish --tag=halogen-saved-views-migrations`, then `php artisan migrate`.');
 });

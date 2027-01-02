@@ -235,6 +235,10 @@ type resourceLifecycle struct {
 	afterSave          func(ctx context.Context, record any) error
 	beforeDelete       func(ctx context.Context, record any) error
 	afterDelete        func(ctx context.Context, record any) error
+	beforeRestore      func(ctx context.Context, record any) error
+	afterRestore       func(ctx context.Context, record any) error
+	beforeForceDelete  func(ctx context.Context, record any) error
+	afterForceDelete   func(ctx context.Context, record any) error
 	reorderHooks       reorderHooks
 }
 

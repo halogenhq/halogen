@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 
@@ -51,7 +52,7 @@ function migrateAgain(): void
     foreach (['halogen_conversation_messages', ...array_column(UserTable::cases(), 'value')] as $table) {
         Schema::dropIfExists($table);
     }
-    foreach (['saved_views', 'dashboard_layouts', 'conversations', 'discussion_messages', 'discussion_mutes'] as $name) {
+    foreach (['halogen_saved_views', 'halogen_dashboard_layouts', 'conversations', 'discussion_messages', 'discussion_mutes'] as $name) {
         foreach (File::glob(dirname(__DIR__)."/database/migrations/*_{$name}_table*.php") as $path) {
             $migration = require $path;
             assert($migration instanceof Migration && method_exists($migration, 'up'));
@@ -65,7 +66,7 @@ it('keeps rows of the users of the panel\'s own guard', function (string $model)
     $panel = panelOfPatrons($model);
     $problems = UserTable::problems($panel);
     expect($problems)->toHaveCount(count(UserTable::cases()))
-        ->and($problems[0])->toContain('The [patrons] panel keeps its users in [patrons]', "dropForeign(['user_id'])");
+        ->and($problems[0])->toContain('The [patrons] panel keeps its users in [patrons]', DB::getDriverName() === 'sqlite' ? "dropForeign(['user_id'])" : "dropForeign('halogen_saved_views_user_id_foreign')");
 
     migrateAgain();
     expect(UserTable::problems($panel))->toBe([])

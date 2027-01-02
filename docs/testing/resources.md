@@ -33,6 +33,8 @@ Read a list with `ReadList`, a form with `ReadFormPage` and a View page with `Re
 Call `resource` on the panel, then open a page with `index`, `create`, `show` or `edit`. Each returns the page with its assertions.
 
 Name a record by its model or its key. Name a column or a field by its name, or with `Columns` as in your resource. Check any other value of the page with `assertProp` and `assertMissingProp`, or read it with `prop`.
+
+If you check a panel's page with Inertia's own `assertInertia`, pass `false` as the second argument of `component`, as in `component('Halogen/Resources/Index', false)`. Inertia looks for a page's file in your application, and the panel's pages are in the package.
 :::
 
 ## Testing the list [#tables]
@@ -479,6 +481,8 @@ You may keep the fields, columns and actions that a role sees in a file. If they
 ::include[../../php/examples/shop/tests/Samples/OrderSchemaTest.php#test-and-deploy/test-resources/authorization-2]{meta='title="tests/Feature/OrderSchemaTest.php"'}
 
 The first run writes the file in :rust[`tests/snapshots`]:go[`testdata/snapshots`]:php[`tests/snapshots`] and passes. Commit it with the test, because a missing file fails wherever `CI` is set. After a change, the test writes the file again and fails once. Read the difference before you commit it.
+
+If you run a formatter over your project, such as Prettier, leave this directory out. The test fails if a formatter changes even the spaces of a file.
 
 The file describes the form and the table, but holds no records. It leaves out the choices of a relationship filter. Dates, secrets and defaults that depend on the user are replaced with a placeholder. To test the values themselves, send a request.
 

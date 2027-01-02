@@ -11,6 +11,7 @@ use Halogen\FormPage;
 use Halogen\Http\Pages\OfRecord;
 use Halogen\Schema\Conflict;
 use Halogen\Schema\Map;
+use Halogen\Support\KeyedHash;
 
 /**
  * What a page's data gives its form.
@@ -89,7 +90,7 @@ final readonly class PageForm
     /** The version of a record's page, which its data gives. */
     public static function versionOf(?Input $mounted): string
     {
-        return substr(hash_hmac('sha256', serialize($mounted === null ? [] : InputClass::values($mounted)), config()->string('app.key')), 0, 16);
+        return substr(KeyedHash::of(serialize($mounted === null ? [] : InputClass::values($mounted))), 0, 16);
     }
 
     /**

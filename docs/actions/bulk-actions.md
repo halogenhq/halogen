@@ -102,6 +102,22 @@ By default, the toast counts the records. You may set its title using :rust[`suc
 
 The reasons still appear below the title. To change the default titles in the whole panel, [translate](../panels/languages.md) `bulk_actions.ran` and `bulk_actions.ran_and_skipped`.
 
+## Changing a field on many records [#change-a-field]
+
+Your team may have to change the same field on many records, such as the category of thirty products. Give the bulk action a form with that field:
+
+::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/change-a-field]{meta='title="src/admin/actions/change_category.rs"'}
+
+::include[../../go/examples/shop/docs/actions/bulk-actions/admin/change_category.go#actions/bulk-actions/change-a-field]{meta='title="admin/change_category.go"'}
+
+::include[../../php/examples/shop/docs/app/BulkActions/ChangeCategoryInput.php#actions/bulk-actions/change-a-field]{meta='title="app/Admin/Actions/ChangeCategoryInput.php"'}
+
+::include[../../php/examples/shop/docs/app/BulkActions/ChangeCategory.php#actions/bulk-actions/change-a-field]{meta='title="app/Admin/Actions/ChangeCategory.php"'}
+
+The modal asks for the category once, and your handler saves it on each product that the user may update. Write one action for each field, so that its name says what it changes.
+
+The handler writes to the model itself, so the rules and the [hooks](../resources/lifecycle-hooks.md) of the product's form don't run.
+
 ## Changing all records or none
 
 Sometimes a change should reach every record or none of them. For example, a sale should start for all its products at once. You may run the whole selection in one transaction using :rust[`atomic`]:go[`Atomic`]:php[`atomic`]:

@@ -102,7 +102,7 @@ impl Preset {
     }
 
     pub(crate) fn href(&self) -> String {
-        laravel::url::vendor_asset(self.id, STYLESHEET)
+        crate::url::vendor_asset(self.id, STYLESHEET)
     }
 
     pub(crate) fn contract_problem(&self) -> Option<String> {

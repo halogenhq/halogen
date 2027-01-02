@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Doctor;
 
+use Halogen\Ai\ProgramProblems;
 use Halogen\Ai\ServerAddress;
 use Halogen\Appearance\ThemeCheck;
 use Halogen\AssetModule;
@@ -175,6 +176,7 @@ final readonly class Checkup
     {
         return array_map(fn (string $problem): Finding => new Finding($problem), array_values(array_filter([
             AssistantProblems::unconfigured($panel),
+            ProgramProblems::hidden($panel),
             self::isClosedToAi($panel, $resources)
                 ? 'Every resource of the panel is closed to AI, so the assistant and MCP clients read no record: return `AiAccess::read()` from the `ai()` of each resource that they may read, or open all of them with `resourcesUsing(fn (Resource $resource, ResourceAdditions $additions) => $additions->openToAi())`.'
                 : null,

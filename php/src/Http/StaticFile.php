@@ -50,8 +50,8 @@ final readonly class StaticFile implements Responsable
         }
 
         return match ($this->encoding($request)) {
-            'br' => $response->setContent($this->brotli)->header('Content-Encoding', 'br'),
-            'gzip' => $response->setContent(gzencode($this->contents))->header('Content-Encoding', 'gzip'),
+            'br' => CompressedBody::send($response, (string) $this->brotli, 'br'),
+            'gzip' => CompressedBody::send($response, (string) gzencode($this->contents), 'gzip'),
             default => $response->setContent($this->contents),
         };
     }

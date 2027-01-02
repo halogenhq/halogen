@@ -5,8 +5,11 @@ declare(strict_types=1);
 use Halogen\Doctor\Checkup;
 use Halogen\Tests\MigratedTables;
 use Halogen\Tests\WireTestCase;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Laravel\Mcp\Facades\Mcp;
 
 use function Pest\Laravel\get;
 use function Pest\Laravel\travel;
@@ -89,4 +92,18 @@ it('asks for the address that apps find in production', function () {
     expect(implode(' ', findingsOf('wire')))->toContain('`APP_URL` is [http://localhost]');
     config(['app.url' => 'https://desk.example.com']);
     expect(implode(' ', findingsOf('wire')))->not->toContain('APP_URL');
+});
+
+it("names a route that answers in place of the panel's metadata", function () {
+    $hidden = fn (string $panel): array => array_values(array_filter(findingsOf($panel), fn (string $text): bool => str_contains($text, 'how to sign in')));
+    expect($hidden('wire'))->toBe([])->and($hidden('feed'))->toBe([]);
+
+    $panels = Route::getRoutes()->getRoutes();
+    Route::setRoutes(new RouteCollection);
+    Mcp::oauthRoutes();
+    array_map(Route::getRoutes()->add(...), $panels);
+
+    expect($hidden('wire'))->toHaveCount(1)
+        ->and($hidden('wire')[0])->toContain('[.well-known/oauth-protected-resource/{path}] answers at [/.well-known/oauth-protected-resource/', '`Mcp::oauthRoutes()`')
+        ->and($hidden('feed'))->toHaveCount(1);
 });
