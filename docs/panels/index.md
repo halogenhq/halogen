@@ -294,7 +294,7 @@ It runs before Halogen asks the user to verify their email or enter a second fac
 In a panel with [tenants](../users/tenancy.md), use :rust[`tenant_middleware`]:go[`TenantMiddleware`]:php[`tenantMiddleware`] for code that needs the tenant. It runs once Halogen has checked that the user belongs to it.
 
 :::warning
-None of these run for the [HTTP API](../ai-and-api/http-api.md) or the [MCP server](../ai-and-api/mcp-server.md). Put a rule that they share in a [policy](../users/authorization.md).
+None of these run for :php[the links of uploaded files, ]the [HTTP API](../ai-and-api/http-api.md) or the [MCP server](../ai-and-api/mcp-server.md). Put a rule that they share in a [policy](../users/authorization.md).
 :::
 
 ### Keeping a value for the whole request
