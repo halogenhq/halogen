@@ -832,11 +832,8 @@ func rejected(ctx context.Context, attribute string) string {
 
 func (s *settling) replace(upload *files.Upload, held []string, kept map[string]bool) {
 	for _, path := range held {
-		if !kept[path] {
-			name, ok := upload.StoredName(path)
-			if !ok {
-				name = path
-			}
+		// A file that no save stored may belong to another part of the application.
+		if name, ok := upload.StoredName(path); ok && !kept[path] {
 			s.replaced = append(s.replaced, RecordFile{File: File{Storage: upload.Storage, Path: path}, Directory: upload.Directory, Name: name})
 		}
 	}

@@ -1514,11 +1514,14 @@ fn replace(
     stored: BTreeSet<String>,
     kept: &BTreeSet<String>,
 ) {
-    let replaced = stored.into_iter().filter(|path| !kept.contains(path)).map(|path| {
-        // The path of a file that no save stored names it.
-        let name = upload.stored_name(&path).unwrap_or(&path).to_owned();
-        record_file(upload, field, path, name)
-    });
+    // A file that no save stored may belong to another part of the application.
+    let replaced = stored
+        .into_iter()
+        .filter(|path| !kept.contains(path))
+        .filter_map(|path| {
+            let name = upload.stored_name(&path)?.to_owned();
+            Some(record_file(upload, field, path, name))
+        });
     settling.replaced.extend(replaced);
 }
 

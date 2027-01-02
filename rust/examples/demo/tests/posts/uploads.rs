@@ -129,7 +129,7 @@ async fn deleting_a_post_deletes_its_cover_and_leaves_its_images_to_the_library(
 }
 
 #[laravel::test]
-async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Application) -> laravel::Result<()> {
+async fn a_cover_that_a_save_stored_goes_with_it_and_the_hosts_own_stays(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
     let author = staff(Role::Author).await?;
@@ -162,7 +162,7 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
     let path = Post::find_or_fail(post.id).await?.cover.expect("a new cover");
     assert_ne!(path, "covers/old.png");
     local.assert_exists(&path).await;
-    local.assert_missing("covers/old.png").await;
+    local.assert_exists("covers/old.png").await;
 
     app.halogen()
         .tenant(&forge)
