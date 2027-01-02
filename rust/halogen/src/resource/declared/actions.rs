@@ -24,16 +24,15 @@ use crate::resource::engine::finders::find;
 use crate::resource::engine::managers::needs_update;
 use crate::resource::pages::action_page;
 use crate::resource::writes::database_transactions;
-use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceAuthorization as _, RunsOn};
+use crate::resource::{BoxFuture, ErasedRecord, PageHeader, RecordAbility, ResourceAuthorization as _, RunsOn};
 use crate::version::ExpectedVersion;
 use crate::{PanelUser, Resource, ResourcePage, schema};
 
 impl<U: PanelUser> DeclaredResource<'_, U> {
     // The actions of a record's pages and rows, among which `name` is.
     fn record_actions_of(&self, name: &str) -> laravel::Result<&ActionsSpec<U>> {
-        let parts = &self.parts;
-        [&parts.record_actions, &parts.edit_actions, &parts.view_actions]
-            .into_iter()
+        self.parts
+            .lists_on_record()
             .find(|actions| actions.find(name).is_ok())
             .ok_or_else(|| laravel::abort(404))
     }
@@ -48,16 +47,10 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         if self.related_resource().is_some() {
             return Err(laravel::abort(404));
         }
-        let parts = &self.parts;
-        [
-            &parts.index_actions,
-            &parts.create_actions,
-            &parts.edit_actions,
-            &parts.view_actions,
-        ]
-        .into_iter()
-        .find_map(|actions| actions.find_record_less(name).ok())
-        .map_or_else(|| parts.toolbar_actions.find_record_less(name), Ok)
+        self.parts
+            .action_lists()
+            .find_map(|actions| actions.find_record_less(name).ok())
+            .map_or_else(|| self.parts.toolbar_actions.find_record_less(name), Ok)
     }
 
     // The actions among which `name` is, and the record of `key` as the modal of `name` finds it.
@@ -133,13 +126,11 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             Operation::View => &self.parts.view_actions,
             _ => &self.parts.edit_actions,
         };
-        let record = page.model.record();
-        let mut states = actions.states(user, record, None).await?;
-        if actions.requires_version()
-            && let Some(version) = self.edit_form().version_tag(record).await?
-        {
-            actions.set_version(&mut states, &version);
-        }
+        let PageHeader {
+            actions,
+            mut states,
+            badges,
+        } = self.header_on(user, actions, page.model.record()).await?;
         // The edit page's Delete refuses a record that changed since the page opened, as its save does.
         if operation == Operation::Edit
             && let Some(Value::String(version)) = page.record.get(schema::RECORD_VERSION)
@@ -147,8 +138,8 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         {
             delete.version = Some(version.clone());
         }
-        page.header_actions = actions.header_for(user, &states).await?;
-        page.action_badges = actions.badges(user, &states);
+        page.header_actions = actions;
+        page.action_badges = badges;
         page.action_states = states;
         Ok(())
     }
@@ -189,14 +180,33 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
                 let run = ActionRun::new(self, user, parts.record_actions.find(action)?, related);
                 return run_related_action(engine, run, key, input, version, transactions).await;
             }
-            let found = parts
-                .record_actions
-                .find(action)
-                .or_else(|_| parts.edit_actions.find(action))
-                .or_else(|_| parts.view_actions.find(action))
-                .or_else(|_| parts.hidden_actions.find(action))?;
+            let found = self
+                .record_actions_of(action)
+                .unwrap_or(&parts.hidden_actions)
+                .find(action)?;
             let run = ActionRun::new(self, user, found, related).named(action);
             run_action(engine, run, key, input, version, transactions).await
+        })
+    }
+
+    fn header_on<'a>(
+        &'a self,
+        user: &'a U,
+        actions: &'a ActionsSpec<U>,
+        record: &'a ErasedRecord<'a>,
+    ) -> BoxFuture<'a, PageHeader> {
+        Box::pin(async move {
+            let mut states = actions.states(user, record, None).await?;
+            if actions.requires_version()
+                && let Some(version) = self.edit_form().version_tag(record).await?
+            {
+                actions.set_version(&mut states, &version);
+            }
+            Ok(PageHeader {
+                actions: actions.header_for(user, &states).await?,
+                badges: actions.badges(user, &states),
+                states,
+            })
         })
     }
 
@@ -410,12 +420,10 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
     ) -> BoxFuture<'a, Option<NotificationAction>> {
         Box::pin(async move {
             let parts = &self.parts;
-            let action = parts
-                .record_actions
-                .find(undo)
-                .or_else(|_| parts.edit_actions.find(undo))
-                .or_else(|_| parts.view_actions.find(undo))
-                .or_else(|_| parts.hidden_actions.find(undo))?;
+            let action = self
+                .record_actions_of(undo)
+                .unwrap_or(&parts.hidden_actions)
+                .find(undo)?;
             let found = match self.related_resource() {
                 Some(_) => find(&*self.engine(Some(user)), key).await,
                 None => self.typed.find(&self.parts.labels.slug, user, key, false).await,

@@ -430,7 +430,7 @@ fn shown_names<U: PanelUser>(parts: &ResourceParts<U>) -> Vec<&'static str> {
 
 // What keeps a store-backed resource from booting.
 fn problems<R: StoreResource>(name: &str, pages: StorePages, parts: &ResourceParts<R::User>) -> Vec<String> {
-    let record_lists = [&parts.record_actions, &parts.edit_actions, &parts.view_actions];
+    let record_lists: Vec<_> = parts.lists_on_record().collect();
     let mut problems = Vec::new();
     let uses = StoreUse {
         view: pages.view,
@@ -529,13 +529,7 @@ fn page_problems<U: PanelUser>(name: &str, parts: &ResourceParts<U>) -> Vec<Stri
 
 // An interface runs what the pages run, so it opens nothing that they don't.
 fn exposure_problems<U: PanelUser>(name: &str, parts: &ResourceParts<U>) -> Vec<String> {
-    let record_lists = [
-        &parts.record_actions,
-        &parts.index_actions,
-        &parts.create_actions,
-        &parts.edit_actions,
-        &parts.view_actions,
-    ];
+    let record_lists: Vec<_> = parts.action_lists().collect();
     let mut problems = Vec::new();
     for (hook, exposure) in [("ai", &parts.ai), ("api", &parts.api)] {
         for &action in exposure.actions() {

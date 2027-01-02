@@ -209,9 +209,13 @@ pub(crate) async fn refuse_read_only<U: PanelUser>(
     }
     let first = action.split('.').next().unwrap_or_default();
     let headers = resource.schema().page_headers();
-    let pages = match on {
-        RunsOn::Record(_) => vec![&headers.edit, &headers.view],
-        RunsOn::NoRecord => vec![&headers.index, &headers.create, &headers.edit, &headers.view],
+    let others = headers.others.iter().map(|(_, actions)| actions);
+    let pages: Vec<&Vec<schema::ActionItem>> = match on {
+        RunsOn::Record(_) => [&headers.edit, &headers.view].into_iter().chain(others).collect(),
+        RunsOn::NoRecord => [&headers.index, &headers.create, &headers.edit, &headers.view]
+            .into_iter()
+            .chain(others)
+            .collect(),
         RunsOn::Selection => Vec::new(),
     };
     let offered = pages

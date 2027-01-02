@@ -5,7 +5,7 @@ use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use super::relation_managers::manager_page;
+use super::relation_managers::{OwnerHeader, manager_page};
 use super::resources::{self, list_answer, schema_prop};
 use crate::form::options::{FieldOptions, OptionsQuery};
 use crate::http::partial;
@@ -24,6 +24,7 @@ use crate::resource::{Write, WriteKind, outside_trash};
 use crate::schema::{IconNodes, PageComponent, Status, SubNavigationItem};
 use crate::tenancy::Segments;
 use crate::version::{ExpectedVersion, etag};
+use crate::widgets::{Location, WidgetPage, placed_props};
 use crate::{ErasedRecord, Notification, Panel, RecordAbility, Resource, ResourcePage};
 use crate::{PanelId, PanelUser};
 
@@ -48,11 +49,17 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
                 let title = record_page.label();
                 let frame = RecordFrame {
                     slug: record_page_path(resource.identity().slug(), &key, &page),
+                    key: key.clone(),
                     breadcrumbs: record_breadcrumbs(&panel, &*resource, &owner, &key, title)?,
                     sub_navigation,
                     sub_navigation_badges: sub_navigation_badges(panel.shared(), &user, &resource, &key).await?,
                 };
-                let props = record_page.show(&panel, &user, owner, version, frame).await?;
+                let mut props = record_page
+                    .show(&panel, &user, &*resource, owner, version, frame)
+                    .await?;
+                let widgets = (record_page.header_widgets(), record_page.footer_widgets());
+                let location = Location::Record(WidgetPage::View, key.clone());
+                props.extend(placed_props(panel.shared(), &user, &resource, widgets, location, &request).await?);
                 return Ok(inertia::render(PageComponent::PagesShow, props).into_response());
             }
             SubPage::Relation(manager) if relation_slug(manager.manager().relationship()) == page => {
@@ -174,13 +181,20 @@ async fn relation_page<U: PanelUser>(
     }
     let query_string = request.uri().query().unwrap_or_default().to_owned();
     let (table_panel, table_user, registered_manager) = (Arc::clone(panel), user.clone(), registered.clone());
+    let owner_resource = Arc::clone(resource);
     let table = inertia::lazy(async move || {
         let manager = registered_manager.manager();
         let related = related_for(&table_panel, &table_user, manager.related_model()).await?;
         let bound = manager.bind(&owner, related)?;
+        let header = OwnerHeader {
+            resource: &*owner_resource,
+            record: &owner,
+            manager,
+        };
         manager_page(
             &table_panel,
             &table_user,
+            header,
             &*bound,
             &scoped_query(&query_string, name),
             false,

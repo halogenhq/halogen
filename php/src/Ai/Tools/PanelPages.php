@@ -40,6 +40,13 @@ final readonly class PanelPages
             default => null,
         };
         $names = ['action' => $action, 'record' => $record->getRouteKey(), ...($version === null ? [] : ['version' => EntityTag::of(ProgramRecords::key($record), $version)])];
+        $own = $verb !== null || $this->panel->renderer === null ? null : array_find(
+            $this->resources->recordPages(),
+            fn (PageResource $page): bool => ($holder = $page->parentResource()) !== null && $holder::class === $at->resource::class && $this->has($this->actions->ofHeader($page, Page::Index)->all(), $action),
+        );
+        if ($own !== null) {
+            return $this->resources->url($own->under($record), 'index', query: $names, isAbsolute: true);
+        }
 
         return $verb === null ? null : $this->resources->url($at->resource, $verb, $verb === 'index' ? null : $record, $names, isAbsolute: true);
     }

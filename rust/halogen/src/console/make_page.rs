@@ -4,7 +4,9 @@ use laravel::console::{Console, command};
 use laravel::prelude::Inject;
 use laravel::str::Str;
 
+use super::make_action::{Named, user};
 use super::make_component::{ELEMENTS, EXTENSIONS, Listed, Module, Registration, app_tag};
+use super::model::{self, Crate};
 use super::project::{Flags, Note, PanelModule, Project, report};
 use super::stub::Uses;
 use crate::renderer::PanelRenderer;
@@ -31,7 +33,7 @@ pub(crate) enum Kind {
 }
 
 /// Create a page of the panel: a schema page and its test, with `--form` one that edits its data and
-/// with `--read-only` one that shows it, or with `--custom`, a page that a component of the host's
+/// with `--read-only` one that shows it, with `--record Order` a page of one record of the model, or with `--custom`, a page that a component of the host's
 /// asset module renders, written for the panel's renderer, or with `--element` too, as a custom
 /// element, which every renderer hosts. `--profile` makes the user's profile, and `--registration`
 /// the page where guests sign up. In a panel with tenants, `--tenant-registration` makes the page that
@@ -69,6 +71,13 @@ pub(super) async fn make_page(
     /// Make the current tenant's profile, whose `submit` updates the tenant.
     #[arg(long)]
     tenant_profile: bool,
+    /// Make a page of one record of this model, such as `Order`, which shows what `mount` reads, or with
+    /// `--form` edits it.
+    #[arg(long, value_name = "MODEL", conflicts_with_all = ["read_only", "custom", "profile", "registration", "tenant_registration", "tenant_profile"])]
+    record: Option<String>,
+    /// The resource of the records, such as `OrderResource`, where the model has several.
+    #[arg(long, requires = "record")]
+    resource: Option<String>,
     /// The panel that the page joins, by its ID type, such as `Write`: the page goes in its module,
     /// `src/write/pages/`. The admin panel by default.
     #[arg(long, value_name = "PANEL")]
@@ -77,6 +86,19 @@ pub(super) async fn make_page(
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
+    if let Some(model) = &record {
+        let made = flags.without_model("make:halogen-page --record").and_then(|()| {
+            make_of_record(
+                &base,
+                &name,
+                (model, resource.as_deref()),
+                form,
+                panel.as_deref(),
+                flags.force,
+            )
+        });
+        return report(console, made);
+    }
     let kind = match (
         form,
         read_only,
@@ -117,6 +139,114 @@ pub(super) async fn make_page(
             .and_then(|()| make(&base, &module, &name, kind, None, panel.as_deref(), flags.force)),
     };
     report(console, made)
+}
+
+/// Writes `src/<panel>/pages/<name>.rs`, a page of the records of a model, which the application adds to the
+/// sub-navigation of their resource: the panel's own of the model, or the one named beside it.
+pub(crate) fn make_of_record(
+    base: &Path,
+    name: &str,
+    (model, resource): (&str, Option<&str>),
+    submits: bool,
+    panel: Option<&str>,
+    force: bool,
+) -> Result<Vec<Note>, String> {
+    let panel = PanelModule::of(panel);
+    let directory = &panel.name;
+    let studly = name.studly();
+    let data = studly
+        .strip_suffix("Page")
+        .filter(|base| !base.is_empty())
+        .unwrap_or(&studly);
+    let (page, snake) = (format!("{data}Page"), data.snake());
+    let project = Project { base };
+    let file = format!("src/{directory}/pages/{snake}.rs");
+    project.refuse_existing(&file, force)?;
+
+    let krate = Crate::read(base);
+    let model = model.studly();
+    let (resource, declared) = panel.resource_of(&krate, &model, resource)?;
+    let found = model::find(base, &krate, &model, None)?;
+    let policy = declared
+        .argument("policy")
+        .map_or_else(|| format!("{model}Policy"), str::to_owned);
+    let declares_view = krate
+        .find(&policy)
+        .is_some_and(|policy| project.read(&policy.file).unwrap_or_default().contains("fn view("));
+    let policy = Named::new(&krate, &policy, "crate::policies");
+    let method = if submits || !declares_view { "update" } else { "view" };
+    let user = user(&krate, declared);
+
+    let mut uses = Uses::default();
+    uses.add("halogen", "Input");
+    uses.add("halogen::form", "Form");
+    uses.add("serde", "Deserialize");
+    uses.add("serde", "Serialize");
+    uses.add(&found.module, &model);
+    uses.add(&declared.module, resource);
+    uses.add(&policy.module, &policy.name);
+    uses.add(&user.module, &user.name);
+    let record = model.snake();
+    let (field, submit) = if submits {
+        uses.add("halogen", "ActionResult");
+        uses.add("halogen::form", "TextInput");
+        let submit = format!(
+            "\n    async fn submit(_user: &{}, _{record}: &{model}, _data: {data}) -> laravel::Result<ActionResult> {{\n        \
+             Ok(ActionResult::none())\n    }}\n",
+            user.name,
+        );
+        (
+            format!("TextInput::new({data}::title).required().max_length(255)"),
+            submit,
+        )
+    } else {
+        uses.add("halogen::entries", "TextEntry");
+        (format!("TextEntry::new({data}::title)"), String::new())
+    };
+    let values = [
+        ("uses", uses.lines()),
+        ("title", data.headline()),
+        ("name", data.to_owned()),
+        ("page", page.clone()),
+        ("words", record.replace('_', " ")),
+        ("record", record),
+        ("model", model),
+        ("resource", resource.to_owned()),
+        ("ability", format!("{}::{method}", policy.name)),
+        ("user", user.name),
+        ("verb", if submits { "edits" } else { "shows" }.to_owned()),
+        (
+            "advice",
+            if submits {
+                "read them in `mount` and write them in `submit`"
+            } else {
+                "and read them in `mount`"
+            }
+            .to_owned(),
+        ),
+        ("field", field),
+        ("submit", submit),
+    ];
+    let values: Vec<(&str, &str)> = values.iter().map(|(name, value)| (*name, value.as_str())).collect();
+    project.write(&file, &project.render("page.record.rs.stub", &values))?;
+    let mut notes = vec![Note::Done(format!("Created {file}."))];
+    project.export(
+        &format!("src/{directory}/pages/mod.rs"),
+        &snake,
+        &[data, &page],
+        &mut notes,
+    )?;
+    project.declare(&format!("src/{directory}/mod.rs"), "pages", &mut notes)?;
+    notes.push(Note::Snippet(
+        format!(
+            "Add it to `fn record_sub_navigation` of {resource}, with `crate::{directory}::pages::{page}` in scope"
+        ),
+        format!(
+            "fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {{\n    \
+             pages.view().edit().page::<{page}>()\n}}"
+        ),
+    ));
+    Ok(notes)
 }
 
 /// The model of a tenant's page: the one that `--model` names, or else the page's name without its `Register` or
@@ -533,6 +663,65 @@ mod tests {
             )
             .unwrap_err(),
             "src/admin/pages/settings.rs already exists. Pass --force to overwrite it."
+        );
+    }
+
+    #[test]
+    fn a_page_of_a_record_takes_its_resource_and_its_policy() {
+        let project = Scratch::new(&[
+            ("src/lib.rs", "pub mod admin;\npub mod models;\npub mod policies;\n"),
+            ("src/admin/mod.rs", "pub mod resources;\n"),
+            (
+                "src/admin/resources/mod.rs",
+                "mod orders;\n\npub use orders::OrderResource;\n",
+            ),
+            (
+                "src/admin/resources/orders.rs",
+                "#[halogen::resource(model = Order, policy = OrderPolicy)]\nimpl halogen::ResourceHooks for OrderResource {}\n",
+            ),
+            (
+                "src/models/mod.rs",
+                "mod order;\nmod user;\n\npub use order::Order;\npub use user::User;\n",
+            ),
+            (
+                "src/models/order.rs",
+                "#[model]\npub struct Order {\n    pub id: i64,\n}\n",
+            ),
+            (
+                "src/models/user.rs",
+                "#[model]\npub struct User {\n    pub id: i64,\n}\n",
+            ),
+            ("src/policies/mod.rs", "mod order;\n\npub use order::OrderPolicy;\n"),
+            (
+                "src/policies/order.rs",
+                "pub struct OrderPolicy;\n\nimpl OrderPolicy {\n    pub fn view(_: &User, _: &Order) -> bool {\n        true\n    }\n}\n",
+            ),
+        ]);
+
+        let notes = make_of_record(&project.0, "Parcel", ("Order", None), false, None, false).unwrap();
+        let page = project.read("src/admin/pages/parcel.rs");
+        assert!(
+            page.contains(
+                "#[halogen::page(resource = OrderResource, policy = OrderPolicy::view)]\nimpl halogen::RecordPage for ParcelPage {"
+            ),
+            "{page}"
+        );
+        assert!(page.contains("use crate::admin::resources::OrderResource;"), "{page}");
+        assert!(page.contains("_order: &Order) -> laravel::Result<Parcel>"), "{page}");
+        assert!(!page.contains("fn submit("), "{page}");
+        assert!(project.read("src/admin/mod.rs").contains("pub mod pages;"));
+        assert!(notes.iter().any(
+            |note| matches!(note, Note::Snippet(_, code) if code.contains("pages.view().edit().page::<ParcelPage>()"))
+        ));
+
+        make_of_record(&project.0, "Shipping", ("Order", None), true, None, false).unwrap();
+        let page = project.read("src/admin/pages/shipping.rs");
+        assert!(page.contains("policy = OrderPolicy::update)"), "{page}");
+        assert!(page.contains("fn submit("), "{page}");
+        assert_eq!(
+            make_of_record(&project.0, "Shipping", ("Invoice", None), true, None, true).unwrap_err(),
+            "The panel has no resource of `Invoice`: create it first, with `laravel make:halogen-resource Invoice`, or name \
+             another panel's with --resource."
         );
     }
 

@@ -150,6 +150,19 @@ it('names a page of a record', function () {
         ->and($page->prop('page.title'))->toBe("{$product->name} on search engines");
 });
 
+it('heads the page of a record with its actions, a text and a widget', function () {
+    /** @var TestCase $this */
+    servePage(RecordPages\Header\SearchPage::class);
+    ServesPanel::signIn(Role::Admin);
+    $product = Product::query()->firstOrFail();
+
+    $page = $this->panel()->resource(ProductPageResource::class)->page(RecordPages\Header\SearchPage::class, $product);
+    expect(data_get($page->props, 'page.headerActions.*.name'))->toBe(['edit', 'toggle-featured', 'open-in-the-shop'])
+        ->and($page->prop('actionStates.open-in-the-shop.url'))->toBe("https://shop.example.com/{$product->slug}")
+        ->and($page->prop('page.subheading'))->toBe('What people read about the product before they open it.')
+        ->and(data_get($page->props, 'headerWidgets.*.name'))->toBe(['units-sold']);
+});
+
 it('moves a product to another shelf', function () {
     /** @var TestCase $this */
     Storage::fake('public');

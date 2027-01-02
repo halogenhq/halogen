@@ -4312,7 +4312,8 @@ export type HostPageProps = SharedProps & {
         [k: string]: RecordActionState;
     };
     /**
-     * A cluster's page's breadcrumbs: the cluster and the page.
+     * The breadcrumbs of a page in a cluster, or of one whose address holds a value: the cluster, the pages at
+     * the addresses before each value that the user may open, and the page.
      */
     breadcrumbs?: Breadcrumb[];
     /**
@@ -4438,6 +4439,11 @@ export type PagesShowProps = SharedProps & {
     actionBadges?: {
         [k: string]: NavigationBadge;
     };
+    /**
+     * The record that the header's actions run on, when a record page shows any. Without it they run on no
+     * record, at the page's own URL.
+     */
+    actionRecord?: ActionRecord;
     /**
      * What each action in the page's header is for the user, by name: the header hides an action
      * without a state, and shows a disabled one with its tooltip.
@@ -5306,6 +5312,30 @@ export interface AccountDeletionState {
      * the login page.
      */
     url: string;
+}
+/**
+ * The record that the actions of a record page's header run on, at its resource's own URLs.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ActionRecord".
+ */
+export interface ActionRecord {
+    /**
+     * The record's route key.
+     */
+    key: string;
+    /**
+     * What one record of the resource is called, which Delete's confirmation names.
+     */
+    modelLabel: string;
+    /**
+     * The resource's slug, which a nested resource's starts with its parent record's path.
+     */
+    resource: string;
+    /**
+     * The record's title.
+     */
+    title: string;
 }
 /**
  * A field that an entry changed, as the viewer may see it now, what a relation manager attached and detached, or what an action reported that it changed beyond the record's columns.
@@ -6517,6 +6547,13 @@ export interface RelationManagerTable {
      * The groups of the page's records, in order, when the query groups them.
      */
     groups?: RecordGroup[];
+    /**
+     * What each of the header's actions that run on the owner is for the user, by name, at the owner's own
+     * URLs. An action without a state is the manager's own. Absent when the header shows none.
+     */
+    headerActionStates?: {
+        [k: string]: RecordActionState;
+    };
     /**
      * The labels of the records that the create modal's relationship selects start with.
      */
@@ -15181,7 +15218,8 @@ export interface Page {
      */
     form: Form;
     /**
-     * The actions in the page's header that the user sees, which run on no record.
+     * The actions in the page's header that the user sees, which run on no record, or on the record of a record page
+     * as `actionRecord` names it.
      */
     headerActions?: ActionItem[];
     /**

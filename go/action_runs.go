@@ -121,7 +121,7 @@ func (pg *resourcePages) placed(place actionPlace) []bind.ActionItem {
 }
 
 func (pg *resourcePages) recordAction(name string) (*bind.Action, bool) {
-	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
+	for _, place := range placesOnRecord {
 		if action, ok := findAction(pg.placed(place), name); ok && action.Kind != bind.ActionPage {
 			return action, true
 		}
@@ -134,7 +134,7 @@ func (pg *resourcePages) recordAction(name string) (*bind.Action, bool) {
 }
 
 func (pg *resourcePages) recordLessAction(name string) (*bind.Action, bool) {
-	for _, place := range []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar} {
+	for _, place := range placesOnNoRecord {
 		// Export and Import open their dialogs, which post to their own routes.
 		if action, ok := findAction(pg.placed(place), name); ok && action.Kind == bind.ActionPage && action.Builtin != bind.BuiltinExport && action.Builtin != bind.BuiltinImport {
 			return action, true

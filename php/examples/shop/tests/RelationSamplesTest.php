@@ -107,6 +107,18 @@ function buyer(): Customer
     return Customer::query()->whereHas('orders.items')->firstOrFail();
 }
 
+it('runs an action of the customer over their orders', function () {
+    /** @var TestCase $this */
+    $customers = ordered(Relations\Header\CustomerOrders::class);
+    $customer = buyer();
+    $customer->orders()->firstOrFail()->forceFill(['status' => OrderStatus::Pending])->save();
+
+    $table = $this->panel()->resource($customers)->relationManager(Relations\Header\CustomerOrders::class, $customer)->table();
+    expect($table->prop('headerActionStates.write-to-the-customer.url'))->toBe("mailto:{$customer->email}");
+    $this->panel()->resource($customers)->callAction(Relations\Header\CancelOpenOrders::class, $customer)->assertNotified(Status::Success);
+    expect($customer->openOrders()->count())->toBe(0);
+});
+
 it('declares what a panel with their owners can serve', function () {
     foreach ([Relations\CustomerResource::class, Relations\Tabs\CustomerResource::class, Relations\Sales\CustomerResource::class] as $customers) {
         customers($customers);

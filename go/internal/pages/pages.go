@@ -179,6 +179,7 @@ func (OAuthAuthorize) Component() string { return string(schema.PageComponentOAu
 type PagesShow struct {
 	AccountDeletion           schema.Nullable[schema.AccountDeletionState]           `json:"accountDeletion,omitzero"`
 	ActionBadges              *inertia.Prop                                          `json:"actionBadges,omitzero"`
+	ActionRecord              *schema.ActionRecord                                   `json:"actionRecord,omitzero"`
 	ActionStates              map[string]schema.RecordActionState                    `json:"actionStates,omitzero"`
 	AIAccess                  *inertia.Prop                                          `json:"aiAccess,omitzero"`
 	Breadcrumbs               []schema.Breadcrumb                                    `json:"breadcrumbs,omitzero"`

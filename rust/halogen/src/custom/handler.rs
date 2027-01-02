@@ -7,14 +7,13 @@ use laravel::prelude::Inject;
 use laravel::routing::Params;
 use laravel::url;
 use laravel::validation::ValidatesRequest;
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 use super::page::{CustomPage, RegisteredPage, authorize};
 use crate::macro_support::hooked;
 use crate::panel::AbilityList;
 use crate::resource::BoxFuture;
-use crate::tenancy::Segments;
 use crate::{Admin, Panel, PanelId, PolicyAbility};
 
 /// A typed `POST` handler of the custom page `P`, at `{panel}/{slug}/{NAME}`, such as moving a meetup
@@ -82,8 +81,8 @@ pub trait PageHandler<P: CustomPage>: Send + Sync + 'static {
     /// Handles the validated `input` for `user`.
     fn handle(user: &P::User, input: Self::Input) -> impl Future<Output = laravel::Result<Self::Output>> + Send;
 
-    /// The handler's absolute URL in the admin panel, which follows the request's tenant, for the
-    /// component to post to.
+    /// The handler's absolute URL in the admin panel, which follows the request's tenant and the
+    /// parameters in the page's address, for the component to post to.
     ///
     /// # Errors
     ///
@@ -106,6 +105,7 @@ pub trait PageHandler<P: CustomPage>: Send + Sync + 'static {
         Self: Sized,
     {
         let mut params = crate::tenancy::route_params_in::<W>();
+        params.extend(super::params_in(P::SLUG));
         params.push(("handler", Self::NAME.to_owned()));
         url::route(handle::<P, W>, params)
     }
@@ -228,10 +228,15 @@ fn run<'a, P: CustomPage, H: PageHandler<P>>(
     })
 }
 
+#[derive(Deserialize)]
+pub(crate) struct HandlerSegment {
+    handler: String,
+}
+
 pub(crate) async fn handle<P: CustomPage, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
-    Params(Segments(name)): Params<Segments<String>>,
+    Params(HandlerSegment { handler: name }): Params<HandlerSegment>,
     mut request: Request,
 ) -> laravel::Result<Response> {
     let run = panel

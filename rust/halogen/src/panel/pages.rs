@@ -239,7 +239,9 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// The panel fails to boot when its title or component is empty, when its component is in
     /// Halogen's own `Halogen/` namespace, when the label of a header action or its modal's fields is
     /// empty, and when its slug is a resource's or another page's, or one of the panel's own paths,
-    /// such as `login` or `verify-email`.
+    /// such as `login` or `verify-email`. A page whose slug has parameters, as in `providers/{id}`,
+    /// can't be under a resource's path, share an address with another page, have an item in the
+    /// sidebar or an action that uploads files or runs on the queue.
     pub fn custom_page<P: CustomPage<User = U>>(self) -> Self {
         self.custom_page_with::<P>(|page| page)
     }
@@ -268,8 +270,11 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
             self.join_cluster(cluster);
         }
         self.bind(format!("the page `{}`", short_name::<P>()));
+        // The API, the MCP server and the assistant run an action by its name alone, with no address for its parameters.
+        if !crate::custom::has_params(page.slug()) {
+            self.page_actions.push(PageActionRunner::of::<P>());
+        }
         self.pages.push(Arc::new(page));
-        self.page_actions.push(PageActionRunner::of::<P>());
         self
     }
 
@@ -469,6 +474,7 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         .chain(activity)
         .collect();
     problems.extend(panel.checks.slug_problems(&own));
+    problems.extend(crate::custom::address_problems(panel));
     if let Some(dashboard) = &panel.dashboard {
         problems.extend(dashboard.panel_widget_problems(&panel.widgets));
     }

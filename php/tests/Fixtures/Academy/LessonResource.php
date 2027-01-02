@@ -17,6 +17,7 @@ use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\HasNavigationBadge;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
@@ -61,6 +62,11 @@ final class LessonResource extends Resource implements HasNavigationBadge
     public function isRestorable(): bool
     {
         return true;
+    }
+
+    public function recordSubNavigation(): array
+    {
+        return [SubNavigationPage::edit(), SubNavigationPage::page(HandoutPage::class)];
     }
 
     public function form(Columns $lesson): Form

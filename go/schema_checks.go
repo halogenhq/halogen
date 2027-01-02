@@ -54,14 +54,14 @@ func (p *panel) declaredSchemas(booted map[*resource]bool) []declaredSchema {
 	}
 	for _, page := range p.pages {
 		owner := p.owner(page.path()+" page", "")
-		declared = append(declared, declaredSchema{page.site, owner, page.declared}, navigationIcons(page.site, owner, page.navigation.icon, ""))
+		declared = append(declared, declaredSchema{page.site, owner, page.declared}, navigationIcons(page.site, owner, page.navigation.icon, page.navigation.active))
 	}
 	for _, page := range p.customPages {
 		declared = append(declared, navigationIcons(page.site, p.owner(page.slug+" page", ""), page.navigation.icon, page.navigation.active))
 	}
 	for _, dashboard := range p.dashboards {
 		owner := p.owner(dashboardName(dashboard), "")
-		declared = append(declared, declaredSchema{dashboard.site, owner, dashboard.form.Schema}, navigationIcons(dashboard.site, owner, dashboard.navigationIcon, ""))
+		declared = append(declared, declaredSchema{dashboard.site, owner, dashboard.form.Schema}, navigationIcons(dashboard.site, owner, dashboard.navigationIcon, dashboard.navigationActiveIcon))
 	}
 	for _, cluster := range p.clusters() {
 		declared = append(declared, navigationIcons(cluster.site, p.owner(cluster.slug+" cluster", ""), cluster.icon, ""))

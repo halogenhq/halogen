@@ -46,7 +46,7 @@ final readonly class Subscription
     public static function isPaid(TenantSettings $settings, Resource $resource): bool
     {
         return $settings->billing !== null && array_any(
-            array_filter([$resource, $resource->parentResource()]),
+            array_filter([$resource, $resource->parentResource(), $resource->parentResource()?->parentResource()]),
             fn (Resource $one): bool => $one->requiresTenantSubscription() ?? $settings->requiresSubscription,
         );
     }

@@ -247,7 +247,7 @@ it('shows a page of the host\'s, whose handlers its ability keeps too', function
     actingAs(user('admin'));
     $page = get('/studio/calendar?month=2027-01')->assertOk();
     propsOf($page, 'HostPageProps');
-    $page->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->component('Calendar')->where('title', 'Calendar')->where('props.month', '2027-01')->where('maxContentWidth', 'full')->has('headerActions', 2)->etc());
+    $page->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->component('Calendar')->where('title', 'Calendar')->where('props.month', '2027-01')->where('maxContentWidth', 'full')->has('headerActions', 3)->etc());
     postJson('/studio/calendar/move-event', ['day' => '2027-01-03'])->assertOk()->assertExactJson(['moved' => '2027-01-03']);
     postJson('/studio/calendar/move-event', [])->assertUnprocessable();
     expect(CalendarPage::url(['month' => '2027-02']))->toBe('http://localhost/studio/calendar?month=2027-02')
@@ -257,6 +257,18 @@ it('shows a page of the host\'s, whose handlers its ability keeps too', function
     actingAs(user('writer', 'writer@example.com'));
     get('/studio/calendar')->assertForbidden();
     postJson('/studio/calendar/move-event', ['day' => '2027-01-03'])->assertForbidden();
+});
+
+it('links from the header of a page to those who may follow', function () {
+    actingAs(user('admin'));
+    $props = wire(propsOf(get('/studio/calendar'), 'HostPageProps'));
+    expect(data_get($props, 'headerActions.2'))->toMatchArray(['name' => 'help', 'label' => 'Help', 'openUrlInNewTab' => true])
+        ->and(data_get($props, 'actionStates.help'))->toBe(['url' => 'https://example.com/help']);
+    from('/studio/calendar')->post('/studio/calendar/actions/help')->assertNotFound();
+
+    Session::flush();
+    actingAs(user('editor', 'editor@example.com'));
+    expect(data_get(wire(propsOf(get('/studio/calendar'), 'HostPageProps')), 'headerActions.*.name'))->not->toContain('help');
 });
 
 it("answers a page action's download at its link, or goes back with the toast", function () {

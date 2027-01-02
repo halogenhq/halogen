@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin\RelationManagers;
 
+use App\Admin\Actions\AddComment;
 use App\Admin\Actions\Approve;
 use App\Admin\Actions\MarkAsSpam;
 use App\Models\Comment;
@@ -67,6 +68,6 @@ final class PostComments extends RelationManager
     /** A comment needs its reader's email, which the comments' own form asks for. */
     public function headerActions(Columns $comment): array
     {
-        return [];
+        return [AddComment::link()];
     }
 }

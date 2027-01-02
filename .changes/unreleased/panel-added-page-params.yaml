@@ -1,0 +1,3 @@
+kind: Added
+body: "A custom page with a value in its address, such as `providers/{id}`. The page reads it in the type it asks for, and an address of another type answers `404`."
+time: 2027-01-02T13:50:00.000000+07:00

@@ -67,6 +67,75 @@ pub mod declare_register_manager {
     //#endregion resources/relation-managers/3
 }
 
+pub mod act_on_the_owner {
+    //#region resources/managing-relationships/owner-actions
+    use halogen::relation_manager::HeaderActions;
+    use halogen::table::{Table, TextColumn};
+    use halogen::{Action, ActionDefinition, ActionResult, CreateAction, UrlAction};
+    use laravel::auth::Access;
+
+    use crate::models::{Customer, CustomerPolicy, Order, OrderStatus, User};
+
+    #[derive(Action)]
+    pub struct CancelOpenOrders;
+
+    impl Action for CancelOpenOrders {
+        type Model = Customer;
+        type User = User;
+        type Input = ();
+
+        fn definition(
+            definition: ActionDefinition<Customer, ()>,
+        ) -> ActionDefinition<Customer, ()> {
+            definition.requires_confirmation()
+        }
+
+        async fn authorize(user: &User, customer: &Customer) -> laravel::Result<Access> {
+            Ok(CustomerPolicy::update(user, customer).into())
+        }
+
+        async fn handle(
+            customer: &mut Customer,
+            _user: &User,
+            _input: (),
+        ) -> laravel::Result<ActionResult> {
+            let cancelled = Order::query()
+                .filter(Order::customer_id.eq(customer.id))
+                .filter(
+                    Order::status.is_in([OrderStatus::Pending, OrderStatus::Processing]),
+                )
+                .update()
+                .status(OrderStatus::Cancelled)
+                .await?;
+            Ok(ActionResult::success(format!(
+                "{cancelled} orders cancelled."
+            )))
+        }
+    }
+
+    #[halogen::relation_manager(
+        relationship = Customer::orders,
+        record_title_attribute = Order::number
+    )]
+    impl halogen::RelationManagerHooks for CustomerOrdersRelationManager {
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns([TextColumn::new(Order::number).prefix("#")])
+        }
+
+        fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+            actions
+                .add::<CreateAction>()
+                .add_owner_action::<CancelOpenOrders>()
+                .add_owner_url(
+                    UrlAction::new("Write to the customer").url_with(
+                        |customer: &Customer| format!("mailto:{}", customer.email),
+                    ),
+                )
+        }
+    }
+    //#endregion resources/managing-relationships/owner-actions
+}
+
 pub mod attach_existing_records {
     //#region resources/relation-managers/4
     use laravel::model::{BelongsToMany, join_row, model};

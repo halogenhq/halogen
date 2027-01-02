@@ -310,8 +310,9 @@ async fn listed_pages<'a, U: PanelUser>(
     let mut listed = Vec::new();
     for page in &panel.pages {
         let has_entries = page.has_submit() || !page.action_labels().is_empty();
-        // The home dashboard's actions are the panel's own.
-        let is_listed = page.has_activity_log() && has_entries && !page.slug().is_empty();
+        // The home dashboard's actions are the panel's own, and only a value tells who may open a page with parameters.
+        let has_address = !page.slug().is_empty() && !crate::custom::has_params(page.slug());
+        let is_listed = page.has_activity_log() && has_entries && has_address;
         if is_listed && page.can_access(user).await? {
             listed.push(page);
         }

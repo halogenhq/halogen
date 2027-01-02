@@ -1,0 +1,3 @@
+kind: Added
+body: "`Dashboard::url` and `url_in` in Rust, the address of a dashboard by its type."
+time: 2027-01-02T13:40:00.000000+07:00

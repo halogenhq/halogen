@@ -105,12 +105,14 @@ final readonly class ManagerTables
             $this->actions->ofRows($resource), $this->actions->ofToolbar($resource), namespace: $resource->registered->name);
         $icons = $list->iconNodes();
         $versions = $list->versions();
+        $header = $this->states->of($resource->holder, $this->actions->ofOwner($resource)->all(), $resource->owner);
         $indicators = $list->filterIndicators();
         // A record of a manager has no page, so that only the table's own URLs lead its rows away.
         $urls = $table->declared->recordUrl === null ? null : $list->urls();
 
         return [
-            'resource' => $this->schema->of($resource, $this->actionSchema->form($resource, $fields, null), $table, $this->choices->grant()),
+            'resource' => $this->schema->of($resource, $this->actionSchema->form($resource, $fields, null), $table, $this->choices->grant(), owner: $header),
+            ...($header->entries === [] ? [] : ['headerActionStates' => $header]),
             'optionLabels' => $resource->isReadOnly ? new Map : $this->form->optionLabels($fields, null, Operation::Create),
             'records' => $list->records(),
             ...(($groups = $list->groups()) === null ? [] : ['groups' => $groups]),

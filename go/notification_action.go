@@ -51,7 +51,7 @@ func (r *resource) placedRecordAction(t reflect.Type) (*bind.Action, error) {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
+	for _, place := range placesOnRecord {
 		if found, ok := findActionOf(r.boundActions(place), t); ok && found.Kind != bind.ActionPage {
 			return found, nil
 		}

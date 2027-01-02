@@ -25,6 +25,7 @@ use Halogen\Entries\Infolist;
 use Halogen\Export\Exporter;
 use Halogen\Form\Form;
 use Halogen\GlobalSearch\GlobalSearch;
+use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
 use Halogen\I18n\Words;
 use Halogen\Imports\Importer;
@@ -518,6 +519,21 @@ abstract class Resource
     protected function bound(Model $parent): void {}
 
     /**
+     * The same under what its parent's own URL found, for a page of a nested resource's record.
+     *
+     * @internal
+     *
+     * @param  self<Model>  $parent
+     */
+    final public function inside(self $parent): static
+    {
+        $placed = clone $this;
+        $placed->parentResource = $parent;
+
+        return $placed;
+    }
+
+    /**
      * The resource under the parent of its record. Null where a nested resource's record has none, or one in the trash.
      *
      * @internal
@@ -617,7 +633,7 @@ abstract class Resource
             return $this->related->path();
         }
         if ($this->parentRecord === null) {
-            return $this->declaredPath();
+            return $this instanceof PageResource ? $this->addressed() : $this->declaredPath();
         }
         $key = $this->parentRecord->getRouteKey();
 
@@ -635,7 +651,7 @@ abstract class Resource
             return $this->related->declaredPath();
         }
 
-        return $this->parentResource === null ? $this->clusteredPath() : "{$this->parentResource->path()}/{$this->slug()}";
+        return $this->parentResource === null ? $this->clusteredPath() : "{$this->parentResource->declaredPath()}/{$this->slug()}";
     }
 
     /**

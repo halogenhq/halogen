@@ -477,6 +477,29 @@ export function runActions({ mount }: ActionsOptions): void {
                 expect(patched({ records: rows })).toBeUndefined();
             });
 
+            it("runs on the owner from a relation manager's header, beside the manager's own", async () => {
+                const ask: Action = { ...handOver, name: 'remind', label: 'Remind the writer' };
+                const attach: Action = { ...archive, name: 'sync', label: 'Sync the posts' };
+                const write: Action = { ...archive, name: 'write-to', label: 'Write to' };
+                const headerActions = [{ ...archive, name: 'pay', label: 'Pay' }, attach, write];
+                const shown = { ...posts, table: { ...posts.table, headerActions: [...headerActions, ask] } };
+                const headerActionStates = {
+                    pay: {},
+                    'write-to': { url: 'mailto:bao@theforge.dev' },
+                    remind: { disabled: true },
+                };
+                const { manager } = listProps({ resource: shown, records });
+                const page = { [managerProp('posts')]: { ...manager, headerActionStates } };
+                await scene.show({ resource: shown, records, props: { page } });
+                await push('Pay');
+                await push('Sync the posts');
+                expect(ran()).toEqual(['/admin/staff/1/actions/pay', '/admin/staff/1/relations/posts/actions/sync']);
+                const managed = [managerProp('posts')];
+                expect(runs().map(({ options }) => options.only)).toEqual([undefined, managed]);
+                expect((await get('link', 'Write to')).getAttribute('href')).toBe('mailto:bao@theforge.dev');
+                expect((await get('button', 'Remind the writer')).getAttribute('aria-disabled')).toBe('true');
+            });
+
             it("runs in a dashboard's table, and reloads that widget and the navigation's badges alone", async () => {
                 const recordActions = [archive, { ...publish, recordModal: true }];
                 const table = { ...posts.table, recordActions };
@@ -1094,6 +1117,51 @@ export function runActions({ mount }: ActionsOptions): void {
                 expect(said(await get('button', /^Pending/))).toMatch(/^Pending ?40$/);
                 await push('Queue');
                 expect(said(await get('menuitem', /^Spam/))).toMatch(/^Spam ?7$/);
+            });
+        });
+
+        describe("in a record page's header", () => {
+            const archive: Action = { name: 'archive', label: 'Archive', requiresConfirmation: false };
+            const open: Action = { name: 'open', label: 'Open the original', requiresConfirmation: false };
+            const remove: Action = { name: 'delete', label: 'Delete', color: 'danger', requiresConfirmation: true };
+
+            it("runs on the record at its resource's address, and asks in the record's words", async () => {
+                await scene.show({
+                    component: 'Halogen/Pages/Show',
+                    address: '/admin/posts/a%2Fb/seo',
+                    props: {
+                        page: {
+                            page: {
+                                v: 1,
+                                slug: 'posts/a%2Fb/seo',
+                                title: 'SEO preview',
+                                submit: false,
+                                form: { columns: {}, components: [] },
+                                headerActions: [archive, open, remove],
+                            },
+                            actionStates: {
+                                archive: {},
+                                open: { url: 'https://partner.example/a' },
+                                delete: { version: '"3"' },
+                            },
+                            actionRecord: { resource: 'posts', key: 'a/b', title: 'Async traits', modelLabel: 'post' },
+                            fileUrls: {},
+                            downloadUrls: {},
+                            entryUrls: {},
+                            formActions: {},
+                            isProfile: false,
+                            headerWidgets: [],
+                            footerWidgets: [],
+                        },
+                    },
+                });
+                await push('Archive');
+                expect(ran()).toEqual(['/admin/posts/a%2Fb/actions/archive']);
+                expect((await get('link', 'Open the original')).getAttribute('href')).toBe('https://partner.example/a');
+                await push('More');
+                await click(await get('menuitem', 'Delete'));
+                await confirm('Delete “Async traits”?', 'Delete post');
+                expect(ran().at(-1)).toBe('/admin/posts/a%2Fb/actions/delete');
             });
         });
 

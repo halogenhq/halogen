@@ -35,7 +35,9 @@ pub use auth::{
     MultiFactorAuthenticationState, MultiFactorChallengeInput, MultiFactorChallengeProvider, PasswordConfirmation,
     PasswordConfirmationStatus, RegisteredPasskey, SocialLoginProvider,
 };
-pub use pages::{DashboardProps, ErrorDenial, ErrorProps, HiddenResource, HomeGuide, PageError, PagesShowProps};
+pub use pages::{
+    ActionRecord, DashboardProps, ErrorDenial, ErrorProps, HiddenResource, HomeGuide, PageError, PagesShowProps,
+};
 pub use resources::{
     ActivityIndexProps, BoardColumnRecords, BulkActionNames, BulkActionRun, BulkSelection, CalendarView,
     ColumnSummaries, FileDetails, FileDetailsByPath, FileUrls, FileViewer, FilterValue, ListLayout, NamedImage,

@@ -1,26 +1,28 @@
-import { resolveUrl, type Action, type ActionItem, type RecordActionState } from '@halogenhq/core';
-import { headerSlots, linkedOnNone } from '@halogenhq/core/action-items';
+import { resolveUrl, type Action, type ActionItem, type ActionRecord, type RecordActionState } from '@halogenhq/core';
+import { headerSlots, linkedOnNone, pageRecord } from '@halogenhq/core/action-items';
 import { actionsOf } from '@halogenhq/core/action-run';
 import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
-import { HeaderActionBar } from '@/components/actions/header-actions';
+import { HeaderActionBar, HeaderActions } from '@/components/actions/header-actions';
 import { usePageDock } from '@/components/patterns/page-header';
 import { useActionLink } from '@/hooks/use-action-link';
 import { useHeaderKeyBindings } from '@/hooks/use-key-bindings';
 import { toast } from '@/lib/toast';
 
-// A page's actions run on no record, at the page's own URL, whatever draws its content. On a phone they dock as a
-// record's do.
-export function PageHeaderActions({
-    actions: items,
-    states,
-    controls,
-}: {
+type Props = {
     actions: ActionItem[];
     states: Record<string, RecordActionState>;
     controls?: ReactNode;
-}) {
+};
+
+export function PageHeaderActions({ record, ...props }: Props & { record?: ActionRecord }) {
+    return record ? <HeaderActions {...pageRecord(record)} {...props} choice="auto" /> : <PageActions {...props} />;
+}
+
+// A page's actions run on no record, at the page's own URL, whatever draws its content. On a phone they dock as a
+// record's do.
+function PageActions({ actions: items, states, controls }: Props) {
     const page = usePage();
     const url = resolveUrl(page.url).pathname;
     const slug = url.slice(page.props.panel.path.length + 1);

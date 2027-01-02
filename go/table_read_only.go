@@ -75,9 +75,9 @@ func (pg *resourcePages) refuseReadOnly(r *web.Request, action string, run table
 	var places []actionPlace
 	switch run {
 	case runRecord:
-		places = []actionPlace{placeEditHeader, placeViewHeader}
+		places = []actionPlace{placeEditHeader, placeViewHeader, placePageHeaders, placeManagerHeaders}
 	case runNoRecord:
-		places = []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader}
+		places = []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placePageHeaders}
 	}
 	for _, place := range places {
 		if _, ok := findAction(pg.placed(place), action); ok {

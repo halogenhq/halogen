@@ -13,6 +13,7 @@ use Halogen\Action\BuiltinAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Page;
 use Halogen\Assistant\Toolboxes;
+use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
 use Halogen\PanelDefinition;
 use Halogen\PanelPage;
@@ -126,10 +127,11 @@ final readonly class PanelTester
      * @param  class-string<PanelPage>  $page
      * @param  class-string<HasDefinition<*, *>>|string  $action
      * @param  array<string, mixed>  $input  What the user enters in its modal.
+     * @param  array<string, int|string>  $values  Those that the page's slug holds, as in `['id' => $provider->id]`.
      */
-    public function callPageAction(string $page, string $action, array $input = []): PanelResponse
+    public function callPageAction(string $page, string $action, array $input = [], array $values = []): PanelResponse
     {
-        $path = $this->pathOf($page);
+        $path = $this->pathOf($page, $values);
 
         $answer = $this->write('POST', ltrim("{$path}/actions/", '/').WireNames::action($action), $input, $path);
 
@@ -150,10 +152,22 @@ final readonly class PanelTester
         return $this->post("{$this->pathOf($page)}/form-actions/".WireNames::action($action), ['state' => (object) $state, 'input' => (object) $input]);
     }
 
-    /** @param class-string<PanelPage> $page */
-    private function pathOf(string $page): string
+    /**
+     * @param  class-string<PanelPage>  $page
+     * @param  array<string, int|string>  $values
+     */
+    private function pathOf(string $page, array $values = []): string
     {
-        return ($this->resources()[$page] ?? throw new LogicException("The [{$this->panel->id}] panel has no page {$page}."))->path();
+        $resource = $this->resources()[$page] ?? throw new LogicException("The [{$this->panel->id}] panel has no page {$page}.");
+        if (! $resource instanceof PageResource) {
+            return $resource->path();
+        }
+        $names = $resource->address()->names();
+        if (array_diff($names, array_keys($values)) !== []) {
+            throw new LogicException("The slug of {$page} holds [".implode('], [', $names).'], and each needs its value.');
+        }
+
+        return $resource->address()->at(array_map(strval(...), $values));
     }
 
     /**

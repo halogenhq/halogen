@@ -5,6 +5,7 @@ use std::sync::Arc;
 use laravel::inertia;
 
 use super::record::{AnyRecordPage, RecordPage, RegisteredRecordPage};
+use crate::action::actions::ActionsSpec;
 use crate::http::routes::is_record_segment;
 use crate::panel::{AbilityList, AnyPanel, Decider};
 use crate::relation_manager::{OwnedBy, RelationManager};
@@ -160,6 +161,9 @@ impl<U> SubNavigationPage<U> {
                 list.record(page.ability(), None);
                 list.record(page.submit_ability(), Some(Decider::Type(page.page_type())));
                 page.form().list_abilities(list);
+                for widget in page.header_widgets().iter().chain(page.footer_widgets()) {
+                    widget.list_abilities(list);
+                }
             }
             SubPage::Relation(manager) => list.relation_manager(manager.manager()),
             SubPage::View | SubPage::Edit | SubPage::Nested { .. } => {}
@@ -174,6 +178,18 @@ impl<U> SubNavigationPage<U> {
     /// Whether it is the record's edit page.
     pub fn is_edit(&self) -> bool {
         matches!(self.kind, SubPage::Edit)
+    }
+
+    pub(crate) fn record_page(&self) -> Option<&dyn AnyRecordPage<U>> {
+        match &self.kind {
+            SubPage::Page(page) => Some(&**page),
+            _ => None,
+        }
+    }
+
+    /// The actions in the header of a record page, which run on the record as the resource's own.
+    pub fn header_actions(&self) -> Option<&ActionsSpec<U>> {
+        Some(self.record_page()?.header_actions())
     }
 
     /// The relation manager of a relation page, which joins the resource's managers.

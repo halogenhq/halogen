@@ -380,6 +380,7 @@ fn checked() -> Vec<Checked> {
         prime::UnorderedList,
         props::AccessTokenItem,
         props::AccountDeletionState,
+        props::ActionRecord,
         props::ActivityIndexProps,
         props::ScreensIndexProps,
         props::ScreensShowProps,

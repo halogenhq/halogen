@@ -80,13 +80,8 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         }
         let parts = &self.parts;
         for name in accesses.iter().flat_map(|access| access.actions()) {
-            let lists = [
-                &parts.record_actions,
-                &parts.edit_actions,
-                &parts.view_actions,
-                &parts.hidden_actions,
-            ];
-            if let Some(action) = lists.into_iter().find_map(|actions| actions.find(name).ok())
+            let mut lists = parts.lists_on_record().chain([&parts.hidden_actions]);
+            if let Some(action) = lists.find_map(|actions| actions.find(name).ok())
                 && action.is_authorized(user, record).await?
             {
                 return Ok(true);

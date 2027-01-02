@@ -170,7 +170,7 @@ func (r *resource) storeProblems() []error {
 	deleting, acting := false, false
 	undoing := false
 	var atomic []string
-	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader, placeToolbar} {
+	for _, place := range append(slices.Clone(placesOnRecord), placeToolbar) {
 		for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
 			switch action.Builtin {
 			case bind.BuiltinDelete:

@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen\Relations;
 
+use Halogen\Action\Configured;
+use Halogen\Action\HasDefinition;
+use Halogen\Action\Item;
 use Halogen\Action\Page;
+use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Export\Exporter;
 use Halogen\Imports\Importer;
@@ -103,6 +107,28 @@ final readonly class RegisteredManager
     public function importer(): ?Importer
     {
         return $this->manager->import(new Columns($this->related()));
+    }
+
+    /**
+     * What stands over the table, the related records' actions and the owner's together.
+     *
+     * @return list<Item|class-string<HasDefinition<*, *>>>
+     */
+    public function headerActions(): array
+    {
+        return $this->manager->resolveHeaderActions($this->owner, $this->related());
+    }
+
+    /** @return list<Item|class-string<HasDefinition<*, *>>> */
+    public function ownerActions(): array
+    {
+        return array_values(array_filter($this->headerActions(), self::isOfOwner(...)));
+    }
+
+    /** @param Item|class-string<HasDefinition<*, *>> $item */
+    public static function isOfOwner(Item|string $item): bool
+    {
+        return is_string($item) || $item instanceof Configured || $item instanceof UrlAction;
     }
 
     public function isShownOn(Page $page): bool

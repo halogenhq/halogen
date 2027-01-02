@@ -1,8 +1,10 @@
+use halogen::action::{Actions, EditAction};
 use halogen::form::prime::Text;
 use halogen::form::{Form, TextInput, Textarea};
 use halogen::{Icon, Input};
 use serde::{Deserialize, Serialize};
 
+use crate::admin::actions::SharePreview;
 use crate::admin::resources::PostResource;
 use crate::models::{Post, User};
 
@@ -20,7 +22,8 @@ pub struct SearchListing {
 
 /// A post's listing in search engines, a page of its own beside its View and edit pages: the editors
 /// check what a reader sees in the results before the post goes out. It only reads, so every member of
-/// staff who may view the post opens it, and the edit page changes what it shows.
+/// staff who may view the post opens it, and the edit page changes what it shows. An editor goes there
+/// from the header, or makes the link that shows the whole preview.
 #[halogen::page(resource = PostResource, title = "SEO preview", navigation_icon = Icon::Search)]
 impl halogen::RecordPage for SeoPreviewPage {
     fn components(form: Form<SearchListing>) -> Form<SearchListing> {
@@ -42,5 +45,9 @@ impl halogen::RecordPage for SeoPreviewPage {
             description: post.excerpt.clone(),
             canonical_url: post.canonical_url.clone(),
         })
+    }
+
+    fn header_actions(actions: Actions<PostResource>) -> Actions<PostResource> {
+        actions.add::<EditAction>().add::<SharePreview>()
     }
 }

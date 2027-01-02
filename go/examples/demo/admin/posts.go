@@ -364,7 +364,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 			action.NewRecordAction(SharePreview{}),
 			addComment(comments),
 		).
-		RecordSubNavigation(postPages()).
+		RecordSubNavigation(postPages(comments)).
 		// The newsletter's issues that lead with the post, under its form and
 		// its article.
 		RelationManagers(PostIssues())

@@ -810,7 +810,7 @@ var errStale = errors.New("halogen: the record changed since its version was rea
 // The built-in Delete, which the boot found where the access opens deletes.
 func (e exposed) deleteAction() (*bind.Action, bool) {
 	pg := e.pages()
-	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
+	for _, place := range placesOnRecord {
 		for _, action := range bind.Actions(pg.placed(place)) {
 			if action.Builtin == bind.BuiltinDelete && action.Kind == bind.ActionRecord {
 				return action, true

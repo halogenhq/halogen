@@ -1118,8 +1118,20 @@ pub(crate) async fn resource_props<U: PanelUser>(
     location: Location,
     request: &Request,
 ) -> laravel::Result<Props> {
+    let widgets = (resource.schema().header_widgets(), resource.schema().footer_widgets());
+    placed_props(panel, user, resource, widgets, location, request).await
+}
+
+// The props of the widgets above and below the content of a page of `resource`.
+pub(crate) async fn placed_props<U: PanelUser>(
+    panel: &Arc<AnyPanel<U>>,
+    user: &U,
+    resource: &PageResource<U>,
+    (header, footer): (&[WidgetConfiguration<U>], &[WidgetConfiguration<U>]),
+    location: Location,
+    request: &Request,
+) -> laravel::Result<Props> {
     let filters = Arc::new(());
-    let header = resource.schema().header_widgets();
     let (header, header_data) = props(
         panel,
         user,
@@ -1129,15 +1141,7 @@ pub(crate) async fn resource_props<U: PanelUser>(
         request,
     )
     .await?;
-    let (footer, footer_data) = props(
-        panel,
-        user,
-        resource.schema().footer_widgets(),
-        filters,
-        (location, Some(resource)),
-        request,
-    )
-    .await?;
+    let (footer, footer_data) = props(panel, user, footer, filters, (location, Some(resource)), request).await?;
     Ok(header_data
         .into_iter()
         .chain(footer_data)

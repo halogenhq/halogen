@@ -410,6 +410,7 @@ fn types() -> Vec<(&'static str, Write)> {
         AcceptedRun,
         AccessTokenItem,
         AccountDeletionState,
+        ActionRecord,
         Action,
         ActionGroup,
         ActionItem,

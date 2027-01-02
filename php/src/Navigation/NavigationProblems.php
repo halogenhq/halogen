@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Navigation;
 
 use Halogen\Cluster;
+use Halogen\CustomPage;
 use Halogen\Http\PageResource;
 use Halogen\Http\SafeUrl;
 use Halogen\PanelDefinition;
@@ -82,7 +83,9 @@ final class NavigationProblems
             }
             $this->own[$target] = $item;
             $cluster = ($this->members[$target] ?? null)?->cluster();
-            if (isset($this->nested[$target])) {
+            if ($this->hasValues($target)) {
+                $this->problems[] = "navigationItems(): {$target} has a value in its slug, which an item has none of. Lead to it with url() from a column or an action.";
+            } elseif (isset($this->nested[$target])) {
                 $this->problems[] = "navigationItems(): {$target} is nested, and its list needs a parent record. Lead to it from `recordSubNavigation()`.";
             } elseif ($cluster !== null) {
                 $this->problems[] = "navigationItems(): {$target} shows in the cluster {$cluster}. Name the cluster's item.";
@@ -115,12 +118,20 @@ final class NavigationProblems
         }
     }
 
+    private function hasValues(string $class): bool
+    {
+        $member = $this->members[$class] ?? null;
+
+        return $member instanceof CustomPage && str_contains($member->slug(), '{');
+    }
+
     private function parent(string $item, ?string $class, ?string $group, string $parent): void
     {
         $member = $this->members[$parent] ?? null;
         $problem = match (true) {
             $class === $parent => 'is under itself. Choose another parent, or none.',
             $member === null => "is under {$parent}'s, which the panel hasn't. Add it to the panel, or choose another parent.",
+            $this->hasValues($parent) => "is under {$parent}'s, which has none: its slug holds a value. Choose another parent.",
             $member->cluster() !== null => "is under {$parent}'s, which shows in the cluster {$member->cluster()}. Choose a parent of the sidebar.",
             $this->groupOf($parent) !== $group => "is under {$parent}'s, which is in another group. Give both one group.",
             ($this->own[$parent]->parent ?? $member->navigationParentItem()) !== null => "is under {$parent}'s, which is under another itself. Choose a parent at the top level.",

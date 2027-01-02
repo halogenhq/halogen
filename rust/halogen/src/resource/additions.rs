@@ -493,7 +493,10 @@ fn additions_problems<U: Send + Sync + 'static>(
         &headers.create,
         &headers.edit,
         &headers.view,
-    ] {
+    ]
+    .into_iter()
+    .chain(headers.others.iter().map(|(_, actions)| actions))
+    {
         collect_names(items, &mut actions);
     }
     let mut problems = Vec::new();

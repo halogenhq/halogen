@@ -1,0 +1,21 @@
+{{ uses }}
+
+/// What the {{ title }} page {{ verb }}.
+#[derive(Input, Serialize, Deserialize)]
+pub struct {{ name }} {
+    pub title: String,
+}
+
+/// A page of one {{ words }}, in its sub-navigation. Add its fields to `{{ name }}` and the form, {{ advice }}.
+#[halogen::page(resource = {{ resource }}, policy = {{ ability }})]
+impl halogen::RecordPage for {{ page }} {
+    fn components(form: Form<{{ name }}>) -> Form<{{ name }}> {
+        form.components([{{ field }}])
+    }
+
+    async fn mount(_user: &{{ user }}, _{{ record }}: &{{ model }}) -> laravel::Result<{{ name }}> {
+        Ok({{ name }} {
+            title: "{{ title }}".to_owned(),
+        })
+    }
+{{ submit }}}

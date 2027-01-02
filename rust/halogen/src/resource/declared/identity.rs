@@ -243,13 +243,7 @@ impl<U: PanelUser> ResourceDevelopment<U> for DeclaredResource<'_, U> {
     }
 
     fn declaration(&self) -> crate::dev_mcp::ResourceDeclaration {
-        let records = [
-            &self.parts.record_actions,
-            &self.parts.index_actions,
-            &self.parts.create_actions,
-            &self.parts.edit_actions,
-            &self.parts.view_actions,
-        ];
+        let records: Vec<_> = self.parts.action_lists().collect();
         let actions = crate::records::ExposedActions {
             records: &records,
             toolbar: &self.parts.toolbar_actions,

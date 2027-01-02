@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Actions\AddComment;
 use App\Admin\Actions\ChangeAuthor;
 use App\Admin\Actions\CopyCategoryToSelected;
 use App\Admin\Actions\Feature;
@@ -647,11 +648,7 @@ class PostResource extends Resource
             $this->openOriginal(),
             $this->preview(),
             SharePreview::class,
-            // As when a reader sends their comment by email and a moderator files it.
-            UrlAction::make('Add comment')
-                ->label(__('Add comment'))
-                ->urlUsing(fn (Post $post): string => CommentResource::createUrl(['fill' => ['post_id' => $post->id]]))
-                ->visibleFor('create', Comment::class),
+            AddComment::link(),
         ];
     }
 

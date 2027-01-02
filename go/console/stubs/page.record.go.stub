@@ -1,0 +1,33 @@
+package {{.Package}}
+
+import (
+	"context"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+
+	"{{.Module}}/models"
+)
+
+// {{.Name}} is what the {{.Title}} page edits.
+type {{.Name}} struct {
+	Title string `json:"title"`
+}
+
+// {{.Page}} returns the {{.Title}} page of each {{.RecordLabel}}, whose
+// form its mount fills from the record and its submit saves. Add the page's
+// fields to {{.Name}} and the form, read them in the mount and write them in
+// the submit.
+func {{.Page}}() *halogen.RecordPage[{{.Name}}, models.{{.Record}}, models.User] {
+	return panels.NewRecordPage[{{.Name}}, models.{{.Record}}]("{{.Title}}").
+		Form(func(p *{{.Name}}) *form.Form {
+			return form.New(form.NewTextInput(&p.Title).Required().MaxLength(255))
+		}).
+		MountFunc(func(context.Context, *models.User, *models.{{.Record}}) (*{{.Name}}, error) {
+			return &{{.Name}}{Title: "{{.Title}}"}, nil
+		}).
+		// A nil notification is the panel's "Saved".
+		SubmitFunc(func(context.Context, *models.User, *models.{{.Record}}, {{.Name}}) (*halogen.Notification, error) {
+			return nil, nil
+		})
+}

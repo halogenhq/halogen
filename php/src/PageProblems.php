@@ -12,11 +12,14 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Page as HeaderPage;
+use Halogen\Action\TransferAction;
 use Halogen\Authorization\AbilityProblems;
 use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Files\TakesUploads;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
+use Halogen\Form\FormTree;
 use Halogen\Http\DashboardFilters;
 use Halogen\Http\DashboardLayouts;
 use Halogen\Http\FieldOptions;
@@ -49,7 +52,10 @@ final readonly class PageProblems
         $page = $resource->page;
         $at = $resource->declaredClass();
         $takesRecord = $page instanceof OfRecord;
-        $this->check->abilities->ability("{$at}::ability()", AbilityProblems::gated($resource), $page->ability(), takesRecord: $takesRecord);
+        // `update` opens the record's pages where its policy has no `view`.
+        if (! $takesRecord || $page->ability() !== 'view') {
+            $this->check->abilities->ability("{$at}::ability()", AbilityProblems::gated($resource), $page->ability(), takesRecord: $takesRecord || $resource->givesRecord());
+        }
         $holder = $resource->parentResource();
         if ($holder !== null) {
             $this->check->resources->recordSegment($at, $holder, $resource->slug());
@@ -67,7 +73,10 @@ final readonly class PageProblems
             $this->check->problems[] = "{$places}: ".MisplacedColumn::reason($error);
         }
         foreach ($bound as $action) {
-            $this->check->actions->action($resource, "{$places}: [{$action->name}]", $action, in_array($action->kind, [ActionKind::Resource, ActionKind::PageUrl], true));
+            $this->check->actions->action($holder ?? $resource, "{$places}: [{$action->name}]", $action, in_array($action->kind, $holder === null ? [ActionKind::Resource, ActionKind::PageUrl] : [ActionKind::Record, ActionKind::Resource, ActionKind::Url], true));
+            if ($holder !== null && $action->definition instanceof TransferAction) {
+                $this->check->problems[] = "{$places}: [{$action->name}] opens the dialog of a list, which the page has none of. Place it on the table or in indexHeaderActions().";
+            }
         }
         foreach (DeclarationCheck::twice(array_map(fn (BoundAction $action): string => $action->name, $bound)) as $name) {
             $this->check->problems[] = "{$places}: two actions are [{$name}]. Give one a name() of its own.";
@@ -75,6 +84,7 @@ final readonly class PageProblems
         $this->check->actions->keys("{$places}: the page's", $bound, $page instanceof FormPage ? ['mod+s' => 'saves the form'] : []);
         if ($page instanceof CustomPage) {
             $this->customPage($page);
+            $this->values($resource, $page, $bound);
         } elseif ($page instanceof Page) {
             $this->formPage($resource, $page);
         } elseif ($page instanceof Dashboard) {
@@ -135,6 +145,49 @@ final readonly class PageProblems
             }
             if (! method_exists($handler, '__invoke')) {
                 $this->check->problems[] = "{$at}::handlers(): {$handler} has no __invoke().";
+            }
+        }
+    }
+
+    /**
+     * Refuses what a page with a value in its slug can't have: an item leads to none of its values, and a job and an upload
+     * name the page alone.
+     *
+     * @param  list<BoundAction>  $actions
+     */
+    private function values(PageResource $resource, CustomPage $page, array $actions): void
+    {
+        $at = $page::class;
+        $names = $resource->address()->names();
+        foreach (array_diff(array_keys($page->where()), $names) as $unknown) {
+            $this->check->problems[] = "{$at}::where() names [{$unknown}], which the slug [{$page->slug()}] doesn't hold.";
+        }
+        if ($names === []) {
+            if ($resource->givesRecord()) {
+                $this->check->problems[] = "{$at}::abilityRecord() is for a page whose slug holds a value, such as providers/{id}. Remove it, or give the slug one.";
+            }
+
+            return;
+        }
+        foreach (array_keys(array_filter([
+            'navigationIcon()' => $page->navigationIcon() !== null,
+            'navigationActiveIcon()' => $page->navigationActiveIcon() !== null,
+            'navigationGroup()' => $page->navigationGroup() !== null,
+            'navigationSort()' => $page->navigationSort() !== null,
+            'navigationParentItem()' => $page->navigationParentItem() !== null,
+            'navigationLabel()' => (new ReflectionMethod($page, 'navigationLabel'))->class !== PanelPage::class,
+            'navigationBadge()' => $page instanceof HasNavigationBadge,
+        ])) as $method) {
+            $this->check->problems[] = "{$at}::{$method} is of an item, and a page with a value in its slug has none. Remove it.";
+        }
+        foreach ($actions as $action) {
+            foreach ([$action, ...$action->footers] as $one) {
+                if ($one->own()?->isQueued) {
+                    $this->check->problems[] = "{$at}::headerActions(): [{$one->name}] runs on the queue, whose job has none of the values of the page's URL. Dispatch a job of your own from handle().";
+                }
+                if (array_any(iterator_to_array(FormTree::declared($one->fields)), fn (Field $field): bool => $field instanceof TakesUploads && $field->takesFiles())) {
+                    $this->check->problems[] = "{$at}::headerActions(): [{$one->name}] uploads a file, which names a page and none of the values of its URL. Take the file on another page.";
+                }
             }
         }
     }

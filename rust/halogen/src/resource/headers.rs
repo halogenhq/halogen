@@ -49,4 +49,7 @@ pub struct PageHeaders {
     pub edit: Vec<schema::ActionItem>,
     /// The View page's, `view_header_actions`.
     pub view: Vec<schema::ActionItem>,
+    /// Those that run on the record in the headers of its other pages and its relation managers, each with its place,
+    /// such as "record page `shipping`".
+    pub others: Vec<(String, Vec<schema::ActionItem>)>,
 }

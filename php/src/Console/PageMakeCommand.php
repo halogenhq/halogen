@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
+use Halogen\Eloquent\Columns;
+use Halogen\Entries\TextEntry;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\RecordFormPage;
+use Halogen\RecordPage;
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -21,6 +27,7 @@ final class PageMakeCommand extends GeneratorCommand
     {--read-only : Show what the page reads, with nothing to save}
     {--custom : Draw the page in a component of your own}
     {--element : With --custom, write the component as a custom element, which imports no framework}
+    {--record= : Write a page of one record of the model, such as Order, which --form lets the user save}
     {--profile : Write the page of the user\'s own account}
     {--registration : Write the page where a guest creates an account}
     {--tenant-registration : Write the page where a user opens a tenant}
@@ -36,6 +43,8 @@ final class PageMakeCommand extends GeneratorCommand
     /** @var class-string<Model>|null */
     private ?string $tenant = null;
 
+    private ?Model $record = null;
+
     public function handle(): ?bool
     {
         $kinds = array_values(array_map(fn (string $kind): string => "--{$kind}", array_filter(self::KINDS, fn (string $kind): bool => (bool) $this->option($kind))));
@@ -48,6 +57,18 @@ final class PageMakeCommand extends GeneratorCommand
             $this->components->error('--element writes the component of a custom page: pass --custom.');
 
             return false;
+        }
+        if (is_string($this->option('record'))) {
+            $other = implode(array_diff($kinds, ['--form', '--read-only']));
+            if ($other !== '') {
+                $this->components->error("--record writes a page of a record, which {$other} isn't: pass --form or neither.");
+
+                return false;
+            }
+            $this->record = $this->modelOf($this->option('record'));
+            if ($this->record === null) {
+                return false;
+            }
         }
         if ($this->isOfAccount() && $this->user() === null) {
             $this->components->error('The panel\'s guard has no Eloquent user: write the page yourself.');
@@ -83,6 +104,15 @@ final class PageMakeCommand extends GeneratorCommand
         if ($this->isCustom()) {
             $this->writeComponent($name, 'page');
         }
+        if ($this->record !== null) {
+            $resource = class_basename($this->record).'Resource';
+            $this->components->bulletList([
+                "Add [SubNavigationPage::page({$name}Page::class)] to the recordSubNavigation() of {$resource}.",
+                "Everyone who may view the record may open the page. Name a stricter ability in its ability() if they shouldn't.",
+            ]);
+
+            return null;
+        }
         if ($this->isOfAccount()) {
             $this->components->bulletList([
                 $this->option('profile') ? "Call profile({$name}Page::class) on the panel." : "Call registration({$name}Page::class) on the panel.",
@@ -112,6 +142,7 @@ final class PageMakeCommand extends GeneratorCommand
     protected function getStub(): string
     {
         return $this->stubPath(match (true) {
+            $this->record !== null => $this->option('form') ? 'page-record-form' : 'page-record',
             (bool) $this->option('form') => 'page-form',
             (bool) $this->option('read-only') => 'page-read-only',
             $this->isCustom() => 'page-custom',
@@ -136,9 +167,14 @@ final class PageMakeCommand extends GeneratorCommand
     protected function buildClass($name): string
     {
         $component = Str::beforeLast(class_basename($name), 'Page');
+        $isSaved = (bool) $this->option('form');
+        [$model, $imports] = $this->record === null ? ['', ''] : $this->importing($name, $this->record, [Columns::class, Form::class, ...($isSaved ? [TextInput::class, RecordFormPage::class] : [TextEntry::class, RecordPage::class])]);
 
         return strtr(parent::buildClass($name), [
             '{{ ability }}' => $this->panelAbility(),
+            '{{ imports }}' => $imports,
+            '{{ model }}' => $model,
+            '{{ record }}' => Str::camel(class_basename($this->record ?? '')),
             '{{ data }}' => class_basename($this->dataClass($name)),
             '{{ component }}' => $component,
             '{{ title }}' => Str::headline($component),
@@ -163,7 +199,7 @@ final class PageMakeCommand extends GeneratorCommand
 
     private function hasData(): bool
     {
-        return $this->option('form') || $this->option('read-only') || $this->isOfAccount() || $this->isOfTenant();
+        return $this->record !== null || $this->option('form') || $this->option('read-only') || $this->isOfAccount() || $this->isOfTenant();
     }
 
     private function isOfAccount(): bool

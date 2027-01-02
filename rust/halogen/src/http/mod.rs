@@ -11,6 +11,7 @@ pub(crate) mod user_decisions;
 use laravel::rate_limit::{self, Limit};
 
 pub(crate) use self::handlers::dashboard::show as home;
+use crate::dashboard::{Dashboard, RegisteredDashboard};
 use crate::page::Page;
 use crate::panel::AnyPanel;
 use crate::{Notification, PanelId, PanelUser, Resource, Status};
@@ -21,6 +22,14 @@ pub(crate) fn home_url<U: PanelUser, P: PanelId>() -> laravel::Result<String> {
 
 pub(crate) fn page_url<P: Page, W: PanelId>() -> laravel::Result<String> {
     laravel::url::route(handlers::pages::show::<P, W>, crate::tenancy::route_params_in::<W>())
+}
+
+pub(crate) fn dashboard_url<D: Dashboard, W: PanelId>() -> laravel::Result<String> {
+    let params = crate::tenancy::route_params_in::<W>();
+    if RegisteredDashboard::<D>::is_home() {
+        return laravel::url::route(home::<D::User, W>, params);
+    }
+    laravel::url::route(handlers::dashboard::page::<D, W>, params)
 }
 
 // The policy's method to check once `method` has refused, such as `PostPolicy::view_any`. A policy without `view` answers
