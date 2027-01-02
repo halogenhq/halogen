@@ -239,6 +239,7 @@ mod tests {
                 action("search", [KeyBinding::primary(Key::K)]),
                 action("save", [KeyBinding::primary(Key::S)]),
             ],
+            others: Vec::new(),
         };
         assert_eq!(
             resource_problems("PostResource", &table, &headers, true),
