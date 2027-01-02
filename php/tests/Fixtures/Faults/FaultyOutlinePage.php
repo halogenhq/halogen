@@ -16,6 +16,6 @@ final class FaultyOutlinePage extends OutlinePage
 {
     public function headerActions(): array
     {
-        return [OpenSelected::class, Finish::class, Finish::class, ExportAction::make(), Rename::using(fn (Definition $action): Definition => $action->name('close'))];
+        return [OpenSelected::class, Finish::class, Finish::class, ExportAction::make(), Rename::using(fn (Definition $action): Definition => $action->name('close'))]; // @phpstan-ignore return.type
     }
 }
