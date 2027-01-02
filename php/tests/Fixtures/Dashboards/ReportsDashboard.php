@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Dashboards;
 
+use Halogen\Action\UrlAction;
 use Halogen\Dashboard;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateRangePicker;
@@ -46,6 +47,6 @@ final class ReportsDashboard extends Dashboard
 
     public function headerActions(): array
     {
-        return [ClearReports::class];
+        return [ClearReports::class, UrlAction::make('Archive')->urlUsing(fn (): string => DeskDashboard::url(['section' => 'news']))];
     }
 }
