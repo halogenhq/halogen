@@ -8,6 +8,7 @@ use Halogen\Form\Field;
 use Halogen\Resource;
 use Halogen\Stores\StoredRecord;
 use Halogen\Stores\VersionsRecords;
+use Halogen\Support\KeyedHash;
 use Halogen\Support\RecordKey;
 use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpKernel\Exception\PreconditionRequiredHttpException;
@@ -94,7 +95,7 @@ final class RecordVersion
             return self::count($record, $count);
         }
 
-        return substr(hash_hmac('sha256', serialize(self::stored($record, $resource->resolveForm()->fields)), config()->string('app.key')), 0, 16);
+        return substr(KeyedHash::of(serialize(self::stored($record, $resource->resolveForm()->fields))), 0, 16);
     }
 
     /**

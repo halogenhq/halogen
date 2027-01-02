@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	laravel "go.laravel.com"
-	"go.laravel.com/view"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/assets"
@@ -158,7 +157,7 @@ func (p *panel) registerThemes(app *laravel.Registrar) ([]string, error) {
 func (p *panel) themeLinks(r *web.Request) []string {
 	links := make([]string, 0, len(p.presets))
 	for _, theme := range p.presets {
-		links = append(links, view.VendorAsset(r, theme.id, themeStylesheet))
+		links = append(links, assets.VendorURL(r, theme.id, themeStylesheet))
 	}
 
 	return links

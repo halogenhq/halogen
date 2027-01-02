@@ -30,7 +30,7 @@ func (*SetPassword) Arguments() []laravel.Argument {
 
 // Run asks for the password, and saves its hash.
 func (*SetPassword) Run(ctx context.Context, c *console.Console) error {
-	user, err := model.Query[models.User]().Where("email", "=", c.Args[0]).FirstOrFail(ctx)
+	user, err := model.Query[models.User]().Where("email", "=", c.Args[0]).First(ctx)
 	if err != nil {
 		return err
 	}

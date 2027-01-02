@@ -63,7 +63,7 @@ final readonly class AssetModules
         foreach ($this->shown($shown) as $module) {
             $urls[] = self::versionedUrl($module, $module->url);
             foreach (self::chunks($module) as $url) {
-                $urls[] = $module->directory === null ? asset($url) : self::versionedUrl($module, $url);
+                $urls[] = $module->directory === null ? PublicFile::url($url) : self::versionedUrl($module, $url);
             }
         }
 
@@ -98,7 +98,7 @@ final readonly class AssetModules
         $imports = [];
         foreach ($this->modules as $module) {
             foreach ($module->directory === null ? [] : self::chunks($module, isDynamic: true) as $url) {
-                $imports[asset($url)] = self::versionedUrl($module, $url);
+                $imports[PublicFile::url($url)] = self::versionedUrl($module, $url);
             }
         }
 

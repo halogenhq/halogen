@@ -111,9 +111,9 @@ describe('createDatabaseNotifications', () => {
         session.clear();
         expect(asked()).toMatchObject(['/admin/database-notifications', { method: 'delete' }]);
 
-        expect(asked()[1].onHttpException?.({ status: 403 } as never)).toBe(false);
+        expect(asked()[1].onHttpException?.({ status: 403, headers: {} } as never)).toBe(false);
         expect(notify).toHaveBeenCalledExactlyOnceWith({ status: 'danger', title: 'notifications.failed' });
-        expect(asked()[1].onHttpException?.({ status: 401 } as never), 'an ended session').toBeUndefined();
+        expect(asked()[1].onHttpException?.({ status: 401, headers: {} } as never), 'an ended session').toBeUndefined();
     });
 
     it("marks a notification as its action asks before it follows the action's link", () => {

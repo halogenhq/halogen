@@ -138,9 +138,12 @@ describe('postRun', () => {
         const [, , visit] = sent();
         expect(visit.optimistic).toBe(optimistic);
         expect(onProcessing, 'nothing waits for it').not.toHaveBeenCalled();
-        expect(visit.onHttpException?.({ status: 403, data: {} } as never)).toBe(false);
+        expect(visit.onHttpException?.({ status: 403, data: {}, headers: {} } as never)).toBe(false);
         expect(notify).toHaveBeenCalledOnce();
-        expect(visit.onHttpException?.({ status: 401, data: {} } as never), 'an ended session').toBeUndefined();
+        expect(
+            visit.onHttpException?.({ status: 401, data: {}, headers: {} } as never),
+            'an ended session',
+        ).toBeUndefined();
         expect(notify).toHaveBeenCalledOnce();
     });
 

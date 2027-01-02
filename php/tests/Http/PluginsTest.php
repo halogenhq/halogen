@@ -163,7 +163,7 @@ it("loads what a plugin brings under the panel's policy, from a CDN too", functi
     $held = $nonce[1] ?? '';
     preg_match_all('/<(?:script|style)\b[^>]*>|<link rel="modulepreload"[^>]*>/', $content, $run);
     preg_match_all('/<link rel="stylesheet" href="([^"]+)"/', $content, $sheets);
-    $origin = $cdn ?? 'http://localhost';
+    $origin = $cdn ?? '';
 
     expect($run[0])->not->toBeEmpty()->and(array_filter($run[0], fn (string $tag): bool => ! str_contains($tag, 'type="application/json"') && ! str_contains($tag, "nonce=\"{$held}\"")))->toBe([])
         ->and($sheets[1])->toContain("{$origin}/vendor/redirects/redirects.css?id=".hash_file('xxh64', dirname(__DIR__).'/Fixtures/Plugins/dist/redirects.css'))
@@ -186,18 +186,18 @@ it("loads a plugin's module with the render hooks of the page", function () {
 });
 
 it("loads a plugin's module with the pages that show it, at its content's URL", function () {
-    $url = fn (string $file): string => "http://localhost/vendor/redirects/{$file}?id=".hash_file('xxh64', dirname(__DIR__)."/Fixtures/Plugins/dist/{$file}");
+    $url = fn (string $file): string => "/vendor/redirects/{$file}?id=".hash_file('xxh64', dirname(__DIR__)."/Fixtures/Plugins/dist/{$file}");
     actingAs(user('admin'));
     $list = get('/workshop/users')->assertOk();
     $page = get('/workshop/website/check-link')->assertOk();
 
     expect($list->inertiaProps('panel.assetModules'))->toBe([['url' => $url('redirects.js'), 'components' => ['LinkField'], 'pages' => ['CheckLink'], 'stylesheets' => [$url('redirects.css')]]])
         ->and($list->getContent())->toContain('<meta name="halogen-module-stylesheets" content="">')
-        ->and(str_contains((string) $list->getContent(), 'href="http://localhost/vendor/redirects/'))->toBeFalse()
+        ->and(str_contains((string) $list->getContent(), 'href="/vendor/redirects/'))->toBeFalse()
         ->and($page->getContent())->toContain('<link rel="modulepreload" href="'.$url('redirects.js').'"', '<link rel="modulepreload" href="'.$url('assets/shared.js').'"', '<link rel="stylesheet" href="'.$url('redirects.css').'">');
 
     preg_match('~<script type="importmap" data-cfasync="false" nonce="[^"]+">(.+?)</script>~', (string) $page->getContent(), $map);
-    expect(((array) json_decode($map[1] ?? '', true))['imports'] ?? [])->toHaveKey('http://localhost/vendor/redirects/assets/shared.js', $url('assets/shared.js'));
+    expect(((array) json_decode($map[1] ?? '', true))['imports'] ?? [])->toHaveKey('/vendor/redirects/assets/shared.js', $url('assets/shared.js'));
 });
 
 it("serves a plugin's WebAssembly as what the browser compiles while it loads", function () {
@@ -249,7 +249,7 @@ it("runs a plugin's custom elements only where it has no module for the renderer
         AssetModule::embedded('redirects', $dist, 'redirects-plain.js')->renderer($renderer)->schema(1),
     ]))])))->schemas());
 
-    expect($urls('plain'))->toBe(['http://localhost/vendor/redirects/redirects-plain.js'])->and($urls('react'))->toBe(['http://localhost/vendor/redirects/redirects.js']);
+    expect($urls('plain'))->toBe(['/vendor/redirects/redirects-plain.js'])->and($urls('react'))->toBe(['/vendor/redirects/redirects.js']);
 });
 
 it('checks the lists and the sources that a plugin brings', function () {
