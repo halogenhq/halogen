@@ -6718,9 +6718,13 @@
             ]
         },
         "LayoutRelationship": {
-            "description": "The one related record that a layout of a form edits, of a has-one or a belongs-to relationship.\nThe form takes the layout as one field, named for the relationship, which the layout's conditions\nhide or show whole. Its children are named within it, so an error of one is at `customer.email`.",
+            "description": "The one related record that a layout of a form edits, of a has-one or a belongs-to relationship.\nThe form takes the layout as one field, named for the relationship, which the layout's conditions\nhide, show or disable whole. Its children are named within it, so an error of one is at `customer.email`.",
             "type": "object",
             "properties": {
+                "disabledWhen": {
+                    "$ref": "#/$defs/Expr",
+                    "description": "Disables the record's fields while the condition holds over the values of the form around it. The record\nthen submits nothing."
+                },
                 "key": {
                     "description": "The name of the related record's key, such as `id`, under which the values of a record that exists hold it.\nA save writes no other record than the one that the values name. Empty for a relation manager's join row,\nwhich the owner record and the related record name.",
                     "type": "string"

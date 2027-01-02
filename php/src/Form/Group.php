@@ -10,7 +10,7 @@ use Halogen\Schema\Group as Schema;
 /** Shows, hides and places fields together, with nothing drawn around them. */
 final class Group extends Layout
 {
-    use EditsRelatedRecord, HoldsComponents, TakesInlineLabel, TakesLayoutColumns, TakesPlace;
+    use EditsRelatedRecord, HoldsComponents, LocksFields, TakesInlineLabel, TakesLayoutColumns, TakesPlace;
 
     private false|Absent $grow = Absent::Property;
 

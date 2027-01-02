@@ -2,7 +2,7 @@ use super::wizard::StepSpec;
 use super::{
     Layout, LayoutChild, LayoutChildSpec, Shown, bind_children, children_actions, children_entries, children_fields,
     children_restrictions, children_schema, children_steps, children_visibilities, hide_children, infolist_entries,
-    infolist_layouts, infolist_schema, infolist_schema_for, visibility,
+    infolist_layouts, infolist_schema, infolist_schema_for, lock_children, visibility,
 };
 use crate::action::SaveSectionAction;
 use crate::action::form_action::FormActionEntry;
@@ -10,7 +10,9 @@ use crate::entries::{
     EntryRelationSpec, EntrySpec, InfolistAccess, InfolistActions, InfolistComponent, InfolistComponentSpec,
     InfolistEntry, InfolistLayout, ShownAction,
 };
-use crate::form::{Field, FieldAccess, FormActions, FormComponent, FormComponentSpec, IntoComponents, Restriction};
+use crate::form::{
+    Field, FieldAccess, FormActions, FormComponent, FormComponentSpec, IntoComponents, Lock, Restriction,
+};
 use crate::i18n::Label;
 use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 
@@ -225,7 +227,7 @@ impl<C: LayoutChild + ?Sized> Section<C> {
     /// Adds components after the ones the section already has, as [`Form::components`](crate::form::Form::components) does.
     pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
         let mut components = components.into_components();
-        hide_children(&mut components, &self.spec.shown.visibility);
+        self.spec.shown.cover(&mut components);
         self.spec.components.extend(components);
         self
     }
@@ -249,6 +251,10 @@ impl<C: LayoutChildSpec + ?Sized> Layout for SectionSpec<C> {
     fn hide_children(&mut self, layout: &Visibility) {
         hide_children(&mut self.components, layout);
         self.hide_actions(layout);
+    }
+
+    fn lock_children(&mut self, layout: &Lock) {
+        lock_children(&mut self.components, layout);
     }
 }
 
@@ -423,6 +429,10 @@ impl FormComponentSpec for SectionSpec<dyn FormComponentSpec> {
 
     fn hide_with(&mut self, layout: &Visibility) {
         self.hide(layout);
+    }
+
+    fn lock_with(&mut self, layout: &Lock) {
+        self.lock(layout);
     }
 
     fn entries(&self) -> Vec<&dyn EntrySpec> {

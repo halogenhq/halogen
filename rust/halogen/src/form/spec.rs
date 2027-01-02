@@ -3,7 +3,7 @@ use std::any::Any;
 use schemars::Schema;
 use serde_json::{Map, Value};
 
-use super::expr::fields_read;
+use super::expr::{any_of, fields_read};
 use super::field::FieldAbility;
 use super::save_button::SaveButtonSpec;
 use super::{Field, FieldAccess, SchemaError, StepSpec, format_items, item_form_fields, json_schema};
@@ -35,6 +35,12 @@ pub trait FormComponentSpec: Send + Sync + 'static {
     /// layout, so that a field it hides submits nothing there, and the server neither validates nor
     /// writes it.
     fn hide_with(&mut self, layout: &Visibility);
+
+    /// Locks the component's fields wherever `layout` locks those of a layout that holds it, as their
+    /// own `editable_for` and `disabled_when` would.
+    fn lock_with(&mut self, layout: &Lock) {
+        let _ = layout;
+    }
 
     /// The entries the component shows: the entry itself, or a layout's entries.
     fn entries(&self) -> Vec<&dyn EntrySpec> {
@@ -74,6 +80,28 @@ pub struct Restriction<'a> {
 impl std::fmt::Debug for Restriction<'_> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("Restriction").finish_non_exhaustive()
+    }
+}
+
+/// The `editable_for` and the `disabled_when` of a layout, which its fields take on.
+#[derive(Clone, Default)]
+pub struct Lock {
+    pub(crate) editable_for: Vec<FieldAbility>,
+    pub(crate) disabled_when: Option<schema::Expr>,
+}
+
+impl Lock {
+    pub(crate) fn add(&mut self, layout: &Self) {
+        self.editable_for.extend(layout.editable_for.iter().cloned());
+        if let Some(expr) = &layout.disabled_when {
+            self.disabled_when = Some(any_of(self.disabled_when.take().into_iter().chain([expr.clone()])));
+        }
+    }
+}
+
+impl std::fmt::Debug for Lock {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Lock").finish_non_exhaustive()
     }
 }
 

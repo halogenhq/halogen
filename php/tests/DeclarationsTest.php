@@ -1125,7 +1125,7 @@ it('reports what a layout over one related record cannot hold', function () {
         'Related record [hall]: TextInput [plan] asks for the ability [sing], which HallPolicy lacks. Add the method.',
         'Related record [hall]: Related record [band] edits the related record, and a field writes [band_id], which relates another. Keep one of the two.',
         'Related record [hall]: [name] is `distinct()` among the items of a list, and one record is none.',
-        'Related record [hall] may be hidden on the create page, and [hall_id] takes no null.',
+        'Related record [hall] may be hidden or locked on the create page, and [hall_id] takes no null.',
         "Related record [promoter]: a step runs afterValidation(), which only the form's own wizard does.",
         'Related record [promoter] edits the related record, and a field writes [promoter_id], which relates another. Keep one of the two.',
         'Related record [rider]: [gig_id] is the key that the relation sets. Remove the field.',

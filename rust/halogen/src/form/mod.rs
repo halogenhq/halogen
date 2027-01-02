@@ -109,7 +109,7 @@ pub use save_button::SaveButton;
 pub(crate) use save_button::save_buttons_problem;
 pub use secret::Secret;
 pub(crate) use spec::{
-    FormComponentSpec, FormSpec, Restriction, field_of_page, fields_json_schema, fields_of_page, format_states,
+    FormComponentSpec, FormSpec, Lock, Restriction, field_of_page, fields_json_schema, fields_of_page, format_states,
     html_entry_problem,
 };
 pub use state::{ByColumn, ByRelation, FormState, ItemsIn, ItemsMut, StateUpdated};

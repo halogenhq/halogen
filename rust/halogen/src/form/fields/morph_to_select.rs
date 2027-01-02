@@ -11,8 +11,8 @@ use super::relation::OPTIONS_LIMIT;
 use super::select::{Select, SelectSpec};
 use crate::form::field::FieldAbility;
 use crate::form::{
-    Expression, Field, FieldAccess, FormComponent, FormComponentSpec, FormValue, Operation, RuleKind, hide_within,
-    tuples,
+    Expression, Field, FieldAccess, FormComponent, FormComponentSpec, FormValue, Lock, Operation, RuleKind, Text,
+    hide_within, tuples,
 };
 use crate::i18n::Label;
 use crate::model_column::{KeyOf, Marker, ModelColumn, MorphColumn, Searchable};
@@ -322,6 +322,11 @@ impl<R> std::fmt::Debug for MorphToSelectType<R> {
             .field("label", &self.label)
             .field("options", &self.options)
             .finish()
+    }
+
+    fn lock_with(&mut self, layout: &Lock) {
+        self.kind.field.lock_with(layout);
+        self.record.field.lock_with(layout);
     }
 }
 

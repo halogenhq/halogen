@@ -534,6 +534,84 @@
                     "text": "Created"
                 }
             ]
+        },
+        {
+            "name": "a section that locks its fields, beside the condition that one of them has of its own",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "Toggle",
+                        "default": false,
+                        "name": "published",
+                        "label": "Published",
+                        "required": false
+                    },
+                    {
+                        "component": "Section",
+                        "heading": "Address",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "name": "slug",
+                                "label": "Slug",
+                                "required": false,
+                                "disabledWhen": {
+                                    "op": "or",
+                                    "exprs": [
+                                        {
+                                            "op": "filled",
+                                            "field": "keywords"
+                                        },
+                                        {
+                                            "op": "isTrue",
+                                            "field": "published"
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "component": "TextInput",
+                                "nullable": true,
+                                "name": "keywords",
+                                "label": "Keywords",
+                                "required": false,
+                                "disabledWhen": {
+                                    "op": "isTrue",
+                                    "field": "published"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "published": true,
+                "slug": "anatomy-of-a-hot-reload",
+                "keywords": null
+            },
+            "expect": [
+                {
+                    "role": "switch",
+                    "name": "Published"
+                },
+                {
+                    "role": "heading",
+                    "name": "Address"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Slug"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Keywords"
+                }
+            ]
         }
     ]
 }

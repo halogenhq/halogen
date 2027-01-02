@@ -684,6 +684,10 @@ macro_rules! field {
                 self.field.hide_with(layout);
             }
 
+            fn lock_with(&mut self, layout: &$crate::form::Lock) {
+                self.field.lock_with(layout);
+            }
+
             fn form_actions(&self) -> Vec<&$crate::macro_support::FormActionEntry> {
                 self.field.actions().collect()
             }

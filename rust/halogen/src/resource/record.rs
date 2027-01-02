@@ -249,6 +249,12 @@ impl<T> RecordFn<T> {
     }
 }
 
+impl RecordFn<bool> {
+    pub(crate) fn and(self, other: Self) -> Self {
+        Self(Arc::new(move |record| self.call(record) && other.call(record)))
+    }
+}
+
 impl<T> Clone for RecordFn<T> {
     fn clone(&self) -> Self {
         Self(self.0.clone())

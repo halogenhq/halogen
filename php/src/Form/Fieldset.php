@@ -11,7 +11,7 @@ use Halogen\Support\Responsive;
 /** Groups fields under a label, in two columns unless `columns()` says otherwise. */
 final class Fieldset extends Layout
 {
-    use EditsRelatedRecord, HoldsComponents, TakesInlineLabel, TakesLayoutColumns, TakesPlace;
+    use EditsRelatedRecord, HoldsComponents, LocksFields, TakesInlineLabel, TakesLayoutColumns, TakesPlace;
 
     private false|Absent $contained = Absent::Property;
 

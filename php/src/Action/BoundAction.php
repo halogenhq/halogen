@@ -244,7 +244,7 @@ final readonly class BoundAction
 
     private static function layoutAsksServer(Layout $layout): bool
     {
-        return $layout->shown->abilities !== [] || $layout instanceof Step && $layout->afterValidation !== null;
+        return $layout->shown->allAbilities() !== [] || $layout instanceof Step && $layout->afterValidation !== null;
     }
 
     /** The badge that an action on no record reads once its page shows. */

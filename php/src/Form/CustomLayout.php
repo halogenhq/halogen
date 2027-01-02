@@ -11,7 +11,7 @@ use Halogen\Support\DrawnByHost;
 /** Draws a component of the host's own around fields, each of which the component places in a slot. */
 final class CustomLayout extends Layout implements DrawnByHost
 {
-    use HoldsComponents, TakesPlace;
+    use HoldsComponents, LocksFields, TakesPlace;
 
     /**
      * @internal

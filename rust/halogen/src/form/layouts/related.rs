@@ -55,8 +55,8 @@ impl Related {
         check_item_form(&form, &record, ItemsAre::Record);
         assert!(
             form.disabled_when.is_none(),
-            "the {record} can't be disabled by its own `disabled_when`, which only a form's own record is: hide the \
-             layout with `hidden_when`, or disable its fields one by one"
+            "the {record} can't be disabled by its own `disabled_when`, which only a form's own record is: disable the \
+             layout with its `disabled_when`"
         );
         let form = Arc::new(form);
         let mut field = Field::new(name, false);
@@ -73,6 +73,7 @@ impl Related {
             name: self.field.name().to_owned(),
             key: self.key.to_owned(),
             label: self.field.label(),
+            disabled_when: self.field.disabled_when().cloned(),
         }
     }
 

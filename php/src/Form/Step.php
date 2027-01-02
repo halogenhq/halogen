@@ -13,7 +13,7 @@ use Halogen\Schema\Step as Schema;
 /** One of a {@see Wizard}'s steps. The user goes past it once its fields are valid. */
 final class Step extends Layout
 {
-    use HoldsComponents, TakesKey, TakesLayoutColumns;
+    use HoldsComponents, LocksFields, TakesKey, TakesLayoutColumns;
 
     private string|Absent $description = Absent::Property;
 

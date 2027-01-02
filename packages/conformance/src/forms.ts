@@ -165,6 +165,27 @@ export function runForms({ mount }: FormsOptions): void {
                 expect(await form.saved()).toEqual({ contact: 'shop', known: false });
             });
 
+            it('of a related record that its layout disables, and sends none of it', async () => {
+                const customer = {
+                    component: 'Group',
+                    relationship: {
+                        name: 'customer',
+                        key: 'id',
+                        label: 'Customer',
+                        disabledWhen: { op: 'isTrue', field: 'billed' },
+                    },
+                    children: [text('email', 'Email')],
+                };
+                await form.show([toggle('billed', 'Billed'), customer], {
+                    record: { billed: false, customer: { id: 7, email: 'ada@example.com' } },
+                });
+                const isDisabled = async () => ((await get('textbox', 'Email')) as HTMLInputElement).disabled;
+                expect(await isDisabled()).toBe(false);
+                await click(await get('switch', 'Billed'));
+                expect(await isDisabled()).toBe(true);
+                expect(await form.saved()).toEqual({ billed: true });
+            });
+
             it("beside its entries, whose values come from the record and aren't sent", async () => {
                 const words = { component: 'TextEntry', name: 'word_count', label: 'Words', hiddenOn: ['create'] };
                 await form.show([text('title', 'Title'), words], { record: { title: 'Hello', word_count: 3 } });

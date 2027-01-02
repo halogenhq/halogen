@@ -96,6 +96,9 @@ final readonly class EntryProblems
             if ($isModal && $layout->recordActions() !== []) {
                 $this->check->problems[] = "{$at}: {$name} has actions, and a modal's content shows none.";
             }
+            if ($layout->shown->locks()) {
+                $this->check->problems[] = "{$at}: {$name} has editableFor() or disabledWhen(), which lock a form's fields, and an infolist has none. Remove them.";
+            }
             if ($isModal && $layout->shown->asksRecord) {
                 $this->check->problems[] = "{$at}: {$name} has visibleWhen() or hiddenWhen(), which read the record of a View page: show it in the resource's infolist().";
             }

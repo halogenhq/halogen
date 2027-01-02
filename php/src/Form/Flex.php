@@ -11,7 +11,7 @@ use Halogen\Schema\Flex as Schema;
 /** Puts components side by side, and one over the other where the container is narrow. */
 final class Flex extends Layout
 {
-    use HoldsComponents, TakesPlace;
+    use HoldsComponents, LocksFields, TakesPlace;
 
     private ContainerSize|Absent $from = Absent::Property;
 

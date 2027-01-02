@@ -45,6 +45,9 @@ abstract class Field
     /** @var list<string> What the layouts around it ask for. */
     private array $layoutAbilities = [];
 
+    /** @var list<string> */
+    private array $layoutEditableAbilities = [];
+
     public private(set) ?string $editableAbility = null;
 
     /**
@@ -660,19 +663,32 @@ abstract class Field
     }
 
     /**
+     * @internal
+     *
+     * @return list<string> Those that the policy must all allow before a user who sees the field changes it.
+     */
+    public function abilitiesToEdit(): array
+    {
+        return array_values(array_filter([$this->editableAbility, ...$this->layoutEditableAbilities]));
+    }
+
+    /**
      * Shows the field only where the layout around it shows. While the layout is hidden, the field submits nothing.
      *
      * @internal
      */
     public function hideWithin(Shown $outer): void
     {
-        $this->layoutAbilities = $outer->abilities;
+        [$this->layoutAbilities, $this->layoutEditableAbilities] = [$outer->abilities, $outer->editableAbilities];
         $this->hiddenOn(...$outer->hiddenOn);
         if ($outer->visibleWhen !== null) {
             $this->visibleWhen = $this->visibleWhen?->and($outer->visibleWhen) ?? $outer->visibleWhen;
         }
         if ($outer->hiddenWhen !== null) {
             $this->hiddenWhen = $this->hiddenWhen?->or($outer->hiddenWhen) ?? $outer->hiddenWhen;
+        }
+        if ($outer->disabledWhen !== null) {
+            $this->disabledWhen = $this->disabledWhen?->or($outer->disabledWhen) ?? $outer->disabledWhen;
         }
     }
 
@@ -745,7 +761,7 @@ abstract class Field
     {
         $isAsked = $this->requiresOn(Operation::Create) || $this->hasDefaultUsing() || $this->defaults() !== [] || $this->blank() !== null;
 
-        return ! $isAsked || ! $this->writesOn(Operation::Create) || $this->abilitiesToSee() !== [] || $this->editableAbility !== null
+        return ! $isAsked || ! $this->writesOn(Operation::Create) || $this->abilitiesToSee() !== [] || $this->abilitiesToEdit() !== []
             || $this->visibleWhen !== null || $this->hiddenWhen !== null || $this->disabledWhen !== null;
     }
 

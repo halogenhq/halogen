@@ -16,7 +16,7 @@ import (
 // fits, two unless it sets others, each component spanning one unless it
 // sets its ColumnSpan.
 type Grid struct {
-	layout[*Grid]
+	fieldLayout[*Grid]
 
 	columns     schema.Responsive[int]
 	inlineLabel bool
@@ -83,7 +83,7 @@ func (g *Grid) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 // sets more, as a column of a [Flex] row or components that show and hide
 // together.
 type Group struct {
-	layout[*Group]
+	fieldLayout[*Group]
 
 	columns     *schema.Responsive[int]
 	inlineLabel bool
@@ -193,7 +193,7 @@ func (g *Group) bindWithin(probe *bind.Probe, outer visibility) (schema.Componen
 // WithoutGrow keeps the fixed width of an aside, and the others share the
 // room that is left, as a main column and a sidebar do.
 type Flex struct {
-	layout[*Flex]
+	fieldLayout[*Flex]
 
 	from       schema.ContainerSize
 	components []Component
@@ -243,7 +243,7 @@ func (f *Flex) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 // label for assistive technology alone, and their errors show under the box
 // together.
 type FusedGroup struct {
-	layout[*FusedGroup]
+	fieldLayout[*FusedGroup]
 
 	label      string
 	texts      textKeys

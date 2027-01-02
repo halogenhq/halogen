@@ -1725,6 +1725,16 @@ fn related_records() -> Vec<Built> {
                 ))
                 .to_schema(),
         ),
+        Built::form(
+            Form::<Post>::new()
+                .components((
+                    Toggle::new(Post::published),
+                    Group::belongs_to(author)
+                        .schema(|author: Form<Staff>| author.components((TextInput::new(Staff::name).required(),)))
+                        .disabled_when(field(Post::published).is_true()),
+                ))
+                .to_schema(),
+        ),
     ]
 }
 
@@ -1831,6 +1841,19 @@ fn layouts() -> Vec<Built> {
                 .components((
                     TextEntry::new(Post::created_at).label("Created").date_time(),
                     TextInput::new(Post::title),
+                ))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Post>::new()
+                .components((
+                    Toggle::new(Post::published),
+                    Section::new("Address")
+                        .disabled_when(field(Post::published).is_true())
+                        .schema((
+                            TextInput::new(Post::slug).disabled_when(field(Post::keywords).filled()),
+                            TextInput::new(Post::keywords),
+                        )),
                 ))
                 .to_schema(),
         ),

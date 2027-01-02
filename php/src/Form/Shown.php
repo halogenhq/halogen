@@ -12,8 +12,8 @@ use Halogen\Schema\Visibility;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Where a layout shows, which each field in it takes on: a field that its layout hides submits nothing, and no write
- * reads it.
+ * Where a layout shows and whom it lets change its fields, which each of them takes on: a field that its layout hides or
+ * disables submits nothing, and no write reads it.
  *
  * @internal
  */
@@ -21,6 +21,9 @@ final class Shown
 {
     /** @var list<string> */
     public private(set) array $abilities = [];
+
+    /** @var list<string> Those that must all let the user change its fields. */
+    public private(set) array $editableAbilities = [];
 
     /** @var list<Operation> */
     public private(set) array $hiddenOn = [];
@@ -39,12 +42,19 @@ final class Shown
 
     public private(set) ?Expr $hiddenWhen = null;
 
+    public private(set) ?Expr $disabledWhen = null;
+
     /** Whether the conditions ask `visibleWhen()` or `hiddenWhen()` of the record. */
     public private(set) bool $asksRecord = false;
 
     public function for(string $ability): void
     {
         $this->abilities[] = $ability;
+    }
+
+    public function editableFor(string $ability): void
+    {
+        $this->editableAbilities[] = $ability;
     }
 
     public function if(Closure $condition): void
@@ -72,6 +82,11 @@ final class Shown
         $this->hiddenWhen = $this->hiddenWhen?->or($condition) ?? $condition;
     }
 
+    public function disableWhen(Expr $condition): void
+    {
+        $this->disabledWhen = $this->disabledWhen?->or($condition) ?? $condition;
+    }
+
     /** An infolist's record stays as it is on the page, so the server answers its expressions. */
     public function askRecord(): void
     {
@@ -88,7 +103,7 @@ final class Shown
         });
     }
 
-    /** Shows only where the layout around it does too. */
+    /** Shows, and lets its fields change, only where the layout around it does too. */
     public function within(self $outer): void
     {
         array_map($this->for(...), $outer->abilities);
@@ -103,6 +118,21 @@ final class Shown
         if ($outer->hiddenWhen !== null) {
             $this->hideWhen($outer->hiddenWhen);
         }
+        array_map($this->editableFor(...), $outer->editableAbilities);
+        if ($outer->disabledWhen !== null) {
+            $this->disableWhen($outer->disabledWhen);
+        }
+    }
+
+    /** @return list<string> What it asks the policy for. */
+    public function allAbilities(): array
+    {
+        return [...$this->abilities, ...$this->editableAbilities];
+    }
+
+    public function locks(): bool
+    {
+        return $this->editableAbilities !== [] || $this->disabledWhen !== null;
     }
 
     /** Whether some users or some records don't show it. */
