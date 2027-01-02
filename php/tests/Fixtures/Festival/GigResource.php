@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Tests\Fixtures\Festival;
 
 use Halogen\Action\ReplicateAction;
+use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Fieldset;
@@ -55,5 +56,10 @@ class GigResource extends Resource
     public function table(Columns $gig): Table
     {
         return Table::make([TextColumn::make($gig->title)])->recordActions([ReplicateAction::make()]);
+    }
+
+    public function api(Columns $gig): ApiAccess
+    {
+        return ApiAccess::read();
     }
 }
