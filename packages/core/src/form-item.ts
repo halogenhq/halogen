@@ -108,7 +108,10 @@ function createNested(form: FormStore, place: Place, tools: () => Tools): FormSt
         const whole = form.getSnapshot();
         const { fields, values, errors } = getSnapshot();
         const field = whole.fields.find((candidate) => candidate.name === place.name);
-        const derived = derivedValues(fields, followers(fields, values), name, { ...values, [name]: value });
+        const derived = derivedValues(fields, followers(fields, values, whole.operation), name, {
+            ...values,
+            [name]: value,
+        });
         const next: FormValues = { ...values, ...derived, [name]: value };
         const written = field && place.put(field, whole.values, next);
         if (written === undefined) return;

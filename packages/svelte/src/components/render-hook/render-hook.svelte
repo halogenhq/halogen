@@ -33,7 +33,7 @@
 </script>
 
 {#snippet drawn(item: RenderHookComponent)}
-    {@const props = propsOf(item)}
+    {const props = $derived(propsOf(item))}
     {#if props !== undefined}<HostComponent name={item.component} props={bound(props)} />{/if}
 {/snippet}
 

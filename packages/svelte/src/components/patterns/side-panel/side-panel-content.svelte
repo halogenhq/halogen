@@ -32,7 +32,7 @@
 </script>
 
 {#if place.opened}
-    {@const { title, description } = place.opened}
+    {const { title, description } = $derived(place.opened)}
     <div {@attach holdHeader} class="flex min-h-14 items-center gap-2 border-b py-2 ps-4 pe-3">
         <div class="min-w-0 flex-1">
             {#if isDialog}<SheetTitle {...heading}>{title}</SheetTitle>{:else}<h2 {...heading}>{title}</h2>{/if}

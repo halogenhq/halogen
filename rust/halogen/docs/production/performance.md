@@ -89,6 +89,24 @@ Halogen always sorts by the record's key last, so that records with equal values
 
 Once a table reaches 100,000 rows, the [health checks](health-checks.md#large-tables) tell you when a column that your list sorts by, or that holds the key of a related record, has no index.
 
+### Adding an index while people work
+
+On PostgreSQL, nobody can save to a table while it builds an index, which takes a while on a large table. To keep the writes going, add the index with `online`, in a migration of its own:
+
+```rs title="database/migrations/2026_12_10_020000_index_orders_by_member.rs"
+use laravel::db::Connection;
+
+pub async fn migrate(db: &Connection) -> laravel::Result<()> {
+    db.schema()
+        .alter("orders", |table| {
+            table.index(["user_id", "placed_at"]).online();
+        })
+        .await
+}
+```
+
+PostgreSQL can't build this index in a transaction, so the migration takes a `&Connection`. If the build fails, it leaves an invalid index behind. Drop that index before you run the migration again. Other databases ignore `online`.
+
 ### Counting less
 
 To show the total and the last page, the database counts every record that matches.

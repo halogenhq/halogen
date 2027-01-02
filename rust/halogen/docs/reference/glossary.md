@@ -112,7 +112,7 @@ These words name what a user does, and what happens next:
 | Stale save | A save that is refused because someone else saved first. |
 | Soft delete | A delete that you can take back. |
 | Undo | The button that takes back what an action did. |
-| Origin | Where a change came from: the panel, an AI app, the HTTP API or the assistant. |
+| Origin | Where a change came from: the panel, an AI app, the HTTP API, the assistant or someone who acts as the user. |
 | Write event | The event that tells your code who changed what, and from where. |
 | Activity log | The saved history of these changes. |
 | Discussion | Messages about a record or a page. |

@@ -86,6 +86,7 @@ Call these functions before you create the Inertia application:
 2. `followPage` remembers the page shown, for the toasts that are drawn outside it.
 3. `followSession` asks the user to log in again when their session has ended.
 4. `followVersion` offers to reload the page when the server runs [another version](renderer-contract.md#when-the-server-is-updated).
+5. `followGateway` treats the error page of a proxy as [no answer](renderer-contract.md#when-the-server-doesnt-answer).
 
 Then give Inertia `visitOptions` as its default visit options, and `cspNonce` as its nonce. Listen to Inertia's `flash` event to show the [toasts](routes.md#flash-and-errors) in their order.
 

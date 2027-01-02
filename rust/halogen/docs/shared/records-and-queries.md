@@ -25,7 +25,10 @@ A record may also have a few keys that start with a dollar sign. The server work
 | `$title` | The title of the record, if the resource sets one. |
 | `$cells` | What a function gave a cell, such as its tooltip or its color, by column. |
 | `$locales` | The language that a translated text came from, when the one shown had none. |
+| `$html` | The formatted text that an entry of a form shows beside the field that edits it, by entry. |
 | `$maxValues` | The number that fills a progress bar, if it differs for each record. |
+| `$color` | The color that tints the record's row or card. |
+| `$layoutColor` | The color that the calendar draws the record in, in place of its own `color`. |
 
 ### Keys
 
@@ -44,7 +47,7 @@ These props have one entry for each row, by its route key:
 | `can` | Any of `view`, `update` and `delete`. Offer only what is listed. |
 | `recordActions` | The state of each action on the row. |
 | `bulkActions` | The bulk actions that accept the row. |
-| `recordVersions` | The version of the row. Send it back with a bulk action, so that nobody overwrites a change they haven't seen. |
+| `recordVersions` | The [version](routes.md#versions) of the row. Send it back when you write a cell, move the row or run a bulk action, so that nobody overwrites a change they haven't seen. |
 | `recordUrls` | Where the row leads, if the table sets its own links. |
 
 If `recordUrls` has a value for the row, use it. If the value is `null`, the row isn't a link. If the row isn't there, lead to its Edit page when `can` has `update`, or else to its View page when `can` has `view`. Otherwise the row leads nowhere. `rowTarget` from `@halogenhq/core/table` follows these rules.
@@ -129,7 +132,7 @@ The query builder lets a user combine rules. Each rule has a number, a `constrai
 filter[builder][0][constraint]=total&filter[builder][0][operator]=is_min&filter[builder][0][value]=100
 ```
 
-To turn a rule around, add `.inverse` to its operator. All rules must match. For alternatives, use an `or` rule, as in `filter[builder][0][or][1][0][constraint]`. The first number is the rule, the second the alternative, and the third a rule inside it.
+To turn a rule around, add `.inverse` to its operator. The inverse of `contains`, `starts_with`, `ends_with`, `equals` and `is` also keeps the records without a value, and the others leave them out. All rules must match. For alternatives, use an `or` rule, as in `filter[builder][0][or][1][0][constraint]`. The first number is the rule, the second the alternative, and the third a rule inside it.
 
 A builder accepts up to 100 rules, five levels deep.
 
@@ -177,7 +180,7 @@ A link may open the page with the modal of an action. Name the action in `action
 /admin/orders?action=mark-as-shipped&record=10320
 ```
 
-For a bulk action, name the rows in `records[]`. You may add their versions, as `version` for one record or `versions[10320]` for several.
+For a bulk action, name the rows in `records[]`. You may add their [versions](routes.md#versions), as `version` for one record or `versions[10320]` for several. Send them when the user runs the action.
 
 Never run the action when the page opens. Always ask first, even if its button would run it at once. Otherwise a link in an email could change data. Remove the parameters from the URL when the modal opens, so a reload doesn't open it again.
 

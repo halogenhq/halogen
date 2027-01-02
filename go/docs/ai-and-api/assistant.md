@@ -228,8 +228,6 @@ You may limit how much each user asks and how long an answer may take:
 import (
 	"time"
 
-	"go.laravel.com/rate"
-
 	"halogenhq.dev/halogen/assistant"
 )
 
@@ -237,7 +235,7 @@ import (
 // and 200,000 tokens a day, and keeps a conversation for 30 days.
 func LimitedAssistant() *assistant.Assistant {
 	return assistant.New().
-		RateLimit(rate.PerMinute(5)).
+		RateLimit(5).
 		DailyTokenBudget(200_000).
 		MaxSteps(6).
 		Retention(30 * 24 * time.Hour)

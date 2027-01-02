@@ -1,1 +1,1 @@
-import{Sa as e}from"../assets/svelte-BsVf1Cz3.js";e();
+import{Aa as e}from"../assets/svelte-BUkq9jUT.js";e();

@@ -17,7 +17,7 @@
 <Card data-halogen-card="" class="py-0">
     <ItemGroup class="gap-0 divide-y">
         {#each records as record (record.url)}
-            {@const opened = since(record.openedAt)}
+            {const opened = $derived(since(record.openedAt))}
             <div role="listitem">
                 <Item
                     class="flex-nowrap rounded-none border-0 px-4 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11"

@@ -65,7 +65,7 @@ If a resource of your panel lists the model, only users who may list its records
 
 If you leave out the model, the widget says "No data yet" until you give it your own figures.
 
-For a table of five records, pass `--table --resource=OrderResource`, and leave out `--model`. It shows the latest if the model has timestamps.
+For a table of five records, pass `--table --model=Order`. It shows the latest if the model has timestamps.
 
 The command writes `app/Admin/Widgets/OrdersToShip.php` and tells you where to add it. In a panel with another ID, name it with `--panel`. To replace a file that exists, add `--force`.
 

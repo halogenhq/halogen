@@ -1,0 +1,1 @@
+var e=(e,{slots:t})=>t.default?.();export{e as t};

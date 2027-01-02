@@ -59,8 +59,8 @@
         {#if !nestLabel}{@render heading()}{/if}
         <div class="grid gap-1.5">
             {#each items as item (item.key)}
-                {@const config = chart.config[item.key]}
-                {@const shade = color ?? item.color ?? `var(--color-${item.key})`}
+                {const config = $derived(chart.config[item.key])}
+                {const shade = $derived(color ?? item.color ?? `var(--color-${item.key})`)}
                 <div
                     class={cn(
                         'flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground',

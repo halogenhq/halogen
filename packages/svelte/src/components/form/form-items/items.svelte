@@ -115,7 +115,7 @@
 </script>
 
 {#each items as { key, kind, component } (key)}
-    {@const place = placeOf(component)}
+    {const place = $derived(placeOf(component))}
     {#if kind === 'field'}
         <FieldItem component={component as CustomField | BuiltinControl} {context} {...place} />
     {:else if kind === 'list'}

@@ -48,6 +48,7 @@
         onConfirm={() =>
             confirmFirst({ requiresPasswordConfirmation: true }, () =>
                 router.delete(deletion.url, { preserveScroll: true }),
-            )}
+            )
+        }
     />
 </Section>

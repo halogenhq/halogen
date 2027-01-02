@@ -17,7 +17,9 @@
 {/snippet}
 
 {#if placement === 'sidebar'}
-    <SidebarMenu><SidebarMenuItem><SidebarMenuButton render={link} /></SidebarMenuItem></SidebarMenu>
+    <SidebarMenu>
+        <SidebarMenuItem><SidebarMenuButton render={link} /></SidebarMenuItem>
+    </SidebarMenu>
 {:else}
     <Button variant="ghost" size="sm" render={link} />
 {/if}

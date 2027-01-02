@@ -104,6 +104,37 @@ func GreenSalesTable(p *models.Product) *table.Table {
 
 You may use one of the six colors of the panel or [a color of your own](../panels/appearance.md#adding-a-color).
 
+To tell the records apart, give each one a color of its own using `ColorFunc`. Here the first letters of a code say what kind of product is on sale, and the color follows them:
+
+```go title="admin/products.go" preview="The sales of November 2026 by code. AUD-1001 and AUD-1002 are blue, BAG-2001 and BAG-2002 are green, and HOM-3001 has the panel’s primary color."
+
+// SalesByKindTable colors each sale by the kind of product that its SKU
+// starts with.
+func SalesByKindTable(p *models.Product) *table.Table {
+	return table.New(table.NewTextColumn(&p.Name)).
+		Calendar(table.NewCalendar(&p.SaleStartsAt).
+			End(&p.SaleEndsAt).
+			Title(&p.SKU).
+			ColorFunc(func(product *models.Product) schema.Color {
+				switch kind, _, _ := strings.Cut(product.SKU, "-"); kind {
+				case "AUD":
+					return schema.ColorInfo
+				case "BAG":
+					return schema.ColorSuccess
+				default:
+					return ""
+				}
+			}))
+}
+
+```
+
+The function runs on the server for each record that the calendar shows. Return an empty string to keep the color of the calendar. In the agenda, a record has a dot of its color beside it.
+
+Not everyone can tell two colors apart, and a screen reader doesn't read them. Name the records so that the name says what the color does, as the codes do here.
+
+The color belongs to the calendar alone. To tint a record in the list and on a [board](board.md), [color its row](layout.md#coloring-a-row).
+
 ## Choosing the first view
 
 Your team may switch between the month, the week, the day and an agenda, which lists the month's records by day. By default, the calendar opens on the month. Where a month has no room, as on a phone, it opens on the agenda.
@@ -142,6 +173,7 @@ A move saves the dates like an [editable column](editable-columns.md#saving-a-ch
 - the rules of those fields check the dates
 - the end can't come before the start
 - the user needs the `Update` ability for the record
+- the user may see both dates
 
 If the server refuses the move, the record goes back and the user reads why.
 
@@ -209,6 +241,7 @@ You may narrow the records using `Scope` and `Filter`, as in a [table widget](..
 | End | `End` | Show how long a record takes. |
 | Name | `Title` | Name the records by another column. |
 | Color | `Color` | Draw the records in another color. |
+| Color by record | `ColorFunc` | Give each record a color of its own. |
 | First view | `DefaultView` | Open on the week, the day or the agenda. |
 | Moves | `WithoutMoves` | Keep the records in place. |
 

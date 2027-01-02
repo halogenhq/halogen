@@ -317,7 +317,7 @@ TreeSelect::relationship($product->category->name, $product->category->parent_id
     ->expanded(),
 ```
 
-A tree loads its records at once, up to 1,000 of them, and it has no search. If you have more, use a relationship select.
+A tree loads its records at once and has no search. By default, it takes the first 1,000, in the order of their labels. You may change this number using the `optionsLimit` method. For a long list, use a relationship select.
 
 You may limit the records of a tree using `queryUsing`. If your query leaves out a record, the records below it don't appear either.
 

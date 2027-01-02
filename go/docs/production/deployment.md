@@ -108,7 +108,7 @@ Laravel must trust the domain, or its pages answer `400`. By default, it trusts 
 
 If you run more than one server, keep the sessions and the cache in a store they all reach, such as `database` or `redis`. Set `SESSION_DOMAIN` only when several subdomains share one login.
 
-A session ends after `SESSION_LIFETIME` minutes without use. Opening a page, saving, and searching or filtering a list count as use. Work that only reads doesn't, such as the global search, the options of a select and a page that refreshes itself. When a session ends, the user logs in again, and chooses any unsaved files again. A user who checked "Remember me" at the login is logged back in without the form, so for them `SESSION_LIFETIME` sets no limit. To log out everyone who is idle, with a warning first, give the panel [a limit of its own](../users/login.md#idle-timeout).
+A session ends after `SESSION_LIFETIME` minutes without use. Opening a page, saving, and searching or filtering a list count as use. Work that only reads doesn't, such as the global search, the options of a select and a page that refreshes itself. When a session ends, the user logs in again, and chooses any unsaved files again. A user who checked "Remember me" at the login is logged back in without the form, so for them `SESSION_LIFETIME` sets no limit. To log out everyone who is idle, with a warning first, give the panel [a limit of its own](../users/login.md#idle-timeout). A panel may also [end every login](../users/login.md#login-lifetime) after a set time.
 
 ### Waiting for another request
 
@@ -317,7 +317,7 @@ Halogen sets this header on its files.
 
 Don't add a rule such as "cache everything" for the panel's address. One address answers with a page or with JSON, depending on the request's headers. A CDN that ignores them can show JSON to a visitor, or one user's records to another.
 
-- Turn off anything that rewrites HTML or scripts. It breaks the [content security policy](security.md#csp).
+- Turn off anything that rewrites HTML or scripts. It breaks the [content security policy](security.md#csp). Cloudflare's Rocket Loader leaves the panel's scripts alone. If you add a script of your own, write `data-cfasync="false"` before its `src`.
 - [Trust the CDN's networks](#trusting-your-proxy-and-hosts) as well as your load balancer's. Otherwise your rate limits see many visitors as one.
 
 ## Creating the first administrator
@@ -366,7 +366,7 @@ Before your team uses the panel, check that:
 - [Live updates](../panels/realtime.md) reach the browser, if you use them, through `BROADCAST_CONNECTION` and the `REVERB_*` settings.
 - The [content security policy](security.md#csp) allows every address your panel loads images or scripts from.
 
-- `halogen:doctor --strict` finds nothing.
+- `halogen:doctor --strict` succeeds.
 - You have [restored a backup](#backing-up) once, and an [error tracker](health-checks.md#error-tracker) tells somebody about errors.
 
 ## Available methods

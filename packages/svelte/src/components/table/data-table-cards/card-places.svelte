@@ -104,7 +104,8 @@
             <div class="float-end -me-2.5 flex h-lh items-center empty:hidden pointer-coarse:mb-3">
                 <ActionsCell place="primary" />
             </div>
-        {/if}{#if places.badge || facts.length > 0}
+        {/if}
+        {#if places.badge || facts.length > 0}
             <dl
                 class="-my-0.5 -me-3 [&_:has(>[data-cell-description])]:flex-row [&_:has(>[data-cell-description])]:flex-wrap [&_:has(>[data-cell-description])]:items-baseline [&_:has(>[data-cell-description])]:gap-x-1 [&_a]:-my-1 [&_a]:min-h-6"
             >
@@ -116,7 +117,8 @@
                             <CardCell column={places.badge} {record} />
                         </dd>
                     </div>
-                {/if}{#each facts as column, index (column.name)}
+                {/if}
+                {#each facts as column, index (column.name)}
                     <div
                         class={cn(
                             FACT,

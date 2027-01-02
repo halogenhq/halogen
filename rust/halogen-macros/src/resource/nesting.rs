@@ -31,23 +31,14 @@ pub(crate) struct UnderParents {
 
 pub(crate) fn under_parents(relation: &Ident) -> UnderParents {
     UnderParents {
-        records: quote! {{
-            let parents: ::laravel::db::Builder<ParentModel> = parent
-                .authorization()
-                .scope(
-                    ::core::option::Option::Some(user),
-                    ::halogen::ModelQuery::new(<ParentModel>::query()),
-                )
-                .downcast();
+        records: quote! {
             narrow(ResourceModel::query(), ::core::option::Option::Some(user)).filter(
                 ::laravel::model::Relation::exists_where(
                     ResourceModel::#relation,
-                    <ParentModel as ::laravel::model::Model>::META
-                        .key
-                        .is_in(parents.select_column(<ParentModel as ::laravel::model::Model>::META.key)),
+                    is_reached(::core::option::Option::Some(user), parent),
                 ),
             )
-        }},
+        },
         load: quote!(with(ResourceModel::#relation)),
         // `Into` reads the parent of a `BelongsTo<Parent>` and of a `BelongsTo<Option<Parent>>` alike.
         check: quote! {
@@ -272,23 +263,40 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             }
 
             /// A nested resource reaches the records of its `query` that belong to the parent record
-            /// that binds it, and none while no record binds it.
+            /// that binds it, or to any that the user reaches through the parent resource, and none
+            /// with neither.
             #[derive(Clone, Copy, Default)]
-            struct Scope<'a>(::core::option::Option<&'a ParentModel>);
+            struct Scope<'a>(
+                ::core::option::Option<&'a ParentModel>,
+                ::core::option::Option<&'a dyn ::halogen::Resource<#user>>,
+            );
 
-            /// The resource's typed code, under the parent record that binds it.
+            /// The resource's typed code, under the parent record or the parent resource that binds it.
             struct Typed {
                 parent: ::core::option::Option<ParentModel>,
+                parents: ::core::option::Option<::std::sync::Arc<dyn ::halogen::Resource<#user>>>,
             }
 
             impl Typed {
                 fn current_scope(&self) -> Scope<'_> {
-                    Scope(self.parent.as_ref())
+                    Scope(self.parent.as_ref(), self.parents.as_deref())
                 }
             }
 
-            /// The records that the user, or a guest with `None`, may reach through the resource, under
-            /// its parent record.
+            /// Whether the user, or a guest with `None`, reaches a parent record through `parents`.
+            fn is_reached(
+                user: ::core::option::Option<&#user>,
+                parents: &dyn ::halogen::Resource<#user>,
+            ) -> ::laravel::db::Condition {
+                let key = <ParentModel as ::laravel::model::Model>::META.key;
+                let reached: ::laravel::db::Builder<ParentModel> = parents
+                    .authorization()
+                    .scope(user, ::halogen::ModelQuery::new(<ParentModel>::query()))
+                    .downcast();
+                key.is_in(reached.select_column(key))
+            }
+
+            /// The records that the user, or a guest with `None`, may reach through the resource.
             fn scoped<'u>(
                 user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
                 scope: Scope<'_>,
@@ -302,16 +310,17 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 scope: Scope<'_>,
             ) -> ::laravel::db::Builder<ResourceModel> {
                 let query = narrow(query, user);
-                match scope.0 {
-                    ::core::option::Option::Some(parent) => {
+                let of_parent = match scope {
+                    Scope(::core::option::Option::Some(parent), _) => {
                         let key = <ParentModel as ::laravel::model::Model>::META.key;
-                        query.filter(::laravel::model::Relation::exists_where(
-                            ResourceModel::#relation,
-                            key.eq(::core::clone::Clone::clone(key.get(parent))),
-                        ))
+                        key.eq(::core::clone::Clone::clone(key.get(parent)))
                     }
-                    ::core::option::Option::None => ::halogen::reaches_nothing(query),
-                }
+                    Scope(_, ::core::option::Option::Some(parents)) => is_reached(user, parents),
+                    Scope(::core::option::Option::None, ::core::option::Option::None) => {
+                        return ::halogen::reaches_nothing(query);
+                    }
+                };
+                query.filter(::laravel::model::Relation::exists_where(ResourceModel::#relation, of_parent))
             }
 
             /// The URL of `page` under the parent record whose route key is `parent`.
@@ -357,7 +366,8 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
         },
         typed: quote!(Typed),
         typed_value: quote!(Typed {
-            parent: ::core::option::Option::None
+            parent: ::core::option::Option::None,
+            parents: ::core::option::Option::None
         }),
         typed_methods: quote! {
             fn nest(
@@ -366,6 +376,17 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             ) -> ::laravel::Result<::std::sync::Arc<dyn ::halogen::macro_support::TypedResource<#user>>> {
                 ::core::result::Result::Ok(::std::sync::Arc::new(Typed {
                     parent: ::core::option::Option::Some(parent.downcast()?),
+                    parents: ::core::option::Option::None,
+                }))
+            }
+
+            fn under_any(
+                &self,
+                parents: &::std::sync::Arc<dyn ::halogen::Resource<#user>>,
+            ) -> ::core::option::Option<::std::sync::Arc<dyn ::halogen::macro_support::TypedResource<#user>>> {
+                ::core::option::Option::Some(::std::sync::Arc::new(Typed {
+                    parent: ::core::option::Option::None,
+                    parents: ::core::option::Option::Some(::std::sync::Arc::clone(parents)),
                 }))
             }
 
@@ -376,14 +397,10 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 parent: &dyn ::halogen::Resource<#user>,
                 owner: &::halogen::ErasedRecord<'_>,
             ) -> ::halogen::ModelQuery {
-                let key = <ParentModel as ::laravel::model::Model>::META.key;
-                let parents: ::laravel::db::Builder<ParentModel> = parent
-                    .authorization()
-                    .scope(user, ::halogen::ModelQuery::new(<ParentModel>::query()))
-                    .downcast();
-                let mut reached = key.is_in(parents.select_column(key));
+                let mut reached = is_reached(user, parent);
                 // The user is on the owner's page, which the parents' scope leaves out while it is in the trash.
                 if let ::core::result::Result::Ok(owner) = owner.downcast_ref::<ParentModel>() {
+                    let key = <ParentModel as ::laravel::model::Model>::META.key;
                     reached |= key.eq(::core::clone::Clone::clone(key.get(owner)));
                 }
                 let under_parents = ::laravel::model::Relation::exists_where(ResourceModel::#relation, reached);

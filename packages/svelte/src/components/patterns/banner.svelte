@@ -51,7 +51,9 @@
         <div class="flex min-w-0 grow basis-64 gap-2">
             <Icon aria-hidden="true" class="mt-0.5 size-4 shrink-0" />
             <div class="min-w-0 flex-1">
-                {#if title}<AlertTitle><Content of={title} /></AlertTitle>{/if}
+                {#if title}
+                    <AlertTitle><Content of={title} /></AlertTitle>
+                {/if}
                 <!-- The muted gray loses 4.5:1 against a tinted background. -->
                 {#if children}<AlertDescription class="text-current">{@render children()}</AlertDescription>{/if}
             </div>

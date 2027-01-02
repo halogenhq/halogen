@@ -16,5 +16,6 @@
     aria-invalid={Boolean(field.error)}
     onblur={() => field.onBlur?.()}
     oninput={({ currentTarget: { valueAsNumber } }) =>
-        field.onChange(Number.isNaN(valueAsNumber) ? null : valueAsNumber)}
+        field.onChange(Number.isNaN(valueAsNumber) ? null : valueAsNumber)
+    }
 />

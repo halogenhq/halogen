@@ -47,7 +47,9 @@
 {#if labelInside}<InsideLabel {id} label={component.label} />{/if}
 {#if prefix || component.prefixIcon}
     <InputGroupAddon align="inline-start">
-        {#if prefix}<InputGroupText><bdi>{prefix}</bdi></InputGroupText>{/if}
+        {#if prefix}
+            <InputGroupText><bdi>{prefix}</bdi></InputGroupText>
+        {/if}
         {#if component.prefixIcon}<Icon name={component.prefixIcon} aria-hidden="true" />{/if}
     </InputGroupAddon>
 {/if}
@@ -55,7 +57,9 @@
 {#if suffix || component.suffixIcon || revealable || copied || tags}
     <InputGroupAddon align="inline-end">
         {#if component.suffixIcon}<Icon name={component.suffixIcon} aria-hidden="true" />{/if}
-        {#if suffix}<InputGroupText><bdi>{suffix}</bdi></InputGroupText>{/if}
+        {#if suffix}
+            <InputGroupText><bdi>{suffix}</bdi></InputGroupText>
+        {/if}
         {#if tags}
             <Suspense>
                 {#snippet fallback()}<Skeleton class="size-6" />{/snippet}

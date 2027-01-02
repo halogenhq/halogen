@@ -21,7 +21,9 @@
     const panel = $derived(context.current);
 </script>
 
-<svelte:head><title>{title} · {panel.brandName}</title></svelte:head>
+<svelte:head>
+    <title>{title} · {panel.brandName}</title>
+</svelte:head>
 
 <NetworkStatus writeFailed="network.request_failed" />
 <main
@@ -42,7 +44,9 @@
         >
             <CardHeader class="max-sm:mt-4 max-sm:mb-6">
                 <CardTitle><h1 class="text-2xl font-semibold tracking-tight">{title}</h1></CardTitle>
-                {#if description}<CardDescription><Content of={description} /></CardDescription>{/if}
+                {#if description}
+                    <CardDescription><Content of={description} /></CardDescription>
+                {/if}
             </CardHeader>
             <CardContent class="flex flex-col gap-5">
                 <ErrorBoundary resetKey={title} {children}>

@@ -348,7 +348,9 @@ These groups are sorted by name, and there is no limit to their number, so narro
 
 ## Opening the records behind a value
 
-A figure often raises the next question: which records are these? You may answer it with a link to the list of the records, which the user finds in **Show the data**. For a trend, use the `urlUsing` method. It gives you the days of each step, ready for a [date filter](../tables/filters.md) of the list:
+A figure often raises the next question: which records are these? You may answer it with a link to the list of the records. The user opens it with a click on the bar or the slice. On a touch screen, the first tap shows the value and the second one opens the list. Every kind of chart also has the links in **Show the data**, where the keyboard reaches them. For a line or a point, that is the only place.
+
+For a trend, use the `urlUsing` method. It gives you the days of each step, ready for a [date filter](../tables/filters.md) of the list:
 
 ```php
 use App\Admin\OrderResource;
@@ -461,7 +463,8 @@ The format has these settings, and you may leave any of them out:
 
 - `currency` shows amounts in a currency, such as `USD`.
 - `decimalPlaces` sets the number of decimals.
-- `divideBy` divides each value first, for example by 100 if you store cents.
+- `divideBy` divides each value first, for example by 1000 to count in thousands.
+- `minorUnits` reads amounts that you store in cents, or in the smallest unit of their currency. It replaces the divisor.
 - `compact` shortens large numbers, such as "10K".
 - `locale` writes the numbers by the rules of one place, such as `de-DE`.
 

@@ -20,7 +20,9 @@
 </script>
 
 <App {...props} />
-{#if toasts.current}<Suspense><Toaster /></Suspense>{/if}
+{#if toasts.current}
+    <Suspense><Toaster /></Suspense>
+{/if}
 <LeavePrompt />
 <IdlePrompt />
 <PasswordConfirmationPrompt />

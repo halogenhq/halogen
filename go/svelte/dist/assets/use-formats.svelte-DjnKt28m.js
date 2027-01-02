@@ -1,0 +1,1 @@
+import{Di as e,oa as t}from"./svelte-BUkq9jUT.js";import{l as n}from"./panel-Ni4tx0Fw.js";import{T as r,w as i}from"./base-CHICqp5C.js";function a(a){let o=i(),s=r(),c=t(()=>n(a(),{locale:o.current,timeZone:s.current}));return{get current(){return e(c)}}}export{a as t};

@@ -309,6 +309,18 @@ impl<U> AnyPanel<U> {
             .iter()
             .find(|resource| resource.identity().model() == model)
     }
+
+    // Its URLs name no parent record.
+    pub(crate) fn unnested_resource_of(&self, model: impl Into<TypeId>) -> Option<&Arc<dyn Resource<U>>> {
+        let model = model.into();
+        self.resources
+            .iter()
+            .find(|r| r.identity().model() == model && r.identity().parent_model().is_none())
+    }
+
+    pub(crate) fn parent_of(&self, nested: &dyn Resource<U>) -> Option<&Arc<dyn Resource<U>>> {
+        self.unnested_resource_of(nested.identity().parent_model()?)
+    }
 }
 
 impl<U: PanelUser> AnyPanel<U> {
@@ -695,24 +707,12 @@ impl<U: PanelUser> AnyPanel<U> {
         })
     }
 
-    pub(crate) fn parent_of(&self, nested: &dyn Resource<U>) -> Option<&Arc<dyn Resource<U>>> {
-        self.unnested_resource_of(nested.identity().parent_model()?)
-    }
-
     pub(crate) fn managed_resource_of(&self, model: impl Into<TypeId>) -> Option<RelatedResource<'_, U>> {
         let resource = &**self.resource_of(model)?;
         Some(RelatedResource {
             resource,
             parent: self.parent_of(resource).map(|parent| &**parent),
         })
-    }
-
-    // Its URLs name no parent record.
-    pub(crate) fn unnested_resource_of(&self, model: impl Into<TypeId>) -> Option<&Arc<dyn Resource<U>>> {
-        let model = model.into();
-        self.resources
-            .iter()
-            .find(|r| r.identity().model() == model && r.identity().parent_model().is_none())
     }
 
     // As `unnested_resource_of`, of the model whose morph name is `morph`.

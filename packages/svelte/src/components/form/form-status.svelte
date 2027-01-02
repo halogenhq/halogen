@@ -77,9 +77,7 @@
     </div>
     {#if !saving && failure}
         <div role="alert" class="flex items-center gap-2 text-destructive">
-            <span class="flex items-center gap-1.5">
-                <CircleAlertIcon aria-hidden="true" />{t(FAILURES[failure])}
-            </span>
+            <span class="flex items-center gap-1.5"><CircleAlertIcon aria-hidden="true" />{t(FAILURES[failure])}</span>
             <Button type="button" variant="outline" size="sm" class="text-foreground" onclick={onRetry}>
                 {t('network.retry')}
             </Button>

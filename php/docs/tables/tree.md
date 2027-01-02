@@ -84,7 +84,7 @@ From the keyboard, Space picks a row up and drops it. The up and down arrows cha
 
 A move to another parent is an edit of the record, so it goes through the form. The form needs a [tree select](../forms/relationship-select.md#tree-selects) of the parent that [leaves out the record itself](../forms/relationship-select.md#leaving-out-the-record-being-edited), as in the first example. If it's missing, the panel doesn't start.
 
-Halogen numbers the positions from 1 under each parent. A list that sorts by the position alone, such as an export or the API, mixes the branches.
+Halogen numbers the positions from 1 under each parent. A new record comes last under its parent, and so does one whose parent changes in the form. A list that sorts by the position alone, such as an export or the API, mixes the branches.
 
 ### Choosing who may move a record
 

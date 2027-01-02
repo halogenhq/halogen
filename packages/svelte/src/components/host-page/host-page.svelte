@@ -29,7 +29,7 @@
     {#if Page}
         <Page {...props} />
     {:else}
-        {@const { title, maxContentWidth, props: own } = props}
+        {const { title, maxContentWidth, props: own } = $derived(props)}
         <HostBoundary {name}>
             <HostElement {name} props={{ title, maxContentWidth, props: own }} onLayout={setLayoutProps} />
         </HostBoundary>

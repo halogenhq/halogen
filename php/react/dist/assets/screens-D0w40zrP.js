@@ -1,1 +1,0 @@
-import{Qo as e,xo as t}from"./app-CjdenmzF.js";import{Bt as n,Pt as r}from"./records-CUjyQjPC.js";async function i(n,r,i){let a=await t({method:`get`,url:n,params:r,signal:i});return Object.values(a).forEach(e),a}function a({records:e,resource:t},i){return n(e,t,i,r(e,t.table.countLimit))}export{a as n,i as t};

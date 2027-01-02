@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust, a list and its export leave a column of a required has-one relation blank where the related record is in the trash, where they answered a 500.
+time: 2027-01-02T06:00:00.000000+07:00

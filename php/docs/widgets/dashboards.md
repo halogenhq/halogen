@@ -131,9 +131,9 @@ If a policy hides a resource from you, its card is missing. In debug mode, the p
 
 ## Arranging the widgets
 
-Widgets sit in a grid of two columns. Stats and tables take the whole row, and a chart or a custom widget takes one column. If a chart is alone in its row, it fills the row.
+Stats and tables take the whole row. Charts and custom widgets share a row: two from `42rem`, and up to three from `64rem`. Halogen divides them so that every row is full. Of five charts, two share the first row and three the second, and four make two rows of two. The widths are those of the page beside the sidebar, not of the window.
 
-You may set the number of columns using the `columns` method, and the width of a widget using `columnSpan`. In this example, the revenue takes two of three columns:
+You may set the number of columns yourself using the `columns` method, and the width of a widget using `columnSpan`. In this example, the revenue takes two of three columns:
 
 ```php title="app/Admin/Dashboards/ShopDashboard.php" preview="A dashboard whose revenue chart is twice as wide as the doughnut of orders by status beside it."
 use App\Admin\Widgets\OrdersByStatus;
@@ -165,6 +165,8 @@ final class ShopDashboard extends Dashboard
 ```
 
 Return a number from `columns`, such as `3`, for the most columns that the grid may have. Halogen uses fewer when they don't fit, because each column stays at least 14rem wide.
+
+With a number of your own, each widget keeps its column, and only a widget alone in its row fills it.
 
 For exact control, give a number for each size, as in this example, which has one column until there is room for three. The sizes measure the grid itself, not the screen.
 
@@ -323,6 +325,122 @@ Some features of a form need a record, so they don't work in filters. The panel 
 - a condition that depends on itself, such as two fields that hide each other
 
 File uploads don't work in filters either.
+
+### Choosing a period
+
+Instead of two dates, you may offer a few periods in a select, such as the last 7 or 30 days. The address holds the name of the period, so a saved link always covers the days up to today. First, write an enum for the periods, and turn the choice into a first and a last day:
+
+```php title="app/Admin/Dashboards/Period.php"
+use Halogen\HasLabel;
+
+enum Period: string implements HasLabel
+{
+    case Week = 'week';
+    case Month = 'month';
+    case Quarter = 'quarter';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Week => 'Last 7 days',
+            self::Month => 'Last 30 days',
+            self::Quarter => 'Last 90 days',
+        };
+    }
+
+    public function days(): int
+    {
+        return match ($this) {
+            self::Week => 7,
+            self::Month => 30,
+            self::Quarter => 90,
+        };
+    }
+}
+```
+
+```php title="app/Admin/Dashboards/SalesFilters.php"
+use Carbon\CarbonImmutable;
+use Halogen\Action\Input;
+use Halogen\I18n\Timezone;
+
+final readonly class SalesFilters implements Input
+{
+    public function __construct(public ?Period $period = null) {}
+
+    /** @return array{CarbonImmutable, CarbonImmutable} The first and the last day of the period: the last 30 days, unless set. */
+    public function days(): array
+    {
+        $today = CarbonImmutable::today(Timezone::current());
+        $days = ($this->period ?? Period::Month)->days();
+
+        return [$today->subDays($days - 1), $today];
+    }
+}
+```
+
+Then, show the periods in a select:
+
+```php title="app/Admin/Dashboards/SalesDashboard.php"
+use App\Admin\Widgets\SalesOverview;
+use Halogen\Dashboard;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Form;
+use Halogen\Form\Select;
+
+/** @extends Dashboard<SalesFilters> */
+final class SalesDashboard extends Dashboard
+{
+    protected string $filters = SalesFilters::class;
+
+    public function ability(): string
+    {
+        return 'view-revenue';
+    }
+
+    public function filtersForm(Columns $filters): Form
+    {
+        return Form::make([
+            Select::enum($filters->period)->label('Period')->nullable()->placeholder('Last 30 days'),
+        ]);
+    }
+
+    public function widgets(): array
+    {
+        return [SalesOverview::class];
+    }
+}
+```
+
+Finally, give the same two days to each figure. In this example, the [stat](stats.md#given-days) counts the orders of the period and compares them with as many days before, and the line shows each day:
+
+```php title="app/Admin/Widgets/SalesOverview.php"
+use App\Admin\Dashboards\SalesFilters;
+use App\Models\Order;
+use Halogen\Eloquent\Columns;
+use Halogen\Schema\Interval;
+use Halogen\Widgets\Context;
+use Halogen\Widgets\Stat;
+use Halogen\Widgets\StatsOverview;
+use Halogen\Widgets\StatsOverviewWidget;
+use Halogen\Widgets\Trend;
+
+/** @extends StatsOverviewWidget<SalesFilters> */
+final class SalesOverview extends StatsOverviewWidget
+{
+    public function content(Context $context): StatsOverview
+    {
+        [$from, $to] = $context->filters->days();
+        $orders = $context->scope(Order::query());
+        $placed = (new Columns(Order::class))->placed_at;
+        $days = Trend::of($orders, $placed)->per(Interval::Day)->between($from, $to)->count();
+
+        return StatsOverview::make([
+            Stat::count('Orders', $orders)->compareBetween($placed, $from, $to)->chart($days),
+        ]);
+    }
+}
+```
 
 ### Moving the filters into a dialog
 

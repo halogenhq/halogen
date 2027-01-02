@@ -43,8 +43,8 @@ These examples show how a few common lines look:
 | `make:filament-importer`, `make:filament-exporter` | `make:halogen-importer`, `make:halogen-exporter` |
 | `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, with `--column` or `--entry` for the last two |
 | `make:filament-theme` | `make:halogen-theme` |
-| The plugin skeleton | `make:halogen-plugin StockAlerts --package` |
-| A package of icons | `make:halogen-icon-set Phosphor` |
+| The plugin skeleton | `make:halogen-plugin StockAlerts --package --repository https://github.com/acme/halogen-stock-alerts` |
+| A package of icons | [An icon set](../panels/appearance.md#icon-sets), in a package that you write |
 | Publishing the stubs | `vendor:publish --tag=halogen-stubs` |
 | `filament:check-translations` | `halogen:doctor`, which lists the labels that a language leaves in English |
 | `filament:optimize`, `filament:optimize-clear` | `halogen:cache`, `halogen:clear`. Laravel's `optimize` and `optimize:clear` run them too. |
@@ -424,7 +424,7 @@ These features of Halogen have no row above. Each has a page or a section of its
 | To | Use |
 |---|---|
 | Catch a wrong field type | PHPStan and the test of your panel, since a field takes the column of the model |
-| Catch a mistake before anyone opens the panel | The [checks at startup](.md) |
+| Catch a mistake before anyone opens the panel | The [checks at startup](error-messages.md) |
 | Check your database and assets | [`halogen:doctor`](commands.md#halogendoctor) |
 | Choose what draws the panel | `renderer(React::class)`, `renderer(Vue::class)`, `renderer(Svelte::class)` |
 | Share a component without a framework | [Custom elements](../customization/custom-elements.md) |

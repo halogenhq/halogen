@@ -45,11 +45,17 @@
 
 {#snippet breadcrumbs()}<ContentBreadcrumbs {title} breadcrumbs={crumbs} {tabs} />{/snippet}
 
-{#snippet actions()}{#if place === 'header'}<PageActions actions={given} {resetKey} />{:else}<div
-            class="h-9 pointer-coarse:h-11"
-        ></div>{/if}{/snippet}
+{#snippet actions()}
+    {#if place === 'header'}
+        <PageActions actions={given} {resetKey} />
+    {:else}
+        <div class="h-9 pointer-coarse:h-11"></div>
+    {/if}
+{/snippet}
 
-{#snippet filters()}{#if guarded}<GuardedPart part={guarded} {resetKey} />{/if}{/snippet}
+{#snippet filters()}
+    {#if guarded}<GuardedPart part={guarded} {resetKey} />{/if}
+{/snippet}
 
 <PageHeader
     data-halogen-page-header=""

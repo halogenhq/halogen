@@ -1,0 +1,1 @@
+import{Ca as e,Mr as r,wa as n}from"./svelte-BUkq9jUT.js";import{t}from"./saved-views-CBJ-PsvC.js";function i(i,a){n(a,!0),r(()=>{let e=t(a.views.views,a.url);e?.isDefault&&e.isOwn&&e.state.layout&&a.onLayout(e.state.layout)}),e()}export{i as default};

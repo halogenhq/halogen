@@ -1,6 +1,6 @@
 # Results & Undo
 
-Tell your team what an action did, send them somewhere, give them a file or let them take it back.
+Tell your team what an action did, send them somewhere, give them a file or a key, or let them take it back.
 
 ## Introduction
 
@@ -207,7 +207,65 @@ The browser first gets a link that works once and only for five minutes. Your ha
 
 A PDF, an image or a ZIP file goes into the same response. If you make PDFs with a library, write its bytes in the function that `action.Download` takes.
 
-You may download from a record, a selection, and the header of a list, a page or a dashboard. It doesn't work in a relation manager, the user menu or a form, or [on the queue](queued-actions.md).
+You may download from a record, a selection, and the header of a list, a page or a dashboard. It also works in a [relation manager](../resources/managing-relationships.md) and [on the queue](queued-actions.md#files), but not in the user menu or a form.
+
+### Opening the file in the page
+
+Your team may only want to read a file, such as an invoice. Call `Openable` in place of `Downloads`, and the file opens over the page:
+
+```go title="admin/open_invoice.go"
+import (
+	"context"
+	"io"
+
+	"go.laravel.com/storage"
+
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
+
+	"shop/models"
+)
+
+// OpenInvoice shows the order's invoice, which the accounts keep as a PDF.
+type OpenInvoice struct{}
+
+func (OpenInvoice) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
+	return d.Label("Invoice").Icon(schema.IconFileText).Openable()
+}
+
+func (OpenInvoice) Authorize(context.Context, *models.User, *models.Order) error {
+	return nil
+}
+
+func (OpenInvoice) Handle(ctx context.Context, order *models.Order, _ *models.User, _ struct{}) (*action.Result, error) {
+	disk, path := storage.Use("local"), "invoices/"+order.Number+".pdf"
+	if missing, err := disk.Missing(ctx, path); err != nil {
+		return nil, err
+	} else if missing {
+		return action.Danger("This order has no invoice yet."), nil
+	}
+	invoice, err := disk.Get(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+
+	return action.Download("invoice-"+order.Number+".pdf", func(w io.Writer) error {
+		_, err := w.Write(invoice)
+		return err
+	}), nil
+}
+
+```
+
+It opens in the same viewer as the files of a record, where your team may also download it. The viewer shows [images, PDFs, audio and video](../infolists/file-entry.md#which-files-open). Any other type of file downloads instead.
+
+### Where Halogen keeps the file
+
+Halogen keeps the file of an action that opens it, runs in a relation manager or runs on the queue. Your handler then runs once, as soon as someone presses the button or the job starts, and not when the browser follows a link.
+
+The file goes on the panel's [private disk](../production/queues-and-files.md#files). Only the person who ran the action gets a link to it, which works for about half an hour. The file stays there for a week, or for [the time you choose](../production/queues-and-files.md#keeping-exports-longer).
+
+If that disk is a bucket, allow it in your [content security policy](../production/security.md#allowing-the-files-of-a-disk), so that images, audio and video open over the page.
 
 ### One file for a selection
 
@@ -318,6 +376,60 @@ func (DownloadStockList) Handle(ctx context.Context, _ *models.User, _ struct{})
 
 To download the rows of a list as your team filtered them, use an [export](../resources/exporting.md).
 
+## Showing a value once
+
+Some actions make a value that nobody should be able to read later, such as an API key or a private link. Call `Reveals` in the definition and return `action.Reveal` with a title and each value under its label:
+
+```go title="admin/rotate_api_key.go"
+import (
+	"context"
+	"fmt"
+
+	"go.laravel.com/str"
+
+	"halogenhq.dev/halogen/action"
+
+	"shop/models"
+	"shop/policies"
+)
+
+// RotateAPIKey replaces the key that a customer orders with.
+type RotateAPIKey struct{}
+
+func (RotateAPIKey) Definition(d *action.Definition[models.Customer, struct{}]) *action.Definition[models.Customer, struct{}] {
+	return d.Label("Rotate API key").RequiresConfirmation().Reveals()
+}
+
+func (RotateAPIKey) Authorize(ctx context.Context, user *models.User, customer *models.Customer) error {
+	return policies.UpdateCustomer(customer)(ctx, user)
+}
+
+func (RotateAPIKey) Handle(ctx context.Context, customer *models.Customer, _ *models.User, _ struct{}) (*action.Result, error) {
+	id, secret, err := rotateKey(ctx, customer)
+	if err != nil {
+		return nil, err
+	}
+
+	return action.Reveal(action.NewRevealedValues("API key rotated").
+		Description("Copy the key now. The old one stopped working.").
+		Value("Key ID", id).
+		Value("API key", secret)), nil
+}
+
+```
+
+The values open in a dialog, each with a button that copies it. The dialog stays until the user presses **Done**, and no toast appears. Without a `Description`, it says "Copy this now: it won't be shown again".
+
+Halogen sends the values with the next page and keeps them nowhere else. The [activity log](../resources/activity-log.md) only says that the action ran. In your own database, store a hash of a key and not the key itself.
+
+:::warning
+Never put such a value in a toast, in [data](#returning-data) or in a [reported change](#reporting-changes-outside-the-record). Halogen may store those or send them to a script.
+:::
+
+Only the panel's pages run such an action, because nothing else can show the dialog. The [HTTP API](../ai-and-api/http-api.md), the [MCP server](../ai-and-api/mcp-server.md) and the assistant refuse it before your handler runs.
+
+It works on a record, in the header of a list or a page, and on a selection that is [handled in one call](bulk-actions.md#handling-the-selection-in-one-call). It can't make a file or run [on the queue](queued-actions.md), and the panel's test refuses one that does.
+
 ## Running an action from a toast
 
 A toast may offer the next step. For example, once a payment arrives, your team may want to ship the order. Get the action's address from the resource's `RunURL` and pass it to the button's `RunURL`:
@@ -349,7 +461,7 @@ func PaymentCleared(ctx context.Context, orders *halogen.Resource[models.Order, 
 
 ```
 
-This works for actions without fields. Halogen checks access and the rate limit when someone presses the button, not when you send the toast. To close the toast at the same time, use `Close`.
+This works for actions without fields, which don't [require a version](#requiring-the-version-the-user-saw). Halogen checks access and the rate limit when someone presses the button, not when you send the toast. To close the toast at the same time, use `Close`.
 
 ## Returning data
 
@@ -573,7 +685,7 @@ This example only shows the check. Its handler doesn't refund anything.
 
 The user sees "The order has changed. Reload and try again." and may look again. A [bulk action](bulk-actions.md) skips orders that have changed and continues with the others.
 
-The panel sends the version for you. A request from your own code that leaves it out isn't checked. See [checking a version in an action](../resources/editing-records.md#checking-a-version-in-an-action) for more.
+The panel sends the version for you. A request from your own code must [send it too](../resources/editing-records.md#saving-from-your-own-code), or Halogen refuses it.
 
 ## Offering undo
 
@@ -739,7 +851,7 @@ func changeOrder(ctx context.Context, order *models.Order, status models.OrderSt
 
 ```
 
-Add both actions to the resource, or to the relation manager whose rows offer the first. The second one must run on one record, without fields or a download. Halogen checks its policy before showing the button and again when someone presses it.
+Add both actions to the resource, or to the relation manager whose rows offer the first. The second one must run on one record, without fields, a download or a [required version](#requiring-the-version-the-user-saw). Halogen checks its policy before showing the button and again when someone presses it.
 
 If someone bought the items in the meantime, reopening stops with "There isn't enough stock to reopen this order." Turn on `DatabaseTransactions` so that the stock and the status change together.
 
@@ -765,6 +877,8 @@ These methods build an action's result, its instant change and its undo.
 | Next page | `Redirect`, `RedirectExternal` | Open a page in the panel or outside it. |
 | Another tab | `OpenInNewTab` | Open that page in a tab of its own. |
 | File | `Downloads`, `action.Download` | Send a file. |
+| File in the page | `Openable` | Open the file over the page. |
+| Values to copy | `Reveals`, `action.Reveal`, `action.NewRevealedValues`, `Description`, `Value` | Show values once, with a button that copies each. |
 | Button in a toast | `RunURL`, `Close` | Run an action from a toast. |
 | Data | `Data` | Add values for scripts and assistants. |
 | Outside changes | `action.Changed`, `action.NewChange`, `Secret` | Report a change Halogen can't see. |

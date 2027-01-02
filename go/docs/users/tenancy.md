@@ -14,6 +14,8 @@ Tenant[models.Store]()
 
 Every page then belongs to one store, and has the store in its address, such as `/shops/audio/orders`. A menu lets the user switch to another store.
 
+All stores share one database. Halogen tells their records apart by the [store that owns each one](#ownership), and doesn't give a store a database of its own.
+
 ## Setting up the models
 
 Give the store a name and a logo with two methods. Then add two methods to the user, which say which stores they may open. This example keeps the members of each store in a `store_user` table:

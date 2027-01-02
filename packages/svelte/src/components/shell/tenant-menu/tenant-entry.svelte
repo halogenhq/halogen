@@ -23,7 +23,7 @@
 
 <li>
     {#if item.action}
-        {@const { action } = item}
+        {const action = $derived(item.action)}
         <button type="button" class={className} onclick={() => onRun(action)}>{@render content()}</button>
     {:else if item.openUrlInNewTab}
         <a href={url} target="_blank" rel="noopener noreferrer" class={className} onclick={onVisit}>

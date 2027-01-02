@@ -40,7 +40,7 @@ final class ProductResource extends Resource
 }
 ```
 
-The column holds HTML. When someone saves the form, the server keeps only the formatting that the editor can write, and removes the rest. An empty editor saves an empty string, or null if you call `nullable` on the field.
+The column holds HTML. When someone saves the form, the server keeps only the formatting that the editor can write, and removes the rest. Content that nobody changed stays as it is stored. An empty editor saves an empty string, or null if you call `nullable` on the field.
 
 You may store a JSON document instead of HTML. Cast the column to `array` in your model. The document has the format of TipTap, the library that the editor is built on.
 
@@ -176,6 +176,21 @@ RichEditor::make($product->description)->nullable()
 
 Longer text scrolls inside the editor. Both methods take a CSS length, such as `16rem` or `400px`.
 
+## Limiting the length
+
+You may limit the characters of the text using `maxLength`, and ask for a few of them using `minLength`. Show [the count](fields.md#counting-characters) below the editor, so that your team sees what's left:
+
+```php title="app/Admin/ProductResource.php"
+use Halogen\Form\RichEditor;
+use Halogen\Form\Slot;
+
+RichEditor::make($product->description)->nullable()
+    ->maxLength(300)
+    ->belowContent(Slot::characterCount()),
+```
+
+Only the text counts, the captions of images included. Formatting, links, images and line ends don't, and a mention counts as the name it shows. The editor lets someone write past the limit, where the count turns red, and the save asks for a shorter text.
+
 ## Choosing the text colors
 
 By default, the `TextColor` button offers eight colors. You may offer your own using the `textColors` method. The button isn't in the default toolbar, so add it too:
@@ -213,7 +228,7 @@ You can't allow a protocol that may run code or hold a file, such as `javascript
 
 ## Adding images
 
-Your team may add images with the `AttachFiles` button. By default, the editor takes PNG, JPEG, GIF and WebP images of up to 12 MB.
+Your team may add an image with the `AttachFiles` button, paste it into the text or drop it where it goes. By default, the editor takes PNG, JPEG, GIF and WebP images of up to 12 MB. If you leave the button out of the toolbar, the editor takes no images.
 
 You may choose the types using `fileAttachmentsAcceptedFileTypes` and the largest size using `fileAttachmentsMaxSize`. The size is a number of kilobytes, each of 1,024 bytes:
 
@@ -249,6 +264,12 @@ The text keeps the path of a private image, not its URL. Use Halogen to [render 
 When someone selects an image, a button lets them write its alternative text. A screen reader reads this text aloud, and a browser shows it if the image doesn't load.
 
 An image that someone adds has an empty text, which tells a screen reader to skip it. That suits an image that is only a decoration. Your site receives the text in the `alt` attribute of the image.
+
+### Captioning an image
+
+When someone selects an image, the **Caption** button opens a line below it for words that every reader sees, such as who took the photo. They may format these words and link them. The down arrow moves from a selected image into its caption, Enter goes on below the image, and Backspace in an empty caption removes the caption alone.
+
+A caption doesn't replace the alternative text, so write both for an image that says something. Your site receives the image and its caption in a `<figure>`, with the words in its `<figcaption>`. An image without a caption stays a plain `<img>`.
 
 ### Resizing images
 
@@ -520,7 +541,28 @@ public function content(): Content
 }
 ```
 
-The renderer checks the HTML again before it returns it, and escapes the values. A tag without a value shows its name in braces. The method takes a JSON document too.
+The renderer checks the HTML again before it returns it, and escapes the text of each tag. A tag without a value shows its name in braces. The method takes a JSON document too.
+
+A tag may also stand for HTML of your own, such as a table of the items in an order. Return an `Htmlable`, such as a view:
+
+```php title="app/Mail/OrderItemsMessage.php"
+use App\Models\Order;
+use Illuminate\Contracts\Support\Htmlable;
+
+/** The email's message, with the order's items as a view renders them. */
+public function message(Order $order, string $text, Htmlable $items): Htmlable
+{
+    return RichContentRenderer::make()
+        ->mergeTagsUsing(fn (string $tag): string|Htmlable|null => match ($tag) {
+            'order_number' => $order->number,
+            'items' => $items,
+            default => null,
+        })
+        ->toHtml($text);
+}
+```
+
+The renderer doesn't check or escape this HTML, so escape what you put in it, as a view does.
 
 Give the renderer the same options as the editor that wrote the text, such as its blocks, colors and disk. It leaves out anything it doesn't know:
 
@@ -530,7 +572,6 @@ use App\Models\Product;
 use Halogen\Files\FileVisibility;
 use Halogen\RichContent\RichContentExtension;
 use Halogen\RichContent\TextColor;
-use Illuminate\Contracts\Support\Htmlable;
 
 /** The description's HTML, for the product's page on the store. */
 public function description(Product $product): Htmlable
@@ -545,6 +586,8 @@ public function description(Product $product): Htmlable
         ->toHtml($product->description);
 }
 ```
+
+Each link has `rel="noopener noreferrer"`, and search engines follow it. If people outside your team write the text, replace that with `rel="ugc noopener noreferrer"` before you show it, which [tells Google](https://developers.google.com/search/docs/crawling-indexing/qualify-outbound-links) that your users added the link.
 
 In the panel, a [text entry](../infolists/text-entry.md) or a [text column](../tables/text-column.md) may show the HTML.
 
@@ -561,6 +604,7 @@ A rich editor also has the [methods fields share](fields.md).
 | Floating toolbar | `floatingToolbar` | Show buttons beside the cursor. |
 | Scrolling toolbar | `withoutStickyToolbar` | Let the toolbar scroll away. |
 | Height | `minHeight`, `maxHeight` | Set where the editor starts and stops growing. |
+| Length | `maxLength`, `minLength` | Limit the characters of the text. |
 | Colors | `textColors`, `TextColor::make`, `label`, `TextColor::defaults` | Choose the text colors. |
 | Links | `linkProtocols` | Allow other kinds of link. |
 | Image types | `fileAttachmentsAcceptedFileTypes` | Limit the types of image. |

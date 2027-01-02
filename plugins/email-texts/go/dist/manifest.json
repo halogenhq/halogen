@@ -1,0 +1,17 @@
+{
+  "src/email-texts-preview.js": {
+    "file": "email-texts-preview.js",
+    "name": "email-texts-preview",
+    "src": "src/email-texts-preview.js",
+    "isDynamicEntry": true
+  },
+  "src/email-texts.js": {
+    "file": "email-texts.js",
+    "name": "email-texts",
+    "src": "src/email-texts.js",
+    "isEntry": true,
+    "dynamicImports": [
+      "src/email-texts-preview.js"
+    ]
+  }
+}

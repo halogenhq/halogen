@@ -20,6 +20,7 @@ use super::facts::RecordFacts;
 use super::order::{ROW_KEY, ShownRelated, Term, collated_translation};
 use super::query::ModelQuery;
 use super::record_files::Table;
+use super::records::Records;
 use super::relations::{ForeignKey, RelationColumn, RelationFact};
 use crate::form::input::to_wire;
 use crate::form::json_schema;
@@ -657,6 +658,23 @@ impl ModelFacts {
                 };
                 column.load(query, condition)
             })
+    }
+
+    // Loads into `records`, which the query of `with_relations` read, the relations that it can't load there.
+    pub(crate) async fn load_relations(
+        &self,
+        records: &mut Records,
+        shown: &[&str],
+        related: &ShownRelated,
+    ) -> laravel::Result<()> {
+        for column in &self.relation_columns {
+            if shown.contains(&column.key())
+                && let Some(condition) = related.shown(column.relation())
+            {
+                column.load_found(records, condition).await?;
+            }
+        }
+        Ok(())
     }
 
     // The values of the relation columns that `shown` names, from the relations that `with_relations` loaded with

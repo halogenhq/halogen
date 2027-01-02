@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-BLXQ4ufn.js";import{Ut as t,Y as e,ir as r,it as i,ur as a}from"./vue-DsQ-uCCU.js";import{_ as o}from"./app-DJUUgV81.js";var s={hidden:``},c=i({__name:`sortable-instructions`,setup(n){let i=o();return(n,o)=>(t(),e(`span`,s,a(r(i)(`forms.fields.sortable.instructions`)),1))}}),l=n({default:()=>u}),u=c;export{l as n,u as t};

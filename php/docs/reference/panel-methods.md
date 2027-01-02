@@ -39,6 +39,7 @@ These methods name the panel and choose where it answers:
 | [Domain](../production/deployment.md#giving-the-panel-its-own-domain) | `domain` | Answer on one host only. |
 | [No pages](../panels/index.md#serving-a-panel-without-pages) | `withoutUi` | Serve only the API, the MCP server and the ready check. |
 | [At the start](../panels/index.md#running-code-when-the-panel-starts) | `onBoot` | Run your code when the panel starts. |
+| [At the cleanup](../plugins/build-a-plugin.md#deleting-old-rows) | `onPrune` | Delete old rows of your own. |
 
 ## Adding resources and pages
 
@@ -108,14 +109,14 @@ These methods choose where uploads and exports go, and how much a user may uploa
 ->exportsRetention(days: 2);
 ```
 
-In this panel, nobody can download an export after two days, where the default is a week. The [cleanup](commands.md#halogenprune) then deletes the file.
+In this panel, nobody can download an export or the file of an action after two days, where the default is a week. The [cleanup](commands.md#halogenprune) then deletes the file.
 
 | Option | Method | Does |
 |---|---|---|
 | [Disk](../production/queues-and-files.md#files) | `filesDisk` | Keep files on another disk. |
 | [Public disk](../production/queues-and-files.md#files) | `allowPublicFilesDisk` | Accept a disk whose files anyone can open. |
 | [Upload limit](../production/queues-and-files.md#limiting-uploads) | `maxPendingUploadBytes` | Limit the files a user uploads before saving. |
-| [Exports](../production/queues-and-files.md#keeping-exports-longer) | `exportsRetention` | Choose how long exports and import files stay. |
+| [Exports](../production/queues-and-files.md#keeping-exports-longer) | `exportsRetention` | Choose how long exports, import files and the files of actions stay. |
 | [Excel imports](../resources/importing.md#reading-excel-workbooks) | On by default | Read Excel files as well as CSV. |
 
 ## Logging in
@@ -131,6 +132,7 @@ These methods change the login page and the pages around it:
 | [Failed logins](../users/login.md#limit-failed-logins) | `loginRateLimit` | Limit the attempts. |
 | [Least time](../users/login.md#make-every-attempt-take-as-long) | `timebox` | Set how long a password login or a request for a reset link takes at least. The default is 500 ms. |
 | [Idle logout](../users/login.md#idle-timeout) | `idleTimeout` | Log out a user who does nothing for this long. There is no limit by default. |
+| [Login lifetime](../users/login.md#login-lifetime) | `loginLifetime` | End a login after this long, however busy the user is. There is no limit by default. |
 | [Show password](../users/login.md#hiding-what-is-typed) | `withoutRevealablePasswords` | Remove the button that shows a password. |
 | [Password reset](../users/password-reset.md) | `passwordReset` | Send a link to users who forgot theirs. A reset [ends their tokens and connected apps](../users/password-reset.md#access-tokens-and-connected-apps). |
 | [Reset forms](../users/password-reset.md#changing-the-forms) | `passwordResetPages` | Use forms of your own. |
@@ -163,6 +165,7 @@ These methods control what the browser may load and keep:
 | Option | Method | Does |
 |---|---|---|
 | [Other addresses](../production/security.md#allowing-another-address) | `contentSecurityPolicy` | Load images, scripts or styles from another host. |
+| [Disks](../production/security.md#allowing-the-files-of-a-disk) | `contentSecurityPolicyDisk` | Show the images, audio and video of a disk with an address of its own. |
 | [Try it first](../production/security.md#trying-a-policy-first) | `contentSecurityPolicyReportOnly` | Report what would be refused without refusing it. |
 | [Reports](../production/security.md#seeing-what-was-refused) | `contentSecurityPolicyReportTo`, `contentSecurityPolicyReportToPanel` | Send reports to a service, or to your own log. |
 | [History](../production/security.md#protecting-the-browsers-history) | `withoutHistoryEncryption` | Keep pages in the browser's history as plain text. |
@@ -285,9 +288,11 @@ These methods let your team share views, write together and see who did what:
 | [Saved views](../tables/tabs-and-saved-views.md#setting-up-the-store) | `savedViews` | Keep the filters and columns of a list. |
 | [Activity log](../resources/activity-log.md#setting-up-the-log) | `activityLog` | Record each change. |
 | [Activity page](../resources/activity-log.md#adding-the-activity-page) | `activityLogPageFor` | Show every change on one page. |
+| [Activity export](../resources/activity-log.md#exporting-the-entries) | `activityLogExportFor` | Let people export that page. |
 | [Old entries](../resources/activity-log.md#deleting-old-entries) | `activityLogRetention` | Delete entries after a time. |
 | [Discussions](../panels/collaboration.md#set-up-discussions) | `discussions` | Let your team comment on records. |
 | [Emails](../panels/collaboration.md#sending-an-email-too) | `discussionMail` | Email those who are mentioned. |
+| [Mutes](../panels/collaboration.md#mute) | `discussionMutes` | Let people mute a thread and turn the emails off. |
 | [Shared drafts](../panels/collaboration.md#setting-it-up) | `collaborationDrafts` | Let several people write in one field. |
 | [Old drafts](../panels/collaboration.md#deleting-old-drafts) | `collaborationDraftRetention` | Delete drafts after a time. |
 
@@ -361,7 +366,7 @@ When a call can't go ahead, it throws the exception that Laravel would answer th
 
 To check for a change, pass the `version` that `read` gave you to `update`, `delete` or `run`. Without it, the call goes ahead whatever another user saved in between.
 
-`UserRecords` doesn't upload files, and doesn't run an action that asks for a password or downloads a file.
+`UserRecords` doesn't upload files, and doesn't run an action that asks for a password, shows a value once or downloads a file outside the queue.
 
 ### Looking up what a panel has
 
@@ -375,9 +380,13 @@ To list what the panel checks and ask about one user, use the `PanelAbilities` c
 |---|---|
 | `id` | The ID of the panel. |
 | `path` | Its path, without slashes around it. |
+| `domain` | The host it answers on, or `null` if it answers on every host. |
 | `guard` | The guard its users log in with. |
 | `tenant` | The model of its tenants, or `null`. |
 | `resources` | The classes of its resources, with those of its plugins. |
 | `pages` | The classes of its pages. |
+| `locale` | The language it starts in. |
+| `locales` | The languages it has texts for. |
+| `contentLocales` | The names of the [languages that its records are written in](../forms/translatable-fields.md), by their tags. |
 
 To check that a panel starts, use `assertPanelBoots` [in a test](../testing/index.md#starting-the-panel).

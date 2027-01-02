@@ -73,8 +73,10 @@
 
 {#snippet headings(items: ToolbarItem[])}
     <PageHeader title="Posts" description="Every story of the magazine.">
-        {#snippet actions()}<Toolbar {items} {control} {menuItem} label="Actions" />
-            <div popover="manual"></div>{/snippet}
+        {#snippet actions()}
+            <Toolbar {items} {control} {menuItem} label="Actions" />
+            <div popover="manual"></div>
+        {/snippet}
     </PageHeader>
 {/snippet}
 
@@ -171,7 +173,9 @@
     {#if isInCard}<FormCard {footer}>{@render section()}</FormCard>{:else}{@render section()}{/if}
 {/snippet}
 
-{#snippet region()}<Section role="region" title="AI access"><p>Body</p></Section>{/snippet}
+{#snippet region()}
+    <Section role="region" title="AI access"><p>Body</p></Section>
+{/snippet}
 
 {#snippet popupSearch()}
     <Combobox items={['news']} defaultOpen>
@@ -206,7 +210,9 @@
     {#snippet all()}
         <Tip text="Written by hand">Origin</Tip>
         <NameTip name="Copy" keys="mod+c">
-            {#snippet render({ props })}<button {...props}><i>c</i></button>{/snippet}
+            {#snippet render({ props })}
+                <button {...props}><i>c</i></button>
+            {/snippet}
         </NameTip>
         <Reason text="The post is locked">Publish</Reason>
     {/snippet}

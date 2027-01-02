@@ -18,8 +18,10 @@
 
 {#if running}<Spinner />{:else}<ActionIcon {action} />{/if}
 <span class="flex flex-col">
-    {actionLabel(action, t, bulk)}{#if state.disabled && state.tooltip}<span class="text-xs text-muted-foreground">
+    {actionLabel(action, t, bulk)}{#if state.disabled && state.tooltip}
+        <span class="text-xs text-muted-foreground">
             {state.tooltip}
-        </span>{/if}
+        </span>
+    {/if}
 </span>
 {#if action.countBadge}<LoadedMenuBadge {action} />{:else if action.badge}<MenuBadge badge={action.badge} />{/if}

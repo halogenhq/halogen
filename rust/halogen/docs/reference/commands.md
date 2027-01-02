@@ -160,15 +160,17 @@ laravel make:halogen-importer Customer
 This command writes an [action](../actions/index.md) and its test:
 
 ```sh
-laravel make:halogen-action MarkAsShipped --resource OrderResource
+laravel make:halogen-action MarkAsShipped --model Order
 ```
 
 | Option | Does |
 |---|---|
-| `--resource` | Choose the resource whose records it runs on. |
+| `--model` | Choose the model whose records it runs on. |
 | `--bulk` | Run it on the [selected records](../actions/bulk-actions.md). |
-| `--page` | Write an action for the header of a page, such as `--page Reports`. Leave out `--resource` and `--bulk`. |
+| `--page` | Write an action for the header of a page, such as `--page Reports`. Leave out `--model` and `--bulk`. |
 | `--input` | Ask for values in a [modal](../actions/modals.md#collecting-input) first. |
+
+The model needs a resource in your panel. If it has several, or if its resource is in another panel, choose one with `--resource`, as in `--resource DraftResource`.
 
 The command prints where to add the action.
 
@@ -218,15 +220,16 @@ A panel without a home of your own shows Halogen's.
 This command writes a [widget](../widgets/index.md) for your dashboard:
 
 ```sh
-laravel make:halogen-widget RecentOrders --table --resource OrderResource
+laravel make:halogen-widget RecentOrders --table --model Order
 ```
 
 | Option | Does |
 |---|---|
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
-| `--table` | List five records of the resource that you name with `--resource`: the latest, if its table sorts by `created_at`. It takes no model. |
-| `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
+| `--table` | List five records of the model that you name with `--model`: the latest, if the table of its resource sorts by `created_at`. |
+| `--model` | Use the records of this model. To count several in a row of figures, repeat it, as in `--model Order --model Customer`. |
+| `--resource` | Choose the resource that a table reads, if the model has several. |
 | `--without-dashboard` | Don't add the widget to the dashboard. |
 | `--panel` | Write it for another panel, as in `--panel Wholesale`. The default is the admin panel. |
 
@@ -279,22 +282,6 @@ This command writes `resources/css/halogen/theme.css`, the start of [a theme](..
 laravel make:halogen-theme
 ```
 
-To write a theme that you can share, give it a name and add `--crate`:
-
-```sh
-laravel make:halogen-theme Soft --crate --vendor acme
-```
-
-### make
-
-This command writes a package with [icons of your own](../panels/appearance.md#icon-sets):
-
-```sh
-laravel make:halogen-icon-set Phosphor --vendor acme
-```
-
-Replace the drawings in its `icons.json`, then run the test it comes with. The names `Phosphor` and `PhosphorIcons` give the same package.
-
 ### make
 
 This command writes a [plugin](../plugins/build-a-plugin.md) inside your application:
@@ -307,18 +294,13 @@ laravel make:halogen-plugin StockAlerts --element
 |---|---|
 | `--element` | Draw its parts with [custom elements](../customization/custom-elements.md). |
 | `--crate` | Write [a package](../plugins/publish-a-plugin.md) that you can share. |
-| `--migration` | Add a table of its own. It needs `--crate`. |
-
-### Options of a package
-
-A theme, an icon set or a plugin to share gets a directory of its own under `packages`. These options name it:
-
-| Option | Does |
-|---|---|
-| `--vendor` | Put your name before the package's, as in `acme-halogen-soft-theme`. |
+| `--migration` | Add a table of its own. |
+| `--vendor` | Put your name before the package's, as in `acme-halogen-stock-alerts`. |
 | `--repository` | Give the address of its repository. |
 
-To use the package in your application, [install it](../plugins/index.md#install) like any other.
+The last three options are for a package, so they need `--crate`.
+
+To use a package that you wrote in your application, [install it](../plugins/index.md#install) like any other.
 
 ## Changing the templates
 
@@ -340,7 +322,7 @@ The first part of a name tells you what the template is for:
 | `resource.*`, `policy.*`, `relation-manager.*` | The commands for a resource and a relation manager |
 | `action.*`, `page.*`, `dashboard`, `widget.*`, `cluster` | The command of that name |
 | `component.*`, `element.*`, `elements`, `extensions.*` | The command for a component |
-| `plugin.*`, `plugin/`, `theme.*`, `icon-set.*` | The commands for a plugin, a theme and an icon set |
+| `plugin.*`, `plugin/` | The command for a plugin |
 
 Six more come from your panel's renderer. These are `component.field`, `component.column`, `component.entry`, `page.custom`, `theme.css` and `extensions.vite.config`.
 
@@ -357,7 +339,7 @@ laravel halogen:doctor --strict
 | Option | Does |
 |---|---|
 | `--strict` | Exit with `1` when it finds something. |
-| `--advisories` | Also look for known security problems in your plugins. |
+| `--advisories` | Also [look for known security problems](../production/health-checks.md#advisories) in Halogen and your plugins. |
 | `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
 
 You may run it in a test, so that a mistake never reaches production:
@@ -383,13 +365,13 @@ The `halogen:lang` command adds Halogen's messages to a language file of your ap
 laravel halogen:lang es
 ```
 
-It writes to `lang/es.json`, with the English text as the key and an empty translation. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
+It writes to `lang/es.json`, with the English text as the key. The translation is the [community's](../panels/languages.md#community-languages) if the language has one, and empty otherwise. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
 
 [Translating the panel](../panels/languages.md#translations) explains the file.
 
 ## Cleaning up
 
-The `halogen:prune` command deletes files and rows that aren't needed, such as old exports and uploads that were never saved:
+The `halogen:prune` command deletes files and rows that aren't needed, such as old exports, uploads that were never saved and the old rows of a plugin:
 
 ```sh
 laravel halogen:prune
@@ -407,6 +389,20 @@ fn schedule(schedule: &mut Schedule) {
 ```
 
 If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run. See [what the cleanup deletes](../production/queues-and-files.md#schedule-halogenprune), and after how long.
+
+## Erasing a user
+
+The `halogen:forget-user` command erases a user from the tables that your panels keep, by their ID. Run it before you delete them:
+
+```sh
+laravel halogen:forget-user 7
+```
+
+It prints how many rows it changed in each table. [Personal Data](../production/personal-data.md#removing-a-user) says what it deletes, what it empties and what is left for you.
+
+| Option | Does |
+|---|---|
+| `--panel` | Name a panel that the user logs in to, by its ID. You need it if your panels have users of several models. |
 
 ## Running the panel in production
 

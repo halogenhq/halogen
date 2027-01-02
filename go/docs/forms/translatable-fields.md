@@ -70,7 +70,7 @@ ContentLocale("vi", "Vietnamese").
 TranslationDriver(translations{}).
 ```
 
-Each tag must be a valid language tag (BCP 47), and you may use it once.
+Each tag must be a valid language tag (BCP 47), and you may use it once. If you write `pt_BR`, as Laravel names its language files, the column holds the text under `pt-BR`.
 
 The first language is the main one. It's the one that a [condition](#using-the-field-in-a-condition) reads and that a required field asks for.
 

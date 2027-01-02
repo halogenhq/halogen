@@ -335,6 +335,8 @@ pub fn form(form: Form<Order>) -> Form<Order> {
 
 The server ignores a value sent for a disabled field, so the record keeps its own. On the create page, the column uses its default. If the column needs a value and has no default, set it in a [hook](../resources/lifecycle-hooks.md).
 
+A condition follows the values in the form, so someone who may change the status can open the field again. To keep a field from some users, [decide who may change it](fields.md#deciding-who-may-see-or-change-a-field) instead.
+
 ### Locking the whole form
 
 You may also call `disabled_when` on the form. In this example, nobody can edit an order that was delivered or cancelled:
@@ -672,7 +674,74 @@ Each item has the methods of the form, such as `get`, `set` and `set_disabled`. 
 
 Only the fields that you set change. Everything else that your team typed stays as it is, even in the same item. If the user can't see or change a field of the items, setting it has no effect.
 
-Setting a field of an item runs neither the function of that field nor the one of the repeater. You can't add or remove an item this way. To replace the whole list of a JSON column, use `set` with the column.
+Setting a field of an item runs neither the function of that field nor the one of the repeater. To replace the whole list of a JSON column, use `set` with the column.
+
+### Adding and removing the items of a repeater
+
+Sometimes a choice decides which items belong in the list. In this example, choosing a customer starts the order at the products of their last one. The blank lines go first, and an order that has a product already stays as it is:
+
+```rs title="src/admin/resources/orders.rs"
+use halogen::form::{Form, FormState, Repeater, Select, TextInput};
+
+use crate::models::{Customer, Order, OrderItem, Product, User};
+
+pub fn form(form: Form<Order>) -> Form<Order> {
+    form.components((
+        Select::relationship(Order::customer_id, Customer::name)
+            .required()
+            .after_state_updated(repeat_last_order),
+        Repeater::has_many(Order::items).schema(|item: Form<OrderItem>| {
+            item.components((
+                Select::relationship(OrderItem::product_id, Product::name).required(),
+                TextInput::new(OrderItem::quantity).required().default(1),
+                TextInput::new(OrderItem::unit_price).prefix("$").required(),
+            ))
+        }),
+    ))
+}
+
+async fn repeat_last_order(
+    state: &mut FormState<Order>,
+    _user: &User,
+) -> laravel::Result<()> {
+    let Some(customer) = state.get(Order::customer_id) else {
+        return Ok(());
+    };
+    let last = Order::query()
+        .filter(Order::customer_id.eq(customer))
+        .latest(Order::placed_at)
+        .first()
+        .await?;
+    let Some(last) = last else {
+        return Ok(());
+    };
+    let items = OrderItem::query()
+        .filter(OrderItem::order_id.eq(last.id))
+        .get()
+        .await?;
+
+    let mut lines = state.items_mut(Order::items);
+    lines.retain(|line| line.get(OrderItem::product_id).is_some());
+    if !lines.is_empty() {
+        return Ok(());
+    }
+    for item in items {
+        if let Some(line) = lines.add() {
+            line.set(OrderItem::product_id, item.product_id);
+            line.set(OrderItem::unit_price, item.unit_price);
+        }
+    }
+    Ok(())
+}
+```
+
+The `add` method puts an item at the end of the list and returns it. It returns `None` if the list already has its `max_items`. To remove items, pass `retain` a function that returns `true` for the ones to keep.
+
+An item that you add starts at the defaults of its fields, like one that the user adds. That is why each line here has a quantity of 1. The items that stay keep what your team typed in them and any file that is still uploading. The cursor stays where it was, and a screen reader says how many items came and went.
+
+If someone edits the list before the answer arrives, Halogen leaves their list as it is. Nothing is saved until they submit the form. The save then checks the `min_items` of the repeater and whether the user may create and delete the related records.
+
+You can add and remove items even if the repeater uses `without_adding` or `without_deleting`, which only remove the buttons. A repeater that the user can't change keeps its items.
 
 ### Filling a field in an action
 
@@ -913,5 +982,6 @@ These methods belong to a live field and the form its function receives:
 | Timing | `live`, `live_on_blur`, `live_debounced` | Send at each change, on leaving or after a pause. |
 | Values | `get`, `set` | Read or change a field. |
 | Items | `items`, `items_mut` | Read or change the items of a repeater. |
+| Number of items | `add`, `retain` | Add or remove items. |
 | Appearance | `set_options`, `set_hidden`, `set_disabled`, `set_required` | Change a field on the page. |
 | Page | `operation` | Tell the create page from the edit page. |

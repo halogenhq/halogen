@@ -1,0 +1,100 @@
+{
+  "../../../node_modules/zxing-wasm/dist/reader/zxing_reader.wasm": {
+    "file": "zxing_reader-xXr49bmf.wasm",
+    "src": "../../../node_modules/zxing-wasm/dist/reader/zxing_reader.wasm"
+  },
+  "_camera.js": {
+    "file": "camera.js",
+    "name": "camera",
+    "dynamicImports": [
+      "src/barcodes-camera.js"
+    ]
+  },
+  "_draw.js": {
+    "file": "draw.js",
+    "name": "draw"
+  },
+  "_icons.js": {
+    "file": "icons.js",
+    "name": "icons"
+  },
+  "_words.js": {
+    "file": "words.js",
+    "name": "words"
+  },
+  "src/barcodes-camera.js": {
+    "file": "barcodes-camera.js",
+    "name": "barcodes-camera",
+    "src": "src/barcodes-camera.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_icons.js",
+      "_words.js"
+    ],
+    "dynamicImports": [
+      "src/reader.js"
+    ]
+  },
+  "src/barcodes-image.js": {
+    "file": "barcodes-image.js",
+    "name": "barcodes-image",
+    "src": "src/barcodes-image.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_draw.js"
+    ]
+  },
+  "src/barcodes-input.js": {
+    "file": "barcodes-input.js",
+    "name": "barcodes-input",
+    "src": "src/barcodes-input.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_icons.js",
+      "_camera.js"
+    ]
+  },
+  "src/barcodes-labels.js": {
+    "file": "barcodes-labels.js",
+    "name": "barcodes-labels",
+    "src": "src/barcodes-labels.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_icons.js",
+      "_draw.js",
+      "_words.js"
+    ]
+  },
+  "src/barcodes-scan.js": {
+    "file": "barcodes-scan.js",
+    "name": "barcodes-scan",
+    "src": "src/barcodes-scan.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_icons.js",
+      "_camera.js",
+      "_words.js"
+    ]
+  },
+  "src/barcodes.js": {
+    "file": "barcodes.js",
+    "name": "barcodes",
+    "src": "src/barcodes.js",
+    "isEntry": true,
+    "dynamicImports": [
+      "src/barcodes-image.js",
+      "src/barcodes-input.js",
+      "src/barcodes-scan.js",
+      "src/barcodes-labels.js"
+    ]
+  },
+  "src/reader.js": {
+    "file": "reader.js",
+    "name": "reader",
+    "src": "src/reader.js",
+    "isDynamicEntry": true,
+    "assets": [
+      "zxing_reader-xXr49bmf.wasm"
+    ]
+  }
+}

@@ -214,6 +214,83 @@ final class FolderResource extends Resource
 
 `ignoreRecord` leaves the folder itself out of the tree, so that nobody puts a folder inside itself.
 
+## Adding several pictures at once
+
+After a photo shoot, your team may have twenty pictures to add. A [resource action](../actions/index.md#running-an-action-without-a-record) takes them all in one upload, and creates a record for each:
+
+```php title="app/Admin/Actions/UploadPicturesInput.php"
+use Halogen\Action\Input;
+
+final readonly class UploadPicturesInput implements Input
+{
+    /**
+     * @param  list<string>  $pictures
+     * @param  array<string, string>  $names  The name that each file had on the user's computer, by its path.
+     */
+    public function __construct(public array $pictures, public array $names = []) {}
+}
+```
+
+```php title="app/Admin/Actions/UploadPictures.php"
+use App\Models\Asset;
+use Halogen\Action\ActionResult;
+use Halogen\Action\Definition;
+use Halogen\Action\ResourceAction;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\FileUpload;
+use Halogen\Form\Hidden;
+
+/** @extends ResourceAction<Asset, UploadPicturesInput> */
+final class UploadPictures extends ResourceAction
+{
+    public function ability(): string
+    {
+        return 'create';
+    }
+
+    public function definition(Definition $action): Definition
+    {
+        return $action->schema(UploadPicturesInput::class, fn (Columns $input): array => [
+            FileUpload::make($input->pictures)
+                ->image()
+                ->disk('public')
+                ->directory('library')
+                ->required()
+                ->maxFiles(20)
+                ->storeFileNamesIn($input->names),
+            Hidden::make($input->names),
+        ]);
+    }
+
+    public function handle(UploadPicturesInput $input): ActionResult
+    {
+        foreach ($input->pictures as $file) {
+            $asset = new Asset;
+            $asset->title = pathinfo($input->names[$file], PATHINFO_FILENAME);
+            $asset->file = $file;
+            $asset->save();
+        }
+
+        return ActionResult::success('Added '.count($input->pictures).' pictures.');
+    }
+}
+```
+
+Each picture needs a title. `storeFileNamesIn` keeps the name that each file had on the user's computer, so `Summer sale.png` becomes "Summer sale". The hidden field holds the names.
+
+Add the action to the header of the list:
+
+```php title="app/Admin/AssetResource.php"
+use App\Admin\Actions\UploadPictures;
+
+public function indexHeaderActions(): array
+{
+    return [UploadPictures::class];
+}
+```
+
+The button only appears for someone who may create a picture. The action asks the `create` ability of the policy below.
+
 ## Deciding who can change a file
 
 A change in the library reaches every record that uses the file. You may let the whole team add pictures, and only admins replace or delete them:

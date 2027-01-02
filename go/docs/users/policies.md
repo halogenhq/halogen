@@ -300,7 +300,7 @@ Many parts have a `VisibleFor` method that takes an ability. A user who is refus
 - [Render hooks](../customization/render-hooks.md)
 - The [assistant](../ai-and-api/assistant.md)
 
-Two features have a method of their own. `ShareScreensFor` chooses who may share an [assistant screen](../ai-and-api/assistant-screens.md), and `ActivityLogPage` chooses who may open the [activity log](../resources/activity-log.md).
+Two features have methods of their own. `ShareScreensFor` chooses who may share an [assistant screen](../ai-and-api/assistant-screens.md), and `ActivityLogPage` chooses who may open the [activity log](../resources/activity-log.md). `ActivityLogExport` chooses who may export it.
 
 ## Available methods
 

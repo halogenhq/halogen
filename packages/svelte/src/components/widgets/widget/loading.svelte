@@ -24,7 +24,9 @@
 {:else if widget.component === 'StatsOverviewWidget'}
     <StatsLoading heading={widget.heading} description={widget.description} />
 {:else if showsTable(widget)}
-    <SectionCard><SectionBody><LinesLoading {label} heading={widget.heading} /></SectionBody></SectionCard>
+    <SectionCard>
+        <SectionBody><LinesLoading {label} heading={widget.heading} /></SectionBody>
+    </SectionCard>
 {:else}
     <LinesLoading {label} />
 {/if}

@@ -95,6 +95,32 @@ $green = Table::make([
 
 You may use one of the six colors of the panel or [a color of your own](../panels/appearance.md#adding-a-color).
 
+To tell the records apart, give each one a color of its own using `colorUsing`. Here the first letters of a code say what kind of product is on sale, and the color follows them:
+
+```php title="app/Admin/ProductResource.php" preview="The sales of November 2026 by code. AUD-1001 and AUD-1002 are blue, BAG-2001 and BAG-2002 are green, and HOM-3001 has the panel’s primary color."
+use App\Models\Product;
+use Illuminate\Support\Str;
+
+$byKind = Table::make([
+    TextColumn::make($product->name),
+])->calendar(
+    Calendar::make($product->sale_starts_at)
+        ->end($product->sale_ends_at)
+        ->title($product->sku)
+        ->colorUsing(fn (Product $product): ?Color => match (Str::before($product->sku, '-')) {
+            'AUD' => Color::Info,
+            'BAG' => Color::Success,
+            default => null,
+        }),
+);
+```
+
+The function runs on the server for each record that the calendar shows. Return `null` to keep the color of the calendar. In the agenda, a record has a dot of its color beside it.
+
+Not everyone can tell two colors apart, and a screen reader doesn't read them. Name the records so that the name says what the color does, as the codes do here.
+
+The color belongs to the calendar alone. To tint a record in the list and on a [board](board.md), [color its row](layout.md#coloring-a-row).
+
 ## Choosing the first view
 
 Your team may switch between the month, the week, the day and an agenda, which lists the month's records by day. By default, the calendar opens on the month. Where a month has no room, as on a phone, it opens on the agenda.
@@ -134,6 +160,7 @@ A move saves the dates like an [editable column](editable-columns.md#saving-a-ch
 - the rules of those fields check the dates
 - the end can't come before the start
 - the user needs the `update` ability for the record
+- the user may see both dates
 
 If the server refuses the move, the record goes back and the user reads why.
 
@@ -202,6 +229,7 @@ You may narrow the records using `queryUsing` and `filter`, as in a [table widge
 | End | `end` | Show how long a record takes. |
 | Name | `title` | Name the records by another column. |
 | Color | `color` | Draw the records in another color. |
+| Color by record | `colorUsing` | Give each record a color of its own. |
 | First view | `defaultView` | Open on the week, the day or the agenda. |
 | Moves | `withoutMoves` | Keep the records in place. |
 

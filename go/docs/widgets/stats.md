@@ -169,6 +169,8 @@ func ShippingInGermany() *widgets.Stat {
 
 Both methods also accept a number written as text, such as `"1250.50"`. A currency is a code of three letters, and a locale is a language tag such as `de-DE`. If you pass something else, the widget fails when it loads.
 
+If your column stores amounts in cents, or in the smallest unit of another currency, add `MinorUnits`. A sum of `1999` is then $19.99 in dollars and ¥1,999 in yen. The [goal](#targets) is read the same way, so write it in cents too.
+
 ### Dates
 
 You may show a date or a time. Halogen writes it in the language and time zone of the user:
@@ -310,6 +312,30 @@ func NewCustomers(ctx context.Context, c *widgets.Context[models.User, struct{}]
 Set the comparison before you count. Halogen adds the dates to your query, so don't limit it to a period yourself. The query runs twice, once for each period.
 
 If the days before gave zero or no value, there is nothing to compare with, and the change doesn't appear. The shortest period is one day. A negative number makes the widget fail when it loads.
+
+### Comparing the days you name
+
+To cover two dates instead of a number of days, use the `CompareBetween` method. It takes the date column, the first day and the last day. In this example, the stat counts the customers of a sale that ran for 11 days, and compares them with the 11 days before it:
+
+```go title="admin/widgets/stats.go"
+
+// SaleCustomers counts the customers of the sale, against the 11 days before
+// it.
+func SaleCustomers(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Stat, error) {
+	first := date.Date{Year: 2026, Month: time.November, Day: 20}
+	last := date.Date{Year: 2026, Month: time.November, Day: 30}
+
+	return widgets.NewStatAggregate(c.Scope(model.Query[models.Customer]())).
+		CompareBetween(func(customer *models.Customer) *time.Time { return &customer.CreatedAt }, first, last).
+		Label("New customers during the sale").
+		Count(ctx)
+}
+
+```
+
+Both days count in full, from midnight to midnight in the [user's time zone](../panels/languages.md#time-zones). If the last day is today or later, both figures stop at the current time of day, so a morning is compared with a morning. A [trend](charts.md#trends) between the same dates covers the same days.
+
+The dates may come from the [filters of a dashboard](dashboards.md#period). A stat with two dates can't offer ranges, because the dates already say what it covers.
 
 ### Letting the user choose the days
 
@@ -596,6 +622,7 @@ These methods read a figure from your records.
 | Query | `NewStatAggregate` | Starts from the records of a query. |
 | Label | `Label` | Replaces the label of the model or column. |
 | Comparison | `ComparePrevious` | Compares with the same number of days before. |
+| Days you name | `CompareBetween` | Covers the days between two dates, and compares with as many days before. |
 | Ranges | `Ranges` | Lets the user choose the period. |
 | Range choices | `schema.StatRangeDays`, `StatRangeMonthToDate`, `StatRangeQuarterToDate`, `StatRangeYearToDate` | Name a period. |
 | Count | `Count` | Counts the records. |
@@ -609,6 +636,7 @@ These methods change what a card shows.
 |---|---|---|
 | Value | `NewStat` | Shows a value you already have. |
 | Money | `Money` | Shows an amount in a currency. |
+| Minor units | `MinorUnits` | Reads an amount and its goal in cents. |
 | Locale | `Locale` | Formats the number for one place. |
 | Moments | `Date`, `DateTime`, `Time`, `Since` | Show a date, a time or how long ago. |
 | Size and duration | `Bytes`, `Duration` | Show a size or a length of time. |

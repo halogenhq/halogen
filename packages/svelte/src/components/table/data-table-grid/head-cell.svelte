@@ -78,9 +78,11 @@
     data-select-head={header.column.id === SELECT ? '' : undefined}
     {...styles.pinnedProps(header.column)}
     style={styles.cellStyle(header.column)}
-    aria-sort={sorts || header.column.getSortIndex() === 0
-        ? ariaSort(header.column.getSortIndex() === 0 && direction)
-        : undefined}
+    aria-sort={
+        sorts || header.column.getSortIndex() === 0
+            ? ariaSort(header.column.getSortIndex() === 0 && direction)
+            : undefined
+    }
 >
     <FixedWidth width={column && styles.fixedWidth(header.column)}>
         <!-- The button's margin takes back its padding and border, so its label lines up with the cells below, and

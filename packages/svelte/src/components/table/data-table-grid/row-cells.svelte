@@ -50,8 +50,12 @@
 
 {#each cells as { cell, headsRow, props, width } (cell.id)}
     {#if headsRow}
-        <TableHead {...props} scope="row"><FixedWidth {width}><FlexRender {cell} /></FixedWidth></TableHead>
+        <TableHead {...props} scope="row">
+            <FixedWidth {width}><FlexRender {cell} /></FixedWidth>
+        </TableHead>
     {:else}
-        <TableCell {...props}><FixedWidth {width}><FlexRender {cell} /></FixedWidth></TableCell>
+        <TableCell {...props}>
+            <FixedWidth {width}><FlexRender {cell} /></FixedWidth>
+        </TableCell>
     {/if}
 {/each}

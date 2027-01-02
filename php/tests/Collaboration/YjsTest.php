@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
+use Halogen\Collaboration\Yjs\BlockId;
 use Halogen\Collaboration\Yjs\Images;
 use Halogen\Collaboration\Yjs\InvalidUpdate;
 use Halogen\Collaboration\Yjs\Nesting;
 use Halogen\Collaboration\Yjs\Update;
 
-/** @return array{updates: list<string>, before: string, vector: string, merged: string, diff: string} What Yjs 13.6.33 wrote of an article that two people edit at once. */
+/** @return array{updates: list<string>, before: string, vector: string, merged: string, diff: string, image: string} What Yjs 13.6.33 wrote of an article that two people edit at once. */
 function yjs(): array
 {
-    /** @var array{updates: list<string>, before: string, vector: string, merged: string, diff: string} $written */
+    /** @var array{updates: list<string>, before: string, vector: string, merged: string, diff: string, image: string} $written */
     $written = json_decode((string) file_get_contents(__DIR__.'/yjs.json'), true);
 
     return $written;
@@ -98,6 +99,15 @@ it('puts a stored file in the place of the token that the image holds now', func
     $private = Images::settle($both, ['posts/a.png' => ['posts/c.png', null]]) ?? throw new Exception;
     expect($private->clients)->each->toHaveCount(1)
         ->and($private->deleted)->toHaveCount(1);
+});
+
+it('replaces the preview that an image shows after two people set one at once', function () {
+    // The client 11 set the preview three times. 42 set it once, after the first, and every browser shows that one.
+    $settled = Images::settle(update(yjs()['image']), ['token-0' => ['posts/a.png', '/storage/posts/a.png']]) ?? throw new Exception;
+    [, $src] = array_first($settled->clients) ?? throw new Exception;
+
+    expect($src->origin)->toEqual(new BlockId(42, 0))
+        ->and($settled->deleted)->toBe([11 => [[1, 1]], 42 => [[0, 1]]]);
 });
 
 it('settles no image that holds another token, or that was deleted', function (string $token) {

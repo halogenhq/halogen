@@ -170,6 +170,27 @@ A table with [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable)
 
 To compare a total with a goal, you may show it as a [bar](progress-column.md).
 
+### Adding a condition to a total
+
+Sometimes only some of the related records count, such as the orders that still wait to leave the warehouse. Give your model a relationship that finds only those:
+
+```php title="app/Models/Customer.php"
+use App\Enums\OrderStatus;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/** @return HasMany<Order, $this> The orders that still wait to leave the warehouse. */
+public function openOrders(): HasMany
+{
+    return $this->orders()->whereIn('status', [OrderStatus::Pending, OrderStatus::Processing]);
+}
+```
+
+Then use it in the column like any other relationship. Your team may sort by it too:
+
+```php title="app/Admin/CustomerResource.php"
+TextColumn::count($customer->openOrders)->label('Open orders')->sortable(),
+```
+
 ## Showing a value from the link
 
 A product may have many tags, and a tag may belong to many products. The row that links the two can hold details of its own, such as whether your team chose the tag. You may show them in a [relation manager](../resources/managing-relationships.md) by passing `TextColumn::make` a column of the model that the relationship is `using`:
@@ -254,7 +275,6 @@ final class Tracking
      */
     public static function deliveries(Collection $orders): array
     {
-        /** @var array<string, string> $answers */
         $answers = Http::post('https://api.carrier.example/tracking', ['numbers' => $orders->pluck('number')])->throw()->json();
 
         return $orders->mapWithKeys(fn (Order $order): array => [$order->id => $answers[$order->number] ?? null])->all();

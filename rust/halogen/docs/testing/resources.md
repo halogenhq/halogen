@@ -202,7 +202,7 @@ async fn staff_can_not_feature_a_product(app: Application) -> laravel::Result<()
 }
 ```
 
-If the list sends the version of each record, pass it on with `versions`. To test [reordering](../tables/reordering.md), call `reorder` with the keys in their new order. For a [tree](../tables/tree.md#testing-a-move), call `move_record` with the record's new parent.
+If the list sends the version of each record, pass it on with `versions`. Without one, the kit writes over any version. To test [reordering](../tables/reordering.md), call `reorder` with the keys in their new order. For a [tree](../tables/tree.md#testing-a-move), call `move_record` with the record's new parent.
 
 ### Testing rows from another source
 
@@ -668,7 +668,7 @@ Use `upload` for the Create form and `edit_upload` for the Edit form. An action 
 
 ### Testing a stale save
 
-Two people may edit the same order at once. To test this, keep the version from the first page, change the order, then save with the old version:
+Two people may edit the same order at once. To test this, keep `record.$version` from the first page, change the order, then save with that version, using `version` on the form data:
 
 ```rs title="tests/orders.rs"
 use app::admin::resources::OrderResource;
@@ -690,9 +690,10 @@ async fn a_save_over_a_newer_order_writes_nothing(
         .acting_as(&staff)
         .await
         .assert_halogen()
-        .prop("record.version")
-        .cloned()
-        .expect("the order's version");
+        .prop("record.$version")
+        .and_then(|version| version.as_str())
+        .expect("the order's version")
+        .to_owned();
     order.clone().update().shipping_country("Japan").await?;
 
     let mine = FormData::new()
@@ -712,7 +713,7 @@ async fn a_save_over_a_newer_order_writes_nothing(
 }
 ```
 
-The save must write nothing. The values that the other person saved are in `conflict.theirs`.
+The save must write nothing. The values that the other person saved are in `conflict.theirs`. Without a version, the kit saves over any version, as `If-Match: *` does.
 
 ### Filling the form from a link
 

@@ -45,9 +45,9 @@
 
 {#snippet title()}
     <h2 {id} class="flex min-w-0 items-center gap-2 text-base font-semibold">
-        {#if tab.icon}<Icon name={tab.icon} class="size-4 text-muted-foreground" />{/if}{tab.label}{#if badge}<TabBadge
-                {badge}
-            />{/if}
+        {#if tab.icon}<Icon name={tab.icon} class="size-4 text-muted-foreground" />{/if}{tab.label}{#if badge}
+            <TabBadge {badge} />
+        {/if}
     </h2>
 {/snippet}
 

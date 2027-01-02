@@ -59,6 +59,51 @@ FileEntry::new(Product::manual)
 
 The file also has this name when someone downloads it.
 
+## Loading files from elsewhere
+
+A product's certificates may be in a directory or a table of their own, and not in one of the product's fields. You may list them using `FileEntry::loaded`. Give the entry a name, a function that returns the key to look up and one that loads the files:
+
+```rs title="src/admin/resources/products.rs"
+use std::collections::HashMap;
+
+use halogen::entries::{EntryFile, FileEntry, Infolist};
+use laravel::storage;
+use laravel::stream::TryStreamExt;
+
+use crate::models::Product;
+
+pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+    infolist.components([FileEntry::loaded(
+        "certificates",
+        |product: &Product| product.id,
+        certificates,
+    )
+    .disk("local")])
+}
+
+async fn certificates(
+    products: Vec<i64>,
+) -> laravel::Result<HashMap<i64, Vec<EntryFile>>> {
+    let disk = storage::disk("local")?;
+    let mut files = HashMap::new();
+    for id in products {
+        let paths: Vec<String> = disk
+            .files(&format!("certificates/{id}"))
+            .try_collect()
+            .await?;
+        let named = paths.into_iter().zip(1..).map(|(path, place)| {
+            EntryFile::new(path).name(format!("Certificate {place}.pdf"))
+        });
+        files.insert(id, named.collect());
+    }
+    Ok(files)
+}
+```
+
+An `EntryFile` holds the path on the entry's disk and the name that your team sees. Without a name, the entry shows the last part of the path. The files appear in the order that you return them.
+
+If the answer leaves the key out, the entry shows its placeholder.
+
 ## Opening a file
 
 Images, PDFs, audio and video open in a viewer over the page. In the viewer, your team may zoom an image, walk through the files with the arrow keys, download the file or open it in another tab. When they close it, they're back where they were.
@@ -86,7 +131,7 @@ Halogen reads each file from its disk every time the page opens. This takes long
 
 ### Files on another address
 
-The panel serves PDFs itself, but the browser loads images, audio and video straight from the disk. If the disk has an address of its own, such as an S3 bucket, add the address to your [content security policy](../production/security.md#allowing-another-address). Allow it for images, and for audio and video if you keep any there.
+The panel serves PDFs itself, but the browser loads images, audio and video straight from the disk. If the disk has an address of its own, such as an S3 bucket, allow the disk in your [content security policy](../production/security.md#allowing-the-files-of-a-disk).
 
 ## Choosing the kind of URL
 
@@ -119,5 +164,6 @@ A file entry also has the [methods that entries share](entries.md).
 | Option | Method | Does |
 |---|---|---|
 | Files | `FileEntry::new` | List one file or several. |
+| Files from elsewhere | `FileEntry::loaded`, `EntryFile::new`, `name` | List the files that your function returns. |
 | Storage | `disk`, `visibility` | Choose a disk and public or signed URLs. |
 | Names | `file_names` | Show the names that the files had when they were uploaded. |

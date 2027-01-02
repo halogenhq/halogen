@@ -106,7 +106,7 @@ fn export(action: ExportAction<Product>) -> ExportAction<Product> {
 }
 ```
 
-By default, the items are separated by a comma and a space.
+By default, the items are separated by a comma and a space. An item that contains the separator, or that starts with a quote, is written in quotes, as in `"Tea, coffee", Milk`. The pairs of a [key-value field](../forms/key-value.md) are written as JSON, which an [import](importing.md) reads.
 
 To only change the text of a value, use `format_with`. It receives the value instead of the record, and runs once for each item of a list.
 
@@ -137,7 +137,7 @@ fn export(action: ExportAction<Product>) -> ExportAction<Product> {
 
 ### Allowing formulas
 
-A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@` as a formula. A customer could type one into their name, and it would run on your team's computer. To prevent that, Halogen puts a single quote before such text in a CSV. It does the same for text that starts with a tab or a line break. A signed number such as `-5` stays as it is.
+A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@` as a formula. A customer could type one into their name, and it would run on your team's computer. To prevent that, Halogen puts a single quote before such text in a CSV, and [an import](importing.md) takes it off again. It does the same for text that starts with a tab or a line break. A signed number such as `-5` stays as it is.
 
 If a column only holds text that you control, you may turn this off using `without_formula_injection_protection`:
 

@@ -49,6 +49,12 @@ class Course extends Model
         return $this->hasMany(Lesson::class);
     }
 
+    /** @return HasMany<Lesson, $this> */
+    public function accompanying(): HasMany
+    {
+        return $this->hasMany(Lesson::class, 'companion_id');
+    }
+
     /** @return HasMany<Exercise, $this> */
     public function exercises(): HasMany
     {

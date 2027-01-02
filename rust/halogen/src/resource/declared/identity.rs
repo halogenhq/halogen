@@ -17,7 +17,7 @@ use crate::resource::{BoxFuture, ErasedRecord, LensSpec, lens_path};
 use crate::schema::{self, Icon};
 use crate::table::option_text;
 use crate::tenancy::TenantOwnership;
-use crate::{PanelUser, ResourcePage};
+use crate::{PanelUser, Resource, ResourcePage};
 
 impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
     fn slug(&self) -> &str {
@@ -89,6 +89,12 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
 
     fn translate_with(&self, driver: &Arc<dyn TranslationDriver>) {
         let _ = self.translations.set(Arc::clone(driver));
+    }
+
+    fn reach_through(&self, parents: &Arc<dyn Resource<U>>) {
+        if let Some(typed) = self.typed.under_any(parents) {
+            let _ = self.under_any.set(typed);
+        }
     }
 
     fn has_own_title(&self) -> bool {

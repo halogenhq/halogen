@@ -306,6 +306,8 @@ final class AddPhotos extends Action
 
 The limit applies to one submission. If the product has a limit of its own, check it in your handler.
 
+Your own component may take files in a modal too. See [Uploading files in an action](../customization/custom-components.md#uploading-files-in-an-action).
+
 Uploads don't work in bulk actions, queued actions, the user menu or the actions of a relation manager. An action that downloads a file can't take one either.
 
 ### Splitting the fields into steps

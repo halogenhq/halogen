@@ -806,14 +806,15 @@ An action without a record runs in no transaction, so open one yourself if it wr
 
 A call to a payment provider or carrier can take seconds. Inside a transaction, the record stays locked all that time, and a rollback can't undo what the service did.
 
-Leave the call to a [queued job](https://laravel.com/docs/queues) that starts after the transaction:
+Use `withoutDatabaseTransactions` to run the handler outside a transaction:
 
 ```php title="app/Admin/Actions/BookPickup.php"
 use App\Enums\OrderStatus;
-use App\Jobs\RequestPickup;
 use App\Models\Order;
 use Halogen\Action\Action;
 use Halogen\Action\ActionResult;
+use Halogen\Action\Definition;
+use Illuminate\Support\Facades\Http;
 
 /** @extends Action<Order> */
 final class BookPickup extends Action
@@ -823,17 +824,25 @@ final class BookPickup extends Action
         return 'ship';
     }
 
+    public function definition(Definition $action): Definition
+    {
+        return $action->withoutDatabaseTransactions();
+    }
+
     public function handle(Order $order): ActionResult
     {
-        $order->forceFill(['status' => OrderStatus::Processing])->save();
-        RequestPickup::dispatch($order)->afterCommit();
+        // The carrier may take seconds to answer.
+        $reference = Http::post('https://carrier.example/pickups', ['order' => $order->number])->throw()->body();
+        $order->forceFill(['status' => OrderStatus::Processing, 'notes' => "Pickup {$reference}"])->save();
 
-        return ActionResult::success('Pickup requested.');
+        return ActionResult::success('Pickup booked.');
     }
 }
 ```
 
-`afterCommit` holds the job back until the order is saved. If the handler throws, the job never starts.
+The record isn't locked, before or while the handler runs. If several writes belong together, wrap those in `DB::transaction`.
+
+You can't use this method with [atomic bulk actions](bulk-actions.md), form actions, resource actions without a record or the built-in actions.
 
 ## Keeping an action's address
 
@@ -901,7 +910,7 @@ This table lists the methods on this page. An action also has methods for its [m
 | Shortcut | `keyBindings` | Run the action from the keyboard. |
 | Visibility | `visibleUsing`, `disabledUsing` | Hide or disable the action. |
 | Denials | `authorizationTooltip`, `authorizationNotification`, `authorizationMessage` | Explain why the user may not run it. |
-
+| Transactions | `withoutDatabaseTransactions` | Run the handler outside a transaction. |
 | ID | `name` | Keep the action's address when you rename the type. |
 | Adding | `using` | List an action in one place. |
 

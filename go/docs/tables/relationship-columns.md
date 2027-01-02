@@ -260,6 +260,40 @@ A table with [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable)
 
 To compare a total with a goal, you may show it as a [bar](progress-column.md).
 
+### Adding a condition to a total
+
+Sometimes only some of the related records count, such as the orders that still wait to leave the warehouse. Give your model a relationship that finds only those:
+
+```go title="models/order.go"
+
+// Open keeps the orders of query that still wait to leave the warehouse.
+func (Order) Open(query *model.Builder[Order]) *model.Builder[Order] {
+	return query.WhereIn("status", []OrderStatus{OrderStatusPending, OrderStatusProcessing})
+}
+
+```
+
+```go title="models/customer.go"
+// OpenOrders are the orders that still wait to leave the warehouse, and
+// OpenOrdersCount is how many there are.
+OpenOrders      []Order `json:"open_orders,omitzero" model:"has_many,scope=Open"`
+OpenOrdersCount *int64  `json:"open_orders_count,omitzero" model:"count"`
+```
+
+Then use it in the column like any other relationship. Your team may sort by it too:
+
+```go title="admin/customers.go"
+
+// OpenOrdersTable lists the customers with how many of their orders still
+// wait to leave the warehouse.
+func OpenOrdersTable(c *models.Customer) *table.Table {
+	return table.New(
+		table.NewCountTextColumn(&c.OpenOrders).Label("Open orders").Sortable(),
+	)
+}
+
+```
+
 ## Showing a value from the link
 
 A product may have many tags, and a tag may belong to many products. The row that links the two can hold details of its own, such as whether your team chose the tag. You may show them in a [relation manager](../resources/managing-relationships.md) using `table.NewJoinRowTextColumn`:

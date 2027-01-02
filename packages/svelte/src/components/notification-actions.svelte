@@ -76,7 +76,7 @@
 </script>
 
 {#each actions.filter((action) => !action.url || isSafeUrl(action.url)) as action (action.name)}
-    {@const isIcon = viewOf(action) === 'iconButton'}
+    {const isIcon = $derived(viewOf(action) === 'iconButton')}
     {#snippet link({ props, state, children }: Part)}
         {#snippet content()}{@render (children as Snippet<[unknown]> | undefined)?.(state)}{/snippet}
         {#if !action.openUrlInNewTab && panelPath !== undefined && isPanelUrl(action.url!, panelPath)}
