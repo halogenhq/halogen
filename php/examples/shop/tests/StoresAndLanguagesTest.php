@@ -10,6 +10,7 @@ use App\Admin\ProductResource;
 use App\Admin\ProductTranslations;
 use App\Admin\TagResource;
 use App\Enums\Role;
+use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
@@ -56,7 +57,7 @@ function serveStores(Panel $panel): Tenancy\User
     foreach (['open-admin', 'refreshStorefront', 'create-store', 'update-store'] as $ability) {
         Gate::define($ability, fn (Tenancy\User $user): bool => $user->role === Role::Admin);
     }
-    foreach ([Coupon::class, Supplier::class] as $model) {
+    foreach ([Category::class, Coupon::class, Supplier::class] as $model) {
         Gate::policy($model, StorePolicy::class);
     }
     ServesPanel::serve($panel);
