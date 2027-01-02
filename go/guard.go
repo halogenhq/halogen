@@ -32,7 +32,7 @@ import (
 func (p *Panel[U]) Guard(user func(r *web.Request) (*U, error)) *Panel[U] {
 	p.engine.checks.hostOnly("Guard")
 	if user == nil {
-		p.engine.checks.problem(errors.New("Guard needs a function that returns the request's user"))
+		p.engine.checks.problem(errors.New("Guard got nil: give it a function that returns the request's user, or leave Guard out for the session's"))
 
 		return p
 	}

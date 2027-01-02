@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`halogen:doctor` reports a mailer that sends nothing when the panel emails login codes or checks a changed email address.'
+time: 2027-01-02T13:19:00.000000+07:00

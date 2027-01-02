@@ -275,6 +275,8 @@ type Provider interface {
 	// Actions binds the actions with which the provider manages itself, none
 	// for a provider without any.
 	Actions() []PanelAction
+	// Problem is what is wrong with the provider's methods, or "".
+	Problem() string
 }
 
 // PanelAction is an action of the panel, which runs for the logged-in user.

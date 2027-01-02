@@ -633,10 +633,10 @@ func (p *panel) pruneCredentials(ctx context.Context) error {
 func (p *panel) credentialFindings(ctx context.Context) []doctor.Finding {
 	var findings []doctor.Finding
 	if p.ai.tokens != nil {
-		findings = append(findings, tableFinding(ctx, p.ai.tokens.BindAccessTokens().HasTable, "personal access tokens", "the MCP server checks")...)
+		findings = append(findings, tableFinding(ctx, p.ai.tokens.BindAccessTokens().HasTable, "personal access tokens", "the MCP server checks", "ai")...)
 	}
 	if p.ai.oauth != nil {
-		findings = append(findings, tableFinding(ctx, p.ai.oauth.HasTables, "the OAuth server", "keeps its clients, consents, codes, tokens and identities")...)
+		findings = append(findings, tableFinding(ctx, p.ai.oauth.HasTables, "the OAuth server", "keeps its clients, consents, codes, tokens and identities", "ai")...)
 	}
 
 	return findings

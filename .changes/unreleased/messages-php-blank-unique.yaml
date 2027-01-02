@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The PHP panel refuses to start when a `unique` text field may stay empty over a nullable column without `nullable()`, since a second empty value breaks the index.'
+time: 2027-01-02T13:15:00.000000+07:00

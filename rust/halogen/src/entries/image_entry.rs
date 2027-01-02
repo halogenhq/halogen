@@ -226,7 +226,7 @@ impl<M, V, A> ImageEntry<M, V, A> {
     where
         V: List,
     {
-        assert!(pixels <= 8, "a stacked image's ring is at most 8 pixels wide");
+        assert!(pixels <= 8, "`ring` takes 0 to 8 pixels, not {pixels}");
         self.spec.builtin.ring = Some(pixels);
         self
     }

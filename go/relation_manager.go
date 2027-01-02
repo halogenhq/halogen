@@ -698,7 +698,7 @@ func (m *relationManager) resolveJoinForm(attaches bool) []error {
 		case input.StateUpdated != nil:
 			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm runs the AfterStateUpdated of %s, which the attach modal doesn't send its state for: remove it", path)))
 		case upload.TakesUploads(input):
-			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm has %s, a file field, which the attach modal doesn't upload", path)))
+			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm has %s, a file field, which the attach modal doesn't upload: take it out, and keep the file on the related record", path)))
 		case input.Related != nil || input.Morph != nil:
 			problems = append(problems, input.Site.At(fmt.Errorf("its JoinRowForm has %s as a relationship select, whose records no resource of the join row scopes: give it Options", path)))
 		case input.Options != nil || input.SearchResults:
@@ -959,7 +959,7 @@ func (m *relationManager) picker(picked *bind.Picker) (bind.Records, error) {
 		return bind.Records{}, err
 	}
 	if user := picked.Narrowed.User(); user != nil && user != m.declared.users.Type() {
-		return bind.Records{}, fmt.Errorf("its QueryFunc narrows the records for a *%s, but the panel's users are %s", user.Name(), m.declared.users.Type().Name())
+		return bind.Records{}, fmt.Errorf("its QueryFunc narrows the records for a *%s, but the panel's users are %s: take a *%[2]s", user.Name(), m.declared.users.Type().Name())
 	}
 	if picked.Narrowed.IsSet() {
 		choices.Narrow = picked.Narrowed.Apply

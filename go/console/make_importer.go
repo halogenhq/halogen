@@ -90,7 +90,7 @@ func (m *makeImporterCommand) Run(ctx context.Context, c *console.Console) error
 func importerData(models map[string]modelStruct, model, dir string) (map[string]any, error) {
 	read, ok := models[model]
 	if !ok {
-		return nil, fmt.Errorf("the models package declares no %s struct", model)
+		return nil, fmt.Errorf("the models package declares no %s struct: write it in `models`, or check the name's spelling", model)
 	}
 	resource, written, err := formFields(dir, model)
 	if err != nil {

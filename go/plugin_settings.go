@@ -33,6 +33,38 @@ func (c *bootChecks) sets(setting string) {
 	c.settings = append(c.settings, settingOwner{setting: setting, plugin: plugin, byPlugin: byPlugin})
 }
 
+// setsBeside notes a setting of the host's that no plugin's conflicts with.
+func (c *bootChecks) setsBeside(setting string) {
+	if c.plugin == nil && !c.isSet(setting) {
+		c.settings = append(c.settings, settingOwner{setting: setting})
+	}
+}
+
+// What the panel sets of a feature that it leaves out. A plugin's setting may wait for the feature.
+func (p *panel) settingProblems() []error {
+	var problems []error
+	for _, feature := range []struct {
+		lacks    bool
+		settings []string
+		lack     string
+	}{
+		{p.notifications.store == nil, []string{"DatabaseNotificationsPosition", "DatabaseNotificationsPollingInterval", "WithoutDatabaseNotificationsPolling"}, "sets up the bell, and the panel has none: add DatabaseNotifications"},
+		{p.collaboration.drafts == nil, []string{"CollaborationDraftRetention"}, "prunes drafts that the panel doesn't keep: add CollaborationDrafts"},
+		{p.activity.log == nil, []string{"ActivityLogRetention", "ActivityLogPage"}, "needs the activity log, which the panel doesn't keep: add ActivityLog"},
+		{p.activity.page == nil, []string{"ActivityLogExport"}, "exports what the Activity page shows, and the panel has none: add ActivityLogPage"},
+		{p.palette.disabled, []string{"GlobalSearchDebounce", "GlobalSearchKeyBindings", "WithoutSplitGlobalSearchTerms"}, "sets up the global search, and the panel has none: drop it, or WithoutGlobalSearch"},
+		{p.shell.brand.BrandLogo == nil, []string{"DarkModeBrandLogo", "BrandLogoHeight"}, "goes with a logo, and the panel has none: add BrandLogo"},
+	} {
+		for _, owner := range p.checks.settings {
+			if feature.lacks && !owner.byPlugin && slices.Contains(feature.settings, owner.setting) {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel: %s %s", p.id, owner.setting, feature.lack))
+			}
+		}
+	}
+
+	return problems
+}
+
 // A security setting that a plugin turned off would weaken every host that installs it, set or not.
 func (c *bootChecks) hostOnly(setting string) {
 	if c.plugin != nil {

@@ -122,6 +122,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         }
     }
 
+    #[track_caller]
     pub(super) fn resource<A, R>() -> Self
     where
         A: ResourceAction<R>,
@@ -140,6 +141,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         Self::builtin_with(name, |definition| definition)
     }
 
+    #[track_caller]
     pub(super) fn builtin_with(
         name: BuiltinActionName,
         configure: impl FnOnce(ActionDefinition<()>) -> ActionDefinition<()>,
@@ -155,16 +157,17 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         Self::builtin(name).localized_schema()
     }
 
+    #[track_caller]
     pub(super) fn url<R: ModelResource<User = U>>(action: ResourceUrlAction<R>) -> Self {
         assert_not_builtin(TypeId::of::<ResourceUrlAction<R>>(), &action.name);
         let source = Cow::Owned(action.source());
         let parts = action.into_parts();
-        let url = parts.url.unwrap_or_else(|| {
+        let Some(url) = parts.url else {
             panic!(
                 "the URL action `{}` has no URL: give it one with `.url_with(|user| ..)`",
                 parts.schema.name
-            )
-        });
+            );
+        };
         Self {
             schema: parts.schema,
             source,
@@ -185,6 +188,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         }
     }
 
+    #[track_caller]
     pub(super) fn defined(name: &str, source: &'static str, mut definition: ActionSpec) -> Self {
         let count_badge = definition.count_badge.take().map(|badge| {
             badge.take::<U, _>(|user, page_user| {

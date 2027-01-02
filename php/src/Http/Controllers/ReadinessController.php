@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Doctor\Checkup;
+use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /** @internal */
@@ -29,7 +31,7 @@ final readonly class ReadinessController
     {
         $isReady = null;
         $check = function () use (&$isReady, $panels, $checkup, $panel): bool {
-            return $isReady ??= rescue(fn (): bool => $checkup->isReady($panels->get($panel)), false);
+            return $isReady ??= rescue(fn (): bool => $this->passes($checkup, $panels->get($panel)), false);
         };
         $key = "halogen.ready:{$panel}";
         try {
@@ -47,5 +49,23 @@ final readonly class ReadinessController
 
             return $check();
         }
+    }
+
+    // The answer is public and tells nobody why, so the log does, once for as long as the reason stays.
+    private function passes(Checkup $checkup, PanelDefinition $panel): bool
+    {
+        $blockers = $checkup->blockers($panel);
+        rescue(function () use ($panel, $blockers): void {
+            $server = Cache::store('file');
+            $key = "halogen.unready:{$panel->id}";
+            if ($blockers === []) {
+                $server->forget($key);
+            } elseif ($server->get($key) !== $blockers) {
+                Log::warning("The [{$panel->id}] panel isn't ready: ".implode(' ', $blockers));
+                $server->forever($key, $blockers);
+            }
+        });
+
+        return $blockers === [];
     }
 }

@@ -214,6 +214,7 @@ impl UrlAbility {
         });
     }
 
+    #[track_caller]
     pub(super) fn assert_user<U: 'static>(&self, name: &str) {
         assert!(
             self.user == TypeId::of::<U>(),

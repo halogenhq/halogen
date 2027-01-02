@@ -309,7 +309,7 @@ func TestThePanelKeepsTheExportOfTheLogFromWhomItDoes(t *testing.T) {
 	writer.Get(file).AssertForbidden()
 
 	panel := halogen.NewPanel("admin", staffersOnly).Renderer(halogentest.NewFixtureRenderer()).ActivityLog(&memoryLog{}).ActivityLogExport(staffersOnly)
-	if _, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}}); err == nil || !strings.Contains(err.Error(), "ActivityLogExport needs ActivityLogPage") {
+	if _, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}}); err == nil || !strings.Contains(err.Error(), "ActivityLogExport exports what the Activity page shows, and the panel has none: add ActivityLogPage") {
 		t.Errorf("the boot takes an export without the page: %v", err)
 	}
 }

@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A Go method with the name of an optional one and another signature is refused at boot.'
+time: 2027-01-02T13:12:00.000000+07:00

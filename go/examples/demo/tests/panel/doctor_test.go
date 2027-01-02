@@ -180,7 +180,8 @@ func TestTheSettingsThatBreakAProductionPanelAreFlagged(t *testing.T) {
 		AssertErrorOutputContains("`APP_DEBUG` is on").
 		AssertErrorOutputContains("The default cache store `discard` keeps nothing").
 		AssertErrorOutputContains("The default mailer `log` sends nothing").
-		AssertErrorOutputContains("`APP_URL` is `http://forge.example.com`")
+		AssertErrorOutputContains("`APP_URL` is `http://forge.example.com`").
+		AssertErrorOutputContains("names no Reverb server")
 	production(map[string]string{"APP_DEBUG": "false", "CACHE_STORE": "database", "MAIL_MAILER": "resend", "RESEND_API_KEY": "key", "APP_URL": "https://forge.example.com"}).
 		AssertErrorOutputMissing("APP_DEBUG").
 		AssertErrorOutputMissing("keeps nothing").
@@ -197,7 +198,7 @@ func TestAMissingTableOfNotificationsIsFlagged(t *testing.T) {
 
 	client.Command("halogen:doctor").
 		AssertSuccessful().
-		AssertErrorOutputContains("The database has no table of notifications")
+		AssertErrorOutputContains("The database has no table of notifications, which the bell reads: run `halogen:install --notifications` and migrate.")
 	client.Get("/admin/ready").AssertStatus(http.StatusServiceUnavailable)
 }
 

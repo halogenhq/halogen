@@ -41,6 +41,7 @@ func atOnePath(t *testing.T, writers halogen.PanelResource[models.User]) (*larav
 			DatabaseNotifications(admin.Notifications).
 			Discussions(admin.Discussions).
 			CollaborationDrafts(admin.Drafts).
+			Broadcasting().
 			ActivityLog(admin.Activity).ActivityLogPage(policies.ViewActivity).
 			Resources(resource)
 	}

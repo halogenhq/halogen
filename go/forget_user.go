@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/registry"
+	"halogenhq.dev/halogen/internal/signature"
 )
 
 // UserForgetter is what a panel's store implements for ForgetUser, as each
@@ -140,4 +141,15 @@ func (p *panel) userStores() []userStore {
 	}
 
 	return stores
+}
+
+func (p *panel) forgetterProblems() []error {
+	var problems []error
+	for _, kept := range p.userStores() {
+		if problem := signature.Mismatch[UserForgetter](kept.store, "ForgetUser(ctx context.Context, user string) (int64, error)"); problem != "" {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's store of %s has %s", p.id, kept.name, problem))
+		}
+	}
+
+	return problems
 }

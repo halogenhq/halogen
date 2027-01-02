@@ -48,8 +48,8 @@ it('names what the users, the routes and the policies lack', function () {
 
     expect(AccountProblems::of(lounge()->passwordReset()->emailVerification()->withoutLogin()->profile(ProfilePage::class)->accountDeletionFor('vanish')->definition()))->toBe([
         "passwordReset(): No broker of `auth.passwords` resets the passwords of the [web] guard's users.",
-        'passwordReset() and emailVerification() mail the user, and Halogen\Tests\Fixtures\Lounge\Guest doesn\'t use Illuminate\Notifications\Notifiable.',
-        'emailVerification(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Illuminate\Contracts\Auth\MustVerifyEmail, so it would let everyone in.',
+        'passwordReset() and emailVerification() mail the user, and Halogen\Tests\Fixtures\Lounge\Guest doesn\'t use Illuminate\Notifications\Notifiable: add the trait.',
+        'emailVerification(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Illuminate\Contracts\Auth\MustVerifyEmail, so it would let everyone in. Implement it.',
         'withoutLogin(): the application has no route named [login], where a guest would log in. Name your login route so, or keep the panel\'s login page.',
         'accountDeletionFor(): no gate and no policy of Halogen\Tests\Fixtures\Lounge\Guest has the ability [vanish].',
     ]);
@@ -60,8 +60,8 @@ it('names what the users lack for social logins, impersonation and email changes
     $social = array_map(SocialProvider::make(...), ['github', 'github', 'My Company']);
 
     expect(AccountProblems::of(lounge()->emailChangeVerification()->impersonation()->socialLogin($social)->definition()))->toBe([
-        'emailChangeVerification(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Illuminate\Contracts\Auth\MustVerifyEmail, which marks the new address as verified.',
-        'impersonation(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Halogen\Accounts\HasImpersonation, which says who may act as whom.',
+        'emailChangeVerification(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Illuminate\Contracts\Auth\MustVerifyEmail, which marks the new address as verified. Implement it.',
+        'impersonation(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Halogen\Accounts\HasImpersonation, which says who may act as whom. Implement it.',
         'socialLogin() names [github] twice.',
         'socialLogin(): [My Company] is a part of a URL, so name the provider in kebab case.',
         'socialLogin(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Halogen\Accounts\HasSocialLogin, which finds the user of an account.',

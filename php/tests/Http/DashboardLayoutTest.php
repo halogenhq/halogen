@@ -125,5 +125,5 @@ it('asks for the table that keeps them', function () {
     expect($findings())->not->toContain('[halogen_dashboard_layouts]');
 
     Schema::drop('halogen_dashboard_layouts');
-    expect($findings())->toContain('The database has no table [halogen_dashboard_layouts]: run `php artisan vendor:publish --tag=halogen-dashboard-layouts-migrations`, then `php artisan migrate`.');
+    expect($findings())->toContain('The database has no table [halogen_dashboard_layouts]: run `php artisan halogen:install --dashboard-layouts`, then `php artisan migrate`.');
 });

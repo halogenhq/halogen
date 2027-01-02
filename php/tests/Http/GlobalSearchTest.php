@@ -201,7 +201,7 @@ it('refuses providers without a search or an ID of their own', function () {
     $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->withoutGlobalSearch()->globalSearchProviders([HelpCenter::class, HelpCenter::class]);
 
     expect(PaletteProblems::of($panel->definition(), app()))->toBe([
-        'globalSearchProviders() search in a panel that is withoutGlobalSearch().',
+        'globalSearchProviders() search in a panel that is withoutGlobalSearch(): drop one of the two.',
         HelpCenter::class.' and '.HelpCenter::class.' both have the ID [help-center]. Give each its own.',
     ]);
 });

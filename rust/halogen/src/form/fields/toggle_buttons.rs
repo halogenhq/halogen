@@ -241,7 +241,7 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
         let name = self.spec.field.name();
         assert!(
             !self.spec.fixed && !self.spec.boolean && self.spec.field.options_from().is_none(),
-            "the options of the `{name}` toggle buttons are already set"
+            "the `{name}` toggle buttons have two sources of options: keep one, such as `options` or `boolean`"
         );
         self.spec.boolean = true;
         self.spec.allow_options();

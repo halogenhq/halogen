@@ -217,5 +217,5 @@ it('asks for the table that keeps them', function () {
     expect($findings())->not->toContain('[halogen_saved_views]');
 
     Schema::drop('halogen_saved_views');
-    expect($findings())->toContain('The database has no table [halogen_saved_views]: run `php artisan vendor:publish --tag=halogen-saved-views-migrations`, then `php artisan migrate`.');
+    expect($findings())->toContain('The database has no table [halogen_saved_views]: run `php artisan halogen:install workshop --saved-views`, then `php artisan migrate`.');
 });

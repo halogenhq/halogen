@@ -417,6 +417,7 @@ func (p *Panel[U]) WithoutGlobalSearch() *Panel[U] {
 
 // WithoutSplitGlobalSearchTerms makes the whole phrase the panel default.
 func (p *Panel[U]) WithoutSplitGlobalSearchTerms() *Panel[U] {
+	p.engine.checks.setsBeside("WithoutSplitGlobalSearchTerms")
 	p.engine.palette.withoutSplit = true
 	return p
 }
@@ -425,7 +426,7 @@ func (p *Panel[U]) WithoutSplitGlobalSearchTerms() *Panel[U] {
 func (p *Panel[U]) GlobalSearchDebounce(delay time.Duration) *Panel[U] {
 	p.engine.checks.sets("GlobalSearchDebounce")
 	if delay < 0 {
-		p.engine.checks.problem(errors.New("GlobalSearchDebounce cannot be negative"))
+		p.engine.checks.problem(errors.New("GlobalSearchDebounce is under zero: give it a delay such as 300*time.Millisecond"))
 	}
 	p.engine.palette.debounce = &delay
 	return p

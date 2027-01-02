@@ -15,7 +15,7 @@ use app::admin::panel;
 use app::admin::resources::{IssueResource, PostResource, SubscriberResource};
 use app::admin::topics::topics;
 use app::admin::widgets::NextMeetupData;
-use app::models::{Category, CategoryPolicy, Meetup, MeetupPolicy, Post, PostPolicy, Tag, User};
+use app::models::{Category, CategoryPolicy, Meetup, MeetupPolicy, Post, PostPolicy, Publication, Tag, User};
 use app::write::Write;
 use halogen::accounts::social::Provider;
 use halogen::action::{Actions, BulkActions, DeleteAction, EditAction};
@@ -97,6 +97,27 @@ fn the_forges_panel_boots(_app: Application) {
 fn both_panels_boot_with_every_catalog_whole(_app: Application) {
     assert_panel_boots(&panel());
     assert_panel_boots(&app::write::panel());
+}
+
+#[laravel::test]
+fn lists_and_editors_that_follow_broadcasts_need_a_panel_that_sends_them(_app: Application) {
+    let report = boot_report(
+        &Panel::new(any_user::<User>)
+            .renderer::<React>()
+            .tenant::<Publication>()
+            .resource::<PostResource>()
+            .resource::<IssueResource>(),
+    );
+    for problem in [
+        "the `posts` resource's `content` is collaborative, which its editors share over a broadcast: ",
+        "the `issues` resource's list has `auto_refresh`, which follows the panel's broadcasts: ",
+        "the `issues` resource's list has `live_on_channel`, which follows the panel's broadcasts: ",
+    ] {
+        assert!(
+            report.contains(&format!("{problem}add `broadcasting()` to the panel")),
+            "{report}"
+        );
+    }
 }
 
 #[test]

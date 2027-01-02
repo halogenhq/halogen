@@ -168,8 +168,9 @@ it('reads the actions of a page through the test kit', function () {
     /** @var StudioTestCase $this */
     actingAs(user('admin'));
     foreach (['site/settings', 'calendar'] as $path) {
-        $this->panel('studio')->get($path)->assertPageActionVisible(PurgeCache::class)->assertPageActionEnabled(PurgeCache::class)->assertPageActionHidden('greet');
+        $this->panel('studio')->get($path)->assertPageActionVisible(PurgeCache::class)->assertPageActionEnabled(PurgeCache::class)->assertPageActionHidden('shout');
     }
+    expect(fn () => $this->panel('studio')->get('calendar')->assertPageActionHidden('purge-cash'))->toThrow(ExpectationFailedException::class, 'The panel declares no action purge-cash: it has cache-report,');
     expect(fn () => $this->panel('studio')->get('site/settings')->assertHeaderActionHidden(PurgeCache::class))->toThrow(ExpectationFailedException::class, 'use assertPageActionVisible()');
 
     Session::flush();

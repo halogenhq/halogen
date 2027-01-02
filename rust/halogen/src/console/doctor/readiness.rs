@@ -18,6 +18,8 @@ pub(crate) struct Readiness(Mutex<Option<Checked>>);
 struct Checked {
     is_ready: bool,
     until: ZonedDateTime,
+    /// What the log was last told keeps the server from being ready.
+    told: Vec<String>,
 }
 
 impl Readiness {
@@ -29,8 +31,16 @@ impl Readiness {
         {
             return Ok(checked.is_ready);
         }
+        let mut told = last.take().map(|checked| checked.told).unwrap_or_default();
         let is_ready = match tokio::time::timeout(TIMEOUT, checkup(panel, Depth::Readiness)).await {
-            Ok(Ok(report)) => report.is_ready(),
+            Ok(Ok(report)) => {
+                let blockers = report.blockers();
+                if !blockers.is_empty() && blockers != told {
+                    tracing::warn!("The {} panel isn't ready: {}", panel.id.id, blockers.join(" "));
+                }
+                told = blockers;
+                told.is_empty()
+            }
             Ok(Err(error)) => {
                 laravel::report(error);
                 false
@@ -43,6 +53,7 @@ impl Readiness {
         *last = Some(Checked {
             is_ready,
             until: laravel::now().checked_add(10.seconds())?,
+            told,
         });
         Ok(is_ready)
     }

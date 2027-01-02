@@ -125,6 +125,10 @@ Files on the disk named `public` have public URLs. On any other disk, the form s
 
 This only chooses the kind of URL. It doesn't change the permissions of the bucket, whose policy has to let anyone read the files.:php[ If your bucket uses ACLs instead, set the disk's `visibility` to `public` in `config/filesystems.php`, and Laravel stores each file with a public one.] To show the bucket's images in the form, allow the disk in your [content security policy](../production/security.md#allowing-the-files-of-a-disk).
 
+:::php
+Laravel serves the files of the `public` disk through a link in your `public` directory. Create it once on each server with `php artisan storage:link`, or the browser shows broken images.
+:::
+
 The form shows a private file only to a user who may view the record that holds it. For [related records](repeater.md#editing-related-records) that the form edits, the policy of each one decides.
 
 :::php

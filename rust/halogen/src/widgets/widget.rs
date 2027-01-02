@@ -576,6 +576,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
     /// # Panics
     ///
     /// When the page has `W` already.
+    #[track_caller]
     pub fn add<W: Widget<User = U, Filters = F>>(self) -> Self {
         self.add_with::<W>(|options| options)
     }
@@ -586,6 +587,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
     /// # Panics
     ///
     /// As [`add`](Self::add) does.
+    #[track_caller]
     pub fn add_with<W: Widget<User = U, Filters = F>>(
         mut self,
         configure: impl FnOnce(WidgetOptions<U>) -> WidgetOptions<U>,
@@ -593,7 +595,10 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
         let type_name = type_name::<W>();
         let name = W::NAME.to_owned();
         if let Some(other) = self.widgets.iter().find(|widget| widget.name == name) {
-            assert!(other.type_name != type_name, "the widget `{name}` is added twice");
+            assert!(
+                other.type_name != type_name,
+                "the widget `{name}` is added twice to the page's `widgets`: add it once"
+            );
             panic!(
                 "the widgets `{}` and `{type_name}` share the name `{name}`: declare another for one of them with \
                  `#[widget(name = \"..\")]`",

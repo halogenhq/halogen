@@ -96,7 +96,7 @@ trait AssertsTable
     /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
     public function assertRecordActionHidden(UrlAction|string $action, Model|int|string $record): self
     {
-        return $this->assertLacks('action', WireNames::action($action), array_keys($this->recordActions($record)));
+        return $this->assertLacks('action', $this->declared($action), array_keys($this->recordActions($record)));
     }
 
     /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
@@ -136,7 +136,7 @@ trait AssertsTable
     /** @param class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
     public function assertBulkActionHidden(string $action): self
     {
-        return $this->assertLacks('bulk action', WireNames::action($action), $this->names('resource.table.toolbarActions'));
+        return $this->assertLacks('bulk action', $this->declared($action), $this->names('resource.table.toolbarActions'));
     }
 
     /** @param class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
@@ -148,7 +148,7 @@ trait AssertsTable
     /** @param class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
     public function assertBulkActionNotAllowed(string $action, Model|int|string $record): self
     {
-        return $this->assertLacks('bulk action', WireNames::action($action), $this->allowed('bulkActions', $record));
+        return $this->assertLacks('bulk action', $this->declared($action), $this->allowed('bulkActions', $record));
     }
 
     /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
@@ -160,7 +160,7 @@ trait AssertsTable
     /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
     public function assertHeaderActionHidden(UrlAction|string $action): self
     {
-        return $this->assertLacks('header action', WireNames::action($action), $this->headerActions());
+        return $this->assertLacks('header action', $this->declared($action), $this->headerActions());
     }
 
     /** @return list<string> The route keys of the records, in their order. */
@@ -273,6 +273,14 @@ trait AssertsTable
         Assert::assertNotContains($name, $names, $this->told("should not have the {$kind} [{$name}]"));
 
         return $this;
+    }
+
+    /** The name of an action that the page may hide, which fails for one that no panel declares. */
+    private function declared(UrlAction|string $action): string
+    {
+        $slug = Arr::get($this->table(), 'resource.slug');
+
+        return DeclaredActions::named($action, is_string($slug) ? $slug : null);
     }
 
     private function told(string $problem): string

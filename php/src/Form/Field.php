@@ -767,10 +767,25 @@ abstract class Field
      */
     public function mayWriteNull(): bool
     {
+        return ($this->blank() === null || $this->isWriteOnly()) && $this->mayStayBlank();
+    }
+
+    /**
+     * Whether a write may give the column an empty text, which the rules of a lookup skip.
+     *
+     * @internal
+     */
+    public function mayWriteEmptyText(): bool
+    {
+        return $this->blank() === '' && $this->mutates === [] && ! $this->isWriteOnly() && $this->mayStayBlank();
+    }
+
+    private function mayStayBlank(): bool
+    {
         // A blank password on an edit keeps the record's.
         $operations = $this->isInput() || $this->related !== null ? [] : ($this->isWriteOnly() ? [Operation::Create] : [Operation::Create, Operation::Edit]);
 
-        return ($this->blank() === null || $this->isWriteOnly()) && ! $this->hasDefault() && $this->requiredWhen === null
+        return ! $this->hasDefault() && $this->requiredWhen === null
             && array_any($operations, fn (Operation $operation): bool => $this->writesOn($operation) && ! $this->requiresOn($operation));
     }
 

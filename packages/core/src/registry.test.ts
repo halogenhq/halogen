@@ -173,6 +173,27 @@ describe("a page's asset modules", () => {
     });
 });
 
+describe('a name that no asset module registers', () => {
+    it('is told to the developer once, beside the names that they register', async () => {
+        vi.resetModules();
+        const registry = await import('./registry');
+        const error = vi.spyOn(window, 'reportError').mockImplementation(() => {});
+        const missing = (name: string) => registry.describeMissing((key) => key, name, [{ url: '/build/app.js' }]);
+
+        missing('Gauge');
+        registry.registerHalogenComponent('Rating', load);
+        registry.registerHalogenElement('Map', 'forge-map', load);
+        missing('RatingInput');
+        missing('RatingInput');
+
+        expect(error.mock.calls.map(([failure]) => (failure as Error).message)).toEqual([
+            'halogen: no asset module registers Gauge. The panel loads /build/app.js.',
+            'halogen: no asset module registers RatingInput. The panel loads /build/app.js. They register Map, Rating: register it under the name that the server uses.',
+        ]);
+        error.mockRestore();
+    });
+});
+
 describe('a part that failed to load', () => {
     it("asks for a custom element's code again", async () => {
         const error = vi.spyOn(window, 'reportError').mockImplementation(() => {});

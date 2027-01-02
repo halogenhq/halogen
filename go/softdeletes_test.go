@@ -28,7 +28,7 @@ func TestTrashRequiresAColumnAndRecoveryPolicy(t *testing.T) {
 	for r, want := range map[*halogen.Resource[discarded, user]][]string{
 		plain: {"TrashedFilter needs SoftDeletes", "restore needs SoftDeletes", "force-delete needs SoftDeletes"},
 		resource().AfterForceDelete(func(context.Context, *discarded) error { return nil }): {"it has a hook of its trash, but keeps none"},
-		soft: {"SoftDeletes needs both Restore and ForceDelete"},
+		soft: {"SoftDeletes needs Restore and ForceDelete on its policy, which lacks Restore and ForceDelete: add what is missing"},
 	} {
 		err := hooks(r).Boot()
 		for _, part := range want {

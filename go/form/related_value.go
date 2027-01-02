@@ -3,6 +3,7 @@ package form
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/storage"
@@ -13,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/signature"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
@@ -332,6 +334,21 @@ func (r relatedOf[M, V]) problems() []string {
 	var problems []string
 	if checked, ok := r.value.(interface{ Problems() []string }); ok {
 		problems = checked.Problems()
+	}
+	record, value := reflect.TypeFor[M]().String(), reflect.TypeFor[V]().String()
+	for _, problem := range []string{
+		signature.Mismatch[RelatedAuthorizer[M]](r.value, "Abilities() []*form.RelatedAbility["+record+"]"),
+		signature.MismatchOfShared[RelatedChecker[M, V]](r.value, "Check(ctx context.Context, record *"+record+", value "+value+", check *form.Check) error"),
+		signature.MismatchOfShared[RelatedVersioner[V]](r.value, "Version(value "+value+") any"),
+		signature.MismatchOfShared[RelatedSearcher](r.value, "Search(ctx context.Context, search string) ([]schema.SelectOption, error)"),
+		signature.MismatchOfShared[RelatedSearcher](r.value, "Labels(ctx context.Context, keys []string) ([]schema.SelectOption, error)"),
+		signature.MismatchOfShared[RelatedOptioner[M]](r.value, "Options(ctx context.Context, record *"+record+") (schema.CheckboxListOptions, error)"),
+		signature.MismatchOfShared[RelatedReplicator[M]](r.value, "Replicate(ctx context.Context, source, replica *"+record+", save *form.Save) error"),
+		signature.MismatchOfShared[RelatedImporter[V]](r.value, "Import(ctx context.Context, cell string) ("+value+", error)"),
+	} {
+		if problem != "" {
+			problems = append(problems, "its related value has "+problem)
+		}
 	}
 	for _, ability := range r.Abilities() {
 		if err := ability.Problem("its related value"); err != nil {

@@ -82,13 +82,16 @@ impl<M> RowPatch<M> {
     /// # Panics
     ///
     /// When `value` doesn't serialize to JSON, as a map with keys other than strings doesn't.
+    #[track_caller]
     pub fn set<C>(mut self, column: C, value: impl Into<C::Value>) -> Self
     where
         C: ModelColumn<M>,
         C::Value: Serialize,
     {
-        let value = serde_json::to_value(value.into())
-            .unwrap_or_else(|error| panic!("the row patch's `{}` isn't JSON: {error}", column.name()));
+        let value = match serde_json::to_value(value.into()) {
+            Ok(value) => value,
+            Err(error) => panic!("the row patch's `{}` isn't JSON: {error}", column.name()),
+        };
         self.values.insert(column.name().to_owned(), value);
         self
     }
@@ -374,10 +377,11 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// # Panics
     ///
     /// When the modal is a wizard of [`steps`](Self::steps).
+    #[track_caller]
     pub fn schema(mut self, components: impl IntoComponents<dyn FormComponent<I>>) -> Self {
         assert!(
             !self.spec.has_steps,
-            "an action's modal takes either `schema` or `steps`"
+            "the action's modal has both `schema` and `steps`: put the fields of `schema` in a step"
         );
         let form = self.spec.form.get_or_insert_with(|| Form::<I>::new().into());
         form.add(components.into_components());
@@ -399,10 +403,11 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// # Panics
     ///
     /// When the modal already has fields of [`schema`](Self::schema), or steps.
+    #[track_caller]
     pub fn steps(mut self, steps: impl IntoIterator<Item = Step<dyn FormComponent<I>>>) -> Self {
         assert!(
             self.spec.form.is_none(),
-            "an action's modal takes either `schema` or `steps`"
+            "the action's modal has both `schema` and `steps`: put the fields of `schema` in a step"
         );
         let wizard = steps.into_iter().fold(Wizard::new(), Wizard::step);
         self.spec.form = Some(Form::new().components((wizard,)).into());
@@ -443,6 +448,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// # Panics
     ///
     /// When the modal offers an action of the same name already.
+    #[track_caller]
     pub fn extra_footer_action<A>(mut self) -> Self
     where
         I: Input,
@@ -450,7 +456,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     {
         assert!(
             self.spec.footers.iter().all(|footer| footer.name != A::NAME),
-            "the footer action `{}` is added twice",
+            "the footer action `{}` is added twice: call `extra_footer_action` once for it",
             A::NAME,
         );
         self.spec.footers.push(FooterEntry {
@@ -568,15 +574,14 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// # Panics
     ///
     /// When the action has no rate limit to go over.
+    #[track_caller]
     pub fn rate_limited_notification_with(
         mut self,
         notification: impl Fn(ExactDuration) -> Notification + Send + Sync + 'static,
     ) -> Self {
-        let rate_limit = self
-            .spec
-            .rate_limit
-            .as_mut()
-            .expect("`rate_limited_notification_with` follows `rate_limit`");
+        let rate_limit = self.spec.rate_limit.as_mut().expect(
+            "the action has no rate limit to go over: call `rate_limit` before `rate_limited_notification_with`",
+        );
         rate_limit.notification = Some(Arc::new(notification));
         self
     }
@@ -803,6 +808,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
 }
 
 impl ActionSpec {
+    #[track_caller]
     pub(super) fn to_schema(&self, name: &str) -> schema::Action {
         assert!(
             self.fill.is_none()
@@ -865,6 +871,7 @@ impl ActionSpec {
         }
     }
 
+    #[track_caller]
     pub(super) fn assert_no_transaction_to_leave(&self, name: &str) {
         assert!(
             !self.without_database_transactions,
@@ -881,6 +888,7 @@ impl ActionSpec {
     }
 
     // The export and the import run from dialogs of their own, whose endpoints read none of these.
+    #[track_caller]
     pub(super) fn assert_words_alone(&self, name: &str) {
         assert!(
             self.form.is_none()
@@ -1207,7 +1215,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "`rate_limited_notification_with` follows `rate_limit`")]
+    #[should_panic(expected = "the action has no rate limit to go over: call `rate_limit` before")]
     fn a_rate_limited_toast_needs_a_rate_limit() {
         let _ = ActionDefinition::<(), ()>::new().rate_limited_notification_with(|_| Notification::new("Slow down"));
     }

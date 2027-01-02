@@ -85,7 +85,7 @@ func (m *makeExporterCommand) Run(ctx context.Context, c *console.Console) error
 
 func exporterData(models map[string]modelStruct, model string) (map[string]any, error) {
 	if _, ok := models[model]; !ok {
-		return nil, fmt.Errorf("the models package declares no %s struct", model)
+		return nil, fmt.Errorf("the models package declares no %s struct: write it in `models`, or check the name's spelling", model)
 	}
 
 	return map[string]any{

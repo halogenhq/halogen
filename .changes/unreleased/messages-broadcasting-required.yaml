@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The panel refuses to start when a list refreshes at once or follows an event, or an editor is collaborative, and the panel has no `broadcasting`.'
+time: 2027-01-02T13:10:00.000000+07:00

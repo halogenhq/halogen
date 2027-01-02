@@ -89,6 +89,9 @@ func (p *panel) bindFactorActions() []error {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's multi-factor authentication provider ID %q isn't one of its own in kebab case, such as sms: app, email and passkey are the built-in providers'", p.id, id))
 			continue
 		}
+		if problem := provider.Problem(); problem != "" {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's multi-factor authentication provider %s has %s", p.id, id, problem))
+		}
 		names := map[string]bool{}
 		for _, item := range provider.Actions() {
 			action, err := item.BindPanelAction(bind.ActionTarget{User: p.users.Type()})

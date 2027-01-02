@@ -135,7 +135,7 @@ A Filament resource often has a folder of classes. In Halogen, most of them are 
 | `getHeaderActions` on a page | `indexHeaderActions`, `editHeaderActions`, `viewHeaderActions` |
 | `getTabs` on the list page | `tabs` on the table |
 | `getHeaderWidgets` on a page | `headerWidgets` |
-| `mutateFormDataBeforeCreate`, `afterCreate` and the other hooks of a page | [Methods](../resources/lifecycle-hooks.md) with similar names, on the resource |
+| `mutateFormDataBeforeCreate`, `afterCreate` and the other hooks of a page | [Methods](../resources/lifecycle-hooks.md) on the resource, such as `mutateBeforeCreate` and `afterCreate`. The panel doesn't start while a method has a name such as `mutateFormDataBeforeCreate` |
 | `HasWizard`, `getSteps` | A [`Wizard`](../forms/layout.md) in the form |
 | `RelationManagers/PaymentsRelationManager` | A class that extends `RelationManager`, listed in `relationManagers` |
 | `ManageRelatedRecords` | The same class, listed in `recordSubNavigation` with `SubNavigationPage::relation` |

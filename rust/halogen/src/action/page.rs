@@ -111,6 +111,7 @@ impl<P: PanelPage> PageActions<P> {
     /// When the page has an action of the same name, when `A` takes the name of a built-in action, or
     /// when the action's modal can't be submitted: its fields' conditions read one another in a
     /// cycle, or a field is `unique`.
+    #[track_caller]
     pub fn add<A: PageAction<P>>(self) -> Self {
         self.add_with::<A>(|definition| definition)
     }
@@ -121,6 +122,7 @@ impl<P: PanelPage> PageActions<P> {
     /// # Panics
     ///
     /// As [`add`](Self::add) does.
+    #[track_caller]
     pub fn add_with<A: PageAction<P>>(
         mut self,
         configure: impl FnOnce(ActionDefinition<(), A::Input>) -> ActionDefinition<(), A::Input>,
@@ -136,6 +138,7 @@ impl<P: PanelPage> PageActions<P> {
     /// # Panics
     ///
     /// When the page has an action of the same name as one of the group's.
+    #[track_caller]
     pub fn group(mut self, group: PageActionGroup<P>) -> Self {
         for action in group.actions() {
             assert_new(self.actions_in(None), action);
@@ -152,6 +155,7 @@ impl<P: PanelPage> PageActions<P> {
     ///
     /// As [`add`](Self::add) does, when an action of the same name shows in `P2` already, and when
     /// `actions` adds an action for another panel with a nested `in_panel`.
+    #[track_caller]
     pub fn in_panel<P2: PanelId>(mut self, actions: impl FnOnce(Self) -> Self) -> Self {
         let panel = PanelKey::of::<P2>();
         for (inner, entry) in actions(Self::new()).entries {
@@ -322,6 +326,7 @@ impl<P: PanelPage> PageActionGroup<P> {
     /// # Panics
     ///
     /// As [`PageActions::add`] does.
+    #[track_caller]
     pub fn add<A: PageAction<P>>(self) -> Self {
         self.add_with::<A>(|definition| definition)
     }
@@ -331,6 +336,7 @@ impl<P: PanelPage> PageActionGroup<P> {
     /// # Panics
     ///
     /// As [`PageActions::add`] does.
+    #[track_caller]
     pub fn add_with<A: PageAction<P>>(
         mut self,
         configure: impl FnOnce(ActionDefinition<(), A::Input>) -> ActionDefinition<(), A::Input>,
@@ -347,6 +353,7 @@ impl<P: PanelPage> PageActionGroup<P> {
     /// # Panics
     ///
     /// When the group has an action of the same name as one of the section's.
+    #[track_caller]
     pub fn group(mut self, section: PageActionGroup<P>) -> Self {
         for action in section.actions() {
             assert_new(self.actions(), action);

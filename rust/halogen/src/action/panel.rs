@@ -88,6 +88,7 @@ pub(crate) struct AnyPanelAction<U> {
 }
 
 impl<U: PanelUser> AnyPanelAction<U> {
+    #[track_caller]
     pub(crate) fn new<A: PanelAction<U>>() -> Self {
         assert_not_builtin(TypeId::of::<A>(), A::NAME);
         let definition = A::definition(ActionDefinition::new()).spec;

@@ -20,7 +20,9 @@ final readonly class ReverbServer
     /** Null where the panel broadcasts nothing, or on a connection that no page listens to. */
     public static function of(PanelDefinition $panel): ?self
     {
-        $connection = $panel->isBroadcasting ? Arr::get(config()->array('broadcasting.connections'), config()->string('broadcasting.default')) : null;
+        // `BROADCAST_CONNECTION=null` reads as no name.
+        $name = $panel->isBroadcasting ? config('broadcasting.default') : null;
+        $connection = is_string($name) ? Arr::get(config()->array('broadcasting.connections'), $name) : null;
         if (! is_array($connection) || ($connection['driver'] ?? null) !== 'reverb') {
             return null;
         }

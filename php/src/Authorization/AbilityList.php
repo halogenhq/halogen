@@ -49,6 +49,9 @@ final class AbilityList
     /** @var list<PanelAbility> */
     private array $listed = [];
 
+    /** @var array<string, list<string>> */
+    private array $actionNames = [];
+
     /** @var array{AbilitySubject, string|null, string} */
     private array $under;
 
@@ -87,6 +90,15 @@ final class AbilityList
         }
 
         return $this->listed;
+    }
+
+    /** @return array<string, list<string>> The names of every action that the panel declares, by the slug of what declares it. */
+    public function actionNames(): array
+    {
+        $this->actionNames = [];
+        $this->all();
+
+        return $this->actionNames;
     }
 
     private function ofPanel(): void
@@ -306,6 +318,7 @@ final class AbilityList
     private function ofActions(iterable $actions, string|array $subject): void
     {
         foreach ($actions as $action) {
+            $this->actionNames[$this->under[1] ?? ''][] = $action->name;
             match (true) {
                 $action->handler instanceof PageAction => $this->add($action->handler->ability(), $action->handler->abilityModel() ?? []),
                 $action->handler !== null => $this->add($action->handler->ability(), $subject),

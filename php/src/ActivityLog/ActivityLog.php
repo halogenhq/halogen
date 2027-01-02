@@ -33,8 +33,8 @@ final readonly class ActivityLog
     public function record(string $event, string $resource, Model $record, int|string|null $actor = null, ?Model $tenant = null, ?string $panel = null): void
     {
         $definition = $this->panel($panel);
-        $settings = $definition->activityLog ?? throw new LogicException("The [{$definition->id}] panel keeps no activityLog().");
-        $on = PanelResources::build($definition, $this->app)[$resource] ?? throw new LogicException("The [{$definition->id}] panel lacks {$resource}.");
+        $settings = $definition->activityLog ?? throw new LogicException("The [{$definition->id}] panel keeps no activity log to write in: add activityLog() to it.");
+        $on = PanelResources::build($definition, $this->app)[$resource] ?? throw new LogicException("The [{$definition->id}] panel has no resource {$resource}: add it to resources().");
         $key = $record->getKey();
         $under = $tenant?->getKey();
         $settings->model::query()->forceCreate([

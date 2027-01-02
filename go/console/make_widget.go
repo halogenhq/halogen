@@ -230,7 +230,7 @@ func modelNamed(dir, name string) (modelStruct, error) {
 	}
 	model, ok := models[name]
 	if !ok {
-		return modelStruct{}, fmt.Errorf("the models package declares no %s struct", name)
+		return modelStruct{}, fmt.Errorf("the models package declares no %s struct: write it in `models`, or check the name's spelling", name)
 	}
 
 	return model, nil
