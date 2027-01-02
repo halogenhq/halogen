@@ -162,6 +162,12 @@ impl<U> AnyPanel<U> {
         self.renderer.map(|renderer| renderer.id())
     }
 
+    /// Whether the application's own [`guard`](crate::Panel::guard) logs the panel's users in, and not
+    /// Laravel's session guard.
+    pub fn has_guard(&self) -> bool {
+        self.auth.guard.is_some()
+    }
+
     /// The locale that the panel speaks unless a request's resolver picks another, such as `en`.
     pub fn locale(&self) -> &str {
         &self.localization.locale

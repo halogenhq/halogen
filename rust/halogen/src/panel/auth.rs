@@ -2,7 +2,7 @@ use std::any::TypeId;
 use std::sync::Arc;
 use std::time::Duration;
 
-use laravel::auth::MustVerifyEmail;
+use laravel::auth::{MustVerifyEmail, RequestGuard};
 use laravel::config::Config;
 use laravel::mail::Address;
 use laravel::rate_limit::Limit;
@@ -12,6 +12,7 @@ use super::{AnyPanel, LOGIN_PAGE, Panel};
 use crate::PanelUser;
 use crate::accounts::account_deletion::AccountDeletion;
 use crate::accounts::email_change::EmailChangeRoutes;
+use crate::accounts::guard::Guard;
 use crate::accounts::idle;
 use crate::accounts::impersonation::ImpersonationRoutes;
 use crate::accounts::social::{Provider, SocialLogin};
@@ -30,6 +31,7 @@ use crate::schema::Icon;
 const LOGIN_RATE_LIMIT: Limit = Limit::per_minute(5);
 
 pub(crate) struct Auth<U> {
+    pub(crate) guard: Option<Guard>,
     pub(crate) login: Option<AuthRoutes>,
     pub(crate) password_login: bool,
     pub(crate) password_reset: Option<AuthRoutes>,
@@ -70,6 +72,7 @@ pub(crate) struct Profile {
 impl<U: PanelUser> Default for Auth<U> {
     fn default() -> Self {
         Self {
+            guard: None,
             login: Some(routes::login::<PanelLogin<U>, Admin>),
             password_login: true,
             password_reset: None,
@@ -102,6 +105,7 @@ impl<U: PanelUser> Default for Auth<U> {
 impl<U> Clone for Auth<U> {
     fn clone(&self) -> Self {
         Self {
+            guard: self.guard,
             login: self.login,
             password_login: self.password_login,
             password_reset: self.password_reset,
@@ -136,9 +140,46 @@ impl<U> Auth<U> {
     pub(crate) fn remembers(&self, asked: bool) -> bool {
         asked && self.idle_timeout.is_none() && self.login_lifetime.is_none()
     }
+
+    // Laravel's session guard alone changes a password and ends the other sessions that it opened.
+    pub(crate) fn changes_password(&self) -> bool {
+        self.password_login && self.guard.is_none()
+    }
+
+    pub(crate) fn has_devices(&self) -> bool {
+        self.devices && self.guard.is_none()
+    }
 }
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
+    /// Logs the panel's users in with the application's own request guard `G` in place of Laravel's
+    /// session guard, such as one that reads a token's cookie. `G` may load another user type than
+    /// the session guard's, and is a service, registered such as with `#[singleton]`:
+    ///
+    /// ```ignore
+    /// Panel::new(StaffPolicy::view_panel).guard::<StaffGuard>().without_login()
+    /// ```
+    ///
+    /// The panel runs the guard on each of its requests, once the session has started, and asks its
+    /// access rule about the user. A guest goes to the application's login page, marked
+    /// `#[laravel::auth::page(login)]`, as [`without_login`](Self::without_login) says. **Log out**
+    /// ends the session and leads there too. A credential outside the session still logs the user in
+    /// until the application ends it.
+    ///
+    /// The [`profile`](Self::profile) has no form that changes the password and no devices. The panel
+    /// fails to boot with its own login page, [`password_reset`](Self::password_reset),
+    /// [`registration`](Self::registration), [`social_login`](Self::social_login), `passkey_login`,
+    /// [`impersonation`](Self::impersonation), [`email_verification`](Self::email_verification),
+    /// [`idle_timeout`](Self::idle_timeout), [`login_lifetime`](Self::login_lifetime) and
+    /// [`without_password_login`](Self::without_password_login), which need the session guard.
+    ///
+    /// Only the host sets it.
+    pub fn guard<G: RequestGuard<User = U>>(mut self) -> Self {
+        self.checks.host_only("guard");
+        self.auth.guard = Some(Guard::of::<G>());
+        self
+    }
+
     /// Sends guests to the application's own login page, marked `#[laravel::auth::page(login)]`,
     /// instead of the panel's. That page calls [`record_login`](crate::accounts::record_login) once it
     /// logged a user in.
@@ -624,15 +665,10 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config
     let mut problems = multi_factor_authentication_problems(panel);
     problems.extend(idle_timeout_problem(panel, config));
     problems.extend(form_problems(panel));
-    if panel.auth.social_login.is_some() && panel.auth.login.is_none() {
-        problems
-            .push("it has a social login and no login page, where its buttons show: drop `without_login()`".to_owned());
-    }
-    if panel.auth.passkey_login.is_some() {
-        problems.extend(passkey_login_problems(panel));
-    }
-    if !panel.auth.password_login {
-        problems.extend(passwordless_problems(&panel.auth));
+    if panel.auth.guard.is_some() {
+        problems.extend(guard_problems(&panel.auth));
+    } else {
+        problems.extend(login_problems(panel));
     }
     if panel.auth.account_deletion.is_some() && panel.auth.profile.is_none() {
         problems.push(
@@ -643,9 +679,13 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config
     }
     for resource in &panel.resources {
         if panel.auth.impersonation.is_none() && impersonates(&**resource) {
+            let fix = if panel.auth.guard.is_some() {
+                "needs Laravel's session guard: drop it, since the panel has `guard`"
+            } else {
+                "the panel's impersonation does: add `impersonation()` to the panel"
+            };
             problems.push(format!(
-                "the `{}` resource's `ImpersonateAction` acts as another user, which the panel's impersonation \
-                     does: add `impersonation()` to the panel",
+                "the `{}` resource's `ImpersonateAction` acts as another user, which {fix}",
                 resource.identity().slug(),
             ));
         }
@@ -662,6 +702,47 @@ fn idle_timeout_problem<U>(panel: &AnyPanel<U>, config: Option<&Config>) -> Opti
             lifetime / 60
         )
     })
+}
+
+fn login_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    let mut problems = Vec::new();
+    if panel.auth.social_login.is_some() && panel.auth.login.is_none() {
+        problems
+            .push("it has a social login and no login page, where its buttons show: drop `without_login()`".to_owned());
+    }
+    if panel.auth.passkey_login.is_some() {
+        problems.extend(passkey_login_problems(panel));
+    }
+    if !panel.auth.password_login {
+        problems.extend(passwordless_problems(&panel.auth));
+    }
+    problems
+}
+
+// What logs a user in to Laravel's session guard, or reads the login from it.
+fn guard_problems<U>(auth: &Auth<U>) -> impl Iterator<Item = String> {
+    let login = auth.login.is_some().then(|| {
+        "it has `guard` and a login page, which logs users in to Laravel's session guard: add `without_login()`, which \
+         sends guests to the application's own"
+            .to_owned()
+    });
+    let others = [
+        (auth.password_reset.is_some(), "password_reset"),
+        (auth.registration.is_some(), "registration"),
+        (auth.social_login.is_some(), "social_login"),
+        (auth.passkey_login.is_some(), "passkey_login"),
+        (!auth.password_login, "without_password_login"),
+        (auth.verification.is_some(), "email_verification"),
+        (auth.impersonation.is_some(), "impersonation"),
+        (auth.idle_timeout.is_some(), "idle_timeout"),
+        (auth.login_lifetime.is_some(), "login_lifetime"),
+    ]
+    .into_iter()
+    .filter(|(conflicts, _)| *conflicts)
+    .map(|(_, setter)| {
+        format!("it has `guard` and `{setter}`, which needs Laravel's session guard: drop one of the two")
+    });
+    login.into_iter().chain(others)
 }
 
 fn passwordless_problems<U>(auth: &Auth<U>) -> impl Iterator<Item = String> {

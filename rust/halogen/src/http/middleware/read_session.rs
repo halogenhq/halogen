@@ -10,6 +10,7 @@ use laravel::http::{HeaderValue, Method, Middleware, Next};
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
+use super::run_guard::BeforeGuard;
 use super::{BlockSession, is_held, request_user, tab_answers, unauthenticated};
 use crate::PanelUser;
 use crate::accounts::{idle, impersonation};
@@ -167,10 +168,13 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
         crate::macro_support::boxed(move || async move {
             let mut request = request;
             let session = request.session()?.clone();
-            let before = contents(&session);
+            let before = match request.extensions_mut().remove::<BeforeGuard>() {
+                Some(BeforeGuard(contents)) => contents,
+                None => contents(&session),
+            };
             if !is_held(&request) {
-                if impersonation::is_impersonating(&session) {
-                    request = boxed(|| impersonation::end_refused::<U>(request)).await?;
+                if impersonation::is_impersonating(&self.0, &session) {
+                    request = boxed(|| impersonation::end_refused(&self.0, request)).await?;
                 }
                 request = boxed(|| idle::check(&self.0, request)).await?;
             }
@@ -186,7 +190,7 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
                 }
                 request_user::<U>(&request).await?;
                 // The guard logged a remembered user in again, or out since their password changed
-                // or their impersonator may no longer act as them, which is saved.
+                // or their impersonator may no longer act as them, or the host's wrote the session, which is saved.
                 if contents(&session) != before {
                     request.extensions_mut().remove::<ReadOnly>();
                     return Ok(next.run(request).await);
@@ -228,7 +232,7 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
 
 // A new version of the assets flashes the session's flash data again, which changes `_flash` alone. The other key is the
 // mark of a panel's own `PreventStaleDatabaseReads`, which a request that only reads doesn't leave.
-fn contents(session: &Session) -> Map<String, Value> {
+pub(super) fn contents(session: &Session) -> Map<String, Value> {
     let mut contents = session.all();
     contents.remove("_flash");
     contents.remove("_database_modified_at");

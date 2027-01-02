@@ -76,15 +76,20 @@ pub(crate) fn impersonator<U: PanelUser>(session: &Session) -> Option<U::Id> {
 
 // The key of the one who acts as `user`. The host may have logged another user in over the session, whom the impersonation
 // has nothing to do with.
-pub(crate) fn impersonator_of<U: PanelUser>(session: &Session, user: &U) -> laravel::Result<Option<Value>> {
-    match Impersonation::of(session) {
+pub(crate) fn impersonator_of<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    session: &Session,
+    user: &U,
+) -> laravel::Result<Option<Value>> {
+    match Impersonation::of(panel, session) {
         Some(impersonation) if impersonation.is_as(user)? => Ok(session.get(IMPERSONATOR)),
         _ => Ok(None),
     }
 }
 
-pub(crate) fn is_impersonating(session: &Session) -> bool {
-    session.has(IMPERSONATOR)
+// A panel with a guard of the host's has no impersonation.
+pub(crate) fn is_impersonating<U>(panel: &AnyPanel<U>, session: &Session) -> bool {
+    panel.auth.guard.is_none() && session.has(IMPERSONATOR)
 }
 
 pub(crate) async fn begin<U: PanelUser>(
@@ -129,15 +134,18 @@ pub(crate) async fn has_passed_challenge<U: PanelUser>(
     if mfa::has_passed(session, user).await? {
         return Ok(true);
     }
-    match Impersonation::of(session) {
+    match Impersonation::of(panel, session) {
         Some(impersonation) => Ok(impersonation.is_in(panel) && impersonation.is_as(user)?),
         None => Ok(false),
     }
 }
 
 impl Impersonation {
-    pub(crate) fn of(session: &Session) -> Option<Self> {
-        session.get(IMPERSONATION)
+    pub(crate) fn of<U>(panel: &AnyPanel<U>, session: &Session) -> Option<Self> {
+        match panel.auth.guard {
+            Some(_) => None,
+            None => session.get(IMPERSONATION),
+        }
     }
 
     pub(crate) fn seeded<U: Authenticatable>(impersonator: &U) -> laravel::Result<Self> {
@@ -215,7 +223,7 @@ fn password_hash<U: Authenticatable>(user: &U) -> laravel::Result<Option<String>
 
 // Laravel's guard ends the sessions of a user whose password changed by the user logged in, who is the impersonated one
 // here. So this ends an impersonation whose impersonator lost their own session meanwhile.
-pub(crate) async fn end_refused<U: PanelUser>(request: Request) -> laravel::Result<Request> {
+pub(crate) async fn end_refused<U: PanelUser>(panel: &AnyPanel<U>, request: Request) -> laravel::Result<Request> {
     let session = request.session()?.clone();
     let Some(id) = session.get::<Value>(IMPERSONATOR) else {
         return Ok(request);
@@ -224,7 +232,7 @@ pub(crate) async fn end_refused<U: PanelUser>(request: Request) -> laravel::Resu
     let Some(user) = auth.user().await? else {
         return Ok(request);
     };
-    let is_allowed = match Impersonation::of(&session) {
+    let is_allowed = match Impersonation::of(panel, &session) {
         // The host logged another user in over the session, whom the impersonation has nothing to do with.
         Some(impersonation) if !impersonation.is_as(&user)? => return Ok(request),
         Some(impersonation) => impersonation.is_allowed::<U>(id).await?,

@@ -305,7 +305,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         Arc::clone(&panel.http.content_security_policy),
         panel.url_prefix().to_owned(),
     );
-    let web = MiddlewareGroup::new()
+    let stack = MiddlewareGroup::new()
         .with(compression())
         .with(csp)
         // The browser writes the theme's and the sidebar's cookies, which the server reads as they are.
@@ -315,7 +315,12 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(WriteSession(panel.http.session_lock))
         .with(ReadSession)
         .with(StartSession)
-        .with(PreventStaleDatabaseReads::default())
+        .with(PreventStaleDatabaseReads::default());
+    let stack = match &panel.auth.guard {
+        Some(guard) => stack.with((guard.middleware)()),
+        None => stack,
+    };
+    let web = stack
         .with(SessionLoaded(panel.erased()))
         .with(SessionEnded::<U>::new())
         .with(RequestContext(panel.clone()))
@@ -344,7 +349,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let (password_reset, verification, changes_password) = (
         panel.auth.password_reset,
         panel.auth.verification,
-        panel.auth.profile.is_some() && panel.auth.password_login,
+        panel.auth.profile.is_some() && panel.auth.changes_password(),
     );
     let logs_out_devices = changes_password && panel.auth.devices;
     let (registration, email_change, impersonation) = (

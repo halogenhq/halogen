@@ -1,6 +1,7 @@
 use laravel::auth::Auth;
 use laravel::inertia;
 use laravel::prelude::*;
+use laravel::session::Session;
 
 use crate::accounts::{HasAccountDeletion, confirmation, forget_user};
 use crate::events::{AccountDeleted, SecurityEvent};
@@ -20,6 +21,7 @@ pub(crate) async fn destroy<U: HasAccountDeletion, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
     Authenticated(user): Authenticated<U>,
+    session: Session,
     request: Request,
 ) -> laravel::Result<Response> {
     let deletion = panel
@@ -27,7 +29,7 @@ pub(crate) async fn destroy<U: HasAccountDeletion, I: PanelId>(
         .account_deletion
         .as_ref()
         .ok_or_else(|| laravel::abort(404))?;
-    if let Some(denial) = deletion.denial(&panel, &user, request.session()?).await? {
+    if let Some(denial) = deletion.denial(&panel, &user, &session).await? {
         return Err(laravel::abort_with(StatusCode::FORBIDDEN, denial));
     }
     if !confirmation::is_noted_recent() {
@@ -48,7 +50,10 @@ pub(crate) async fn destroy<U: HasAccountDeletion, I: PanelId>(
     transaction_on(&laravel::db::default_connection()?, delete).await?;
     event.log();
     // No other device's remember cookie finds the user any more, and logout would write their row.
-    auth.logout_current_device().await?;
+    match panel.auth.guard {
+        Some(_) => session.invalidate()?,
+        None => auth.logout_current_device().await?,
+    }
     Notification::new(panel.trans("auth.account_deletion.deleted", &[]))
         .status(Status::Success)
         .send()?;

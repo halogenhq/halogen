@@ -81,6 +81,10 @@ pub(crate) fn has_ended(request: &Request) -> bool {
 
 // Whether a panel that the login opens has a limit, which the user's work in this one counts for.
 pub(crate) async fn is_counted<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<bool> {
+    // A guard of the host's opens the panel, and no login of the session's.
+    if panel.auth.guard.is_some() {
+        return Ok(false);
+    }
     if panel.auth.idle_timeout.is_some() {
         return Ok(true);
     }
@@ -98,7 +102,7 @@ pub(crate) async fn check<U: PanelUser>(panel: &AnyPanel<U>, request: Request) -
         return Ok(request);
     };
     let session = request.session()?.clone();
-    let id = at_the_keyboard(&session, &user)?;
+    let id = at_the_keyboard(panel, &session, &user)?;
     if !is_held(&session, &user)? {
         let held = held(&session);
         request.extensions_mut().insert(Acting { id, held });
@@ -162,7 +166,7 @@ fn note<U: PanelUser>(session: &Session, key: &str, id: Value) {
 
 // Of a login that `check` let through.
 pub(crate) fn status<U: PanelUser>(panel: &AnyPanel<U>, session: &Session, user: &U) -> laravel::Result<IdleStatus> {
-    let id = at_the_keyboard(session, user)?;
+    let id = at_the_keyboard(panel, session, user)?;
     let left = |limit: Option<i64>, from: Option<i64>| {
         let left = limit? - from.map_or(0, since);
         Some(u64::try_from(left).unwrap_or_default().max(1))
@@ -204,8 +208,8 @@ fn noted_at<U: PanelUser>(session: &Session, key: &str, id: &Value) -> Option<i6
 }
 
 // The one who acts as another, or the user themselves.
-fn at_the_keyboard<U: PanelUser>(session: &Session, user: &U) -> laravel::Result<Value> {
-    match impersonator_of(session, user)? {
+fn at_the_keyboard<U: PanelUser>(panel: &AnyPanel<U>, session: &Session, user: &U) -> laravel::Result<Value> {
+    match impersonator_of(panel, session, user)? {
         Some(id) => Ok(id),
         None => Ok(serde_json::to_value(user.auth_id())?),
     }
