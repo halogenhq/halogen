@@ -113,6 +113,8 @@ If a load balancer stands in front of your application, tell Laravel which netwo
 
 Replace `10.0.0.0/8` with your load balancer's networks. A request for a host that isn't on the list gets a `400` response. If your [tenants have domains of their own](../users/tenant-domains-and-billing.md), add those too.
 
+The load balancer usually receives `https` and passes the request on as plain `http`. If Laravel doesn't trust it, the full addresses that it writes start with `http`. The browser then blocks the files that an `https` page loads from them. Images are missing, or the page shows only its grey placeholders. Your server logs nothing, but the browser's console names each file that it blocked.
+
 ### Giving the panel its own domain
 
 By default, the panel answers on every host, at :rust[`/admin`]:go[its ID, so a panel named `admin` opens at `/admin`]:php[its ID, so a panel named `admin` opens at `/admin`]. To give it a host of its own, use the :rust[`domain`]:go[`Domain`]:php[`domain`] method:
@@ -126,6 +128,22 @@ By default, the panel answers on every host, at :rust[`/admin`]:go[its ID, so a 
 With the path `/`, the panel opens at `https://admin.shop.example.com`. The links in its emails use this host too. Two panels may share a domain if their paths differ.
 
 :rust[Laravel must trust the domain, or its pages answer `400`. By default, it trusts `APP_URL`'s host and its subdomains. Add any other domain to your list of hosts, as above.]:go[Laravel must trust the domain, or its pages answer `400`. By default, it trusts `APP_URL`'s host and its subdomains. Add any other domain to your list of hosts, as above.]:php[If you list your hosts with `trustHosts`, Laravel must trust the domain, or its pages answer `400`. It always trusts `APP_URL`'s host and its subdomains. Add any other domain to your list, as above.]
+
+### Serving the panel under another path [#path]
+
+The panel's links start at the root of the host, so your application must be there too. It can't run in a folder such as `example.com/shop`. To open the panel at a deeper address, give it a longer path, such as `/tools/admin`, using the :rust[`path`]:go[`Path`]:php[`path`] method.
+
+A proxy may send only some addresses of a host to this application, while another one answers the rest. Let it pass on these:
+
+| Address | Serves |
+|---|---|
+| The panel's path and all below it | The panel. |
+| `/vendor/halogen-{renderer}/` | The panel's scripts and styles. |
+| `/storage/` | The files of a local disk, if you use one. |
+| `/.well-known/passkey-endpoints` | Where password managers find your panel's [passkeys](../users/multi-factor-authentication.md#sign-in-with-a-passkey), if you use them. |
+| `/build/` | What you [built yourself](#building-the-application), such as your own components. |
+
+If your proxy has a rule for static files, such as one for every address that ends in `.js` or `.css`, let these addresses pass it by. Otherwise it looks for the files on its own disk, answers `404`, and the page stays empty.
 
 ## Sharing sessions between servers
 
@@ -198,6 +216,56 @@ Three things to know:
 - Work that only reads the session doesn't start the two seconds, even if it writes to the database. An upload and a message in a discussion are examples.
 
 If the cache is in the same database, every page visit writes to it, and most reads then go to the primary. Keep the cache in Redis or on a connection of its own.
+
+## Connecting through a pooler [#pooler]
+
+A pooler such as PgBouncer shares a few connections to PostgreSQL among all your servers. In its transaction mode, each transaction may run on another connection. The panel leaves nothing behind on a connection, so it works with one.
+
+:::rust
+Laravel prepares each query once on a connection and then runs it by its name, so the pooler has to know these names. PgBouncer does from version 1.21, unless its `max_prepared_statements` is `0`, and so does Neon. You have nothing to set for them.
+
+With another pooler, such as Supabase's in transaction mode, a query may fail because a prepared statement doesn't exist, or exists already. Turn the names off in the address:
+
+```ini {title=".env"}
+DATABASE_URL=postgres://shop:secret@pooler.internal:6432/shop?statement_cache_capacity=0
+```
+
+Run your migrations without the pooler. Give the command the address of the database itself:
+
+```sh
+DATABASE_URL=postgres://shop:secret@primary.internal/shop ./shop migrate
+```
+:::
+
+:::go
+Laravel prepares each query once on a connection and then runs it by its name, so the pooler has to know these names. PgBouncer does from version 1.21, unless its `max_prepared_statements` is `0`, and so does Neon. You have nothing to set for them.
+
+With another pooler, such as Supabase's in transaction mode, a query may fail because a prepared statement doesn't exist, or exists already. Turn the names off in the address:
+
+```ini {title=".env"}
+DATABASE_URL=postgres://shop:secret@pooler.internal:6432/shop?default_query_exec_mode=exec
+```
+
+Run your migrations without the pooler. Give the command the address of the database itself:
+
+```sh
+DATABASE_URL=postgres://shop:secret@primary.internal/shop ./shop migrate
+```
+:::
+
+:::php
+Tell Laravel that a pooler stands in between, and where the database itself is:
+
+```ini {title=".env"}
+DB_HOST=pooler.internal
+DB_PORT=6432
+DB_POOLED=true
+DB_DIRECT_HOST=primary.internal
+DB_DIRECT_PORT=5432
+```
+
+Laravel then prepares no query on the pooler's connections, and runs your migrations on the direct one. If your application has a `config/database.php`, check that its `pgsql` connection reads these variables. [Laravel's documentation](https://laravel.com/docs/13.x/database#pooled-postgresql-connections) shows the keys.
+:::
 
 ## Connecting with a read-only user [#read-only]
 
@@ -547,9 +615,18 @@ If no panel would let the user in, the command creates nothing and tells you. Th
 
 You may then [invite the rest of your team](../users/inviting-colleagues.md) from the panel, or let them [register](../users/registration.md).
 
+The command never changes a user who exists. To let one of them in, or if an administrator forgot their password, see [setting a password from the server](../users/password-reset.md#from-the-server).
+
 ## Deploying to Laravel Cloud
 
 On Laravel Cloud, turn on the scheduler. Keep files in buckets, since a server's own disk doesn't last.
+
+A bucket there is private or public as a whole, and the panel refuses to keep [its own files](queues-and-files.md#files) in a public one. Attach two if your customers see some of the files, such as product images:
+
+- **A private bucket as the default disk.** The panel keeps uploads that wait for a save, exports and imports there.
+- **A public bucket under another disk name.** Name that disk in your [upload fields](../forms/file-upload.md) with :rust[`disk`]:go[`Disk`]:php[`disk`], and [let the panel show its images](security.md#allowing-the-files-of-a-disk).
+
+Don't choose the `local` disk in place of the private bucket. A file that arrives on one server is missing on the next.
 
 :::rust
 For the queue, use a managed queue with Laravel's `sqs` feature, or run a worker. If you use Valkey, turn on the `redis` feature.

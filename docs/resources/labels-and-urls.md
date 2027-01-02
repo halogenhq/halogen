@@ -206,6 +206,20 @@ When someone follows a link, the page checks their [scope and permission](../use
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/linking/admin/order_notifications.go#resources/labels-and-urls/linking-1]{meta='title="admin/order_notifications.go"'}
 
+### Linking to a filtered list [#filtered-list]
+
+You may link to a list with a filter or a tab already chosen. :rust[`ListUrl` from `halogen::widgets`]:go[`widgets.NewListURL`]:php[`ListUrl`] builds the address. In this example, the number of products in a category opens the list of those products:
+
+::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/filtered-list]{meta='title="src/admin/resources/categories.rs"'}
+
+::include[../../go/examples/shop/docs/resources/labels-and-urls/filtered/categories.go#resources/labels-and-urls/filtered-list]{meta='title="admin/categories.go"'}
+
+::include[../../php/examples/shop/docs/app/Labels/Filtered/CategoryResource.php#resources/labels-and-urls/filtered-list]{meta='title="app/Admin/CategoryResource.php"'}
+
+The list needs the filter that the link names. Here it is a [select filter](../tables/filters.md#select-filter) of the relationship, whose name is `category`. For the filter of a column, :rust[pass the column to `filter`, as in `filter(Product::status, "draft")`. For a tab, add `tab("pending")`.]:go[pass the column to `Filter`. For a tab, add `Tab("pending")`.]:php[you may pass the column to `filter` instead of its name. For a tab, add `tab('pending')`.]
+
+The link works wherever a URL does, such as in a [stat](../widgets/stats.md#linking-to-the-records) or [an action](../actions/index.md).
+
 ### Choosing a panel
 
 :::rust
@@ -363,6 +377,7 @@ These methods name resources, build links and keep paths stable across the panel
 | Registration | `resource`, `with_configuration`, `configured_resource` | `Resources` | `resources` | Register the default and the alternative. |
 | Registration links | `configured_url`, `configured_url_in` | `IndexURL`, `IndexURLIn` | `indexUrl` | Link to the queue. |
 | Page | `url` | `IndexURL`, `CreateURL`, `ViewURL`, `EditURL` | `indexUrl`, `createUrl`, `viewUrl`, `editUrl` | Build a link to a resource page. |
+| Filtered list | `ListUrl::new`, `tab`, `filter`, `filter_named`, `url` | `NewListURL`, `Tab`, `Filter`, `FilterNamed`, `URL` | `ListUrl::to`, `tab`, `filter` | Link to a list with a tab or filters chosen. |
 | [Related records](record-pages.md#linking-to-the-related-records) | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` | `relationUrl` | Link to a manager's page of a record. |
 | Nested page | `url` | `Under` | `parent` | Name the parent when you link to a nested page. |
 | Other panel | `url_in` | `IndexURLIn`, `CreateURLIn`, `ViewURLIn`, `EditURLIn` | `route` | Choose the panel explicitly. |

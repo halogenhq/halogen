@@ -80,6 +80,59 @@ pub mod run_follow_up_work {
     //#endregion resources/lifecycle-hooks/2
 }
 
+pub mod keep_one_record_featured {
+    use halogen::form::{Form, Toggle};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{ProductPolicy, User};
+
+    #[halogen::resource(model = Product, policy = ProductPolicy)]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components([Toggle::new(Product::featured)])
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns([TextColumn::new(Product::name)])
+        }
+
+        //#region resources/lifecycle-hooks/one-record
+        async fn after_create(
+            product: &Product,
+            _input: &(),
+            _user: &User,
+        ) -> laravel::Result<()> {
+            feature_alone(product).await
+        }
+
+        async fn after_save(
+            product: &Product,
+            _input: &(),
+            _user: &User,
+        ) -> laravel::Result<()> {
+            feature_alone(product).await
+        }
+        //#endregion resources/lifecycle-hooks/one-record
+    }
+
+    //#region resources/lifecycle-hooks/feature-alone
+    use laravel::model::update;
+
+    use crate::models::Product;
+
+    /// Takes the other products off the home page once `product` is on it.
+    async fn feature_alone(product: &Product) -> laravel::Result<()> {
+        if product.featured {
+            update!(Product::query()
+                .filter(Product::featured.eq(true))
+                .filter(Product::id.ne(product.id)) { featured: false })
+            .await?;
+        }
+        Ok(())
+    }
+    //#endregion resources/lifecycle-hooks/feature-alone
+}
+
 pub mod change_forms_values_theyre {
     //#region resources/lifecycle-hooks/3
     use halogen::form::{

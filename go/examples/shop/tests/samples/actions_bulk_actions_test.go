@@ -23,7 +23,7 @@ import (
 )
 
 func withSelection(_ testing.TB, options *laravel.Options) {
-	products := admin.Products().ToolbarActions(action.NewBulkAction(bulk.PutOnSale{})).
+	products := admin.Products().ToolbarActions(action.NewBulkAction(bulk.PutOnSale{}), action.NewBulkAction(bulk.ChangeCategory{})).
 		RecordActions(action.NewRecordAction(bulk.CopyCategoryToSelected{}))
 	customers := admin.Customers().ToolbarActions(action.NewBulkCollectionAction(bulk.EmailCustomers{}))
 	panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
@@ -63,6 +63,21 @@ func TestSaleRollsBackButCopyingUsesTheSelectedSlugs(t *testing.T) {
 	other := client.Find[models.Product](draft.ID)
 	if other.CategoryID != active.CategoryID {
 		t.Fatalf("category %d", other.CategoryID)
+	}
+}
+
+func TestTheSelectedProductsMoveToOneCategory(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(withSelection))
+	manager := client.Create(factories.User)
+	a, b := client.Create(factories.Product), client.Create(factories.Product)
+	shelf := client.Create(factories.Category)
+	const list = "/admin/products"
+	page := halogentest.CallBulkAction(client.ActingAs(&manager).Client.From(list), list, "change-category", []any{a.Slug, b.Slug}, bulk.ChangeCategoryInput{CategoryID: shelf.ID})
+	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Change category: done for 2")
+	for _, id := range []int64{a.ID, b.ID} {
+		if moved := client.Find[models.Product](id); moved.CategoryID != shelf.ID {
+			t.Errorf("the category of product %d is %d", id, moved.CategoryID)
+		}
 	}
 }
 

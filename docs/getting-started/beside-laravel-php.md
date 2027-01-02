@@ -94,6 +94,16 @@ If a JSON column maps to a struct, give the struct every key that PHP writes. Wh
 
 PHP writes an empty array as `[]`, even where you expect an object. The panel can't read `[]` into a struct or a map, and the page answers `500`. In PHP, assign `(object) []` so that it writes `{}`, and correct the rows you have.
 
+### Reading enums
+
+:::rust
+If you write a column as an enum, give it every value that PHP stores. A row with another value, or with an empty text, can't be read, and the page answers `500`. [Find those rows first](../resources/enums.md#unknown-values).
+:::
+
+:::go
+Give the type a constant for every value that PHP stores. Any other value shows as it's stored, without a label or a color, so [find those rows first](../resources/enums.md#unknown-values).
+:::
+
 ### Reading encrypted columns
 
 PHP's `encrypted` cast and :rust[Laravel Rust's `Encrypted` type]:go[`crypt.Encrypted`] use the same format, in both directions. This also works for `encrypted:array`. Both applications need the same `APP_KEY` and the same cipher. If you have no such columns, give the panel a key of its own.
