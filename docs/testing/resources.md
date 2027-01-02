@@ -155,6 +155,8 @@ A cell saves without the form, so test who may change it. In Shop, staff can't f
 
 ::include[../../php/examples/shop/tests/Samples/FeatureAProductTest.php#tables/editable-cells/5]{meta='title="tests/Feature/FeatureAProductTest.php"'}
 
+If the column [turns off its control](../tables/editable-columns.md#disabling-a-cell) for some records, check the cells of the list using :rust[`assert_cell_disabled`]:go[`AssertCellDisabled`]:php[`assertCellDisabled`] and :rust[`assert_cell_enabled`]:go[`AssertCellEnabled`]:php[`assertCellEnabled`]. :rust[Pass them the record's key and the column]:go[Pass them the record's key and the column's name]:php[Pass them the column and the record]. For a select of related records, :rust[`assert_cell_label`]:go[`AssertCellLabel`]:php[`assertCellLabel`] checks the name that the cell shows.
+
 If the list sends the version of each record, pass it on :rust[with `versions`]:go[as the last argument, which `TableRecordVersion` reads from the list]:php[as the last argument]. Without one, the kit writes over any version. To test [reordering](../tables/reordering.md), call :rust[`reorder`]:go[`Reorder`]:php[`reorder`] with the keys in their new order. For a [tree](../tables/tree.md#testing-a-move), call :rust[`move_record`]:go[`Move`]:php[`move`] with the record's new parent.
 
 ### Testing rows from another source
@@ -464,7 +466,7 @@ First check what the page offers, then send the request that it doesn't offer. T
 
 ::include[../../php/examples/shop/tests/Samples/CatalogPermissionsTest.php#test-and-deploy/test-resources/authorization-1]{meta='title="tests/Feature/CatalogPermissionsTest.php"'}
 
-To check a single row, use :rust[`assert_record_allowed`]:go[`AssertRecordAllowed`]:php[`assertRecordAllowed`] and :rust[`assert_record_forbidden`]:go[`AssertRecordForbidden`]:php[`assertRecordForbidden`] with an ability, such as :rust[`delete`]:go[`delete`]:php[`RecordAbility::Delete`]. :go[For a single cell, use `AssertCellEnabled`, `AssertCellDisabled` and `AssertCellLabel`.]
+To check a single row, use :rust[`assert_record_allowed`]:go[`AssertRecordAllowed`]:php[`assertRecordAllowed`] and :rust[`assert_record_forbidden`]:go[`AssertRecordForbidden`]:php[`assertRecordForbidden`] with an ability, such as :rust[`delete`]:go[`delete`]:php[`RecordAbility::Delete`].
 
 ### Comparing what each role sees
 
@@ -663,7 +665,7 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Entry name | `EntryName` | A string | | Name an entry that isn't a column. |
 | Related records | `relation_manager` | `NewRelationManager`, `ReadRelationManager` | `relationManager` | Test a relation manager. |
 | Row permissions | `assert_record_allowed`, `assert_record_forbidden` | `AssertRecordAllowed`, `AssertRecordForbidden` | `assertRecordAllowed`, `assertRecordForbidden` | Check what the user may do with a row. |
-| Cell permissions | | `AssertCellEnabled`, `AssertCellDisabled`, `AssertCellLabel` | | Check one cell. |
+| Cell state | `assert_cell_enabled`, `assert_cell_disabled`, `assert_cell_label` | `AssertCellEnabled`, `AssertCellDisabled`, `AssertCellLabel` | `assertCellEnabled`, `assertCellDisabled`, `assertCellLabel` | Check one cell. |
 | Snapshot | `assert_schema_snapshot` | `AssertSchemaSnapshot` | `assertSchemaSnapshot` | Compare what a role sees with a file. |
 | Export | `export`, `export_with`, `export_rows`, `export_rows_with` | `Export`, `ExportRows`, `ReadCSV` | `export`, `exportRows` | Test an export. |
 | Queued export | `assert_export_queued`, `queued_export_plan`, `queued_export`, `queued_export_finish` | `AssertExportQueued`, `QueuedExportPlan`, `QueuedExportFinish`, `RunBatchThen`, `RunBatchCatch` | `assertDatabaseNotificationSent` | Test an export in the queue. |

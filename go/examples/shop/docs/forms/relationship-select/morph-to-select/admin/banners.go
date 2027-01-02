@@ -26,6 +26,21 @@ func BannerForm(b *models.Banner) *form.Form {
 
 //#endregion forms/relationship-select/morph-to-select-banner-form
 
+// NotesForm says what the banner's target is for.
+func NotesForm(b *models.Banner) *form.Form {
+	return form.New(
+		//#region forms/relationship-select/morph-to-select-notes
+		form.NewMorphToSelect(&b.Target,
+			form.NewMorphToSelectType(func(p *models.Product) *string { return &p.Name }),
+			form.NewMorphToSelectType(func(c *models.Category) *string { return &c.Name }),
+		).
+			Label("Opens").
+			Hint("Home page").
+			HelperText("Customers land here when they click the banner."),
+		//#endregion forms/relationship-select/morph-to-select-notes
+	)
+}
+
 // ActiveProductsForm offers the products that the store sells.
 func ActiveProductsForm(b *models.Banner) *form.Form {
 	return form.New(form.NewMorphToSelect(&b.Target,

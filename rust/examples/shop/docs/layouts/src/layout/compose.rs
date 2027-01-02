@@ -114,3 +114,43 @@ pub mod hide_layout {
     }
     //#endregion forms/layout/visibility
 }
+
+pub mod lock_layout {
+    //#region forms/layout/lock
+    use halogen::form::{Form, Section, Select, Toggle, field};
+
+    use crate::models::Order;
+
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            Select::new(Order::status).enum_options(),
+            Section::new("Shipping")
+                .disabled_when(field(Order::status).is_in(["shipped", "delivered"]))
+                .schema((
+                    Select::new(Order::shipping_method).enum_options(),
+                    Toggle::new(Order::gift_wrap),
+                )),
+        ))
+    }
+    //#endregion forms/layout/lock
+}
+
+pub mod lock_layout_for_users {
+    use halogen::form::{Form, Section, TextInput};
+
+    use crate::models::{Product, ProductPolicy};
+
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            TextInput::new(Product::name).required(),
+            //#region forms/layout/lock-for-users
+            Section::new("Prices")
+                .editable_for(ProductPolicy::view_cost)
+                .schema((
+                    TextInput::new(Product::price).prefix("$"),
+                    TextInput::new(Product::sale_price).prefix("$"),
+                )),
+            //#endregion forms/layout/lock-for-users
+        ))
+    }
+}

@@ -156,6 +156,30 @@ To show a layout depending on the values in the form, give it a [condition](cond
 
 An [infolist](../infolists/entries.md) takes the same conditions, and there they read the record. You may also decide in your own code, using :rust[`visible_with`]:go[`VisibleFunc`]:php[`visibleUsing`]. A form can't use this method.:go[ If it does, the panel doesn't start.]:php[ If it does, the panel doesn't start.]
 
+A [callout](#showing-a-callout), a text and the other content on this page have all of these methods too.
+
+## Locking a layout
+
+Sometimes a whole part of the form should stay as it is. You may disable every field of a layout while a [condition](conditional-fields.md) holds, using :rust[`disabled_when`]:go[`DisabledWhen`]:php[`disabledWhen`]. In this example, nobody can change how an order ships once it has left:
+
+::include[../../rust/examples/shop/docs/layouts/src/layout/compose.rs#forms/layout/lock]{meta='title="src/admin/resources/orders.rs" preview="A Shipped status above a Shipping section whose Shipping method and Gift wrap are disabled."'}
+
+::include[../../go/examples/shop/docs/forms/layout/compose/admin/products.go#forms/layout/lock]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/lock]{meta='title="app/Admin/OrderResource.php"'}
+
+To let only some users change the fields, pass an ability to :rust[`editable_for`]:go[`EditableFor`]:php[`editableFor`]. Everyone else reads the values. Here only users who may see the cost of a product may change its prices:
+
+::include[../../rust/examples/shop/docs/layouts/src/layout/compose.rs#forms/layout/lock-for-users]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/forms/layout/compose/admin/products.go#forms/layout/lock-for-users]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/forms/layout.php#forms/layout/lock-for-users]{meta='title="app/Admin/ProductResource.php"'}
+
+Halogen neither validates nor saves a locked field, even if a request sends a value for it. If a field inside has a lock of its own, both must let the user change it. If the layout edits [one related record](sections.md#edit-one-related-record), that record stays as it is.
+
+An infolist has nothing to lock, so it can't use these methods.
+
 ## Showing a callout
 
 You may need to tell your team something before they save. A callout shows a note between the fields, and its :rust[`status`]:go[`Status`]:php[`status`] sets the color and the icon:
@@ -168,7 +192,7 @@ You may need to tell your team something before they save. A callout shows a not
 
 The :rust[`description`]:go[`Description`]:php[`description`] is optional. Without a status, a callout is gray and has no icon. Screen readers announce the status too.
 
-To show a callout only when it matters, give it a [condition](conditional-fields.md#comparing-numbers-and-dates).
+To show a callout only when it matters, give it a [condition](conditional-fields.md#comparing-numbers-and-dates). If it only concerns some users, pass an ability to :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`].
 
 You may also place a callout, or any other content on this page, between the entries of an infolist, but without form actions.
 
@@ -279,7 +303,8 @@ These methods arrange fields. The form, a grid, a group and a fused group have m
 | Position | `column_span`, `column_span_full`, `column_start`, `column_order` | `ColumnSpan`, `ResponsiveColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder` | `columnSpan`, `columnSpanFull`, `columnStart`, `columnOrder` | Place a layout in the grid around it. |
 | Pages | `hidden_on` | `HiddenOn` | `hiddenOn` | Hide a layout on a page. |
 | Condition | `visible_when`, `hidden_when` | `VisibleWhen`, `HiddenWhen` | `visibleWhen`, `hiddenWhen` | Show or hide a layout from the form's values, or an infolist's record. |
-| Access | `visible_for` | `VisibleFor` | `visibleFor` | Show a layout to those with an ability. |
+| Access | `visible_for`, `editable_for` | `VisibleFor`, `EditableFor` | `visibleFor`, `editableFor` | Show a layout, or let its fields change, to those with an ability. |
+| Locking | `disabled_when` | `DisabledWhen` | `disabledWhen` | Disable the fields of a layout from the form's values. |
 | Record | `visible_with` | `VisibleFunc` | `visibleUsing` | Decide from the record, in an infolist. |
 
 These add something to read between the fields:

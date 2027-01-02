@@ -268,7 +268,7 @@ Tabs sit in a box of their own. You may remove it using :rust[`without_container
 
 ### Showing a tab to some users only
 
-A tab has the same [visibility methods](layout.md#showing-or-hiding-a-layout) as any layout. In this example, only admins see the total of an order:
+You may [show](layout.md#showing-or-hiding-a-layout) or [lock](layout.md#locking-a-layout) a tab as you would any layout. In this example, only admins see the total of an order:
 
 ::include[../../rust/examples/shop/docs/layouts/src/sections/tabs.rs#forms/sections/tabs-9]{meta='title="src/admin/resources/orders.rs"'}
 

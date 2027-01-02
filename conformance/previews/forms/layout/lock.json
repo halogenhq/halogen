@@ -1,0 +1,99 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "Select",
+                "name": "status",
+                "label": "Status",
+                "required": true,
+                "options": [
+                    {
+                        "value": "pending",
+                        "label": "Pending"
+                    },
+                    {
+                        "value": "processing",
+                        "label": "Processing"
+                    },
+                    {
+                        "value": "shipped",
+                        "label": "Shipped"
+                    },
+                    {
+                        "value": "delivered",
+                        "label": "Delivered"
+                    },
+                    {
+                        "value": "cancelled",
+                        "label": "Cancelled"
+                    }
+                ]
+            },
+            {
+                "component": "Section",
+                "children": [
+                    {
+                        "component": "Select",
+                        "name": "shipping_method",
+                        "label": "Shipping method",
+                        "required": true,
+                        "options": [
+                            {
+                                "value": "standard",
+                                "label": "Standard"
+                            },
+                            {
+                                "value": "express",
+                                "label": "Express"
+                            },
+                            {
+                                "value": "pickup",
+                                "label": "Pickup"
+                            }
+                        ],
+                        "disabledWhen": {
+                            "op": "isIn",
+                            "field": "status",
+                            "values": [
+                                "shipped",
+                                "delivered"
+                            ]
+                        }
+                    },
+                    {
+                        "component": "Toggle",
+                        "name": "gift_wrap",
+                        "label": "Gift wrap",
+                        "required": false,
+                        "default": false,
+                        "disabledWhen": {
+                            "op": "isIn",
+                            "field": "status",
+                            "values": [
+                                "shipped",
+                                "delivered"
+                            ]
+                        }
+                    }
+                ],
+                "heading": "Shipping"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "number": "10263",
+        "status": "shipped",
+        "shipping_method": "express",
+        "gift_wrap": true
+    },
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

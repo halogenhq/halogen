@@ -209,6 +209,10 @@ The function runs on the server, so it may also ask the database. Here a new cat
 
 ::include[../../php/examples/shop/docs/forms/fields.php#forms/fields/default-query]{meta='title="app/Admin/CategoryResource.php"'}
 
+:::rust
+A file upload, a one-time code and a [repeater](repeater.md) don't have this method.
+:::
+
 The function runs each time a page loads the form, so keep its query fast. :rust[If it returns an error, the page shows that error.]:go[If it returns an error, the page shows that error.]:php[If it throws an exception, the page shows that error.]
 
 The default also applies when a request creates a record without sending the field. It never changes a record that already exists.

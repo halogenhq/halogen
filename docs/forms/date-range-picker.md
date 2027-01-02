@@ -143,9 +143,7 @@ To require a start in the future, use the :rust[`after_date`]:go[`AfterDate`]:ph
 
 To require a day after today, pass :rust[`Date::Today`]:go[`form.RelativeDateToday`]:php[`RelativeDate::Today`]. The end needs no rule of its own because it can't be earlier than the start.
 
-:::php
-To require a range that is already over, use `beforeDate`. Its end must then come before today or before now, depending on the value you pass.
-:::
+To require a range that is already over, use :rust[`before_date`]:go[`BeforeDate`]:php[`beforeDate`]. Its end must then come before today or before now, depending on the value you pass.
 
 ## Choosing times at intervals
 
@@ -181,11 +179,9 @@ You may show the range only while a [condition](conditional-fields.md) holds. In
 
 The :rust[`hidden_when`]:go[`HiddenWhen`]:php[`hiddenWhen`] method does the opposite. Both methods act on the two dates together, and a hidden range saves neither of them.
 
-To leave the range out of the create or edit page, use :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`] as you would for [any field](fields.md#showing-a-field-on-particular-pages).
+To leave the range out of the create or edit page, use :rust[`hidden_on` or `visible_on`]:go[`HiddenOn` or `VisibleOn`]:php[`hiddenOn` or `visibleOn`] as you would for [any field](fields.md#showing-a-field-on-particular-pages).
 
-:::php
-A range also has the `visibleOn`, `visibleFor`, `editableFor`, `requiredWhen`, `disabled` and `disabledWhen` methods. They work as they do for [any field](fields.md) and act on both dates.
-:::
+You may also require the range while a condition holds using :rust[`required_when`]:go[`RequiredWhen`]:php[`requiredWhen`], or keep it from changing using :rust[`disabled` and `disabled_when`]:go[`Disabled` and `DisabledWhen`]:php[`disabled` and `disabledWhen`]. To let a policy decide, use :rust[`visible_for` and `editable_for`]:go[`VisibleFor` and `EditableFor`]:php[`visibleFor` and `editableFor`]. They work as they do for [any field](fields.md#preventing-changes) and act on both dates.
 
 ## Placing the range in the form
 
@@ -202,19 +198,19 @@ A range only has the methods in this table, not all of those that other fields s
 | Hidden label | `hidden_label` | `HiddenLabel` | `hiddenLabel` | Show the names of the inputs alone. |
 | End labels | `start_label`, `end_label` | `StartLabel`, `EndLabel` | `startLabel`, `endLabel` | Name each input. |
 | Help | `helper_text` | `HelperText` | `helperText` | Explain the range below its inputs. |
-| Required | `required` | `Required` | `required`, `requiredWhen` | Ask for both ends. |
+| Required | `required`, `required_when` | `Required`, `RequiredWhen` | `required`, `requiredWhen` | Ask for both ends. |
 | Days alone | `without_time` | `WithoutTime` | `withoutTime` | Pick dates without times. |
 | Seconds | `without_seconds`, `seconds` | `WithoutSeconds`, `Seconds` | `withoutSeconds`, `seconds` | Hide the seconds, or show them again. |
 | Time zone | `timezone` | `Timezone` | `timezone` | Show both times in another time zone. |
 | Local times | | | `withoutTimezone` | Keep both times as they read everywhere. |
 | Dates | `min_date`, `max_date`, `disabled_dates` | `MinDate`, `MaxDate`, `DisabledDates` | `minDate`, `maxDate`, `disabledDates` | Limit the dates on offer. |
 | Relative start | `after_date` | `AfterDate` | `afterDate` | Require a start after today or now. |
-| Relative end | | | `beforeDate` | Require an end before today or now. |
+| Relative end | `before_date` | `BeforeDate` | `beforeDate` | Require an end before today or now. |
 | Intervals | `minutes_step` | `MinutesStep` | `minutesStep` | Offer the times at a step of minutes. |
 | Calendar | `first_day_of_week` | `FirstDayOfWeek` | `firstDayOfWeek` | Choose the first weekday. |
 | Conditions | `visible_when`, `hidden_when` | `VisibleWhen`, `HiddenWhen` | `visibleWhen`, `hiddenWhen` | Follow another field's value. |
-| Pages | `hidden_on` | `HiddenOn` | `hiddenOn`, `visibleOn` | Choose the pages that show the range. |
-| People | | | `visibleFor`, `editableFor` | Show or edit the range by a policy. |
-| Locking | | | `disabled`, `disabledWhen` | Show the range without letting anyone change it. |
+| Pages | `hidden_on`, `visible_on` | `HiddenOn`, `VisibleOn` | `hiddenOn`, `visibleOn` | Choose the pages that show the range. |
+| People | `visible_for`, `editable_for` | `VisibleFor`, `EditableFor` | `visibleFor`, `editableFor` | Show or edit the range by a policy. |
+| Locking | `disabled`, `disabled_when` | `Disabled`, `DisabledWhen` | `disabled`, `disabledWhen` | Show the range without letting anyone change it. |
 | Width | `column_span`, `column_span_full` | `ColumnSpan`, `ColumnSpanFull`, `ResponsiveColumnSpan` | `columnSpan`, `columnSpanFull` | Span more of the form's columns. |
 | Position | `column_start`, `column_order` | `ColumnStart`, `ColumnOrder` | `columnStart`, `columnOrder` | Choose the column and order. |
