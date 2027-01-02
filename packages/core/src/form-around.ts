@@ -39,7 +39,7 @@ export function valueAround(form: FormSnapshot, name: string): FormValues[string
     return (inLocaleOf(value, form.locales?.available[0]?.code ?? '') ?? null) as FormValues[string];
 }
 
-// The field that a select's options depend on, which an item names in a form around it too, and its label.
+// The field that another's options depend on, which an item names in a form around it too, and its label.
 /** @internal */
 export function optionParent(
     form: FormSnapshot,

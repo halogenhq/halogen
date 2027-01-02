@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -37,8 +38,9 @@ func NewIconPicker[V any](field *V) *IconPicker {
 	return i
 }
 
-// Only offers these icons alone, in this order, and refuses any other. One
-// may be an icon that the panel's asset module registers.
+// Only offers these icons alone, in this order, and refuses any other but the
+// one that the record holds. One may be an icon that the panel's asset module
+// registers.
 func (i *IconPicker) Only(offered ...schema.Icon) *IconPicker {
 	i.only = offered
 
@@ -102,6 +104,9 @@ func (p pickable) Validate(ctx context.Context, field validation.Field) error {
 	}
 	icon := schema.Icon(text)
 	if slices.Contains(p.only, icon) || len(p.only) == 0 && icons.IsDrawn(icon) {
+		return nil
+	}
+	if slices.Contains(validate.Kept(ctx, field.Path), text) {
 		return nil
 	}
 

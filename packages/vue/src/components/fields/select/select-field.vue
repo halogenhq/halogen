@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { fieldQuery, fieldUrl, type OptionLabels, type Select, type SelectOption } from '@halogenhq/core';
-import { toKey, toKeys, toList, type SelectChoice } from '@halogenhq/core/choices';
+import { parentKeys, toKey, toList, type SelectChoice } from '@halogenhq/core/choices';
 import { codeName, codeOptions } from '@halogenhq/core/codes';
 import { hasRoomForLabel } from '@halogenhq/core/form-control';
 import type { FormDataConvertible } from '@inertiajs/core';
@@ -10,11 +10,11 @@ import type { ControlEmits, ControlProps, FieldValue } from '@/components/fields
 import { RelationshipMultiple, RelationshipSingle, type Related } from '@/components/fields/select-relationship';
 import { FieldDescription } from '@/components/ui/field';
 import { useLanguage, useTranslator } from '@/lib/i18n';
+import { useDependentOptions } from '@/lib/use-dependent-options';
 import PlainMultiple from './plain-multiple.vue';
 import PlainSingle from './plain-single.vue';
 import SearchableMultiple from './searchable-multiple.vue';
 import SearchableSingle from './searchable-single.vue';
-import { useDependentOptions } from './use-dependent-options';
 
 // `null` stands for no choice, and a multiple select writes `[]` once it is cleared.
 const {
@@ -59,7 +59,7 @@ const url = computed(() => ask('options', recordKey));
 const change = (next: FormDataConvertible) =>
     emit('change', component.boolean && typeof next === 'string' ? next === 'true' : next);
 
-const parents = computed(() => (typeof component.optionsFrom === 'string' ? toKey(parentValue) : toKeys(parentValue)));
+const parents = computed(() => parentKeys(component.optionsFrom, parentValue));
 const dependent = useDependentOptions(
     () => (component.optionsFrom && !remote.value ? url.value : null),
     () => parents.value,

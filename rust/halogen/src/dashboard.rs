@@ -74,7 +74,7 @@ use crate::{Admin, PanelId, PolicyAbility};
 /// widget reads them. A request whose filters are invalid shows their errors, and its widgets read
 /// the defaults. A relationship select among the filters offers the records of its related model's
 /// resource, under that resource's query scope and policy, through the dashboard's own
-/// `{dashboard}/fields/{field}/options`, and a select whose options follow another filter
+/// `{dashboard}/fields/{field}/options`, and a field whose options follow another filter
 /// ([`Select::options_with`](crate::form::Select::options_with)) loads them there too.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a dashboard",

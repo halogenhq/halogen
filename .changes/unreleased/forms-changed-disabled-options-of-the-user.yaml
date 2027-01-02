@@ -1,0 +1,3 @@
+kind: Changed
+body: In Rust, the function of `disabled_options_with` on a `Select`, a `Radio`, `ToggleButtons` and a `SelectColumn` takes the user and their language as its second argument, as on a `CheckboxList`.
+time: 2027-01-02T13:20:00.000000+07:00

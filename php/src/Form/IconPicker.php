@@ -7,6 +7,7 @@ namespace Halogen\Form;
 use Closure;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
+use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Icon;
@@ -34,7 +35,7 @@ final class IconPicker extends Field
         return $this->setDefault($icon);
     }
 
-    /** The icons that the picker offers, in this order. */
+    /** The icons that the picker offers, in this order. A write refuses any other but the one that the record holds. */
     public function only(Icon $icon, Icon ...$others): self
     {
         $this->only = array_values([$icon, ...$others]);
@@ -56,13 +57,17 @@ final class IconPicker extends Field
     /** @internal */
     public function validationRules(): array
     {
-        return [...$this->presence(), function (string $attribute, mixed $value, Closure $fail): void {
-            /** @var Closure(string): PotentiallyTranslatedString $fail */
-            $icon = is_string($value) ? Icon::tryFrom($value) : null;
-            if ($icon === null || ! $this->offers($icon)) {
-                $fail('validation.in')->translate();
-            }
-        }];
+        $isCast = ModelCast::enum($this->cast()) !== null;
+
+        return [...$this->presence(), self::named(fn (string $name): bool => ! $isCast || Icon::tryFrom($name) !== null)];
+    }
+
+    /** @internal */
+    public function choiceRules(SubmittedForm $form): array
+    {
+        $held = array_column($form->kept, $this->name());
+
+        return [self::named(fn (string $name): bool => in_array($name, $held, true) || ($icon = Icon::tryFrom($name)) !== null && $this->offers($icon))];
     }
 
     /** @internal */
@@ -86,6 +91,20 @@ final class IconPicker extends Field
     protected function needsChoice(): bool
     {
         return ! $this->isNullable;
+    }
+
+    /**
+     * @param  Closure(string): bool  $takes
+     * @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void
+     */
+    private static function named(Closure $takes): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($takes): void {
+            /** @var Closure(string): PotentiallyTranslatedString $fail */
+            if (! is_string($value) || ! $takes($value)) {
+                $fail('validation.in')->translate();
+            }
+        };
     }
 
     private function offers(Icon $icon): bool

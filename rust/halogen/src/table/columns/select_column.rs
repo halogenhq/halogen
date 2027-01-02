@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::collections::HashMap;
 use std::marker::PhantomData;
 
@@ -6,7 +7,8 @@ use serde_json::{Map, Value};
 
 use super::{editable, editable_cell_state};
 use crate::PanelUser;
-use crate::form::{FormValue, OPTIONS_LIMIT};
+use crate::form::field::DisabledFn;
+use crate::form::{FormValue, OPTIONS_LIMIT, Offer};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{HasKey, KeyOf, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
@@ -22,7 +24,7 @@ use crate::table::{Column, ColumnSpec, TableColumn, TableSpec, column};
 /// `disabled_with` holds for shows its value in a disabled select.
 ///
 /// ```ignore
-/// SelectColumn::new(Comment::status).enum_options().disabled_options_with(|value| value == "spam")
+/// SelectColumn::new(Comment::status).enum_options().disabled_options_with(|value, _| value == "spam")
 /// SelectColumn::relationship(Post::category_id, Category::name).searchable_options()
 /// ```
 pub struct SelectColumn<M, V> {
@@ -36,7 +38,7 @@ pub(crate) struct SelectColumnSpec {
     option_labels: KeyLabels<String>,
     placeholder: Option<Label>,
     relationship: Option<RecordOptions>,
-    disabled_options: Option<Box<DisabledOptionFn>>,
+    disabled_options: Option<Box<DisabledFn>>,
     disabled: Option<RecordFn<bool>>,
     color: Option<RecordFn<Option<Color>>>,
 }
@@ -46,8 +48,6 @@ impl<M, V> std::fmt::Debug for SelectColumn<M, V> {
         formatter.debug_struct("SelectColumn").finish_non_exhaustive()
     }
 }
-
-type DisabledOptionFn = dyn Fn(&str) -> bool + Send + Sync;
 
 impl<M, V: FormValue> SelectColumn<M, V> {
     /// A select that writes `column`, headed by the column's name unless `label` sets another. A
@@ -170,8 +170,9 @@ impl<M, V> SelectColumn<M, V> {
         self
     }
 
-    /// Shows the options whose value `disabled` holds for, as text, but keeps them from being
-    /// chosen, and a write from choosing them.
+    /// Shows the options that `disabled` holds for, given each option's value as text and the request's
+    /// [`Offer`], its user and locale, but keeps the user from choosing them, and a write from choosing
+    /// them. The panel asks it on each request.
     ///
     /// # Panics
     ///
@@ -180,7 +181,10 @@ impl<M, V> SelectColumn<M, V> {
     /// [`Select::query_with`](crate::form::Select::query_with) of the column narrows the related
     /// records that a write may choose.
     #[track_caller]
-    pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+    pub fn disabled_options_with(
+        mut self,
+        disabled: impl Fn(&str, &Offer<'_>) -> bool + Send + Sync + 'static,
+    ) -> Self {
         assert!(
             self.spec.relationship.is_none(),
             "the `{}` select column chooses related records, so it can't disable some",
@@ -231,19 +235,8 @@ impl<M, V> SelectColumn<M, V> {
 
 impl SelectColumnSpec {
     pub(crate) fn select_schema(&self) -> schema::SelectColumn {
-        let disabled_options = match &self.disabled_options {
-            Some(disabled) => self
-                .builtin
-                .options
-                .iter()
-                .filter(|option| disabled(&option.value))
-                .map(|option| option.value.clone())
-                .collect(),
-            None => Vec::new(),
-        };
         let mut builtin = schema::SelectColumn {
             column: self.column.base(),
-            disabled_options,
             placeholder: self.placeholder.as_ref().map(Label::text),
             ..self.builtin.clone()
         };
@@ -279,6 +272,19 @@ impl ColumnSpec for SelectColumnSpec {
 
     fn relationship(&self) -> Option<&RecordOptions> {
         self.relationship.as_ref()
+    }
+
+    fn disabled_options_for(&self, user: &(dyn Any + Send + Sync)) -> Vec<String> {
+        let Some(disabled) = &self.disabled_options else {
+            return Vec::new();
+        };
+        let offer = Offer {
+            field: self.column.name(),
+            user,
+            locale: crate::i18n::locale(),
+        };
+        let options = self.builtin.options.iter().map(|option| &option.value);
+        options.filter(|value| disabled(value, &offer)).cloned().collect()
     }
 }
 
@@ -381,7 +387,7 @@ mod tests {
     fn an_enums_options_are_its_values_and_a_disabled_one_shows() {
         let stage = SelectColumn::new(Stage)
             .enum_options()
-            .disabled_options_with(|value| value == "published")
+            .disabled_options_with(|value, _| value == "published")
             .searchable_options();
         assert!(stage.spec.column().is_editable());
         let stage = schema(stage);
@@ -390,7 +396,7 @@ mod tests {
             stage["options"][1],
             json!({ "value": "in_review", "label": "In review" })
         );
-        assert_eq!(stage["disabledOptions"], json!(["published"]));
+        assert!(stage.get("disabledOptions").is_none(), "only a request disables one");
         assert_eq!(stage["searchableOptions"], json!(true));
         assert!(stage.get("nullable").is_none());
     }
@@ -449,6 +455,6 @@ mod tests {
     #[test]
     #[should_panic(expected = "the `id` select column chooses related records, so it can't disable some")]
     fn a_relationship_disables_no_related_record() {
-        let _ = SelectColumn::relationship(Post::ID, User::NAME).disabled_options_with(|key| key == "1");
+        let _ = SelectColumn::relationship(Post::ID, User::NAME).disabled_options_with(|key, _| key == "1");
     }
 }

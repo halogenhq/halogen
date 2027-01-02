@@ -352,7 +352,7 @@ impl FormSpec {
     }
 
     /// What a guest may see of the fields on a View page, by the policy methods of their `visible_for` called with no
-    /// user: a guest edits nothing, so no field takes a default or disables an option.
+    /// user: a guest edits nothing, so no field takes a default.
     pub async fn guest_access(&self) -> laravel::Result<FieldAccess> {
         self.access_of(None).await
     }
@@ -428,13 +428,14 @@ impl FormSpec {
             if !field.takes_new_tags_of(user).await? {
                 access.refuse_new_tags(field.name());
             }
-            if let Some(user) = user {
-                if let Some(disabled) = field.disabled_options_for(user) {
-                    access.disable_options(field.name(), disabled);
-                }
-                if let Some(props) = field.request_props().await? {
-                    access.give_props(field.name(), props);
-                }
+            // A guest is `()`, which is no panel's user.
+            if let Some(disabled) = field.disabled_options_for(user.unwrap_or(&())) {
+                access.disable_options(field.name(), disabled);
+            }
+            if user.is_some()
+                && let Some(props) = field.request_props().await?
+            {
+                access.give_props(field.name(), props);
             }
             if let Some(items) = field.items() {
                 items.access(field, user, &mut access).await?;

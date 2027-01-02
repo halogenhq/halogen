@@ -263,8 +263,8 @@ impl Read {
     }
 }
 
-/// Whom and what a field's options are decided for: the request's user and locale, which a
-/// [`CheckboxList`](crate::form::CheckboxList)'s `disabled_options_with` and a [`RelatedValue`]'s
+/// Whom and what a field's or a column's options are decided for: the request's user and locale, which
+/// `disabled_options_with`, as a [`Select`](crate::form::Select) has it, and a [`RelatedValue`]'s
 /// [`options`](RelatedValue::options) read.
 pub struct Offer<'a> {
     pub(crate) field: &'static str,
@@ -273,12 +273,12 @@ pub struct Offer<'a> {
 }
 
 impl Offer<'_> {
-    /// The field's name.
+    /// The field's name, or the column's.
     pub fn field(&self) -> &str {
         self.field
     }
 
-    /// The user whom the field shows its options to, when the panel's users are `U`s.
+    /// The user whom the options show to, when the panel's users are `U`s. None for a guest.
     pub fn user<U: Any>(&self) -> Option<&U> {
         self.user.downcast_ref()
     }

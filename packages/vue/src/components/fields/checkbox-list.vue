@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { fieldUrl, errorId, type CheckboxList, type CheckboxListOptions, type SelectOption } from '@halogenhq/core';
-import { findOptions, toggleKeys } from '@halogenhq/core/choices';
+import { findOptions, optionsNotice, toggleKeys, type OptionsNotice } from '@halogenhq/core/choices';
 import { computed, ref } from 'vue';
 import CheckboxOptions from '@/components/fields/checkbox-options.vue';
 import { FieldHeading, FieldHelperText, LEGEND_ROW } from '@/components/fields/field-label';
@@ -14,9 +14,10 @@ import { useTranslator } from '@/lib/i18n';
 
 // A value that no option shows, such as a related record that the user can't see, stays in the list. A disabled option
 // keeps its state, checked or not. A relationship's options, and a related value's for the record that `recordKey`
-// names, load under the resource's URL.
-const { component, value, id, error, disabled, optionsUrl, recordKey } = defineProps<
-    ControlProps<CheckboxList> & { optionsUrl: string; recordKey?: string }
+// names, load under the resource's URL. `notice` stands for the options that the form around the list found for it and
+// that are none.
+const { component, value, id, error, disabled, optionsUrl, recordKey, notice } = defineProps<
+    ControlProps<CheckboxList> & { optionsUrl: string; recordKey?: string; notice?: OptionsNotice | null }
 >();
 const emit = defineEmits<ControlEmits>();
 const t = useTranslator();
@@ -27,11 +28,20 @@ const loads = computed(() => component.relationship !== undefined || component.r
 const loaded = useJson<SelectOption[] | CheckboxListOptions>(() =>
     loads.value ? fieldUrl(optionsUrl, component.name, 'options', recordKey) : null,
 );
-const failed = computed(() => loads.value && loaded.error.value !== undefined);
 const source = computed((): Partial<CheckboxListOptions> => {
     if (!loads.value) return component;
     const answer = loaded.data.value;
     return Array.isArray(answer) ? { options: answer } : (answer ?? {});
+});
+
+const missing = computed(() => {
+    if (notice || !loads.value) return notice;
+    const { options = [], optionGroups = [] } = source.value;
+    const offered = [...options, ...optionGroups.flatMap((group) => group.options)];
+    return optionsNotice(
+        { options: offered, loaded: !loaded.loading.value, failed: loaded.error.value !== undefined },
+        t,
+    );
 });
 
 const search = ref('');
@@ -88,7 +98,7 @@ const list = computed(() => ({ component, id, checked: checked.value, disabledOp
             role="group"
             :aria-labelledby="`${id}-legend`"
             :aria-describedby="ariaDescribedBy"
-            class="flex flex-col gap-4"
+            :class="cn('flex flex-col gap-4', shown.length === 0 && 'absolute')"
         >
             <CheckboxOptions
                 v-if="found.options.length > 0"
@@ -132,12 +142,9 @@ const list = computed(() => ({ component, id, checked: checked.value, disabledOp
                 />
             </div>
         </div>
-        <FieldDescription v-if="search.trim() && shown.length === 0" role="status">
+        <FieldDescription v-if="missing" :role="missing.role">{{ missing.text }}</FieldDescription>
+        <FieldDescription v-else-if="search.trim() && shown.length === 0" role="status">
             {{ t('forms.fields.checkbox_list.empty') }}
-        </FieldDescription>
-        <FieldDescription v-if="failed" role="alert">{{ t('forms.fields.select.failed') }}</FieldDescription>
-        <FieldDescription v-else-if="loads && !loaded.loading.value && !search.trim() && shown.length === 0">
-            {{ t('forms.fields.select.empty') }}
         </FieldDescription>
         <FieldHelperText :id="id" :component="component" :value="value" />
         <FieldError :id="errorId(id)">{{ error }}</FieldError>

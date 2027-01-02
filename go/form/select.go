@@ -85,6 +85,7 @@ func (g *OptionGroup) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E) 
 type Select struct {
 	field[*Select]
 	textKeys
+	dependentOptions
 
 	options    []schema.SelectOption
 	optionKeys messages.Labels
@@ -107,8 +108,6 @@ type Select struct {
 	pivot              db.Values
 	pivotProblem       error
 	titleColumn        string
-	optionsFrom        []any
-	optionsFunc        func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
 	searchResults      func(ctx context.Context, search string) ([]schema.SelectOption, error)
 	resultLabels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
 	descriptions       optionTexts
@@ -719,8 +718,7 @@ func (s *Select) SearchDebounce(wait time.Duration) *Select {
 // In the items of a repeater, a builder or a related record's layout, fields
 // may name fields of the form around them too.
 func (s *Select) OptionsFunc(options func(ctx context.Context, parents []string) ([]schema.SelectOption, error), fields ...any) *Select {
-	s.optionsFunc = options
-	s.optionsFrom = fields
+	s.dependentOptions = dependentOptions{optionsFunc: options, optionsFrom: fields}
 
 	return s
 }
@@ -796,21 +794,10 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	}
 	var optionsFrom *schema.OptionsFrom
 	if s.optionsFunc != nil {
-		parents, err := s.parents(probe)
-		if err != nil {
+		if optionsFrom, err = s.parents(probe); err != nil {
 			problems = append(problems, err)
 		}
-		optionsFrom = &schema.OptionsFrom{Fields: parents}
-		source.options = func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
-			// A parent that the request leaves out has no value yet, and a
-			// parent without a value offers no options.
-			values := make([]string, len(parents))
-			copy(values, query.Parents)
-			if slices.Contains(values, "") {
-				return nil, nil
-			}
-			return s.optionsFunc(ctx, values)
-		}
+		source.options = s.find
 	}
 	if s.searchResults != nil {
 		if s.resultLabels == nil {
@@ -1047,22 +1034,6 @@ func (s *Select) codeProblems(column bind.Field) []error {
 	}
 
 	return problems
-}
-
-func (s *Select) parents(probe *bind.Probe) ([]string, error) {
-	if len(s.optionsFrom) == 0 {
-		return nil, errors.New("OptionsFunc names no field that the options depend on")
-	}
-	var parents []string
-	for _, ptr := range s.optionsFrom {
-		column, err := probe.ResolveRead(ptr)
-		if err != nil {
-			return nil, err
-		}
-		parents = append(parents, column.Column)
-	}
-
-	return parents, nil
 }
 
 func (s *Select) choices(probe *bind.Probe, related rows.Model, titleColumn string) (bind.Choices, error) {

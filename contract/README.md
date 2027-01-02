@@ -244,7 +244,7 @@ The items of a repeater and a builder, and the related record that a layout edit
 
 | Part | Rule |
 |---|---|
-| Where it may stand | The `field` of an `Expr`, also in its `than`, and the names in a select's `optionsFrom`. Any other key names a field of the same item. |
+| Where it may stand | The `field` of an `Expr`, also in its `than`, and the names in a field's `optionsFrom`. Any other key names a field of the same item. |
 | `../` | One form outwards. Repeat it for an item inside an item, as in `../../country_id`. The list's name, an item's index and a block's `data` don't count. |
 | The value | The one that the form around submits, as its own conditions read it. A field that is hidden, disabled or kept from the user reads as `null`, and a translatable one in the first content locale. |
 | The order | Settle the conditions of the form around first, then those of its items. A form never names a field inside its items, so no circle can start there. |

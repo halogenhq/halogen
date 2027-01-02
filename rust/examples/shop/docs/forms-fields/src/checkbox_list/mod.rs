@@ -63,6 +63,36 @@ pub mod enum_options {
     }
 }
 
+pub mod dependent {
+    use crate::models::{Customer, Newsletter};
+    //#region forms/checkbox-list/dependent
+    use halogen::form::{CheckboxList, Form, Select};
+
+    // The coupons are for orders that ship in the United States.
+    async fn newsletters(
+        country: String,
+    ) -> laravel::Result<Vec<(Newsletter, &'static str)>> {
+        let mut newsletters = vec![
+            (Newsletter::NewArrivals, "New arrivals"),
+            (Newsletter::BackInStock, "Back in stock"),
+        ];
+        if country == "United States" {
+            newsletters.push((Newsletter::Offers, "Offers"));
+        }
+        Ok(newsletters)
+    }
+
+    pub fn form(form: Form<Customer>) -> Form<Customer> {
+        form.components((
+            Select::new(Customer::country)
+                .options([("Canada", "Canada"), ("United States", "United States")]),
+            CheckboxList::new(Customer::newsletters)
+                .options_with(Customer::country, newsletters),
+        ))
+    }
+    //#endregion forms/checkbox-list/dependent
+}
+
 pub mod default {
     use crate::models::{Customer, Newsletter};
     use halogen::form::{CheckboxList, Form};
