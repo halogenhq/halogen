@@ -676,6 +676,28 @@ impl<M, V, S> TextEntry<M, V, S> {
         self
     }
 
+    /// Colors the value with the color that `color` gives the record, in place of
+    /// [`colors`](Self::colors) and [`color`](Self::color), which show for `None`, as in
+    /// `color_with(|order: &Order| order.is_overdue().then_some(Color::Danger))`.
+    pub fn color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.entry.set_record_color(RecordFn::new(color));
+        self
+    }
+
+    /// Shows the icon that `icon` gives the record before the value, in place of
+    /// [`icons`](Self::icons) and [`icon`](Self::icon), which show for `None`. It applies in an
+    /// infolist, as [`visible_for`](Self::visible_for) does.
+    pub fn icon_with(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.entry.set_record_icon(RecordFn::new(icon));
+        self
+    }
+
     /// Shows a list's items one per line, rather than separated by commas.
     pub fn list(mut self) -> Self
     where

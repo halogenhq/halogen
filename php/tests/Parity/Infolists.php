@@ -74,6 +74,12 @@ final class Infolists
                         ->table([TableColumn::make('Name')->width('12rem'), TableColumn::make('Role')->alignment(Alignment::End)])
                         ->withoutContainer(),
                 ]),
+                Infolist::make([
+                    TextEntry::make($post->status)->badge()->colors(['draft' => Color::Gray])
+                        ->colorUsing(fn (): Color => Color::Danger)->iconUsing(fn (): Icon => Icon::Clock)->tooltipUsing(fn (): string => 'Due yesterday'),
+                    TextEntry::make($post->fee)->tooltip('Before tax')->tooltipUsing(fn (): null => null),
+                    IconEntry::boolean($post->featured)->colorUsing(fn (): Color => Color::Warning)->iconUsing(fn (): Icon => Icon::Pin),
+                ]),
             ],
             'text-entry' => [
                 Infolist::make([

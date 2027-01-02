@@ -37,7 +37,7 @@ use Illuminate\Support\Collection;
 
 final class TextEntry extends Entry
 {
-    use FormatsText, PeeksAtRelated, ShowsEnum, WithoutIcons;
+    use FormatsText, PeeksAtRelated, ShowsEnum, StatesOnRecord, WithoutIcons;
 
     private Color|CustomColor|null $iconColor = null;
 

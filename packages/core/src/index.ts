@@ -178,6 +178,7 @@ export {
     peekUrl,
     createPageProps,
 } from './record';
+export { entryOnRecord } from './entry-state';
 export { listOf, withList } from './record-navigation';
 export { recentRecords, recentRecordUrl, rememberRecord } from './recent-records';
 export { formDraftKey, restoreDraft, rememberDraft } from './remember';

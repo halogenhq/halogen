@@ -234,7 +234,7 @@ final readonly class RecordEntries
      */
     private function read(ShownForm $shown, array $entries, array $held, Closure $of, ?Resource $resource, ?Model $record, array $withheld = [], ?Operation $operation = null): EntryStates
     {
-        $values = $urls = $icons = $maximums = $currencies = [];
+        $values = $urls = $icons = $drawn = $maximums = $currencies = $given = [];
         $names = array_values(array_map(fn (Entry $entry): string => $entry->name(), array_filter($entries, fn (Entry $entry): bool => $entry instanceof TextEntry && $entry->isTranslatable)));
         [$held, $locales] = $record === null ? [$held, []] : $this->values->translated($record, $names, $held);
         foreach ($entries as $entry) {
@@ -253,7 +253,15 @@ final readonly class RecordEntries
             if ($renderer !== null) {
                 $value = $this->files->text($resource, $source instanceof Column ? $record : null, $renderer, $value);
             }
+            if ($read instanceof RepeatableEntry && is_array($value)) {
+                /** @var list<EntryStates> $value */
+                $drawn = array_merge($drawn, ...array_map(fn (EntryStates $item): array => $item->iconNodes instanceof Map ? $item->iconNodes->entries : [], $value));
+                $value = array_map(fn (EntryStates $item): EntryStates => new EntryStates($item->urls, $item->values), $value);
+            }
             $values[$entry->name()] = $value;
+            if (! in_array($entry->name(), $withheld, true)) {
+                $given[$entry->name()] = $entry->onRecord($of());
+            }
             if ($entry instanceof IconEntry && $entry->namesIcon()) {
                 $icons[] = array_map(fn (mixed $name): ?Icon => is_string($name) ? Icon::tryFrom($name) : null, is_array($value) ? $value : [$value]);
             }
@@ -280,8 +288,13 @@ final readonly class RecordEntries
         if ($currencies !== []) {
             $values['$currencies'] = new Map($currencies);
         }
+        $given = array_filter($given);
+        if ($given !== []) {
+            $values['$entries'] = new Map($given);
+        }
+        $drawn = [...$drawn, ...IconDrawings::in($icons, array_values($given))->entries ?? []];
 
-        return new EntryStates(new Map($urls), new Map($values), iconNodes: IconDrawings::in($icons) ?? Absent::Property);
+        return new EntryStates(new Map($urls), new Map($values), iconNodes: $drawn === [] ? Absent::Property : new Map($drawn));
     }
 
     /**
@@ -340,9 +353,8 @@ final readonly class RecordEntries
         $held = array_diff_key($held, array_flip($hidden));
         // A related record's own policy guards its files where the panel has a resource for it, and its holder's elsewhere.
         $own = $item instanceof Model ? $this->resources->ofModel($item::class) : null;
-        $states = $this->read($shown, $entries, $held, $of, $own ?? $resource, $own === null ? $record : $item);
 
-        return new EntryStates($states->urls, $states->values);
+        return $this->read($shown, $entries, $held, $of, $own ?? $resource, $own === null ? $record : $item);
     }
 
     /**

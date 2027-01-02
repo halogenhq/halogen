@@ -73,6 +73,21 @@ func PinAfterInfolist(o *models.Order) *entries.Infolist {
 
 //#endregion infolists/text-entry/13
 
+// NoteIconInfolist marks an order that has a note.
+func NoteIconInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/icon-of-record
+		entries.NewTextEntry(&o.Number).IconFunc(func(order *models.Order) schema.Icon {
+			if order.Notes == nil {
+				return ""
+			}
+
+			return schema.IconMessageSquare
+		}),
+		//#endregion infolists/text-entry/icon-of-record
+	)
+}
+
 //#region infolists/text-entry/14
 
 // StatusInfolist shows the status as a badge in its color.

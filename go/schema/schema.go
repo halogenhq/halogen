@@ -626,10 +626,22 @@ type EmptyStateComponent struct {
 	Props jsontext.Value `json:"props"`
 }
 
+// EntryState is what an entry's functions, such as TooltipFunc, give one record's value. The
+// record carries it under [EntryStatesKey], and it wins over the entry's own props.
+type EntryState struct {
+	// Color is the color of the value, in place of the entry's colors by value.
+	Color Color `json:"color,omitzero"`
+	// Icon is the icon of the value, in place of the entry's icons by value.
+	Icon Icon `json:"icon,omitzero"`
+	// Tooltip is the text shown on hover or focus of the value.
+	Tooltip string `json:"tooltip,omitzero"`
+}
+
 // EntryStates is what a record's entries show: their values, and the URLs that those with one link
 // to, by entry name. A lazy section of an infolist loads its entries' states as one prop.
 type EntryStates struct {
-	// IconNodes is the drawings of the icons that the values of the icon entries name.
+	// IconNodes is the drawings of the icons that the values of the icon entries name, and of those that
+	// the entries have on the record.
 	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// URLs is the URLs that the entries link to, by entry name.
 	URLs map[string]string `json:"urls"`

@@ -27,16 +27,20 @@ func viewPage[M any](declare func() *Resource[M], title func(record *M) *string,
 
 func TestInfolistSamplesWithoutPreviewsBoot(t *testing.T) {
 	for id, build := range map[string]func() resource{
-		"infolists/entries/new-tab":          productInfolist(entrybasics.StorePageInfolist),
-		"infolists/entries/tooltip":          productInfolist(entrybasics.StockTooltipInfolist),
-		"infolists/entries/visible-on":       order(entrybasics.ShipmentForm),
-		"infolists/entry-basics/10":          productInfolist(entrybasics.CostInfolist),
-		"infolists/entry-basics/12":          orderInfolist(entrybasics.ShippedInfolist),
-		"infolists/icon-entry/image-entry-6": productInfolist(iconentry.CheckedPhotosInfolist),
-		"infolists/image-entry/visibility":   productInfolist(iconentry.BucketPhotosInfolist),
-		"infolists/repeatable-entry/9":       orderInfolist(repeatableentry.ItemsInfolist),
-		"infolists/text-entry/21":            orderInfolist(textentry.PlacedAgoTooltipInfolist),
-		"infolists/text-entry/date-tooltips": orderInfolist(textentry.DateTooltipsInfolist),
+		"infolists/entries/new-tab":            productInfolist(entrybasics.StorePageInfolist),
+		"infolists/entries/tooltip":            productInfolist(entrybasics.StockTooltipInfolist),
+		"infolists/entries/tooltip-of-record":  orderInfolist(entrybasics.NoteTooltipInfolist),
+		"infolists/entries/visible-on":         order(entrybasics.ShipmentForm),
+		"infolists/entry-basics/10":            productInfolist(entrybasics.CostInfolist),
+		"infolists/entry-basics/12":            orderInfolist(entrybasics.ShippedInfolist),
+		"infolists/icon-entry/image-entry-6":   productInfolist(iconentry.CheckedPhotosInfolist),
+		"infolists/icon-entry/of-record":       orderInfolist(iconentry.NoteStatusInfolist),
+		"infolists/image-entry/visibility":     productInfolist(iconentry.BucketPhotosInfolist),
+		"infolists/repeatable-entry/9":         orderInfolist(repeatableentry.ItemsInfolist),
+		"infolists/text-entry/21":              orderInfolist(textentry.PlacedAgoTooltipInfolist),
+		"infolists/text-entry/color-of-record": productInfolist(textentry.StockColorInfolist),
+		"infolists/text-entry/date-tooltips":   orderInfolist(textentry.DateTooltipsInfolist),
+		"infolists/text-entry/icon-of-record":  orderInfolist(textentry.NoteIconInfolist),
 	} {
 		t.Run(id, func(t *testing.T) {
 			halogentest.AssertResourceBoots(t, build())

@@ -85,6 +85,9 @@ type Entry struct {
 	Maximum *Maximum
 	// Currency, when set, gives the currency of the amount on record, or "".
 	Currency func(record any) string
+	// OnRecord, when set, gives the color, the icon and the tooltip of its
+	// value on record.
+	OnRecord func(ctx context.Context, record any) schema.EntryState
 	// Items are the entries of each item of the list that it repeats, which
 	// Repeated returns from record, whose attributes, as the browser receives
 	// them, are attributes.

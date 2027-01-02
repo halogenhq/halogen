@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"context"
+
 	"halogenhq.dev/halogen/entries"
 
 	"shop/models"
@@ -46,5 +48,21 @@ func StockTooltipInfolist(p *models.Product) *entries.Infolist {
 			Numeric(0).
 			Tooltip("Units on the warehouse's shelf"),
 		//#endregion infolists/entries/tooltip
+	)
+}
+
+// NoteTooltipInfolist shows an order's note on hover.
+func NoteTooltipInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		//#region infolists/entries/tooltip-of-record
+		entries.NewTextEntry(&o.Number).
+			TooltipFunc(func(_ context.Context, order *models.Order) string {
+				if order.Notes == nil {
+					return ""
+				}
+
+				return *order.Notes
+			}),
+		//#endregion infolists/entries/tooltip-of-record
 	)
 }

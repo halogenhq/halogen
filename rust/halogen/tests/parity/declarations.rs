@@ -2245,6 +2245,25 @@ fn entry_presentation() -> Vec<Built> {
                     .without_container(),))
                 .to_schema(),
         ),
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((
+                    TextEntry::new(Post::status)
+                        .badge()
+                        .colors([("draft".to_owned(), Color::Gray)])
+                        .color_with(|_: &Post| Some(Color::Danger))
+                        .icon_with(|_: &Post| Some(Icon::Clock))
+                        .tooltip_with(|_: &Post| "Due yesterday".to_owned()),
+                    TextEntry::new(Post::fee)
+                        .tooltip("Before tax")
+                        .tooltip_with(|_: &Post| None::<String>),
+                    IconEntry::new(Post::featured)
+                        .boolean()
+                        .color_with(|_: &Post| Some(Color::Warning))
+                        .icon_with(|_: &Post| Some(Icon::Pin)),
+                ))
+                .to_schema(),
+        ),
     ]
 }
 

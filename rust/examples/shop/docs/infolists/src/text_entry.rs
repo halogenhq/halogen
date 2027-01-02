@@ -194,6 +194,40 @@ pub mod color {
     //#endregion infolists/text-entry/15
 }
 
+pub mod color_of_record {
+    use crate::models::*;
+    use halogen::Color;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
+        infolist.components([
+            //#region infolists/text-entry/color-of-record
+            TextEntry::new(Product::stock)
+                .numeric(0)
+                .color_with(|product: &Product| match product.stock {
+                    0 => Some(Color::Danger),
+                    1..10 => Some(Color::Warning),
+                    _ => None,
+                }),
+            //#endregion infolists/text-entry/color-of-record
+        ])
+    }
+}
+
+pub mod icon_of_record {
+    use crate::models::*;
+    use halogen::Icon;
+    use halogen::entries::*;
+    pub fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components([
+            //#region infolists/text-entry/icon-of-record
+            TextEntry::new(Order::number).icon_with(|order: &Order| {
+                order.notes.is_some().then_some(Icon::MessageSquare)
+            }),
+            //#endregion infolists/text-entry/icon-of-record
+        ])
+    }
+}
+
 pub mod date {
     use crate::models::*;
     use halogen::entries::*;
