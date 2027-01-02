@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -33,6 +34,60 @@ type choices struct {
 	disabledFunc  func(ctx context.Context, value string) bool
 	columns       *schema.Responsive[int]
 	gridDirection schema.GridDirection
+	dependentOptions
+}
+
+// dependentOptions are options that OptionsFunc finds from the values of other
+// fields of the form.
+type dependentOptions struct {
+	optionsFunc func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
+	optionsFrom []any
+}
+
+func (d dependentOptions) parents(probe *bind.Probe) (*schema.OptionsFrom, error) {
+	if len(d.optionsFrom) == 0 {
+		return nil, errors.New("OptionsFunc names no field that the options depend on")
+	}
+	from := &schema.OptionsFrom{}
+	for _, ptr := range d.optionsFrom {
+		column, err := probe.ResolveRead(ptr)
+		if err != nil {
+			return nil, err
+		}
+		from.Fields = append(from.Fields, column.Column)
+	}
+
+	return from, nil
+}
+
+func (d dependentOptions) find(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
+	// A parent that the request leaves out has no value yet, and a parent
+	// without a value offers no options.
+	values := make([]string, len(d.optionsFrom))
+	copy(values, query.Parents)
+	if slices.Contains(values, "") {
+		return nil, nil
+	}
+
+	return d.optionsFunc(ctx, values)
+}
+
+// follow makes the field's input find its options with OptionsFunc, and
+// returns the fields that they depend on, if it is set.
+func (c *choices) follow(probe *bind.Probe, column string, input *bind.Input) (*schema.OptionsFrom, error) {
+	if c.optionsFunc == nil {
+		return nil, nil
+	}
+	if c.fixed || c.boolean || c.disabledFunc != nil {
+		return nil, fmt.Errorf("the %s field finds its options with OptionsFunc, which takes no others and disables none: drop the other setters of options", column)
+	}
+	from, err := c.parents(probe)
+	if err != nil {
+		return nil, fmt.Errorf("the %s field: %w", column, err)
+	}
+	input.Options, input.Parents = c.find, from.Fields
+
+	return from, nil
 }
 
 // enumOption returns value's option, which writes its text and shows its

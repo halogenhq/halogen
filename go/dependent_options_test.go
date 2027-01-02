@@ -18,6 +18,8 @@ import (
 
 type journey struct {
 	Name     string                  `json:"name"`
+	Country  string                  `json:"country"`
+	Cities   db.JSON[[]string]       `json:"cities"`
 	Stays    db.JSON[[]stay]         `json:"stays"`
 	Sections db.JSON[[]journeyBlock] `json:"sections"`
 }
@@ -71,16 +73,30 @@ func (s *journeys) Update(ctx context.Context, key, _ string, data *form.FormDat
 	return halogen.Stored[journey]{Record: found}, nil
 }
 
-func stayFields(s *stay) []form.Component {
-	return []form.Component{
-		form.NewToggle(&s.Anywhere),
-		form.NewTextInput(&s.Country),
-		form.NewSelect(&s.City).OptionsFunc(citiesOf, &s.Country).HiddenWhen(form.Field(&s.Anywhere).IsTrue()),
-	}
+// Each field that chooses a city among those of the item's country.
+var cityFields = map[string]func(s *stay) form.Component{
+	"Select": func(s *stay) form.Component {
+		return form.NewSelect(&s.City).OptionsFunc(citiesOf, &s.Country).HiddenWhen(form.Field(&s.Anywhere).IsTrue())
+	},
+	"Radio": func(s *stay) form.Component {
+		return form.NewRadio(&s.City).OptionsFunc(citiesOf, &s.Country).HiddenWhen(form.Field(&s.Anywhere).IsTrue())
+	},
+	"ToggleButtons": func(s *stay) form.Component {
+		return form.NewToggleButtons(&s.City).OptionsFunc(citiesOf, &s.Country).HiddenWhen(form.Field(&s.Anywhere).IsTrue())
+	},
 }
 
 // The stored stay in Atlantis is one that the options lack.
-func TestADependentSelectInAnItemTakesTheOptionsOfItsOwnItem(t *testing.T) {
+func TestADependentChoiceInAnItemTakesTheOptionsOfItsOwnItem(t *testing.T) {
+	for name, city := range cityFields {
+		t.Run(name, func(t *testing.T) { testDependentItems(t, city) })
+	}
+}
+
+func testDependentItems(t *testing.T, city func(s *stay) form.Component) {
+	stayFields := func(s *stay) []form.Component {
+		return []form.Component{form.NewToggle(&s.Anywhere), form.NewTextInput(&s.Country), city(s)}
+	}
 	store := &journeys{rows: []journey{{Name: "north", Stays: db.JSON[[]stay]{V: []stay{{Country: "vn", City: "han"}, {Country: "vn", City: "atlantis"}}}}}}
 	allowed := func(context.Context, *staffer) error { return nil }
 	each := func(*journey) auth.Ability[staffer] { return allowed }
@@ -91,6 +107,8 @@ func TestADependentSelectInAnItemTakesTheOptionsOfItsOwnItem(t *testing.T) {
 			Form(func(j *journey) *form.Form {
 				return form.New(
 					form.NewTextInput(&j.Name),
+					form.NewTextInput(&j.Country),
+					form.NewCheckboxList(&j.Cities).OptionsFunc(citiesOf, &j.Country),
 					form.NewRepeater(&j.Stays).Schema(stayFields),
 					form.NewBuilder(&j.Sections).Block(form.NewBuilderBlock("stay", stayFields)),
 				)
@@ -115,6 +133,15 @@ func TestADependentSelectInAnItemTakesTheOptionsOfItsOwnItem(t *testing.T) {
 	if len(store.rows) != 2 {
 		t.Error("the cities of their items' countries created nothing")
 	}
+
+	visit := map[string]any{"name": "west", "country": "jp", "cities": []any{"kyo", "hue"}}
+	editor.PostJSON("/admin/journeys", visit).AssertInvalidMessage("cities", "The selected cities is invalid.")
+	visit["cities"] = []any{"kyo"}
+	editor.PostJSON("/admin/journeys", visit)
+	if len(store.rows) != 3 || len(store.rows[2].Cities.V) != 1 {
+		t.Errorf("a city of the journey's country created %v", store.rows)
+	}
+	store.rows = store.rows[:2]
 
 	// The item hides the city that it sends, so nothing checks or writes it.
 	anywhere := at("jp", "hue")

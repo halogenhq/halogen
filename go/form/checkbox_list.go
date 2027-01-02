@@ -102,7 +102,8 @@ func NewBelongsToManyCheckboxList[R, V any](relation *[]R, title func(record *R)
 // refuses a value that is neither an option nor held by the record, or a
 // disabled option that the record doesn't hold, before the value's Check.
 // The options are the value's alone, so the list takes no Options,
-// EnumOptions, OptionGroups, Descriptions, Icons or DisabledOptionsFunc.
+// EnumOptions, OptionGroups, OptionsFunc, Descriptions, Icons or
+// DisabledOptionsFunc.
 func NewRelatedCheckboxList[M, V any](field *V, value RelatedValue[M, V]) *CheckboxList {
 	c := &CheckboxList{processing: maxItemsForProcessing, related: relatedOf[M, V]{value}}
 	c.field = newField(c, field)
@@ -139,6 +140,19 @@ func (c *CheckboxList) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E)
 		c.options = append(c.options, enumOption(value, &c.optionKeys))
 	}
 	c.fixed = true
+
+	return c
+}
+
+// OptionsFunc finds the options from the values of fields, other fields of
+// the form, as [Select.OptionsFunc] does. The list shows every one of
+// them, so keep a long list for a select:
+//
+//	form.NewCheckboxList(&p.Methods).OptionsFunc(func(ctx context.Context, parents []string) ([]schema.SelectOption, error) {
+//		return methodsOf(ctx, parents[0])
+//	}, &p.Country)
+func (c *CheckboxList) OptionsFunc(options func(ctx context.Context, parents []string) ([]schema.SelectOption, error), fields ...any) *CheckboxList {
+	c.dependentOptions = dependentOptions{optionsFunc: options, optionsFrom: fields}
 
 	return c
 }
@@ -342,12 +356,12 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	if !bind.IsList(column.Type) {
 		problems = append(problems, fmt.Errorf("the %s checkbox list chooses several values, which its column, of type %s, can't hold: use a list column, such as a db.JSON[[]string]", column.Column, column.Type))
 	}
-	loads := c.relationship != nil || c.related != nil
+	loads := c.relationship != nil || c.related != nil || c.optionsFunc != nil
 	if !loads && !c.fixed {
-		problems = append(problems, fmt.Errorf("the %s checkbox list names no source of options: call Options, EnumOptions or OptionGroups", column.Column))
+		problems = append(problems, fmt.Errorf("the %s checkbox list names no source of options: call Options, EnumOptions, OptionGroups or OptionsFunc", column.Column))
 	}
-	if c.relationship != nil && (c.fixed || c.disabledFunc != nil) {
-		problems = append(problems, fmt.Errorf("the %s checkbox list offers a relationship's records, which take no Options or DisabledOptionsFunc", column.Column))
+	if c.relationship != nil && (c.fixed || c.optionsFunc != nil || c.disabledFunc != nil) {
+		problems = append(problems, fmt.Errorf("the %s checkbox list offers a relationship's records, which take no Options, OptionsFunc or DisabledOptionsFunc", column.Column))
 	}
 	if c.relationship == nil && c.optionsLimit != 0 {
 		problems = append(problems, fmt.Errorf("the %s checkbox list calls OptionsLimit, which counts a relationship's records: start it with NewBelongsToManyCheckboxList", column.Column))
@@ -356,8 +370,8 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 		if c.recordOptions == nil {
 			problems = append(problems, fmt.Errorf("the %s checkbox list offers the options of its related value, which offers none: implement form.RelatedOptioner, its Options method", column.Column))
 		}
-		if c.fixed || c.disabledFunc != nil || len(c.descriptions.words) > 0 || len(c.icons) > 0 {
-			problems = append(problems, fmt.Errorf("the %s checkbox list offers its related value's options, with their descriptions, icons and disabled ones: drop Options, EnumOptions, OptionGroups, Descriptions, Icons and DisabledOptionsFunc", column.Column))
+		if c.fixed || c.optionsFunc != nil || c.disabledFunc != nil || len(c.descriptions.words) > 0 || len(c.icons) > 0 {
+			problems = append(problems, fmt.Errorf("the %s checkbox list offers its related value's options, with their descriptions, icons and disabled ones: drop Options, EnumOptions, OptionGroups, OptionsFunc, Descriptions, Icons and DisabledOptionsFunc", column.Column))
 		}
 		if c.relatedProblems != nil {
 			for _, problem := range c.relatedProblems() {
@@ -401,6 +415,12 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	if !loads {
 		problems = append(problems, defaultProblem(column.Column, resolved.base.Default, values))
 	}
+	input := resolved.input
+	input.Choice = true
+	optionsFrom, err := c.follow(probe, column.Column, &input)
+	if err != nil {
+		problems = append(problems, err)
+	}
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}
@@ -412,12 +432,11 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 		Icons:         iconsOfCards(c.cards, c.icons),
 		OptionGroups:  c.groups,
 		Options:       c.options,
+		OptionsFrom:   optionsFrom,
 	}
 	list.MinItems = c.minItems
 	list.MaxItems = c.maxItems
 	setFlags(map[**bool]bool{&list.BulkToggleable: c.bulkToggleable, &list.Cards: c.cards, &list.Searchable: c.searchable, &list.RecordOptions: c.related != nil})
-	input := resolved.input
-	input.Choice = true
 	switch {
 	case c.relationship != nil:
 		link, _ := c.relationship(probe)

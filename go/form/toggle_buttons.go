@@ -73,6 +73,19 @@ func (t *ToggleButtons) EnumOptions[E i18n.Labeled[T], T i18n.Words](values ...E
 	return t
 }
 
+// OptionsFunc finds the options from the values of fields, other fields of
+// the form, as [Select.OptionsFunc] does. The field shows a button for every one of
+// them, so keep a long list for a select:
+//
+//	form.NewToggleButtons(&p.Method).OptionsFunc(func(ctx context.Context, parents []string) ([]schema.SelectOption, error) {
+//		return methodsOf(ctx, parents[0])
+//	}, &p.Country)
+func (t *ToggleButtons) OptionsFunc(options func(ctx context.Context, parents []string) ([]schema.SelectOption, error), fields ...any) *ToggleButtons {
+	t.dependentOptions = dependentOptions{optionsFunc: options, optionsFrom: fields}
+
+	return t
+}
+
 // Boolean chooses Yes or No for a bool column.
 func (t *ToggleButtons) Boolean() *ToggleButtons {
 	t.boolean = true
@@ -205,8 +218,11 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 	if t.boolean && (valueType(column.Type).Kind() != reflect.Bool || t.fixed) {
 		problems = append(problems, fmt.Errorf("the %s toggle buttons choose Yes or No, which needs a bool column and no options", column.Column))
 	}
-	if !t.boolean && !t.fixed {
-		problems = append(problems, fmt.Errorf("the %s toggle buttons name no source of options: call Options, EnumOptions or Boolean", column.Column))
+	if !t.boolean && !t.fixed && t.optionsFunc == nil {
+		problems = append(problems, fmt.Errorf("the %s toggle buttons name no source of options: call Options, EnumOptions, Boolean or OptionsFunc", column.Column))
+	}
+	if t.hiddenButtonLabels && t.optionsFunc != nil {
+		problems = append(problems, fmt.Errorf("the %s toggle buttons hide their labels, but OptionsFunc gives no icon to show instead: drop HiddenButtonLabels", column.Column))
 	}
 	problems = append(problems, t.check(column.Column, column.Type, map[string]map[string]bool{
 		"color": keysOf(t.colors), "icon": keysOf(t.icons), "tooltip": keysOf(t.tooltips.words),
@@ -220,15 +236,16 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 			}
 		}
 	}
-	own := []validation.Rule{t.rule()}
+	var own []validation.Rule
+	if multiple {
+		own = append(own, rule.List)
+		t.defaultUnlessSet([]string{})
+	}
 	switch {
 	case t.boolean:
 		own = t.booleanRules()
-	case multiple:
-		own = []validation.Rule{rule.List, t.rule()}
-	}
-	if multiple {
-		t.defaultUnlessSet([]string{})
+	case t.optionsFunc == nil:
+		own = append(own, t.rule())
 	}
 	t.needsChoice = needsChoice(column.Type, t.values()...)
 	resolved, err := t.resolve(probe, own...)
@@ -238,7 +255,17 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 	if resolved.base.Default, err = bind.OptionValue(resolved.base.Default); err != nil {
 		problems = append(problems, err)
 	}
-	problems = append(problems, defaultProblem(column.Column, resolved.base.Default, t.values()))
+	if t.optionsFunc == nil {
+		problems = append(problems, defaultProblem(column.Column, resolved.base.Default, t.values()))
+	}
+	input := resolved.input
+	input.Choice = true
+	input.Wire, input.Dehydrate = unwrapped(column.Type)
+	withoutEmptyChoice(&input, column.Type, t.values())
+	optionsFrom, err := t.follow(probe, column.Column, &input)
+	if err != nil {
+		problems = append(problems, err)
+	}
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err
 	}
@@ -249,6 +276,7 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 		GridDirection: t.gridDirection,
 		Icons:         t.icons,
 		Options:       t.options,
+		OptionsFrom:   optionsFrom,
 		Size:          t.size,
 		Tooltips:      t.tooltips.words,
 	}
@@ -260,10 +288,6 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 		&buttons.Multiple:           multiple,
 		&buttons.Nullable:           isNullable(column.Type),
 	})
-	input := resolved.input
-	input.Choice = true
-	input.Wire, input.Dehydrate = unwrapped(column.Type)
-	withoutEmptyChoice(&input, column.Type, t.values())
 	component, err := schema.ComponentOf(schema.BuiltinComponent{ToggleButtons: buttons})
 
 	return component, []bind.Input{input}, err

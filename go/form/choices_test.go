@@ -242,6 +242,8 @@ func TestACheckboxListDisablesTheOptionsThatTheRequestsUserMayNotCheck(t *testin
 	}
 }
 
+func noOptions(context.Context, []string) ([]schema.SelectOption, error) { return nil, nil }
+
 func TestAChoiceRefusesWhatItsColumnCantHold(t *testing.T) {
 	tests := map[string]struct {
 		build func(i *issue) *form.Form
@@ -282,15 +284,38 @@ func TestAChoiceRefusesWhatItsColumnCantHold(t *testing.T) {
 		},
 		"a radio without options": {
 			func(i *issue) *form.Form { return form.New(form.NewRadio(&i.Status)) },
-			"the status radio names no source of options: call Options, EnumOptions or Boolean",
+			"the status radio names no source of options: call Options, EnumOptions, Boolean or OptionsFunc",
 		},
 		"a checkbox list without options": {
 			func(i *issue) *form.Form { return form.New(form.NewCheckboxList(&i.Channels)) },
-			"the channels checkbox list names no source of options: call Options, EnumOptions or OptionGroups",
+			"the channels checkbox list names no source of options: call Options, EnumOptions, OptionGroups or OptionsFunc",
 		},
 		"toggle buttons without options": {
 			func(i *issue) *form.Form { return form.New(form.NewToggleButtons(&i.Status)) },
-			"the status toggle buttons name no source of options: call Options, EnumOptions or Boolean",
+			"the status toggle buttons name no source of options: call Options, EnumOptions, Boolean or OptionsFunc",
+		},
+		"options of two sources": {
+			func(i *issue) *form.Form {
+				return form.New(form.NewRadio(&i.Status).Options(form.Option("draft", "Draft")).OptionsFunc(noOptions, &i.Slug))
+			},
+			"the status field finds its options with OptionsFunc, which takes no others and disables none",
+		},
+		"a disabled option of another field's": {
+			func(i *issue) *form.Form {
+				return form.New(form.NewCheckboxList(&i.Channels).OptionsFunc(noOptions, &i.Slug).
+					DisabledOptionsFunc(func(context.Context, string) bool { return true }))
+			},
+			"the channels field finds its options with OptionsFunc, which takes no others and disables none",
+		},
+		"options that depend on no field": {
+			func(i *issue) *form.Form { return form.New(form.NewToggleButtons(&i.Status).OptionsFunc(noOptions)) },
+			"the status field: OptionsFunc names no field that the options depend on",
+		},
+		"hidden labels of another field's options": {
+			func(i *issue) *form.Form {
+				return form.New(form.NewToggleButtons(&i.Status).OptionsFunc(noOptions, &i.Slug).HiddenButtonLabels())
+			},
+			"the status toggle buttons hide their labels, but OptionsFunc gives no icon",
 		},
 		"a value in two calls": {
 			func(i *issue) *form.Form {
