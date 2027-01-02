@@ -463,6 +463,7 @@ mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
+    use laravel::Application;
     use laravel::validation::ValidationError;
     use serde_json::{Value, json};
 
@@ -543,8 +544,15 @@ mod tests {
         assert!(access.is_read_only("published_at") && access.is_read_only("created_at"));
     }
 
-    #[test]
-    fn a_range_ends_before_a_date() {
+    fn application() -> Application {
+        Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    // `laravel::now()` needs the application.
+    #[laravel::test(app = application)]
+    async fn a_range_ends_before_a_date(_app: Application) {
         let range = DateRangePicker::new(Post::PUBLISHED_AT, Post::PUBLISHED_UNTIL);
         let form = Form::<Post>::new().components((range.before_date(Date::Today),));
         let run = |end: &str| json!({ "published_at": "2001-12-06T10:00:00Z", "published_until": end });

@@ -132,7 +132,7 @@ func TestAFieldOfALayoutThatIsntAColumnNamesItsLine(t *testing.T) {
 	_, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(form.NewWizard().Step(form.NewStep("Draft").Schema(form.NewTextInput(&outside))))
 	})
-	if err == nil || !strings.HasPrefix(err.Error(), "form/layout_test.go:131: a field of type string isn't a column of story") {
+	if err == nil || !strings.HasPrefix(err.Error(), "form/layout_test.go:133: a field of type string isn't a column of story") {
 		t.Errorf("the error is %v", err)
 	}
 }
@@ -275,15 +275,15 @@ func TestALayoutLocksItsFieldsAsTheirOwnLockDoes(t *testing.T) {
 }
 
 func TestALayoutOverARelatedRecordLocksItWhole(t *testing.T) {
-	bound, err := bindForm(t, func(s *story) *form.Form {
-		return form.New(
-			form.NewToggle(&s.Published),
-			form.NewGroup().
-				EditableFor(nobody).
-				DisabledWhen(form.Field(&s.Published).IsTrue()).
-				Relationship(&s.Author, func(a *author) []form.Component { return []form.Component{form.NewTextInput(&a.Name)} }),
-		)
-	})
+	probe, s := bind.NewProbe[story]()
+	probe.AllowRelated()
+	bound, err := form.New(
+		form.NewToggle(&s.Published),
+		form.NewGroup().
+			EditableFor(nobody).
+			DisabledWhen(form.Field(&s.Published).IsTrue()).
+			Relationship(&s.Author, func(a *author) []form.Component { return []form.Component{form.NewTextInput(&a.Name)} }),
+	).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)
 	}

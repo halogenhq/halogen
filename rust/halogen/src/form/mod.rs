@@ -1013,7 +1013,7 @@ mod tests {
         assert_eq!(section["children"][1]["disabledWhen"], published);
         assert!(section.get("disabledWhen").is_none());
         assert_eq!(
-            schema["components"][3]["tabs"][0]["children"][0]["disabledWhen"],
+            schema["components"][3]["children"][0]["children"][0]["disabledWhen"],
             json!({ "op": "or", "exprs": [{ "op": "filled", "field": "title" }, published] })
         );
 

@@ -115,15 +115,15 @@ func TestADateRangeTakesTheConditionsAndAbilitiesOfAField(t *testing.T) {
 		return form.New(form.NewDateRangePicker(&i.StartsAt, &i.LaunchAt).
 			VisibleOn(schema.OperationEdit).
 			RequiredWhen(form.Field(&i.LaunchAt).Filled()).
-			DisabledWhen(form.Field(&i.StartsAt).Filled()).
+			DisabledWhen(form.Field(&i.TrackOpens).IsTrue()).
 			VisibleFor(everyone).
-			EditableFor(nobody))
+			EditableFor(nobody), form.NewToggle(&i.TrackOpens))
 	})
 	rangePicker := component(t, bound, 0)
 	if !reflect.DeepEqual(rangePicker["hiddenOn"], []any{"create", "view"}) {
 		t.Errorf("the range is hidden on %v", rangePicker["hiddenOn"])
 	}
-	for i, input := range bound.Inputs {
+	for i, input := range bound.Inputs[:2] {
 		child, _ := rangePicker["children"].([]any)[i].(map[string]any)
 		if child["requiredWhen"] == nil || child["disabledWhen"] == nil {
 			t.Errorf("the %s end is %v", input.Field.Column, child)
