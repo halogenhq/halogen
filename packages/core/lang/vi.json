@@ -569,6 +569,8 @@
     "actions.queued.not_finished": ":label chưa hoàn tất",
     "actions.queued.finished": ":label đã xong",
     "actions.queued.open": "Mở",
+    "actions.queued.waiting": "Đang chờ trong hàng đợi",
+    "actions.queued.no_worker": "Chưa có queue worker nào nhận việc này. Chạy :command để bật một worker.",
     "actions.queued.running": "Đang chạy nền",
     "actions.queued.cancelling": "Đang hủy",
     "actions.queued.records.other": ":label trên :count bản ghi",

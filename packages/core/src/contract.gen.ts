@@ -17523,10 +17523,14 @@ export interface QueuedRun {
      */
     notification?: Notification;
     /**
-     * How much of it has run, from 0 to 100. Absent where it has no parts to count, such as an action on no record.
+     * How much of it has run, from 0 to 100. Absent while it waits, and where it has no parts to count, such as an action on no record.
      */
     progress?: number;
     /**
+    /**
+     * Whether the queue has started none of its jobs yet.
+     */
+    isWaiting: boolean;
      * How many records or rows it runs on: 0 for an action on no record, whose title is its label alone.
      */
     records: number;
@@ -17543,6 +17547,11 @@ export interface SharedProps {
      */
     auth: Auth;
     /**
+    /**
+     * The command that starts a worker for its queue, for the developer: only while the run waits, and only while the
+     * application runs in its framework's debug mode. Absent everywhere else.
+     */
+    workerCommand?: string;
      * The user's notifications, newest first, once the drawer asks for them: the pages it has
      * scrolled through.
      */

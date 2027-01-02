@@ -60,6 +60,7 @@ final readonly class ExportQueue
     /** Adds one job for each part of the records, whose keys it takes along. */
     public function plan(ExportRun $run, Batch $batch): void
     {
+        $this->app->make(UserRuns::class)->begin($run->origin, $run->id);
         $this->resume($run, function (Resource $resource) use ($run, $batch): void {
             // The batch holds the plan and the parts that an earlier try of it added.
             $added = max(0, $batch->totalJobs - 1);

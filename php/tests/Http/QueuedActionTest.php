@@ -236,6 +236,19 @@ it('tells its user once, though the last job dies, fails and is handed out twice
     expect(told($editor)['title'])->toBe('Pack: done for 4')->and(DB::table('jobs')->count())->toBe(0);
 });
 
+it('waits for a worker of its queue until its first job begins', function () {
+    [$publication] = depot();
+    $keys = orders($publication, 150);
+    packing($keys, 'Ribbon', 'pack-together');
+    expect(runsOf()[0])->toMatchArray(['isWaiting' => true])->not->toHaveKeys(['progress', 'workerCommand']);
+    config(['app.debug' => true]);
+    expect(runsOf()[0]['workerCommand'])->toBe('php artisan queue:work --queue=packing');
+    packing($keys);
+    expect(runsOf()[1])->toMatchArray(['isWaiting' => true, 'workerCommand' => 'php artisan queue:work'])->not->toHaveKey('progress');
+    workOnce();
+    expect(runsOf()[1])->toMatchArray(['isWaiting' => false, 'progress' => 50])->not->toHaveKey('workerCommand');
+});
+
 it('runs a whole selection in one job, and one that says how it went itself', function () {
     [$publication, $editor] = depot();
     packing(orders($publication, 120), 'Ribbon', 'pack-together');

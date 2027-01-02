@@ -14,7 +14,8 @@ import { useEffect, useEffectEvent } from 'react';
 import { Button } from '@/components/patterns/button';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { Spinner } from '@/components/ui/spinner';
-import { usePolling } from '@/hooks/use-polling';
+import { useIsLive, usePolling } from '@/hooks/use-polling';
+import { useSnapshot } from '@/hooks/use-snapshot';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { dismissToast, toast } from '@/lib/toast';
@@ -52,10 +53,12 @@ export function RunProgress({ run, t }: { run: QueuedRun; t: Translator }) {
     );
 }
 
+const goingOn = (runs: QueuedRun[]) => runs.filter(isGoing);
+
 // Those that go on, above the notifications that those that ended left.
 export function RunningList() {
     const t = useTranslator();
-    const going = usePage().props.queuedRuns?.filter(isGoing) ?? [];
+    const going = useSnapshot(queuedRuns, goingOn);
     if (!going.length) return null;
     return (
         <ul aria-label={t('actions.queued.running')}>

@@ -5,7 +5,7 @@
     import { useTranslator } from '@/lib/i18n';
     import { usePanel } from '@/lib/panel-context.svelte';
     import { dismissToast, toast } from '@/lib/toast';
-    import { usePolling } from '@/lib/use-polling.svelte';
+    import { useIsLive, usePolling } from '@/lib/use-polling.svelte';
 
     // The layout's follower of the user's background runs, each of which has a toast. In a panel that broadcasts,
     // each job refreshes the prop over the socket. Without one, the runs reload alone while one of them goes on.

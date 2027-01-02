@@ -355,3 +355,20 @@ func TestARunCanceledWhileTheStoreTakesItsLockGoesOnTheQueue(t *testing.T) {
 	}
 	queued.AssertBatchCount(1)
 }
+
+func TestARunNamesAWorkerOfItsQueueUntilItsFirstJobBegins(t *testing.T) {
+	now := time.Date(2026, 7, 1, 9, 0, 0, 0, time.UTC)
+	waiting := followedRun{ID: "01JA", Kind: followedAction, QueuedAt: now}
+	if !waiting.isWaiting() || waiting.workerCommand() != "laravel queue:work" {
+		t.Errorf("a run on the default queue waits: %v, for %q", waiting.isWaiting(), waiting.workerCommand())
+	}
+	waiting.Queue = "mail"
+	if got := waiting.workerCommand(); got != "laravel queue:work --queue=mail" {
+		t.Errorf("a run on the mail queue waits for %q", got)
+	}
+	begun, ended := waiting, waiting
+	begun.StartedAt, ended.Notification = now, &schema.Notification{}
+	if begun.isWaiting() || ended.isWaiting() {
+		t.Error("a run waits after its first job began, or after it ended")
+	}
+}

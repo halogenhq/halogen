@@ -129,6 +129,7 @@ final readonly class ImportQueue
 
     public function write(ImportRun $run, int $at): void
     {
+        $this->app->make(UserRuns::class)->begin($run->origin, $run->id);
         $this->resume($run, fn (Resource $resource, Importer $importer) => $this->app->make(WriteAnnouncer::class)->gather(function () use ($resource, $importer, $run, $at): void {
             /** @var list<list<string>> $rows */
             $rows = json_decode((string) stream_get_contents($this->files($run)->read($run->chunk($at))), true, flags: JSON_THROW_ON_ERROR);

@@ -585,6 +585,8 @@
     "actions.queued.not_finished": ":label didn't finish",
     "actions.queued.finished": ":label finished",
     "actions.queued.open": "Open",
+    "actions.queued.waiting": "Waiting in the queue",
+    "actions.queued.no_worker": "No queue worker has taken this yet. Run :command to start one.",
     "actions.queued.running": "Running in the background",
     "actions.queued.cancelling": "Cancelling",
     "actions.queued.records.one": ":label on :count record",

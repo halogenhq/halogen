@@ -771,6 +771,10 @@
                     "description": "Whether the user cancelled it. The job that runs still finishes before the run ends.",
                     "type": "boolean"
                 },
+                "isWaiting": {
+                    "description": "Whether the queue has started none of its jobs yet.",
+                    "type": "boolean"
+                },
                 "label": {
                     "description": "The action's label, such as \"Unsubscribe\", or the transfer's, such as \"Import Subscribers\".",
                     "type": "string"
@@ -780,7 +784,7 @@
                     "description": "How it went, as the user's database notification says it. Absent while the run goes on."
                 },
                 "progress": {
-                    "description": "How much of it has run, from 0 to 100. Absent where it has no parts to count, such as an action on no record.",
+                    "description": "How much of it has run, from 0 to 100. Absent while it waits, and where it has no parts to count, such as an action on no record.",
                     "maximum": 100,
                     "minimum": 0,
                     "type": "integer"
@@ -790,13 +794,18 @@
                     "minimum": 0,
                     "type": "integer",
                     "maximum": 9007199254740991
+                },
+                "workerCommand": {
+                    "description": "The command that starts a worker for its queue, for the developer: only while the run waits, and only while the\napplication runs in its framework's debug mode. Absent everywhere else.",
+                    "type": "string"
                 }
             },
             "required": [
                 "id",
                 "label",
                 "records",
-                "isCancelled"
+                "isCancelled",
+                "isWaiting"
             ],
             "type": "object"
         },
