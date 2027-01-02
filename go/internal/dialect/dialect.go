@@ -146,12 +146,18 @@ func Collate(d db.Dialect, sql string, binary bool) string {
 	case binary && d == db.Postgres:
 		return sql + ` collate "C"`
 	case binary && (d == db.MySQL || d == db.MariaDB):
-		return sql + " collate utf8mb4_bin"
+		return converted(sql) + " collate utf8mb4_bin"
 	case !binary && d == db.SQLite:
 		return sql + " collate nocase"
 	}
 
 	return sql
+}
+
+// MySQL and MariaDB refuse a collation of utf8mb4 on a column of another
+// character set, such as latin1.
+func converted(sql string) string {
+	return "convert(" + sql + " using utf8mb4)"
 }
 
 // JSONText returns the SQL of the text that column, a JSON column quoted for
@@ -245,9 +251,9 @@ func MatchesText(d db.Dialect, sql, term string, folded bool, place Place) (stri
 	case d == db.Postgres:
 		return sql + " like ?" + escape, pattern
 	case d == db.MySQL && folded:
-		return sql + " collate utf8mb4_0900_ai_ci like ?" + escape, pattern
+		return converted(sql) + " collate utf8mb4_0900_ai_ci like ?" + escape, pattern
 	case d == db.MariaDB && folded:
-		return sql + " collate utf8mb4_uca1400_ai_ci like ?" + escape, pattern
+		return converted(sql) + " collate utf8mb4_uca1400_ai_ci like ?" + escape, pattern
 	case d == db.MySQL || d == db.MariaDB:
 		return sql + " like ? collate utf8mb4_bin" + escape, pattern
 	case folded:

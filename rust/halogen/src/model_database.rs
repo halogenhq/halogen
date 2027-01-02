@@ -112,8 +112,13 @@ pub(crate) fn text_matches(
             Expr::from(raw!("immutable_unaccent({text})")).like(raw!("immutable_unaccent({pattern})"))
         }
         (Driver::Postgres, true) => Expr::from(raw!("unaccent({text})")).like(raw!("unaccent({pattern})")),
-        (Driver::MySql, true) => Expr::from(raw!("{text} collate utf8mb4_0900_ai_ci")).like(pattern),
-        (Driver::MariaDb, true) => Expr::from(raw!("{text} collate utf8mb4_uca1400_ai_ci")).like(pattern),
+        // MySQL and MariaDB refuse a collation of utf8mb4 on a column of another character set, such as latin1.
+        (Driver::MySql, true) => {
+            Expr::from(raw!("convert({text} using utf8mb4) collate utf8mb4_0900_ai_ci")).like(pattern)
+        }
+        (Driver::MariaDb, true) => {
+            Expr::from(raw!("convert({text} using utf8mb4) collate utf8mb4_uca1400_ai_ci")).like(pattern)
+        }
         // SQLite's `like` folds the case of ASCII letters only, until it folds Unicode (U23).
         (Driver::Sqlite, true) => match place {
             Place::Within => text.contains(term),
