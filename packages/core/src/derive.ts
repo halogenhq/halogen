@@ -62,12 +62,14 @@ export function slug(text: string): string {
     return slug;
 }
 
-// The first letters of a name's first two words, which an avatar without a picture shows. `avatarClass` colors it.
+// The first letters of a name's first two words, which an avatar without a picture shows. `avatarClass` colors it. A
+// letter is what a reader sees as one, such as a flag of two code points.
 export function initials(name: string): string {
+    const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
     return name
         .split(/\p{White_Space}+/u)
         .filter(Boolean)
         .slice(0, 2)
-        .map((part) => String.fromCodePoint(part.codePointAt(0)!).toUpperCase())
+        .map((part) => letters.segment(part).containing(0)!.segment.toUpperCase())
         .join('');
 }

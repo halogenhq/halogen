@@ -14,6 +14,9 @@ use Halogen\Resource;
 use Halogen\Stores\DeletesRecords;
 use Illuminate\Database\Eloquent\Model;
 use ReflectionMethod;
+use ReflectionNamedType;
+use ReflectionType;
+use ReflectionUnionType;
 
 /**
  * The abilities that the parts of a panel ask for, against the policies and the gates.
@@ -45,6 +48,25 @@ final readonly class AbilityProblems
         $missing = array_filter($asked, fn (string $ability): bool => ! is_callable([$policy, $ability]));
         if ($missing !== []) {
             $this->check->problems[] = DeclarationCheck::at($resource).': '.$policy::class.' lacks '.implode(', ', array_map(fn (string $ability): string => "{$ability}()", $missing)).'. Add '.(count($missing) === 1 ? 'the method.' : 'the methods.');
+        }
+        $this->user($policy);
+    }
+
+    /** Laravel hands a policy whoever the guard logs in, and PHP refuses a user of another class. */
+    private function user(object $policy): void
+    {
+        $user = $this->check->panel?->userModel();
+        if ($user === null) {
+            return;
+        }
+        foreach (array_filter(['before', 'viewAny', 'view', 'create', 'update', 'delete', 'restore', 'forceDelete'], fn (string $ability): bool => method_exists($policy, $ability)) as $ability) {
+            $type = ((new ReflectionMethod($policy, $ability))->getParameters()[0] ?? null)?->getType();
+            $types = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
+            if (array_all($types, fn (?ReflectionType $type): bool => $type instanceof ReflectionNamedType && ! is_a($user, $type->getName(), true) && ($type->getName() === 'null' || ! $type->isBuiltin()))) {
+                $this->check->problems[] = $policy::class."::{$ability}() takes [{$type}], and the panel's guard logs in [{$user}], so the ability answers an error. Type its user as [{$user}], or as both if the rest of your application uses the policy too.";
+
+                return;
+            }
         }
     }
 

@@ -693,6 +693,26 @@ pub struct FormInput {
     invalid: String,
 }
 
+// The items of a list share one access, so what an item keeps leaves its errors out here.
+fn without_errors_at(kept: &[String], valid: laravel::Result<()>) -> laravel::Result<()> {
+    let invalid = valid
+        .as_ref()
+        .err()
+        .and_then(|error| error.downcast_ref::<InvalidInput>());
+    let Some(invalid) = invalid.filter(|_| !kept.is_empty()) else {
+        return valid;
+    };
+    let mut errors = InvalidInput::new();
+    for (path, messages) in invalid.errors() {
+        if !kept.contains(path) {
+            for message in messages {
+                errors.add(path, message);
+            }
+        }
+    }
+    if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+}
+
 impl FormInput {
     fn new(mut values: Map<String, Value>, writable: &[&str], inputs: &[&str]) -> Self {
         let extra = values
@@ -752,7 +772,7 @@ impl FormInput {
     /// model's typed column. On create, a field whose column is in `required_on_create` is also
     /// required, because the insert would fail without it. A row of an import writes its columns even
     /// where the page shows them disabled or read-only (see
-    /// [`ImportAction`](crate::import::ImportAction)). Once they pass, a select whose options depend
+    /// [`ImportAction`](crate::import::ImportAction)). Once they pass, a field whose options depend
     /// on other fields must choose among those of their values (see
     /// [`Select::options_with`](crate::form::Select::options_with)), and one whose options the server
     /// finds as the user types, values that it labels (see
@@ -795,6 +815,7 @@ impl FormInput {
             values: mut input,
             check,
             button,
+            kept,
             ..
         } = write;
         let button = match &button {
@@ -807,6 +828,9 @@ impl FormInput {
         if operation == Operation::Edit && record.is_some_and(|record| form.is_disabled_for(record)) {
             access.lock_others(form, &[]);
         }
+        if let Some(record) = record.filter(|_| operation != Operation::Create) {
+            access.keep_choices(form.fields(), record);
+        }
         let keys = ItemKeys::of(form, &input);
         let wording = crate::form::Wording::current().await;
         let lost = match (record, ItemPasswords::of(form.fields())?) {
@@ -817,6 +841,9 @@ impl FormInput {
             Some(button) => form.press(button, operation, &mut input, record, &access, &wording)?,
             None => HashSet::new(),
         };
+        access.keep(form, |name| {
+            kept.iter().any(|kept| kept == name) && !input.contains_key(name)
+        });
         let confirms = check.is_none() && form.requires_confirmation(operation, &input, record, &access, &open);
         let (states, mut input) =
             form.resolve_with_open(operation, input, record, &access, &imported, &open, &wording)?;
@@ -833,10 +860,10 @@ impl FormInput {
                 rules.field(field.name(), [field.field_rules().required(Some(&wording))])
             });
         let asked = |result| Precognition::asked(check.as_ref(), result);
-        asked(
-            form.validate_resolved(operation, &states, &mut input, &access, rules, unique)
-                .await,
-        )?;
+        let valid = form
+            .validate_resolved(operation, &states, &mut input, &access, rules, unique)
+            .await;
+        asked(without_errors_at(&kept, valid))?;
         if !lost.is_empty() {
             asked(Err(lost.into()))?;
         }

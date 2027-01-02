@@ -16,7 +16,7 @@ use tokio::time::Instant;
 
 use super::definition::ActionSpec;
 use super::files::{KeptFile, RanAt};
-use super::followed::{self, FollowedRun, State, progressed};
+use super::followed::{self, FollowedRun, Queued, State, progressed};
 use super::run::RunInput;
 use super::{BulkOutcome, BulkRecord, RecordOutcome};
 use crate::broadcast::gathered;
@@ -94,8 +94,12 @@ pub(crate) async fn dispatch<U: PanelUser>(user: &U, run: QueuedRun) -> laravel:
                 is_counted,
             })
         };
-        let (label, records) = (run.label.clone(), run.keys.len() as u64);
-        let batch = match followed::start::<U, _>(&run.followed(), label, records, queued, state).await {
+        let shown = Queued {
+            label: run.label.clone(),
+            records: run.keys.len() as u64,
+            queue: run.options.queue.clone(),
+        };
+        let batch = match followed::start::<U, _>(&run.followed(), shown, queued, state).await {
             Ok(batch) => batch,
             Err(error) => {
                 run.release().await?;
@@ -705,6 +709,7 @@ async fn outcomes_of<U: PanelUser>(panel: &AnyPanel<U>, user: &U, run: &QueuedRu
         _ => Some(reach(panel, user, &run.resource, run.manager.as_ref(), &run.action).await?),
     };
     if cache::add(&format!("halogen.queued-run.{}.running", run.id), true, LIFETIME).await? {
+        followed::begin(panel, &run.followed()).await;
         dispatch_reported(run.started(&panel.path)).await;
     }
     let Some(resource) = resource else {

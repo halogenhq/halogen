@@ -820,6 +820,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
             Err(error) => findings.push(failed("The table of muted discussions can't be read", &error)),
         }
     }
+    findings.extend(search_finding(panel).await);
     findings.extend(import_findings(panel).await);
     if let Err(error) = probe(panel.files.disk.as_deref()).await {
         let disk = panel.files.disk.as_deref().unwrap_or(&config.filesystems.default);
@@ -847,6 +848,25 @@ fn reaches_nothing<U: PanelUser>(panel: &AnyPanel<U>) -> bool {
             .resources
             .iter()
             .any(|resource| resource.schema().ai_access().is_open())
+}
+
+/// The PostgreSQL extension that the search of the first list to lack it needs, which the other lists share.
+async fn search_finding<U: PanelUser>(panel: &AnyPanel<U>) -> Option<Finding> {
+    for resource in &panel.resources {
+        match resource.schema().lacks_unaccent().await {
+            Ok(false) => {}
+            Ok(true) => {
+                let slug = resource.identity().slug();
+                return Some(Finding::Advice(format!(
+                    "The search of the `{slug}` list needs PostgreSQL's `unaccent` extension, which the database \
+                     lacks: run `CREATE EXTENSION unaccent` in a migration, or ask whoever runs the database to. If \
+                     it is there in another schema, add that schema to the connection's `search_path`."
+                )));
+            }
+            Err(error) => return Some(failed("PostgreSQL's extensions can't be read", &error)),
+        }
+    }
+    None
 }
 
 /// The tables that the panel's imports need and the database lacks: the `imported_rows` table on

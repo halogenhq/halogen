@@ -2,7 +2,7 @@ use serde_json::Value;
 
 use super::sort::DefaultLevel;
 use super::tab::TabSpec;
-use super::{DEFAULT_FILTERS_COLUMNS, PaginationMode, TableSpec};
+use super::{ColumnSpec, DEFAULT_FILTERS_COLUMNS, PaginationMode, TableSpec};
 use crate::i18n::Label;
 use crate::resource::PageHeaders;
 use crate::schema;
@@ -16,11 +16,24 @@ impl TableSpec {
         self.to_titled_schema(None)
     }
 
+    fn column_schema(&self, column: &dyn ColumnSpec) -> schema::Column {
+        let mut schema = column.to_schema();
+        if let Some(disabled) = self.disabled_options.get(column.column().name()) {
+            schema
+                .props
+                .insert("disabledOptions".into(), disabled.as_slice().into());
+        }
+        schema
+    }
+
     pub(crate) fn to_titled_schema(&self, title: Option<&str>) -> schema::Table {
         let layout = self.filters_layout.unwrap_or_default();
         let mut table =
             schema::Table {
-                columns: self.shown_columns().map(|column| column.to_schema()).collect(),
+                columns: self
+                    .shown_columns()
+                    .map(|column| self.column_schema(&**column))
+                    .collect(),
                 filters: self.shown_filters().map(|filter| filter.to_schema()).collect(),
                 default_sort: self.shown_default_sort().next().map(DefaultLevel::to_schema),
                 default_sort_then: self.shown_default_sort().skip(1).map(DefaultLevel::to_schema).collect(),

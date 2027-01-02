@@ -179,8 +179,12 @@ If the URL of the list already has `?create=1` or `?edit={key}`, `recordModal` i
 
 In a panel with [broadcasts](broadcasts.md), Inertia reloads `queuedRuns` and `unreadDatabaseNotificationsCount` when an event for this user arrives. If the count is `null`, the server couldn't read it, so hide the bell.
 
+A run in `queuedRuns` has `isWaiting` while no worker has taken its first job, and has no `progress` yet. In debug mode, `workerCommand` holds the command of a worker for its queue.
+
+A table, a widget and a discussion may have a `pollingInterval`. Use it while [the socket isn't open](broadcasts.md#when-the-socket-is-lost), or if the page has no live prop for them.
+
 ### Props with a name of their own
 
-Each widget has a prop, `widget:` followed by its name. Each table of related records has one too, such as `relationManager:items`. They load on their own, so one slow widget doesn't hold up the others. When a table of related records reloads, replace the whole prop.
+Each widget has a prop, `widget:` followed by its name. Each table of related records has one too, such as `relationManager:items`. They load on their own, so one slow widget doesn't hold up the others. If a widget fails, Inertia lists its prop in `rescuedProps`. In debug mode, the prop is an object with the message in `widgetError` instead. When a table of related records reloads, replace the whole prop.
 
 The data for the modal of an action isn't a prop. It comes as JSON from [the routes of a record](routes.md#record-reads).

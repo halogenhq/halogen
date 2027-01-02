@@ -131,19 +131,22 @@ final readonly class RecordForm
     /**
      * An update may leave a field out, which keeps its value.
      *
+     * @template TModel of Model
+     *
      * @param  array<mixed>  $sent
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<TModel>  $resource
+     * @param  TModel|null  $record
      * @param  list<string>  $imported
-     * @param  bool  $isWhole  Whether the update sends a whole form, which leaves no required field out.
+     * @param  SentForm|null  $as  What a page or a modal sends, or null for the values of a program, a cell or an import.
      * @param  SaveButton|null  $button  The one that sent the form.
      * @return array<string, mixed>
      */
-    public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null, array $imported = [], bool $isWhole = false, ?SaveButton $button = null): array
+    public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null, array $imported = [], ?SentForm $as = null, ?SaveButton $button = null): array
     {
         $seen = $this->fields($resource, $record, $form, $imported);
         $this->confirmInstead($resource, ($form ?? $resource->resolveForm())->fields, $seen, $sent, $record, button: $button);
 
-        return array_diff_key($this->validated($resource, $seen, $sent, $record, isWhole: $isWhole, button: $button), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
+        return array_diff_key($this->validated($resource, $seen, $sent, $record, as: $as, button: $button, withheld: $this->withheld($resource, $record, $seen, $as)), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
     }
 
     /**
@@ -156,23 +159,22 @@ final readonly class RecordForm
     public function submit(Request $request, Resource $resource, ?Model $record, ?Form $form = null, ?SaveButton $button = null): void
     {
         $seen = $this->fields($resource, $record, $form);
-        $isWhole = self::isWhole($request);
+        $as = self::sentAs($request);
         if ($request->isAttemptingPrecognition()) {
-            $this->check($request, $resource, $seen, $request->request->all(), ($form ?? $resource->resolveForm())->layouts(), $record, isWhole: $isWhole, button: $button);
+            $this->check($request, $resource, $seen, $request->request->all(), ($form ?? $resource->resolveForm())->layouts(), $record, as: $as, button: $button);
 
             return;
         }
         $this->confirmInstead($resource, ($form ?? $resource->resolveForm())->fields, $seen, $request->request->all(), $record, button: $button);
         $asked = self::passwords([...$resource->resolveForm()->fields, ...$seen]);
         if ($asked !== []) {
-            $this->confirm($asked, $this->validated($resource, $seen, $request->request->all(), $record, isWhole: $isWhole, button: $button));
+            $this->confirm($asked, $this->validated($resource, $seen, $request->request->all(), $record, as: $as, button: $button, withheld: $this->withheld($resource, $record, $seen, $as)));
         }
     }
 
-    /** A section of the edit page saves alone, and every other form is sent whole. */
-    public static function isWhole(Request $request): bool
+    public static function sentAs(Request $request): SentForm
     {
-        return ! $request->query->getBoolean('_section');
+        return $request->query->getBoolean('_section') ? SentForm::Section : SentForm::Whole;
     }
 
     /**
@@ -191,7 +193,7 @@ final readonly class RecordForm
      */
     public function input(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?array $stored = null, ?BoundAction $action = null, bool $isConfirmed = false): array
     {
-        $values = $this->validated($resource, $seen, $sent, null, stored: $stored, action: $action, isWhole: true);
+        $values = $this->validated($resource, $seen, $sent, null, stored: $stored, action: $action, as: SentForm::Whole);
         if (! $isConfirmed) {
             $this->confirmInstead($resource, $action === null ? $resource->resolveForm()->fields : $action->fields, $seen, $sent, stored: $stored);
         }
@@ -213,12 +215,12 @@ final readonly class RecordForm
      *
      * @throws ValidationException
      */
-    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null, ?array $stored = null, ?BoundAction $action = null, bool $isWhole = true, ?SaveButton $button = null): void
+    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null, ?array $stored = null, ?BoundAction $action = null, SentForm $as = SentForm::Whole, ?SaveButton $button = null): void
     {
         $only = $request->headers->get('Precognition-Validate-Only');
         $only = $only === null ? null : array_map(trim(...), explode(',', $only));
         try {
-            $this->validated($resource, $seen, $sent, $record, $only, $stored, $action, $isWhole, $button);
+            $this->validated($resource, $seen, $sent, $record, $only, $stored, $action, $as, $button, $this->withheld($resource, $record, $seen, $as));
         } catch (ValidationException $invalid) {
             $errors = array_filter($invalid->errors(), fn (string $path): bool => CheckedForm::covers($only, $path), ARRAY_FILTER_USE_KEY);
             if ($errors !== []) {
@@ -408,6 +410,19 @@ final readonly class RecordForm
     }
 
     /**
+     * @template TModel of Model
+     *
+     * @param  \Halogen\Resource<TModel>  $resource
+     * @param  TModel|null  $record
+     * @param  list<Field>  $seen
+     * @return list<string>
+     */
+    private function withheld(Resource $resource, ?Model $record, array $seen, ?SentForm $as): array
+    {
+        return $record === null || $as === null ? [] : $this->values->withheld($resource, $record, $seen);
+    }
+
+    /**
      * The values that a write of the fields would store, from what a browser sent.
      *
      * @param  Resource<*>  $resource
@@ -416,9 +431,10 @@ final readonly class RecordForm
      * @param  list<string>|null  $only  The paths to check, or null for each.
      * @param  array<string, mixed>|null  $stored  The values that the fields have, where no record holds them.
      * @param  BoundAction|null  $action  The one whose modal the fields are of.
+     * @param  list<string>  $withheld  The fields that the page shows without the value that the record has.
      * @return array<string, mixed>
      */
-    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?array $stored = null, ?BoundAction $action = null, bool $isWhole = false, ?SaveButton $button = null): array
+    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?array $stored = null, ?BoundAction $action = null, ?SentForm $as = null, ?SaveButton $button = null, array $withheld = []): array
     {
         $isNew = $record === null && $stored === null;
         $holder = $record ?? ($stored === null ? null : NoRecord::holding($stored));
@@ -427,7 +443,7 @@ final readonly class RecordForm
         [$fields, $received] = $this->received($resource, $seen, $sent, $record, $isNew, $stored, $button);
         $sent = self::withLanguages($fields, $received, $stored);
         $set = new RuleSet;
-        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $holder), $record, $only, $action, $isWhole);
+        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $holder), $record, $only, $action, $as, $withheld);
         $submitted = $this->rules->add($set, $form, $fields, $sent);
         $this->validator->make($submitted, $set->rules, $set->messages, $set->labels)->validate();
         if ($only === null && ! $isNew) {
@@ -447,7 +463,7 @@ final readonly class RecordForm
     }
 
     /**
-     * Refuses a change of the form that takes the choice of an item it doesn't send out of its select's options.
+     * Refuses a change of the form that takes the choice of an item it doesn't send out of its field's options.
      *
      * @param  array<string, Field>  $fields
      * @param  array<string, mixed>  $sent
@@ -460,7 +476,7 @@ final readonly class RecordForm
         $lists = array_values(array_filter($fields, fn (Field $field): bool => $field instanceof ListField && isset($stored[$field->name()])));
         $paths = [];
         foreach (FormTree::values($lists, $stored) as $at) {
-            if ($at->field instanceof Select && array_any($at->field->parentsOfOptions(), fn (string $name): bool => str_starts_with($name, FieldValue::OUTER))) {
+            if (array_any($at->field->parentsOfOptions(), fn (string $name): bool => str_starts_with($name, FieldValue::OUTER))) {
                 $paths[] = $at->path;
             }
         }

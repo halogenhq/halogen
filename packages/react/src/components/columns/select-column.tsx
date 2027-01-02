@@ -46,13 +46,15 @@ function OptionsCell({ column, value, record, write }: ColumnCellProps<SelectCol
     const chosen = value === null || value === undefined ? '' : String(value);
     const swatch = useSwatch(record, column.name, chosen);
     const labels = Object.fromEntries(items.map((item) => [item.value, item.label]));
+    // A value whose option is gone shows as it is.
+    const label = labels[chosen] ?? (chosen || placeholder);
     const isDisabled = (option: string) => column.disabledOptions?.includes(option) ?? false;
     const choose = (next: string | null) => {
         const key = next ?? '';
         if (key !== chosen) save(key === '' ? null : key);
     };
 
-    if (disabled) return <ReadOnlyChoice label={labels[chosen] ?? placeholder} swatch={swatch} />;
+    if (disabled) return <ReadOnlyChoice label={label} swatch={swatch} />;
     if (column.searchableOptions === true)
         return (
             <CellControl error={error} fills>
@@ -73,13 +75,7 @@ function OptionsCell({ column, value, record, write }: ColumnCellProps<SelectCol
                     }}
                     disabled={disabled}
                 >
-                    <CellTrigger
-                        ref={setButton}
-                        label={column.label}
-                        value={labels[chosen] ?? placeholder}
-                        swatch={swatch}
-                        invalid={!!error}
-                    />
+                    <CellTrigger ref={setButton} label={column.label} value={label} swatch={swatch} invalid={!!error} />
                     <ComboboxContent anchor={button} className={POPUP}>
                         <PopupSearch
                             label={t('table.filters.search', { label: column.label })}
@@ -106,7 +102,7 @@ function OptionsCell({ column, value, record, write }: ColumnCellProps<SelectCol
                         {() => (
                             <>
                                 <Swatch color={swatch} />
-                                <span className="truncate">{labels[chosen] ?? placeholder}</span>
+                                <span className="truncate">{label}</span>
                             </>
                         )}
                     </SelectValue>

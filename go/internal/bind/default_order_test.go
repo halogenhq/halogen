@@ -100,6 +100,20 @@ func TestMariaDBIsAskedForNoIndexOnAnExpression(t *testing.T) {
 	}
 }
 
+func TestABinaryOrderIsSpelledAsTheQueryWritesIt(t *testing.T) {
+	table := dispatches()
+	table.Schema.DefaultSort, table.Schema.DefaultSortThen = &schema.DefaultSort{Column: "title"}, nil
+	table.Text, table.Binary = []string{"title"}, []string{"title"}
+	for d, want := range map[db.Dialect]string{
+		db.Postgres: `(title collate "C"), id`,
+		db.MySQL:    "(convert(title using utf8mb4) collate utf8mb4_bin), id",
+	} {
+		if got := table.defaultOrder(d, "id", "").MissingIndex(nil); got != want {
+			t.Errorf("%v misses %q, want %q", d, got, want)
+		}
+	}
+}
+
 func TestTheKeysOwnOrderAndATotalsNeedNoIndex(t *testing.T) {
 	byKey := dispatches()
 	byKey.Schema.DefaultSort, byKey.Schema.DefaultSortThen = nil, nil

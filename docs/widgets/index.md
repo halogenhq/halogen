@@ -26,7 +26,7 @@ There are four kinds of widget:
 - [Table widgets](dashboards.md#table-widgets) list a resource's records, with the actions of each row.
 - [Custom widgets](#drawing-a-widget-yourself) pass your data to a component that you write.
 
-Each widget loads its own data. If one query is slow, the rest of the page doesn't wait for it. If a query fails, only that widget shows an error, and the user may press **Try again**.
+Each widget loads its own data. If one query is slow, the rest of the page doesn't wait for it. If a query fails, only that widget shows an error, and the user may press **Try again**. While `APP_DEBUG` is on, the widget also shows what went wrong.
 
 ## Writing a widget [#write-a-widget]
 
@@ -200,7 +200,7 @@ By default, a widget doesn't change while the page is open. :rust[The `live` met
 
 ::include[../../php/examples/shop/docs/app/Widgets/Placed/PolledDashboard.php#widgets/index/write-a-widget-7]{meta='title="app/Admin/Dashboards/ShopDashboard.php"'}
 
-Live updates need a panel that [broadcasts its changes](../panels/realtime.md#widgets), and the user must be allowed to list the model's records. If you set both, the interval is only used while live updates are unavailable. A table widget follows the changes of its own resource without :rust[`live`]:go[`Live`]:php[`live`].
+Live updates need a panel that [broadcasts its changes](../panels/realtime.md#widgets), and the user must be allowed to list the model's records. If you set both, the interval is only used [while the connection is lost](../panels/realtime.md#connection-lost). A table widget follows the changes of its own resource without :rust[`live`]:go[`Live`]:php[`live`].
 
 ### Caching a slow query [#cache]
 

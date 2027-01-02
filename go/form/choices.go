@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -17,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -33,6 +35,60 @@ type choices struct {
 	disabledFunc  func(ctx context.Context, value string) bool
 	columns       *schema.Responsive[int]
 	gridDirection schema.GridDirection
+	dependentOptions
+}
+
+// dependentOptions are options that OptionsFunc finds from the values of other
+// fields of the form.
+type dependentOptions struct {
+	optionsFunc func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
+	optionsFrom []any
+}
+
+func (d dependentOptions) parents(probe *bind.Probe) (*schema.OptionsFrom, error) {
+	if len(d.optionsFrom) == 0 {
+		return nil, errors.New("OptionsFunc names no field that the options depend on")
+	}
+	from := &schema.OptionsFrom{}
+	for _, ptr := range d.optionsFrom {
+		column, err := probe.ResolveRead(ptr)
+		if err != nil {
+			return nil, err
+		}
+		from.Fields = append(from.Fields, column.Column)
+	}
+
+	return from, nil
+}
+
+func (d dependentOptions) find(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
+	// A parent that the request leaves out has no value yet, and a parent
+	// without a value offers no options.
+	values := make([]string, len(d.optionsFrom))
+	copy(values, query.Parents)
+	if slices.Contains(values, "") {
+		return nil, nil
+	}
+
+	return d.optionsFunc(ctx, values)
+}
+
+// follow makes the field's input find its options with OptionsFunc, and
+// returns the fields that they depend on, if it is set.
+func (c *choices) follow(probe *bind.Probe, column string, input *bind.Input) (*schema.OptionsFrom, error) {
+	if c.optionsFunc == nil {
+		return nil, nil
+	}
+	if c.fixed || c.boolean || c.disabledFunc != nil {
+		return nil, fmt.Errorf("the %s field finds its options with OptionsFunc, which takes no others and disables none: drop the other setters of options", column)
+	}
+	from, err := c.parents(probe)
+	if err != nil {
+		return nil, fmt.Errorf("the %s field: %w", column, err)
+	}
+	input.Options, input.Parents = c.find, from.Fields
+
+	return from, nil
 }
 
 // enumOption returns value's option, which writes its text and shows its
@@ -104,7 +160,7 @@ func (d disabling) props(own func(ctx context.Context) (map[string]any, error)) 
 }
 
 // Validate checks the field's value against the options that ctx's user may
-// choose, as In does.
+// choose, and what the record holds, as listIn does.
 func (d disabling) Validate(ctx context.Context, field validation.Field) error {
 	disabled := d.in(ctx)
 
@@ -183,27 +239,26 @@ func (c *choices) booleanRules() []validation.Rule {
 
 // Laravel Go's rule.In refuses an empty list, which Laravel's in rule passes.
 func in(values ...string) validation.Rule {
-	return listIn{in: rule.In(values...), empty: slices.Contains(values, "")}
+	return listIn(values)
 }
 
-type listIn struct {
-	in validation.Rule
-	// empty is whether an empty text is one of the values, which In refuses whatever they are.
-	empty bool
-}
+type listIn []string
 
 // Validate passes no choice, which is null or an empty list, and checks any
-// other value with In.
+// other value with In. An edit keeps what its record holds, whether its
+// option is disabled or gone.
 func (l listIn) Validate(ctx context.Context, field validation.Field) error {
 	value := reflect.ValueOf(field.Value)
 	if !value.IsValid() || (value.Kind() == reflect.Slice || value.Kind() == reflect.Map) && value.Len() == 0 {
 		return nil
 	}
-	if l.empty && field.Value == "" {
+	values := slices.Concat([]string(l), validate.Kept(ctx, field.Path))
+	// In refuses an empty text whatever its values are.
+	if field.Value == "" && slices.Contains(values, "") {
 		return nil
 	}
 
-	return l.in.Validate(ctx, field)
+	return rule.In(values...).Validate(ctx, field)
 }
 
 // Implicit runs the rule on a text of spaces, which Laravel skips as blank.

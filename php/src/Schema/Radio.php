@@ -17,6 +17,7 @@ final readonly class Radio extends WireObject implements BuiltinComponent
      * @param  list<string>|Absent  $disabledOptions
      * @param  Map<CustomIcon|Icon>|Absent  $icons
      * @param  list<SelectOption>|Absent  $options
+     * @param  list<string>|string|Absent  $optionsFrom
      */
     public function __construct(
         public FieldBase $fieldBase,
@@ -30,5 +31,6 @@ final readonly class Radio extends WireObject implements BuiltinComponent
         public bool|Absent $inline = Absent::Property,
         public bool|Absent $nullable = Absent::Property,
         public array|Absent $options = Absent::Property,
+        public array|string|Absent $optionsFrom = Absent::Property,
     ) {}
 }

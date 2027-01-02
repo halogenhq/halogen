@@ -23,6 +23,7 @@ use Halogen\Support\Name;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Translation\PotentiallyTranslatedString;
+use Illuminate\Validation\Rule;
 use Stringable;
 
 use function Illuminate\Support\enum_value;
@@ -91,7 +92,7 @@ trait TakesOptions
      */
     public function validationRules(): array
     {
-        return [...($this->isMultiple() ? [] : $this->presence()), ...$this->countRules(), ...($this->isBoolean ? ['boolean:strict'] : []), $this->offered()];
+        return [...($this->isMultiple() ? [] : $this->presence()), ...$this->countRules(), ...($this->isBoolean ? ['boolean:strict'] : []), ...$this->caseRules()];
     }
 
     /** @internal */
@@ -117,7 +118,8 @@ trait TakesOptions
     }
 
     /**
-     * A list keeps each value as its option declares it, so that the numbers of a list stay numbers.
+     * A list keeps each value as the key of its option, which PHP makes a number of a text that is one, though the option
+     * is gone. Options found on a request have texts.
      *
      * @internal
      */
@@ -126,9 +128,11 @@ trait TakesOptions
         if (! is_array($value)) {
             return $value;
         }
-        $declared = array_combine($this->values(), $this->values());
+        if ($this->findsOptions()) {
+            return array_values(array_unique(array_map(self::text(...), $value)));
+        }
 
-        return array_map(fn (mixed $one): string|int => $declared[self::text($one)] ?? self::text($one), array_values($value));
+        return array_map(fn (mixed $one): mixed => array_key_first([self::text($one) => true]), array_values($value));
     }
 
     public function problems(): array
@@ -238,12 +242,30 @@ trait TakesOptions
         return [];
     }
 
-    /** @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void */
-    private function offered(): Closure
+    /** @return list<string> What the model's enum can hold, whatever the field offers. */
+    private function caseRules(): array
     {
-        return function (string $attribute, mixed $value, Closure $fail): void {
+        $enum = $this->isMultiple() ? null : ModelCast::enum($this->cast());
+
+        return $enum === null ? [] : [(string) Rule::in(array_column($enum::cases(), 'value'))];
+    }
+
+    /** Whether the options are records, which have a rule of their own. */
+    private function offersRecords(): bool
+    {
+        return false;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $kept  The stored values that the form may keep, whether the option of one is disabled or gone.
+     * @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void
+     */
+    private function offered(array $kept): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($kept): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */
-            $allowed = array_flip(array_diff(array_map(strval(...), $this->values()), $this->disabledValues()));
+            $held = array_merge(...array_map(fn (array $values): array => $this->chosen($values[$this->name()] ?? null), $kept));
+            $allowed = array_flip([...array_diff(array_map(strval(...), $this->values()), $this->disabledValues()), ...$held]);
             foreach ($this->isMultiple() && is_array($value) ? $value : [$value] as $one) {
                 $text = is_bool($one) && $this->isBoolean ? var_export($one, true) : $one;
                 if (! is_string($text) && ! is_int($text) || ! isset($allowed[$text])) {
@@ -253,6 +275,15 @@ trait TakesOptions
                 }
             }
         };
+    }
+
+    /** @return list<string> What a stored value chooses. */
+    private function chosen(mixed $value): array
+    {
+        return array_values(array_filter(
+            array_map(fn (mixed $one): string => is_bool($one) ? var_export($one, true) : self::text($one), is_array($value) ? $value : [$value]),
+            fn (string $one): bool => $one !== '',
+        ));
     }
 
     /** @return list<SelectOption>|Absent */
@@ -298,6 +329,9 @@ trait TakesOptions
      */
     private function optionProblems(array $keyed = []): array
     {
+        if ($this->findsOptions()) {
+            return $this->requestProblems($keyed);
+        }
         $values = array_map(strval(...), $this->values());
         $fixed = $this->fixedDefault();
         $defaults = array_map(fn (mixed $value): string => is_bool($value) ? var_export($value, true) : self::text($value), is_array($fixed) ? $fixed : ($fixed === null ? [] : [$fixed]));

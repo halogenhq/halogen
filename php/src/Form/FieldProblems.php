@@ -63,9 +63,9 @@ final readonly class FieldProblems
         $names = array_map(fn (Field $field): string => $field->name(), array_filter($items, fn (Field|Column|Filter $item): bool => $item instanceof Field && $item->column->model() === $resource->model() && DeclarationCheck::isNamed($item)));
         foreach ($items as $item) {
             $this->item($resource, $at.': '.DeclarationCheck::kindOf($item), $item);
-            $missing = $item instanceof Select ? self::missing($item, $names) : [];
+            $missing = $item instanceof Field ? self::missing($item, $names) : [];
             if ($missing !== []) {
-                $this->check->problems[] = "{$at}: Select [{$item->name()}] finds its options from [".implode('], [', $missing).'], which the form has no field of.';
+                $this->check->problems[] = "{$at}: ".DeclarationCheck::kindOf($item)." [{$item->name()}] finds its options from [".implode('], [', $missing).'], which the form has no field of.';
             }
         }
 
@@ -328,21 +328,21 @@ final readonly class FieldProblems
     /** @param list<Field> $form */
     public function parents(string $at, array $form, Field $field): void
     {
-        $missing = $field instanceof Select ? self::missing($field, array_map(fn (Field $one): string => $one->name(), array_filter($form, DeclarationCheck::isNamed(...)))) : [];
+        $missing = self::missing($field, array_map(fn (Field $one): string => $one->name(), array_filter($form, DeclarationCheck::isNamed(...))));
         if ($missing !== []) {
             $this->check->problems[] = "{$at} finds its options from [".implode('], [', $missing).'], which the form has no field of.';
         }
     }
 
     /**
-     * The fields beside a select that its options need and the form lacks. `FormProblems` checks those of a form around.
+     * The fields beside a choice that its options need and the form lacks. `FormProblems` checks those of a form around.
      *
      * @param  array<string>  $names
      * @return array<string>
      */
-    private static function missing(Select $select, array $names): array
+    private static function missing(Field $field, array $names): array
     {
-        return array_filter(array_diff($select->parentsOfOptions(), $names), fn (string $name): bool => ! str_starts_with($name, FieldValue::OUTER));
+        return array_filter(array_diff($field->parentsOfOptions(), $names), fn (string $name): bool => ! str_starts_with($name, FieldValue::OUTER));
     }
 
     /**

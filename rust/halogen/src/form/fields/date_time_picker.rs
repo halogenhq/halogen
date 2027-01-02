@@ -410,7 +410,15 @@ impl ValidationRule for Relative {
             return Ok(());
         };
         let zone = self.zone.shown();
-        match compare(text, laravel::now().timestamp(), &zone, self.date) {
+        // A picker without a time has midnight UTC of the day behind it.
+        let day = date_of(text, || TimeZone::UTC).filter(|_| self.zone.is_date_only());
+        let day = day.map(|day| day.to_string());
+        match compare(
+            day.as_deref().unwrap_or(text),
+            laravel::now().timestamp(),
+            &zone,
+            self.date,
+        ) {
             Some(order) if order != self.order => {
                 let message = match self.order {
                     Order::Greater => word("validation.after").await,
@@ -623,12 +631,19 @@ mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
+    use laravel::testing::prelude::*;
     use laravel::validation::ValidationError;
     use serde_json::json;
 
     use super::*;
     use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
+
+    fn application() -> Application {
+        Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
 
     fn schema<V: 'static>(picker: DateTimePicker<Post, V>) -> Value {
         serde_json::to_value(picker.spec.to_schema()).unwrap()
@@ -939,6 +954,32 @@ mod tests {
                 ["The published at field must be a date after or equal to 2026-01-01."]
             );
         }
+    }
+
+    #[laravel::test(app = application)]
+    async fn a_date_only_instant_compares_with_today_by_its_date_in_utc(app: Application) {
+        // 15:00 on the 5th there, where midnight UTC of a day is on the day before.
+        app.travel_to("2026-12-06T02:00:00Z".parse::<Timestamp>().unwrap());
+        let errors_of = |picker: DateTimePicker<Post, _>, day: &str| {
+            let form = Form::<Post>::new().components((picker.timezone("Pacific/Pago_Pago").without_time(),));
+            let picked = form
+                .spec
+                .dehydrate(Operation::Edit, input(json!({ "published_at": day })), None)
+                .unwrap();
+            errors(&form, Value::Object(picked))
+        };
+        let picker = || DateTimePicker::new(Post::PUBLISHED_AT);
+        for date in [Date::Today, Date::Now] {
+            assert_eq!(
+                errors_of(picker().after_date(date), "2026-12-06"),
+                Vec::<String>::new(),
+                "{date:?}"
+            );
+        }
+        assert_eq!(
+            errors_of(picker().before_date(Date::Today), "2026-12-05"),
+            ["The published at field must be a date before today."]
+        );
     }
 
     #[test]

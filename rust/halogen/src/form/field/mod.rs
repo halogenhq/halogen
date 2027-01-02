@@ -92,6 +92,8 @@ pub struct Field {
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
     nullable: bool,
+    // What the page shows the field at without a value, where that isn't a blank one: a slider's lowest.
+    lowest: Option<Value>,
     needs_value: bool,
     needs_choice: bool,
     default: Option<Value>,
@@ -190,6 +192,7 @@ impl Field {
             column_start: Responsive::default(),
             column_order: Responsive::default(),
             nullable,
+            lowest: None,
             needs_value: false,
             needs_choice: false,
             default: None,
@@ -494,6 +497,20 @@ impl Field {
         (!self.password || !is_blank(value)) && !names_no_record
     }
 
+    /// Whether `value` is what the page shows the field with when it has no value.
+    pub(crate) fn is_empty_on_page(&self, value: &Value) -> bool {
+        match value {
+            Value::Bool(value) => !value,
+            Value::Array(items) if items.is_empty() => true,
+            Value::Object(values) if values.values().all(is_blank) => true,
+            value => is_blank(value) || self.lowest.as_ref() == Some(value),
+        }
+    }
+
+    pub(crate) fn set_lowest(&mut self, value: Value) {
+        self.lowest = Some(value);
+    }
+
     /// The JSON Schema 2020-12 of the value that the field takes, which a client that writes without
     /// the panel's pages, such as an MCP client, fills in: its column's (see
     /// [`FormValue::json_schema`]), or an editor's content or a list's items, with what its rules
@@ -508,7 +525,8 @@ impl Field {
             Some(items) => items.json_schema(self.name, operation, access),
             None => self.value_json_schema.map_or_else(any, |schema| schema()),
         };
-        let mut value = self.rules.json_schema(base);
+        let disabled = access.disabled_options_of(self.name).unwrap_or_default();
+        let mut value = self.rules.json_schema(base, disabled);
         if self.translatable {
             value = self.locales_json_schema(value, operation);
         } else if self.nullable {
@@ -781,7 +799,7 @@ impl Field {
     /// it, then the ones its modifiers and `rule` added, in order. `unique` is left to the resource,
     /// which builds it for the model's table.
     pub fn rules(&self) -> Vec<Rule> {
-        self.rules.rules(self.is_required(), None, None)
+        self.rules.rules(self.is_required(), None, None, &[])
     }
 
     pub(crate) fn base(&self) -> FieldBase {
@@ -1268,6 +1286,10 @@ impl Field {
     // A choice field's options that the request's user may not choose, as `disabled_options_with` decides for them.
     pub(crate) fn set_disabled_options(&mut self, values: Vec<String>, disabled: Arc<DisabledFn>) {
         self.disabled_options = Some(DisabledOptions { values, disabled });
+    }
+
+    pub(crate) fn disables_options(&self) -> bool {
+        self.disabled_options.is_some()
     }
 
     pub(crate) fn set_disabled_values(&mut self, values: Vec<String>) {

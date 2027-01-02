@@ -10,6 +10,7 @@ use Docs\RelatedValues\Options\TagSlugs;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\Form;
+use Halogen\Form\Select;
 use Halogen\Schema\GridDirection;
 use Illuminate\Support\Facades\Auth;
 
@@ -30,6 +31,17 @@ return [
             'Savings' => ['offers' => 'Offers'],
         ]),
         // #endregion forms/checkbox-list/option-groups
+    ]),
+    'forms/checkbox-list/dependent' => Form::make([
+        // #region forms/checkbox-list/dependent
+        Select::make($customer->country)->options(['Canada' => 'Canada', 'United States' => 'United States']),
+        // The coupons are for orders that ship in the United States.
+        CheckboxList::make($customer->newsletters)->optionsUsing(fn (string $country): array => [
+            'new_arrivals' => 'New arrivals',
+            'back_in_stock' => 'Back in stock',
+            ...($country === 'United States' ? ['offers' => 'Offers'] : []),
+        ], $customer->country),
+        // #endregion forms/checkbox-list/dependent
     ]),
     'forms/checkbox-list/5' => Form::make([
         // #region forms/checkbox-list/5

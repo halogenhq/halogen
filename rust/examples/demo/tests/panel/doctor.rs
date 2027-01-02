@@ -30,7 +30,7 @@ use halogen_signature::Signatures;
 use halogen_tags::TagsPlugin;
 use halogen_translatable::Translatable;
 use halogen_webhooks::Webhooks;
-use laravel::db;
+use laravel::db::{self, Driver};
 use laravel::http::client;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -531,6 +531,26 @@ async fn a_missing_imported_rows_table_is_flagged(app: Application) -> laravel::
             "import records its written rows in: run `halogen:install --imports` and migrate.",
         );
     assert_eq!(doctor.error_output().matches("no imported_rows table").count(), 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_extension_that_a_search_needs_is_named_and_holds_no_traffic(app: Application) -> laravel::Result<()> {
+    let connection = db::default_connection()?;
+    if connection.driver() != Driver::Postgres {
+        return Ok(());
+    }
+    connection.query("create schema elsewhere").statement().await?;
+    connection
+        .query("alter extension unaccent set schema elsewhere")
+        .statement()
+        .await?;
+
+    app.command("halogen:doctor")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("list needs PostgreSQL's `unaccent` extension, which the database lacks");
+    app.get("/admin/ready").await.assert_no_content();
     Ok(())
 }
 

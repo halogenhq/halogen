@@ -68,8 +68,8 @@ func TestTheBadgeAndTheDashboardsPendingCommentsFollowTheQueue(t *testing.T) {
 	}
 	assertFollowsComments(t, page, "widget:audience-overview")
 	assertFollowsComments(t, page, "widget:pending-comments")
-	// A live widget reloads on its channel rather than on a timer.
-	page.AssertPropMissing("dashboard.widgets.4.pollingInterval")
+	// The browser polls while the socket isn't open.
+	page.AssertProp("dashboard.widgets.4.pollingInterval", 30000)
 }
 
 func TestAModerationTellsTheTitlesNavigationAndNamesNothing(t *testing.T) {
@@ -107,9 +107,8 @@ func TestTheQueueCountsAReadersCommentAsTheWebsiteSavesIt(t *testing.T) {
 	page := moderator.Get(queue).AssertOK()
 	assertFollowsComments(t, page, "tabCounts")
 	assertFollowsComments(t, page, "actionBadges")
-	// A live list reloads on its channels rather than on a timer, as a live
-	// widget does.
-	page.AssertPropMissing("resource.table.pollingInterval").AssertPropMissing("resource.table.pollingToggle")
+	// The browser polls while the socket isn't open.
+	page.AssertProp("resource.table.pollingInterval", 30000).AssertProp("resource.table.pollingToggle", true)
 }
 
 func TestWithoutReverbTheQueueAndTheDashboardsPoll(t *testing.T) {

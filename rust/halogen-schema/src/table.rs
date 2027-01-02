@@ -162,7 +162,8 @@ pub struct Table {
     pub empty_state_description: Option<String>,
     /// The icon of the empty state.
     pub empty_state_icon: Option<Icon>,
-    /// How often the list reloads its records, in milliseconds.
+    /// How often the list reloads its records, in milliseconds: once a second at most. A list whose
+    /// props are live needs it only while the panel's socket isn't open.
     pub polling_interval: Option<u64>,
     /// Whether the list offers its viewer to pause and resume the polling, which the browser keeps
     /// per user.

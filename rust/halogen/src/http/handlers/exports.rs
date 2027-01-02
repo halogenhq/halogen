@@ -6,7 +6,7 @@ use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::action::followed;
+use crate::action::followed::{self, Queued};
 use crate::dialog_options::choose;
 use crate::export::{ExportRequest, owner};
 use crate::form::translatable::asked_locale;
@@ -164,7 +164,12 @@ async fn start<U: PanelUser, I: PanelId>(
         let label = resource.schema().declared().navigation_label;
         let label = panel.trans("exports.dialog.heading", &[("label", &label)]);
         let run = queued.followed();
-        let started = followed::start::<U, _>(&run, label, 0, exports.queue_export(user, queued), |()| None);
+        let shown = Queued {
+            label,
+            records: 0,
+            queue: None,
+        };
+        let started = followed::start::<U, _>(&run, shown, exports.queue_export(user, queued), |()| None);
         if let Err(error) = started.await {
             lock.release().await?;
             return Err(error);

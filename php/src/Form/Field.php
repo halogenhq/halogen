@@ -29,6 +29,7 @@ use Halogen\Schema\FieldSlot;
 use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Schema\SelectOption;
 use Halogen\Support\RecordKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -164,13 +165,40 @@ abstract class Field
     abstract public function validationRules(): array;
 
     /**
-     * The rules of a choice whose options depend on the form's values.
+     * The rules of a choice, whose options may depend on the form's values.
      *
      * @internal
      *
      * @return list<Closure>
      */
     public function choiceRules(SubmittedForm $form): array
+    {
+        return [];
+    }
+
+    /** @internal Whether the server finds the options on each request. */
+    public function findsOptions(): bool
+    {
+        return false;
+    }
+
+    /**
+     * @internal
+     *
+     * @param  list<string>  $parents
+     * @return list<SelectOption>
+     */
+    public function find(string $search, array $parents): array
+    {
+        return [];
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<string>
+     */
+    public function parentsOfOptions(): array
     {
         return [];
     }
@@ -577,6 +605,16 @@ abstract class Field
     public function blank(): mixed
     {
         return null;
+    }
+
+    /**
+     * Whether the value is the one that a page shows a field without a value with.
+     *
+     * @internal
+     */
+    public function isEmptyOnPage(mixed $value): bool
+    {
+        return blank($value) || $value === $this->blank();
     }
 
     /**

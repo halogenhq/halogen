@@ -7,8 +7,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{as_text, labelled, options_problem};
-use crate::form::field::DisabledFn;
+use super::select::{OptionsFrom, Parents, as_text, labelled, options_problem};
 use crate::form::{DefaultWith, Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Offer, RelatedValue, field};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::ModelColumn;
@@ -172,8 +171,8 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     ///
     /// # Panics
     ///
-    /// When the list is a relationship's or a related value's, or when a value isn't one the column takes or repeats
-    /// another, so that the panel fails to boot.
+    /// When the list loads its options, or when a value isn't one the column takes or repeats another, so that the
+    /// panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         self.spec.assert_fixed_options();
@@ -223,6 +222,48 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         }
         self.spec.fixed = true;
         self.spec.allow_options();
+        self
+    }
+
+    /// Gets the options from the value of another field of the form, or of several, as
+    /// [`Select::options_with`](super::select::Select::options_with) does:
+    ///
+    /// ```ignore
+    /// CheckboxList::new(Customer::delivery_days)
+    ///     .options_with(Customer::country, |country: String| async move { Ok(delivery_days(&country)) })
+    /// ```
+    ///
+    /// The page loads the options for the parent's value, and again a moment after it changes, which drops a choice
+    /// that the new options don't include. A write may only choose among the options of the parents' values, and an
+    /// edit may keep the choice and the parents that the record holds.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set or some are disabled, or when a parent is the field's own column, so that the
+    /// panel fails to boot.
+    #[track_caller]
+    pub fn options_with<P, K, F, Fut, I, O, L>(mut self, parents: P, options: F) -> Self
+    where
+        P: Parents<M, K>,
+        F: Fn(P::Value) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<I>> + Send + 'static,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        let name = self.spec.field.name();
+        self.spec.assert_fixed_options();
+        assert!(
+            !self.spec.fixed,
+            "the options of the `{name}` checkbox list are already set"
+        );
+        assert!(
+            !self.spec.field.disables_options(),
+            "the `{name}` checkbox list disables options, which `options_with` loads for each request"
+        );
+        let options = OptionsFrom::new(name, "checkbox list", parents, options);
+        self.spec.field.set_options_from(options);
+        self.spec.settle_details();
         self
     }
 
@@ -392,8 +433,8 @@ impl<M, V> CheckboxList<M, V> {
     ///
     /// # Panics
     ///
-    /// When the list is a relationship's, whose options load as the user asks for them, or a related value's, whose
-    /// options disable their own, so that the panel fails to boot.
+    /// When the list is a relationship's or loads its options with [`options_with`](Self::options_with), or is a
+    /// related value's, whose options disable their own, so that the panel fails to boot.
     #[track_caller]
     pub fn disabled_options_with(
         mut self,
@@ -401,11 +442,13 @@ impl<M, V> CheckboxList<M, V> {
     ) -> Self {
         let name = self.spec.field.name();
         assert!(
-            self.spec.field.relationship().is_none() && !self.spec.record_options,
+            self.spec.field.relationship().is_none()
+                && !self.spec.record_options
+                && self.spec.field.options_from().is_none(),
             "the `{name}` checkbox list loads its options, which it can't disable"
         );
-        let disabled: Arc<DisabledFn> = Arc::new(disabled);
-        self.spec.field.set_disabled_options(self.spec.values(), disabled);
+        let values = self.spec.values();
+        self.spec.field.set_disabled_options(values, Arc::new(disabled));
         self
     }
 
@@ -464,6 +507,10 @@ impl CheckboxListSpec {
             !self.record_options,
             "the `{name}` checkbox list gets its options from its related value"
         );
+        assert!(
+            self.field.options_from().is_none(),
+            "the `{name}` checkbox list gets its options from `options_with`"
+        );
     }
 
     #[track_caller]
@@ -492,11 +539,14 @@ impl CheckboxListSpec {
             ("a description", self.descriptions.keys().collect()),
             ("an icon", self.icons.keys().collect()),
         ];
-        let given = self.fixed || self.record_options || self.field.relationship().is_some();
+        let given = self.fixed
+            || self.record_options
+            || self.field.relationship().is_some()
+            || self.field.options_from().is_some();
         let problem = options_problem(
             &self.field,
             given,
-            "`options`, `enum_options` or `option_groups`",
+            "`options`, `enum_options`, `option_groups` or `options_with`",
             &values,
             details,
         );
@@ -546,6 +596,7 @@ impl CheckboxListSpec {
                 ..Relationship::default()
             }),
             record_options: self.record_options,
+            options_from: self.field.options_from().map(OptionsFrom::to_schema),
         }
     }
 }
@@ -564,14 +615,14 @@ fn list_value<V: FormValue, O: Serialize>(values: impl IntoIterator<Item = O>) -
 #[cfg(test)]
 mod tests {
     use laravel::db::Json;
-    use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
+    use laravel::validation::{Rule, ValidationError};
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{FieldAccess, Form, FormComponentSpec, FormInput, Operation, SchemaError};
+    use crate::form::fields::readers::{EDITOR, Reader, WRITER, save, seen};
+    use crate::form::{Form, FormComponentSpec, Operation, SchemaError};
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
-    use crate::resource::{Write, WriteKind};
     use crate::schema::ContainerSize;
 
     struct Column<T>(&'static str, PhantomData<T>);
@@ -646,7 +697,7 @@ mod tests {
             form.spec.check(&[]),
             Err(SchemaError::NoOptions {
                 field: ["tags"],
-                sources: "`options`, `enum_options` or `option_groups`",
+                sources: "`options`, `enum_options`, `option_groups` or `options_with`",
             })
         );
     }
@@ -680,58 +731,31 @@ mod tests {
         assert_eq!(errors(tags().required(), json!([])), ["The tags field is required."]);
     }
 
-    /// Who reads a form in these tests: an editor may choose every option.
-    struct Reader {
-        editor: bool,
-    }
-
-    fn access_of<V: 'static>(list: CheckboxList<Post, V>, reader: &Reader) -> (Form<Post>, FieldAccess) {
-        let form = Form::<Post>::new().components((list,));
-        let access = ready(form.spec.access(reader)).unwrap();
-        (form, access)
-    }
-
-    fn save(form: &Form<Post>, reader: &Reader, value: Value) -> Result<(), Vec<String>> {
-        let input = Map::from_iter([("tags".to_owned(), value)]);
-        let saved = ready(FormInput::validate(
-            &form.spec,
-            Operation::Edit,
-            reader,
-            Write::unversioned(WriteKind::Form, input),
-            None,
-            Rules::new(),
-            &[],
-            |_| -> Rule { unreachable!("no field is unique") },
-        ));
-        saved.map(|_| ()).map_err(|error| {
-            let invalid = error.downcast_ref::<InvalidInput>().expect("an error bag");
-            invalid.errors().values().flatten().cloned().collect()
-        })
+    fn form<V: 'static>(list: CheckboxList<Post, V>) -> Form<Post> {
+        Form::new().components((list,))
     }
 
     #[test]
     fn a_disabled_option_is_the_users_and_the_save_refuses_it() {
-        let list = || {
-            tags().disabled_options_with(|value, offer| {
-                assert_eq!((offer.field(), offer.locale()), ("tags", "en"));
-                value == "php" && offer.user::<Reader>().is_some_and(|reader| !reader.editor)
-            })
-        };
-        let writer = Reader { editor: false };
-        let (form, access) = access_of(list(), &writer);
-        let schema = serde_json::to_value(form.spec.to_schema_for(&access)).unwrap();
-        assert_eq!(schema["components"][0]["disabledOptions"], json!(["php"]));
-        assert_eq!(save(&form, &writer, json!(["rust", "go"])), Ok(()));
+        let form = form(tags().disabled_options_with(|value, offer| {
+            assert_eq!((offer.field(), offer.locale()), ("tags", "en"));
+            value == "php" && offer.user::<Reader>().is_some_and(|reader| !reader.editor)
+        }));
+        assert_eq!(seen(&form, &WRITER)["disabledOptions"], json!(["php"]));
+        assert_eq!(save(&form, &WRITER, None, json!(["rust", "go"])), Ok(()));
         assert_eq!(
-            save(&form, &writer, json!(["rust", "php"])),
+            save(&form, &WRITER, None, json!(["rust", "php"])),
             Err(vec!["The selected tags is invalid.".to_owned()])
         );
-
-        let editor = Reader { editor: true };
-        let (form, access) = access_of(list(), &editor);
-        let schema = serde_json::to_value(form.spec.to_schema_for(&access)).unwrap();
-        assert!(schema["components"][0].get("disabledOptions").is_none());
-        assert_eq!(save(&form, &editor, json!(["rust", "php"])), Ok(()));
+        let record = Map::from_iter([("tags".to_owned(), json!(["php", "java"]))]);
+        assert_eq!(
+            save(&form, &WRITER, Some(&record), json!(["rust", "php", "java"])),
+            Ok(()),
+            "what the record holds stays"
+        );
+        assert!(save(&form, &WRITER, Some(&record), json!(["python"])).is_err());
+        assert!(seen(&form, &EDITOR).get("disabledOptions").is_none());
+        assert_eq!(save(&form, &EDITOR, None, json!(["rust", "php"])), Ok(()));
         assert!(
             serde_json::to_value(form.spec.to_schema()).unwrap()["components"][0]
                 .get("disabledOptions")
@@ -742,13 +766,13 @@ mod tests {
 
     #[test]
     fn option_groups_show_under_headings_after_the_options() {
-        let list = CheckboxList::<Post, _>::new(Post::TAGS)
-            .options([("web", "Website")])
-            .option_groups([("Print", [("print", "Quarterly"), ("flyer", "Flyer")])])
-            .disabled_options_with(|value, _| value == "flyer");
-        let (form, access) = access_of(list, &Reader { editor: false });
-        let schema = serde_json::to_value(form.spec.to_schema_for(&access)).unwrap();
-        let list = &schema["components"][0];
+        let form = form(
+            CheckboxList::new(Post::TAGS)
+                .options([("web", "Website")])
+                .option_groups([("Print", [("print", "Quarterly"), ("flyer", "Flyer")])])
+                .disabled_options_with(|value, _| value == "flyer"),
+        );
+        let list = seen(&form, &WRITER);
         assert_eq!(list["options"], json!([{ "value": "web", "label": "Website" }]));
         assert_eq!(
             list["optionGroups"],
@@ -758,10 +782,9 @@ mod tests {
             ] }])
         );
         assert_eq!(list["disabledOptions"], json!(["flyer"]));
-        let reader = Reader { editor: false };
-        assert_eq!(save(&form, &reader, json!(["web", "print"])), Ok(()));
-        assert!(save(&form, &reader, json!(["print", "flyer"])).is_err());
-        assert!(save(&form, &reader, json!(["fax"])).is_err());
+        assert_eq!(save(&form, &WRITER, None, json!(["web", "print"])), Ok(()));
+        assert!(save(&form, &WRITER, None, json!(["print", "flyer"])).is_err());
+        assert!(save(&form, &WRITER, None, json!(["fax"])).is_err());
     }
 
     #[test]
@@ -905,5 +928,41 @@ mod tests {
         assert_eq!(error.to_string(), "The tags field has more than 500 items.");
         assert!(write(tags().max_items_for_processing(2), 3).is_err());
         assert!(write(tags().max_items_for_processing(600), 600).is_ok());
+    }
+
+    fn dependent() -> CheckboxList<Post, Json<Vec<String>>> {
+        CheckboxList::new(Post::TAGS).options_with(Post::TITLE, |_: String| async { Ok([("rust", "Rust")]) })
+    }
+
+    #[test]
+    fn options_follow_another_field() {
+        let schema = schema(dependent());
+        assert_eq!(schema["optionsFrom"], "title");
+        assert!(schema.get("options").is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "the options of the `tags` checkbox list are already set")]
+    fn options_have_one_source() {
+        let _ = tags().options_with(Post::TITLE, |_: String| async { Ok([("rust", "Rust")]) });
+    }
+
+    #[test]
+    #[should_panic(expected = "the `tags` checkbox list gets its options from `options_with`")]
+    fn options_of_another_field_take_no_fixed_ones() {
+        let _ = dependent().options([("go", "Go")]);
+    }
+
+    #[test]
+    fn options_of_another_field_take_no_descriptions() {
+        let form = Form::<Post>::new().components((dependent().descriptions([("rust", "Systems")]),));
+        assert_eq!(
+            form.spec.check(&[]),
+            Err(SchemaError::UnmatchedOption {
+                field: ["tags"],
+                detail: "a description",
+                value: "rust".into(),
+            })
+        );
     }
 }

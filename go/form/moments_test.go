@@ -68,6 +68,7 @@ func TestAPickerComparesItsValueWithTodayAndNowInItsZone(t *testing.T) {
 			form.NewDateTimePicker(&m.StartsAt).AfterDate(form.RelativeDateNow),
 			form.NewDateTimePicker(&m.OpensOn).AfterDate(form.RelativeDateToday),
 			form.NewDateTimePicker(&m.DoorsAt).WithoutTimezone().BeforeDate(form.RelativeDateNow),
+			form.NewDateTimePicker(&m.EndsAt).WithoutTime().AfterDate(form.RelativeDateToday),
 		)
 	})
 	// 18:00 UTC on the 4th is 01:00 on the 5th in Hanoi.
@@ -78,6 +79,11 @@ func TestAPickerComparesItsValueWithTodayAndNowInItsZone(t *testing.T) {
 		t.Fatal(err)
 	}
 	inHanoi := localize.WithTimezone(ctx, hanoi)
+	honolulu, err := i18n.LoadZone("Pacific/Honolulu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inHonolulu := localize.WithTimezone(ctx, honolulu)
 	fifth, err := date.Parse("2026-03-05")
 	if err != nil {
 		t.Fatal(err)
@@ -96,6 +102,8 @@ func TestAPickerComparesItsValueWithTodayAndNowInItsZone(t *testing.T) {
 		{inHanoi, bound.Inputs[2], "2026-03-05T00:59:00", "", ""},
 		{inHanoi, bound.Inputs[2], "2026-03-05T01:01:00", "before_date", "now"},
 		{ctx, bound.Inputs[2], "2026-03-04T18:01:00", "before_date", "now"},
+		{inHonolulu, bound.Inputs[3], time.Date(2026, 3, 5, 0, 0, 0, 0, time.UTC), "", ""},
+		{inHonolulu, bound.Inputs[3], time.Date(2026, 3, 4, 0, 0, 0, 0, time.UTC), "after_date", "today"},
 	} {
 		if rule, date := failure(test.ctx, test.input, test.value); rule != test.rule || date != test.date {
 			t.Errorf("the %s picker answers %v with %q of %q, not %q of %q", test.input.Field.Column, test.value, rule, date, test.rule, test.date)

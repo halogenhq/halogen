@@ -52,10 +52,13 @@ export function formatBytes(bytes: number, locale: string) {
 }
 
 // In its largest unit and the one below it, as in "2 hr, 5 min", or in milliseconds under a second. `Intl.DurationFormat`
-// would write the same, but the oldest browsers that a panel supports have none.
+// would write the same, but the oldest browsers that a panel supports have none. No line breaks between a number and its
+// unit.
 function formatDuration(seconds: number, locale: string) {
     const write = (count: number, unit: string) =>
-        new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' }).format(count);
+        new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' })
+            .format(count)
+            .replaceAll(' ', '\u00a0');
     if (seconds < 1) {
         const milliseconds = Math.round(seconds * 1000);
         return milliseconds > 0 ? write(milliseconds, 'millisecond') : write(0, 'second');

@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust, a save writes the languages that the user filled in of a translatable column that the model hides from its JSON, and keeps the others. It emptied the whole column.
+time: 2027-01-02T14:10:00.000000+07:00

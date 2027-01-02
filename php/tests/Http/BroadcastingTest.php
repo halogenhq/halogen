@@ -134,8 +134,9 @@ it('tells the page where to listen, and what each prop follows', function () {
 
     expect($props['panel'])->toMatchArray(['broadcasting' => ['authEndpoint' => '/radio/forge/broadcasting/auth', 'forceTls' => true, 'key' => 'radio-key', 'wsHost' => 'ws.radio.test', 'wsPort' => 443]])
         ->and(data_get($props, 'resource.table.live'))->toBe(['auto' => true])
-        ->and(data_get($props, 'resource.table'))->not->toHaveKey('pollingInterval')
-        ->and(data_get($props, 'widgets.header.0') ?? data_get($props, 'headerWidgets.0'))->not->toHaveKey('pollingInterval')
+        // For as long as the browser's socket isn't open.
+        ->and(data_get($props, 'resource.table.pollingInterval'))->toBe(30_000)
+        ->and(data_get($props, 'widgets.header.0') ?? data_get($props, 'headerWidgets.0'))->toHaveKey('pollingInterval', 30_000)
         ->and((string) $page->headers->get('Content-Security-Policy'))->toContain("connect-src 'self' wss://ws.radio.test:443");
 
     $live = wire(pageOf($page))['liveProps'] ?? null;

@@ -68,10 +68,12 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 		AssertRedirect("/admin/forge/subscribers").
 		AssertProp("queuedRuns.0.label", "Export Subscribers").
 		AssertProp("queuedRuns.0.records", 0).
+		AssertProp("queuedRuns.0.isWaiting", true).
 		AssertPropMissing("queuedRuns.0.progress").
 		AssertPropMissing("queuedRuns.0.cancelUrl").
 		AssertPropMissing("queuedRuns.0.notification")
 	client.Attempt(halogentest.QueuedExportPlan(t, fake, "subscribers")).AssertSucceeded()
+	admin.Get("/admin/forge/subscribers").AssertProp("queuedRuns.0.isWaiting", false)
 	batch := halogentest.AssertExportQueued(t, fake, "subscribers", 1)
 	for _, job := range batch.Jobs {
 		client.Attempt(job).AssertSucceeded()

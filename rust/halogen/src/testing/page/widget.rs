@@ -51,6 +51,12 @@ impl<R> AssertableHalogenPage<R> {
             };
             let page = reloaded.as_ref().unwrap_or(self);
             let data = page.expect(&prop).clone();
+            // In debug mode the page says why, in place of the data.
+            if let Some(error) = data.get("widgetError").and_then(serde_json::Value::as_str) {
+                page.fail(format!(
+                    "expected the data of the widget in `{prop}`, but it failed: {error}"
+                ));
+            }
             serde_json::from_value(data)
                 .unwrap_or_else(|error| page.fail(format!("expected the data of the widget in `{prop}`: {error}")))
         }

@@ -259,6 +259,7 @@ async fn a_venues_season_that_stopped_goes_on_into_its_venue(app: Application) -
             .await
             .assert_halogen()
             .assert_not_notified()
+            .equals("queuedRuns.0.isWaiting", true)
             .missing("queuedRuns.0.notification")
             .missing("queuedRuns.1");
     };

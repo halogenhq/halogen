@@ -1304,7 +1304,7 @@ final class Panel
     /**
      * Tells the open pages of each write in the panel, through the application's default broadcast connection: lists, the
      * sidebar's badges, the widgets that follow a model and open forms load again what changed, each under its user's own
-     * checks. Pages listen to a Reverb connection alone, and on any other they poll as they are set to.
+     * checks. Pages listen to a Reverb connection alone, and poll as they are set to while their socket isn't open.
      */
     public function broadcasting(): self
     {

@@ -867,6 +867,7 @@ fn types() -> Vec<(&'static str, Write)> {
         Widget,
         WidgetData,
         WidgetEmptyState,
+        WidgetFailure,
         WidgetLink,
         WidgetProp,
         Width,

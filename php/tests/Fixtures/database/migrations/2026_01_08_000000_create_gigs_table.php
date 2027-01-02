@@ -15,6 +15,7 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->string('plan')->nullable();
             $table->string('door_code')->nullable();
+            $table->boolean('is_guarded')->default(false);
             $table->foreignId('band_id')->nullable()->constrained();
             $table->timestamps();
             $table->softDeletes();

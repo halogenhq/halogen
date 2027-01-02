@@ -221,6 +221,22 @@ func TestTheImportsTablesAreFlaggedWhenTheDatabaseLacksThem(t *testing.T) {
 		AssertErrorOutputContains("The database has no `workflow_waits` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.")
 }
 
+func TestTheExtensionThatASearchNeedsIsNamedAndHoldsNoTraffic(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	if db.From(ctx).Dialect() != db.Postgres {
+		t.Skip("only PostgreSQL has the extension")
+	}
+	for _, statement := range []string{"create schema elsewhere", "alter extension unaccent set schema elsewhere"} {
+		if _, err := db.Exec(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	client.Command("halogen:doctor").AssertSuccessful().
+		AssertErrorOutputContains("list needs PostgreSQL's `unaccent` extension, which the database lacks")
+	client.Get("/admin/ready").AssertNoContent()
+}
+
 // A migration that drops the index which the writer's posts and drafts read. MySQL keeps a foreign key's index, so the
 // key goes too, but SQLite changes a key only by rebuilding the table.
 func dropWritersIndex(t *testing.T, client *laraveltest.Client) {

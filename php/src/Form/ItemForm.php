@@ -66,9 +66,8 @@ final class ItemForm
     private static function readsAround(array $fields): array
     {
         $names = array_merge([], ...array_map(fn (Field $field): array => match (true) {
-            $field instanceof Select => $field->parentsOfOptions(),
             $field instanceof ListField => array_merge([], ...array_map(fn (self $item): array => self::readsAround($item->form->fields), $field->itemForms())),
-            default => [],
+            default => $field->parentsOfOptions(),
         }, $fields));
 
         return array_map(fn (string $name): string => substr($name, strlen(FieldValue::OUTER)), array_values(array_filter($names, fn (string $name): bool => str_starts_with($name, FieldValue::OUTER))));

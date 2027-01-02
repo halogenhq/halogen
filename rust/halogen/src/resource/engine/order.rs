@@ -566,23 +566,27 @@ fn engine_nulls(driver: Driver, direction: Direction) -> Nulls {
     }
 }
 
-// The collation that a sort compares a text column's values in on `driver`, as `collation` asks (D41), or `None` for the
-// column's own.
-pub(crate) fn collation_name(driver: Driver, collation: Collation) -> Option<&'static str> {
+// The text of the SQL with which `collated` orders the column `name`.
+pub(crate) fn collated_name(name: &str, driver: Driver, collation: Collation) -> String {
     match (collation, driver) {
-        (Collation::CaseInsensitive, Driver::Sqlite) => Some("nocase"),
-        (Collation::Binary, Driver::Postgres) => Some("\"C\""),
-        (Collation::Binary, Driver::MySql | Driver::MariaDb) => Some("utf8mb4_bin"),
-        _ => None,
+        (Collation::CaseInsensitive, Driver::Sqlite) => format!("{name} collate nocase"),
+        (Collation::Binary, Driver::Postgres) => format!("{name} collate \"C\""),
+        (Collation::Binary, Driver::MySql | Driver::MariaDb) => {
+            format!("convert({name} using utf8mb4) collate utf8mb4_bin")
+        }
+        _ => name.to_owned(),
     }
 }
 
-// `text` in the collation that `collation_name` names. A captured name would sit in parentheses, which `collate` refuses.
+// `text` in the collation that a sort compares a text column's values in on `driver`, as `collation` asks (D41). A
+// captured name would sit in parentheses, which `collate` refuses.
 fn collated(text: Expr, driver: Driver, collation: Collation) -> Expr {
     match (collation, driver) {
         (Collation::CaseInsensitive, Driver::Sqlite) => raw!("{text} collate nocase").into(),
         (Collation::Binary, Driver::Postgres) => raw!("{text} collate \"C\"").into(),
-        (Collation::Binary, Driver::MySql | Driver::MariaDb) => raw!("{text} collate utf8mb4_bin").into(),
+        (Collation::Binary, Driver::MySql | Driver::MariaDb) => {
+            raw!("convert({text} using utf8mb4) collate utf8mb4_bin").into()
+        }
         _ => text,
     }
 }
@@ -615,6 +619,19 @@ mod tests {
         assert_eq!(
             sorted.to_sql()?.text(),
             r#"select * from "users" order by (select max(title) from posts) collate "C" asc"#
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_binary_order_converts_a_column_of_another_character_set() -> laravel::Result<()> {
+        let users = DatabaseManager::new(&Database::default(), "/")
+            .connect(ConnectionConfig::new("postgres://localhost/halogen"))?
+            .table("users");
+        let sorted = users.order_by(collated(db::col("name"), Driver::MySql, Collation::Binary).asc());
+        assert_eq!(
+            sorted.to_sql()?.text(),
+            r#"select * from "users" order by convert("name" using utf8mb4) collate utf8mb4_bin asc"#
         );
         Ok(())
     }

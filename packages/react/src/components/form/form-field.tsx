@@ -2,9 +2,9 @@ import {
     chosenOptionLabel,
     errorId,
     fieldOptions,
+    fieldUrl,
     isBuiltin,
     isPresented,
-    optionParent,
     siblingChoices,
     unreachable,
     type Component,
@@ -22,10 +22,11 @@ import {
     type OptionLabels,
     type SelectOption,
 } from '@halogenhq/core';
+import { offeredValue, optionsNotice, parentKeys, withGoneOptions } from '@halogenhq/core/choices';
 import { controlProps, isControlDisabled, onPage, showsReadOnly, hasRoomForLabel } from '@halogenhq/core/form-control';
 import type { PerSize } from '@halogenhq/core/grid';
 import { fieldUpload, type FormFiles } from '@halogenhq/core/upload';
-import { useMemo, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
 import * as checkboxList from '@/components/fields/checkbox-list';
@@ -39,8 +40,11 @@ import * as toggleButtons from '@/components/fields/toggle-buttons';
 import { chunks } from '@/components/form/form-chunks';
 import { ControlPlaceholder, FramedPlaceholder, RangeFieldPlaceholder } from '@/components/form/field-placeholder';
 import { HostComponent } from '@/components/host-component';
-import { Field, FieldError } from '@/components/ui/field';
+import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { useDependentOptions } from '@/hooks/use-dependent-options';
 import { useFormField, useFormSelector } from '@/hooks/use-form-store';
+import { useOptionParents } from '@/hooks/use-option-parents';
+import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { lazyExport } from '@/lib/lazy';
 
@@ -292,18 +296,9 @@ function Control({ component, field, context }: BuiltinFieldProps) {
         case 'Checkbox':
             return <checkbox.CheckboxField component={component} {...props} />;
         case 'CheckboxList':
-            return (
-                <checkboxList.CheckboxListField
-                    component={component}
-                    {...props}
-                    optionsUrl={optionsUrl}
-                    recordKey={recordKey}
-                />
-            );
         case 'Radio':
-            return <radio.RadioField component={component} {...props} />;
         case 'ToggleButtons':
-            return <toggleButtons.ToggleButtonsField component={component} {...props} />;
+            return <ChoiceControl component={component} props={props} path={path} context={context} />;
         case 'TagsInput':
             return (
                 <TagsInputField
@@ -389,15 +384,7 @@ function SelectControl({
 }) {
     const { store, optionsUrl, recordKey } = context;
     const { name, optionsFrom, distinctSiblingOptions } = component;
-    const parents = useFormSelector(store, (form) =>
-        (typeof optionsFrom === 'string' ? [optionsFrom] : (optionsFrom ?? [])).map(
-            (parent) => optionParent(form, parent).value,
-        ),
-    );
-    const first = typeof optionsFrom === 'string' ? optionsFrom : optionsFrom?.[0];
-    const parentLabel = useFormSelector(store, (form) =>
-        first === undefined ? undefined : optionParent(form, first).label,
-    );
+    const parent = useOptionParents(store, optionsFrom);
     const taken = useFormSelector(store, (form) =>
         distinctSiblingOptions
             ? siblingChoices(
@@ -426,11 +413,63 @@ function SelectControl({
             path={path}
             optionsUrl={optionsUrl}
             optionLabel={optionLabel}
-            parentValue={typeof optionsFrom === 'string' ? parents[0] : optionsFrom ? parents : undefined}
-            parentLabel={parentLabel}
+            parentValue={parent.value}
+            parentLabel={parent.label}
             recordKey={recordKey}
         />
     );
+}
+
+type ChoiceComponent = Extract<FieldComponent, { component: 'CheckboxList' | 'Radio' | 'ToggleButtons' }>;
+
+// With `optionsFrom`, the field shows what the values of those fields offer, and only a choice among them.
+function ChoiceControl({
+    component,
+    props,
+    path,
+    context,
+}: {
+    component: ChoiceComponent;
+    props: ControlProps;
+    path: string;
+    context: FormContext;
+}) {
+    const { store, optionsUrl, recordKey } = context;
+    const { optionsFrom } = component;
+    const t = useTranslator();
+    const parent = useOptionParents(store, optionsFrom);
+    const parents = parentKeys(optionsFrom, parent.value);
+    const url = optionsFrom ? fieldUrl(optionsUrl, path, 'options', recordKey) : null;
+    const found = useDependentOptions(url, parents, props.value, props.onChange);
+    // One that the user unchecks stays, so that they can check it again.
+    const [started] = useState(props.value);
+    const fixed = useMemo(() => withGoneOptions(component, [started, props.value]), [component, started, props.value]);
+    const shown = found ? { ...component, options: found.options } : fixed;
+    const notice = found && optionsNotice(found, t, parents === null && !props.disabled ? parent.label : undefined);
+    const control = found
+        ? { ...props, value: offeredValue(props.value, found.options), disabled: props.disabled || found.loading }
+        : props;
+    switch (shown.component) {
+        case 'CheckboxList':
+            return (
+                <checkboxList.CheckboxListField
+                    component={shown}
+                    {...control}
+                    optionsUrl={optionsUrl}
+                    recordKey={recordKey}
+                    notice={notice}
+                />
+            );
+        case 'Radio':
+            return <radio.RadioField component={shown} {...control} notice={notice} />;
+        case 'ToggleButtons':
+            return (
+                <>
+                    <toggleButtons.ToggleButtonsField component={shown} {...control} />
+                    {notice && <FieldDescription role={notice.role}>{notice.text}</FieldDescription>}
+                </>
+            );
+    }
 }
 
 function FileUploadControl({

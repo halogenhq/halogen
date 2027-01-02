@@ -16,7 +16,6 @@ use Halogen\Form\ItemForm;
 use Halogen\Form\Layout;
 use Halogen\Form\ListField;
 use Halogen\Form\OptionSettings;
-use Halogen\Form\Select;
 use Halogen\Form\Step;
 use Halogen\Form\TagsInput;
 use Halogen\Http\BulkOutcome;
@@ -236,7 +235,7 @@ final readonly class BoundAction
     {
         return $field->afterStateUpdated !== null || $field->abilities !== [] || $field->editableAbility !== null
             || $field instanceof TakesUploads && $field->takesFiles()
-            || $field instanceof Select && $field->findsOptions()
+            || $field->findsOptions()
             || $field instanceof IconPicker
             || $field instanceof TagsInput && $field->newTagsAbility !== null
             || OptionSettings::of($field) !== []

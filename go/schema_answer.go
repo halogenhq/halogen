@@ -648,12 +648,11 @@ func schemaProp(ctx context.Context, live *panelBroadcasting, resource *resource
 
 func schemaKey(live *panelBroadcasting, answer *schemaAnswer, changes schemaChanges) (string, error) {
 	return onceKey("schema."+answer.Slug, struct {
-		Revision  string        `json:"revision"`
-		Answer    *schemaAnswer `json:"answer"`
-		Changes   schemaChanges `json:"changes"`
-		Live      bool          `json:"live"`
-		Connected bool          `json:"connected"`
-	}{answer.revision, answer, changes, live.enabled, live.isConnected()})
+		Revision string        `json:"revision"`
+		Answer   *schemaAnswer `json:"answer"`
+		Changes  schemaChanges `json:"changes"`
+		Live     bool          `json:"live"`
+	}{answer.revision, answer, changes, live.enabled})
 }
 
 func (r *resource) declaration() declaration {

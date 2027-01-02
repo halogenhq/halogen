@@ -104,6 +104,8 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 	halogentest.CallBulkAction(linh.From(subscribersList), subscribersList, "unsubscribe-selected", keys, nil).
 		AssertRedirect(subscribersList).
 		AssertProp("queuedRuns.0.label", "Unsubscribe").
+		AssertProp("queuedRuns.0.isWaiting", true).
+		AssertProp("queuedRuns.0.workerCommand", "laravel queue:work").
 		AssertPropMissing("queuedRuns.0.notification")
 	halogentest.AssertActionQueued(t, queue, "subscribers", "unsubscribe-selected")
 	halogentest.AssertBulkBatch(t, queue, 3)
@@ -126,6 +128,7 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 	for _, job := range batch.Jobs {
 		client.Attempt(job).AssertSucceeded()
 	}
+	linh.Get(subscribersList).AssertProp("queuedRuns.0.isWaiting", false)
 	halogentest.RunBatchFinally(t, ctx, batch, false)
 	finish := halogentest.QueuedRunFinish(t, queue, "subscribers")
 	client.Attempt(finish).AssertSucceeded()
@@ -222,7 +225,8 @@ func TestAQueuedRunIsCancelledByTheMemberWhoStartedIt(t *testing.T) {
 		AssertOK().
 		AssertProp("queuedRuns.0.label", "Unsubscribe").
 		AssertProp("queuedRuns.0.records", 250).
-		AssertProp("queuedRuns.0.progress", 0).
+		AssertPropMissing("queuedRuns.0.progress").
+		AssertProp("queuedRuns.0.isWaiting", true).
 		AssertProp("queuedRuns.0.isCancelled", false)
 	id := page.Prop[string]("queuedRuns.0.id")
 	cancel := "/admin/forge/queued-runs/" + id

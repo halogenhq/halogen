@@ -94,6 +94,22 @@ pub fn quote_column(driver: Driver, column: &str) -> String {
     quote_identifier(column, mark)
 }
 
+/// Whether `connection` is one of PostgreSQL that can't call `unaccent`, since its database has no such
+/// extension, or has it in a schema outside the connection's search path.
+pub(crate) async fn lacks_unaccent(connection: &Connection) -> laravel::Result<bool> {
+    if connection.driver() != Driver::Postgres {
+        return Ok(false);
+    }
+    let found = connection
+        .query("select to_regprocedure('unaccent(text)')::text")
+        .select()
+        .await?;
+    match found.first() {
+        Some(row) => Ok(row.try_get::<Option<String>>(0)?.is_none()),
+        None => Ok(true),
+    }
+}
+
 // The condition that `text`, a column or a translation, holds `term` at `place`: ignoring case and accents when
 // `folded`, so that "pho" finds "Phở", or else the exact text (D41). Each driver gets there its own way, and a `%`, `_`
 // or `\` of the term matches only itself. In `Trigram` mode, Postgres folds accents through `immutable_unaccent`, which
@@ -112,8 +128,13 @@ pub(crate) fn text_matches(
             Expr::from(raw!("immutable_unaccent({text})")).like(raw!("immutable_unaccent({pattern})"))
         }
         (Driver::Postgres, true) => Expr::from(raw!("unaccent({text})")).like(raw!("unaccent({pattern})")),
-        (Driver::MySql, true) => Expr::from(raw!("{text} collate utf8mb4_0900_ai_ci")).like(pattern),
-        (Driver::MariaDb, true) => Expr::from(raw!("{text} collate utf8mb4_uca1400_ai_ci")).like(pattern),
+        // MySQL and MariaDB refuse a collation of utf8mb4 on a column of another character set, such as latin1.
+        (Driver::MySql, true) => {
+            Expr::from(raw!("convert({text} using utf8mb4) collate utf8mb4_0900_ai_ci")).like(pattern)
+        }
+        (Driver::MariaDb, true) => {
+            Expr::from(raw!("convert({text} using utf8mb4) collate utf8mb4_uca1400_ai_ci")).like(pattern)
+        }
         // SQLite's `like` folds the case of ASCII letters only, until it folds Unicode (U23).
         (Driver::Sqlite, true) => match place {
             Place::Within => text.contains(term),

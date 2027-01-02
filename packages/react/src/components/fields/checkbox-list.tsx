@@ -8,7 +8,7 @@ import {
     type FieldProps,
     type SelectOption,
 } from '@halogenhq/core';
-import { findOptions, toggleKeys } from '@halogenhq/core/choices';
+import { findOptions, optionsNotice, toggleKeys, type OptionsNotice } from '@halogenhq/core/choices';
 import { gridColumns } from '@halogenhq/core/grid';
 import { useState, type ComponentProps } from 'react';
 import { ChoiceCard } from '@/components/fields/choice-card';
@@ -23,7 +23,8 @@ import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
 // A relationship's options, and a related value's for the record that `recordKey` names, load under the resource's URL.
-type Props = FieldProps<CheckboxList> & { optionsUrl: string; recordKey?: string };
+// `notice` stands for the options that the form around the list found for it and that are none.
+type Props = FieldProps<CheckboxList> & { optionsUrl: string; recordKey?: string; notice?: OptionsNotice | null };
 
 // A value that no option shows, such as a related record that the user can't see, stays in the list. A disabled option
 // keeps its state, checked or not.
@@ -40,6 +41,8 @@ export function CheckboxListField(props: Props) {
     const checked = Array.isArray(value) ? value.map(String) : [];
     const full = maxItems != null && checked.length >= maxItems;
     const t = useTranslator();
+    const offered = [...(source.options ?? []), ...(source.optionGroups ?? []).flatMap((group) => group.options)];
+    const notice = props.notice ?? (loaded && optionsNotice({ ...loaded, options: offered }, t));
 
     const check = (key: string, on: boolean) =>
         onChange(on ? [...checked.filter((other) => other !== key), key] : checked.filter((other) => other !== key));
@@ -145,7 +148,7 @@ export function CheckboxListField(props: Props) {
                 role="group"
                 aria-labelledby={`${id}-legend`}
                 aria-describedby={ariaDescribedBy}
-                className="flex flex-col gap-4"
+                className={cn('flex flex-col gap-4', shownOptions.length === 0 && 'absolute')}
             >
                 {options.length > 0 && grid(options, {})}
                 {groups.map((group, index) => {
@@ -167,13 +170,10 @@ export function CheckboxListField(props: Props) {
                     );
                 })}
             </div>
-            {search.trim() && shownOptions.length === 0 && (
+            {search.trim() && shownOptions.length === 0 && !notice && (
                 <FieldDescription role="status">{t('forms.fields.checkbox_list.empty')}</FieldDescription>
             )}
-            {loaded?.failed && <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>}
-            {loaded?.loaded && !loaded.failed && !search.trim() && shownOptions.length === 0 && (
-                <FieldDescription>{t('forms.fields.select.empty')}</FieldDescription>
-            )}
+            {notice && <FieldDescription role={notice.role}>{notice.text}</FieldDescription>}
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>

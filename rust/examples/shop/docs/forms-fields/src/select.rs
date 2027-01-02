@@ -310,7 +310,7 @@ pub mod disabled_options {
             // The carrier's tracking marks an order delivered, never the team.
             Select::new(Order::status)
                 .enum_options()
-                .disabled_options_with(|status: &str| status == "delivered"),
+                .disabled_options_with(|status, _| status == "delivered"),
             //#endregion forms/select/18
         ])
     }

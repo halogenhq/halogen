@@ -7,8 +7,8 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::radio::choice;
-use super::select::{labelled, options_problem};
-use crate::form::{DefaultWith, Field, FormValue, List, SchemaError, field};
+use super::select::{OptionsFrom, Parents, labelled, options_problem};
+use crate::form::{DefaultWith, Field, FormValue, List, Offer, SchemaError, field};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn};
 use crate::options::{EnumColumn, HasColor, HasIcon, enum_options};
@@ -45,7 +45,6 @@ struct ToggleButtonsSpec {
     grouped: bool,
     columns: Responsive<u8>,
     grid_direction: Option<GridDirection>,
-    disabled: Option<Arc<DisabledFn>>,
     tooltips: BTreeMap<String, Label>,
     size: Option<ActionSize>,
     hidden_button_labels: bool,
@@ -92,7 +91,6 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
             grouped: false,
             columns: Responsive::default(),
             grid_direction: None,
-            disabled: None,
             tooltips: BTreeMap::new(),
             size: None,
             hidden_button_labels: false,
@@ -135,7 +133,17 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
 impl<M, V> ToggleButtons<M, V, Tipped> {
     /// Shows each button's icon alone, which its tooltip explains and its label still names for a
     /// screen reader. The panel fails to boot when an option has no icon or no tooltip.
+    ///
+    /// # Panics
+    ///
+    /// When the options come from [`options_with`](ToggleButtons::options_with), which gives none of them an icon.
+    #[track_caller]
     pub fn hidden_button_labels(mut self) -> Self {
+        assert!(
+            self.spec.field.options_from().is_none(),
+            "the `{}` toggle buttons load their options without an icon, so their labels can't be hidden",
+            self.spec.field.name()
+        );
         self.spec.hidden_button_labels = true;
         self.spec.settle_details();
         self
@@ -168,6 +176,10 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
         assert!(
             !self.spec.is_yes_or_no(),
             "the `{name}` toggle buttons choose Yes or No with `boolean`, which takes no other options"
+        );
+        assert!(
+            self.spec.field.options_from().is_none(),
+            "the options of the `{name}` toggle buttons are already set"
         );
         for (value, label) in options {
             let (value, sent) = serde_json::to_value(value).ok().and_then(choice).unwrap_or_else(|| {
@@ -228,11 +240,56 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
     {
         let name = self.spec.field.name();
         assert!(
-            !self.spec.fixed && !self.spec.boolean,
+            !self.spec.fixed && !self.spec.boolean && self.spec.field.options_from().is_none(),
             "the `{name}` toggle buttons have two sources of options: keep one, such as `options` or `boolean`"
         );
         self.spec.boolean = true;
         self.spec.allow_options();
+        self
+    }
+
+    /// Gets the options from the value of another field of the form, or of several, as
+    /// [`Select::options_with`](super::select::Select::options_with) does:
+    ///
+    /// ```ignore
+    /// ToggleButtons::new(Order::shipping_method)
+    ///     .options_with(Order::shipping_country, |country: String| async move { Ok(shipping_methods(&country)) })
+    /// ```
+    ///
+    /// The page loads the options for the parent's value, and again a moment after it changes, which drops a choice
+    /// that the new options don't include. A write may only choose among the options of the parents' values, and an
+    /// edit may keep the choice and the parents that the record holds.
+    ///
+    /// # Panics
+    ///
+    /// When the options are already set, some are disabled or their labels are hidden, or when a parent is the field's
+    /// own column, so that the panel fails to boot.
+    #[track_caller]
+    pub fn options_with<P, K, F, Fut, I, O, L>(mut self, parents: P, options: F) -> Self
+    where
+        P: Parents<M, K>,
+        F: Fn(P::Value) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = laravel::Result<I>> + Send + 'static,
+        I: IntoIterator<Item = (O, L)>,
+        O: Serialize,
+        L: Into<String>,
+    {
+        let name = self.spec.field.name();
+        assert!(
+            !self.spec.fixed && !self.spec.boolean && self.spec.field.options_from().is_none(),
+            "the options of the `{name}` toggle buttons are already set"
+        );
+        assert!(
+            !self.spec.field.disables_options(),
+            "the `{name}` toggle buttons disable options, which `options_with` loads for each request"
+        );
+        assert!(
+            !self.spec.hidden_button_labels,
+            "the `{name}` toggle buttons hide their labels, and `options_with` gives no icon to show instead"
+        );
+        let options = OptionsFrom::new(name, "toggle buttons", parents, options);
+        self.spec.field.set_options_from(options);
+        self.spec.settle_details();
         self
     }
 
@@ -366,11 +423,25 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
         self
     }
 
-    /// Shows the buttons of the options whose value `disabled` holds for, given as text, but lets no
-    /// one press them, which the server refuses too.
-    pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
-        self.spec.disabled = Some(Arc::new(disabled));
-        self.spec.allow_options();
+    /// Shows the buttons of the options that `disabled` holds for, given each option's value as text and
+    /// the request's [`Offer`], its user and locale, but keeps the user from pressing them, which the
+    /// server refuses too. The panel asks it on each request.
+    ///
+    /// # Panics
+    ///
+    /// When the options come from [`options_with`](Self::options_with), so that the panel fails to boot.
+    #[track_caller]
+    pub fn disabled_options_with(
+        mut self,
+        disabled: impl Fn(&str, &Offer<'_>) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        assert!(
+            self.spec.field.options_from().is_none(),
+            "the `{}` toggle buttons load their options, which they can't disable",
+            self.spec.field.name()
+        );
+        let values = self.spec.values();
+        self.spec.field.set_disabled_options(values, Arc::new(disabled));
         self
     }
 
@@ -388,18 +459,11 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
 }
 
 impl ToggleButtonsSpec {
-    fn disabled_values(&self) -> Vec<String> {
-        match &self.disabled {
-            Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
-            None => Vec::new(),
-        }
-    }
-
+    // A disabled option stays among those that the rule allows: the request's `disabled_options_with` refuses it.
     fn allow_options(&mut self) {
-        let disabled = self.disabled_values();
-        let values = self.values().into_iter().filter(|value| !disabled.contains(value));
-        let allowed = labelled(values, &self.options, &self.option_labels);
+        let allowed = labelled(self.values(), &self.options, &self.option_labels);
         self.field.rules_mut().one_of_options(allowed, self.multiple);
+        self.field.set_disabled_values(self.values());
         self.settle_details();
     }
 
@@ -424,11 +488,11 @@ impl ToggleButtonsSpec {
             ("an icon", self.icons.keys().collect()),
             ("a tooltip", self.tooltips.keys().collect()),
         ];
-        let given = self.fixed || self.boolean;
+        let given = self.fixed || self.boolean || self.field.options_from().is_some();
         let problem = options_problem(
             &self.field,
             given,
-            "`options`, `enum_options` or `boolean`",
+            "`options`, `enum_options`, `boolean` or `options_with`",
             &values,
             details,
         )
@@ -463,6 +527,7 @@ impl ToggleButtonsSpec {
             field: self.field.base(),
             nullable: self.field.is_nullable(),
             options,
+            options_from: self.field.options_from().map(OptionsFrom::to_schema),
             colors: self.colors.clone(),
             icons: self.icons.clone(),
             boolean: self.boolean,
@@ -470,7 +535,8 @@ impl ToggleButtonsSpec {
             grouped: self.grouped,
             columns: self.columns,
             grid_direction: self.grid_direction,
-            disabled_options: self.disabled_values(),
+            // The request's `FieldAccess` gives those of `disabled_options_with`.
+            disabled_options: Vec::new(),
             tooltips: self
                 .tooltips
                 .iter()
@@ -484,8 +550,6 @@ impl ToggleButtonsSpec {
 }
 
 field!(ToggleButtons<V, Tip>, ToggleButtonsSpec);
-
-type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
 fn option_value<V: FormValue>(value: impl Serialize, multiple: bool) -> Option<Value> {
     let sent = |value| choice(value).map(|(_, sent)| sent);
@@ -504,6 +568,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
+    use crate::form::fields::readers::{EDITOR, Reader, WRITER, save, seen};
     use crate::form::{Form, FormComponentSpec, Operation, SchemaError};
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
@@ -624,7 +689,7 @@ mod tests {
             form.spec.check(&[]),
             Err(SchemaError::NoOptions {
                 field: ["title"],
-                sources: "`options`, `enum_options` or `boolean`",
+                sources: "`options`, `enum_options`, `boolean` or `options_with`",
             })
         );
     }
@@ -637,10 +702,16 @@ mod tests {
 
     #[test]
     fn a_disabled_option_shows_but_is_refused() {
-        let disabled = || tags().disabled_options_with(|value| value == "php");
-        assert_eq!(schema(disabled())["disabledOptions"], json!(["php"]));
-        assert!(errors(disabled(), json!(["rust"])).is_empty());
-        assert_eq!(errors(disabled(), json!(["php"])).len(), 1);
+        let form = Form::<Post>::new().components((tags().disabled_options_with(|value, offer| {
+            value == "php" && offer.user::<Reader>().is_some_and(|reader| !reader.editor)
+        }),));
+        assert_eq!(seen(&form, &WRITER)["disabledOptions"], json!(["php"]));
+        assert_eq!(save(&form, &WRITER, None, json!(["rust"])), Ok(()));
+        assert!(save(&form, &WRITER, None, json!(["php"])).is_err());
+        let record = Map::from_iter([("tags".to_owned(), json!(["php"]))]);
+        assert_eq!(save(&form, &WRITER, Some(&record), json!(["php", "rust"])), Ok(()));
+        assert!(seen(&form, &EDITOR).get("disabledOptions").is_none());
+        assert_eq!(save(&form, &EDITOR, None, json!(["php"])), Ok(()));
     }
 
     #[test]
@@ -698,5 +769,21 @@ mod tests {
             .icons([("draft", Icon::Pencil), ("published", Icon::Globe)])
             .options([("draft", "Draft"), ("published", "Published")]);
         assert_eq!(check(labelled), Ok(()));
+    }
+
+    #[test]
+    fn options_follow_another_field() {
+        let buttons = ToggleButtons::new(Post::TAGS)
+            .multiple()
+            .options_with(Post::TITLE, |_: String| async { Ok([("rust", "Rust")]) });
+        let schema = schema(buttons);
+        assert_eq!(schema["optionsFrom"], "title");
+        assert!(schema.get("options").is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "the options of the `title` toggle buttons are already set")]
+    fn options_have_one_source() {
+        let _ = status().options_with(Post::BODY, |_: String| async { Ok([("draft", "Draft")]) });
     }
 }

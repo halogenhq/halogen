@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/rate"
 	"go.laravel.com/str"
 	"go.laravel.com/urls"
@@ -813,11 +814,15 @@ func (r *resource) failuresCSV(ctx context.Context, p *panel, run *queuedImport,
 		}
 	}
 	reason := p.trans(ctx, "imports.failures.error", nil)
+	// A file of failed rows that comes back has their old reasons, in the language that it was made in.
+	var reasons []string
+	for _, locale := range p.languages.translator.Locales() {
+		reasons = append(reasons, p.trans(lang.WithLocale(ctx, locale), "imports.failures.error", nil))
+	}
 	var header []string
 	var columns []int
 	for at, name := range run.Header {
-		// A file of failed rows that comes back has their old reasons.
-		if !sensitive[at] && (read[at] || strings.TrimSpace(name) != reason) {
+		if !sensitive[at] && (read[at] || !slices.Contains(reasons, strings.TrimSpace(name))) {
 			header, columns = append(header, name), append(columns, at)
 		}
 	}

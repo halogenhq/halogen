@@ -189,15 +189,15 @@ final readonly class RecordWriter
      * @param  list<string>  $imported  The fields that an import writes, which the page may only show.
      * @param  string|null  $restoredFrom  The entry of the activity log whose earlier values the request puts back.
      * @param  (Closure(Model, array<string, mixed>): mixed)|null  $write  The button's own write, in place of the resource's.
-     * @param  bool  $isWhole  Whether the values are those of a whole form, which leaves no required field out.
+     * @param  SentForm|null  $as  What a page or a modal sends, or null for the values of a program, a cell or an import.
      * @param  SaveButton|null  $button  The one beside the form's own save that sent them.
      *
      * @throws StaleRecord
      */
-    public function update(Resource $resource, Model $found, array $sent, ?Closure $seen, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null, bool $isWhole = false, ?SaveButton $button = null): Model
+    public function update(Resource $resource, Model $found, array $sent, ?Closure $seen, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null, ?SentForm $as = null, ?SaveButton $button = null): Model
     {
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = $this->attempt($resource, $found, fn (): array => $this->form->validate($cell?->values($sent) ?? $sent, $resource, $found, imported: $imported, isWhole: $isWhole, button: $button), function () use ($resource, $found, $sent, $seen, $cell, $imported, $restoredFrom, $write, $isWhole, $button): array {
+        $saved = $this->attempt($resource, $found, fn (): array => $this->form->validate($cell?->values($sent) ?? $sent, $resource, $found, imported: $imported, as: $as, button: $button), function () use ($resource, $found, $sent, $seen, $cell, $imported, $restoredFrom, $write, $as, $button): array {
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeSave($resource, $record);
@@ -207,12 +207,12 @@ final readonly class RecordWriter
                 [$values, $fields] = [$cell->values($sent), $this->form->fields($resource, $record)];
                 $cell->authorize($record, $fields, $values);
             }
-            $read = fn (): array => $this->form->validate($values, $resource, $record, imported: $imported, isWhole: $isWhole, button: $button);
+            $read = fn (): array => $this->form->validate($values, $resource, $record, imported: $imported, as: $as, button: $button);
             $attributes = $invalid = null;
             if ($cell !== null) {
                 // Whether the board takes a card depends on its value, and its refusal comes before the version's.
                 try {
-                    $cell->validate($fields, $values);
+                    $cell->validate($record, $fields, $values);
                     $attributes = $read();
                     $cell->refuse($record, $values, $attributes);
                 } catch (ValidationException $invalid) {

@@ -70,6 +70,10 @@ vi.mock(import('@/lib/panel-context'), async (original) => {
             const { url } = usePage();
             return use(context.PageUrlContext) ?? url;
         },
+        useLiveProps: () => {
+            const { liveProps = {} } = usePage();
+            return use(context.LivePropsContext) ?? liveProps;
+        },
     };
 });
 

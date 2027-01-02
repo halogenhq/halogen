@@ -432,6 +432,15 @@ export function runColumns({ mount }: ColumnsOptions): void {
                 }
             });
 
+            it('shows a value whose option is gone as it is', async () => {
+                for (const searchableOptions of [false, true]) {
+                    const select = { component: 'SelectColumn', options: statuses, searchableOptions };
+                    const shown = await cell({ ...select, nullable: true, placeholder: 'No status' }, 'retired');
+                    await waitFor(() => expect(said(shown)).toContain('retired'));
+                    expect(said(shown)).not.toContain('No status');
+                }
+            });
+
             it("searches its options, and says how many it finds in the panel's language", async () => {
                 const select = { component: 'SelectColumn', options: statuses, searchableOptions: true };
                 await cell(select, 'pending', {}, inVietnamese);

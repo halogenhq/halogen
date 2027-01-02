@@ -20,9 +20,10 @@ use super::writer::Writer;
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
 use crate::form::input::FormInput;
 use crate::form::item_passwords::ItemPasswords;
+use crate::form::left_empty::remove_at;
 use crate::form::passwords::Passwords;
 use crate::form::spec::FormSpec;
-use crate::form::translatable::Translating;
+use crate::form::translatable::{Translating, is_blank};
 use crate::form::{FieldAccess, ItemKeys, Operation, StoredFiles, fields_of_page, with_attribute, word};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, pinned};
@@ -742,6 +743,54 @@ pub fn preview_update<'a>(
     })
 }
 
+// Takes out of a page's form the fields that the user left as empty as the page showed them, though `record` has a value
+// that it doesn't serialize. A program that sends one empty clears it.
+async fn keep_left_empty(
+    engine: &dyn ResourceEngine,
+    edit: &EditForm<'_>,
+    record: &ErasedRecord<'_>,
+    stored: &Value,
+    keys: &ItemKeys,
+    write: &mut Write,
+) -> laravel::Result<()> {
+    let (WriteKind::Form | WriteKind::Section, Value::Object(stored)) = (&write.kind, stored) else {
+        return Ok(());
+    };
+    let mut names = Vec::new();
+    for name in edit.form.left_empty(&write.values, stored) {
+        let has_value = match edit.model {
+            Some(model) => model.column_value(record, name)?.is_some_and(|value| {
+                !is_null(&value) && !matches!(&value, db::Value::Text(Some(text)) if text.is_empty())
+            }),
+            None => true,
+        };
+        if has_value {
+            names.push(name);
+        }
+    }
+    if edit.writes.has_fill
+        && !names.is_empty()
+        && let Value::Object(mut shown) = edit.edit_values(record, false).await?
+    {
+        engine.fill_form(record, &mut shown).await?;
+        names.retain(|name| shown.get(*name).is_none_or(Value::is_null));
+    }
+    write.kept = edit.form.left_empty_in_items(&write.values, stored, keys);
+    for name in names {
+        match write.values.get_mut(name) {
+            // The locales that the user filled in are written, and the others keep their values.
+            Some(Value::Object(locales)) if !locales.values().all(is_blank) => {
+                locales.retain(|_, value| !is_blank(value));
+            }
+            _ => write.kept.push(name.to_owned()),
+        }
+    }
+    for path in &write.kept {
+        remove_at(&mut write.values, path);
+    }
+    Ok(())
+}
+
 async fn update_or_preview(
     engine: &dyn ResourceEngine,
     writer: &dyn Writer,
@@ -802,7 +851,9 @@ async fn update_or_preview(
                 return conflict(engine, writer, &record, theirs).await;
             }
         }
-        if let Some((field, message)) = write.refusal.take() {
+        if let Some((field, message)) = write.refusal.take()
+            && !is_own_choice(&edit, &record, write.values.get(&field), &field)?
+        {
             let mut errors = InvalidInput::new();
             errors.add(&field, message);
             return Err(errors.into());
@@ -829,6 +880,7 @@ async fn update_or_preview(
             }
         }
         let stored = edit.stored_values(&record).await?;
+        keep_left_empty(engine, &edit, &record, &stored, &item_keys, &mut write).await?;
         let validated = validate(
             engine,
             writer,
@@ -945,6 +997,17 @@ async fn update_or_preview(
         }
         updated => updated,
     }
+}
+
+// Whether `sent` is what the record holds already, which it keeps though the cell offers it no more.
+fn is_own_choice(
+    edit: &EditForm<'_>,
+    record: &ErasedRecord<'_>,
+    sent: Option<&Value>,
+    column: &str,
+) -> laravel::Result<bool> {
+    let sent = sent.and_then(option_text);
+    Ok(sent.is_some() && sent == option_text(&edit.record.attribute(record, column)?))
 }
 
 // Refuses the write of a cell that is disabled on `record`, and a move of a card that the board's rule does.

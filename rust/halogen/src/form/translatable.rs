@@ -480,7 +480,7 @@ impl Translating {
             .collect()
     }
 
-    /// The values that the driver leaves in each column of a copy of `record`, as `model` reads them,
+    /// The values that the driver leaves in each column of a copy of `record`, as `model` stores them,
     /// once it has set the write's translations over what `record` holds.
     pub(crate) async fn values(
         &self,
@@ -490,13 +490,13 @@ impl Translating {
         let mut copy = model.record().copy(record)?;
         let mut values = Map::new();
         for (column, sent) in &self.sent {
-            for (locale, change) in changes(&model.record().attribute(record, column)?, sent, &self.locales) {
+            for (locale, change) in changes(&model.json_value(record, column)?, sent, &self.locales) {
                 match change {
                     Some(value) => self.driver.set_translation(&mut copy, column, locale, value).await?,
                     None => self.driver.forget_translation(&mut copy, column, locale).await?,
                 }
             }
-            values.insert((*column).to_owned(), model.record().attribute(&copy, column)?);
+            values.insert((*column).to_owned(), model.json_value(&copy, column)?);
         }
         Ok(values)
     }

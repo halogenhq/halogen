@@ -1,7 +1,8 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The newsletter desk sends one message to selected readers. The panel returns to the list, which follows the run.",
+    "description": "The newsletter desk sends one message to selected readers. The panel returns to the list, which follows the run. No worker runs in this case, so the run waits.",
     "persona": "admin",
+    "env": { "QUEUE_CONNECTION": "database" },
     "steps": [
         {
             "request": { "method": "GET", "path": "/admin/forge/subscribers" },
@@ -20,7 +21,7 @@
             "response": {
                 "status": 200, "component": "Halogen/Resources/Index",
                 "props": {
-                    "queuedRuns": [{ "label": "Email", "records": 2, "isCancelled": false, "$etc": true }],
+                    "queuedRuns": [{ "label": "Email", "records": 2, "isCancelled": false, "isWaiting": true, "$etc": true }],
                     "$etc": true
                 }
             }

@@ -10,6 +10,7 @@ pub(crate) mod input;
 pub(crate) mod item_passwords;
 pub(crate) mod json_schema;
 mod layouts;
+pub(crate) mod left_empty;
 pub(crate) mod live;
 pub(crate) mod options;
 pub(crate) mod passwords;
@@ -57,8 +58,8 @@ pub(crate) use fields::relation::option_of;
 pub(crate) use fields::relation::relation_name;
 pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater, TableColumn};
 pub(crate) use fields::repeater::{
-    Items, RelatedKey, adds_choices, format_items, item_fields, item_fields_of_page, item_form_fields, located,
-    shown_item_fields, with_new_items,
+    Items, RelatedKey, adds_choices, format_items, item_fields, item_fields_of_page, item_form_fields, item_key,
+    located, shown_item_fields, with_new_items,
 };
 pub use fields::repeater_relationship::{Child, ChildHook, ChildMoment, HasMany, ItemKeys};
 pub(crate) use fields::repeater_relationship::{
@@ -69,7 +70,7 @@ pub use fields::rich_editor::{
     RichEditor, RichEditorExtension, RichEditorNode, TextColor, ToolbarButtonGroup, ToolbarItem,
 };
 pub use fields::select::{Codes, Parent, ParentValue, Parents, SearchResults, Select};
-pub(crate) use fields::select::{item_search_result_labels, search_result_labels, search_results, value_labels};
+pub(crate) use fields::select::{item_search_result_labels, search_result_labels, search_results, texts, value_labels};
 pub use fields::slider::Slider;
 pub(crate) use fields::slider::json_bound;
 pub use fields::tags_input::TagsInput;
@@ -297,6 +298,10 @@ pub struct FieldAccess {
     defaults: BTreeMap<&'static str, Value>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     disabled_options: BTreeMap<&'static str, Vec<String>>,
+    // The values that the edited record holds of each choice field, which a save may write again though their options
+    // are disabled or gone.
+    #[serde(skip)]
+    kept: BTreeMap<&'static str, Vec<String>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     without_new_tags: Vec<&'static str>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -373,11 +378,6 @@ impl FieldAccess {
         self.is_hidden(field) || self.is_read_only(field)
     }
 
-    /// Whether a policy keeps the user from a part of the form.
-    pub(crate) fn is_restricted(&self) -> bool {
-        !(self.hidden.is_empty() && self.read_only.is_empty() && self.denied.is_empty() && self.items.is_empty())
-    }
-
     /// What the user may do with the fields of the items of the list `items`, such as `speakers`, or
     /// of a builder's blocks of one type, as `sections.sponsor`: anything, when no policy of theirs
     /// denies the user.
@@ -400,6 +400,34 @@ impl FieldAccess {
 
     pub(crate) fn disable_options(&mut self, field: &'static str, values: Vec<String>) {
         self.disabled_options.insert(field, values);
+    }
+
+    /// Lets a save write the choices that `record` holds of `fields`. An item may move, so it keeps a choice that any
+    /// item of its list holds.
+    pub(crate) fn keep_choices<'f>(
+        &mut self,
+        fields: impl IntoIterator<Item = &'f Field>,
+        record: &Map<String, Value>,
+    ) {
+        for field in fields {
+            let Some(value) = record.get(field.name()) else {
+                continue;
+            };
+            if field.field_rules().is_choice() {
+                self.kept.entry(field.name()).or_default().extend(texts(value));
+            }
+            let Some(items) = field.items() else {
+                continue;
+            };
+            for (kind, values) in items.entries(value).iter().filter_map(|item| items.kind_of(item)) {
+                let access = self.items.entry(item_key(field.name(), kind.block)).or_default();
+                access.keep_choices(kind.form.fields(), values);
+            }
+        }
+    }
+
+    pub(crate) fn kept_choices(&self, field: &str) -> &[String] {
+        self.kept.get(field).map(Vec::as_slice).unwrap_or_default()
     }
 
     pub(crate) fn show_disabled_options(&self, field: &str, props: &mut Map<String, Value>) {
@@ -585,6 +613,16 @@ impl FieldAccess {
             .collect();
         self.left_out.extend(left_out);
         self.lock_others(form, part);
+    }
+
+    /// Locks the fields that `keeps` names, whose value the page didn't show.
+    pub(crate) fn keep(&mut self, form: &FormSpec, keeps: impl Fn(&str) -> bool) {
+        for field in form.fields().filter(|field| keeps(field.name())) {
+            if !self.is_locked(field.name()) {
+                self.left_out.push(field.name());
+                self.lock(field.name());
+            }
+        }
     }
 
     pub(crate) fn left_out(&self) -> &[&'static str] {

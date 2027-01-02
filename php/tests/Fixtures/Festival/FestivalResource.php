@@ -75,8 +75,9 @@ class FestivalResource extends Resource
                 TextInput::make($slot->title)->required()->afterStateUpdated(fn (FormState $state): FormState => $state->set($slot->minutes, strlen((string) $state->get($slot->title)))),
                 TextInput::make($slot->minutes)->integer()->default(30),
                 TextInput::make($slot->room)->editableFor('assignRoom'),
+                TextInput::make($slot->pin),
                 FileUpload::make($slot->poster)->disk('local')->directory('posters')->image(),
-                Repeater::hasMany($slot->cues, fn (Columns $cue): array => [TextInput::make($cue->name)->required()]),
+                Repeater::hasMany($slot->cues, fn (Columns $cue): array => [TextInput::make($cue->name)->required(), TextInput::make($cue->pin)]),
             ])->orderColumn(fn (Columns $slot) => $slot->position)
                 ->afterCreate(self::log('created'))->afterSave(self::log('saved'))->beforeDelete(self::log('deleting'))->afterDelete(self::log('deleted'))
                 ->liveDebounced(300)
@@ -84,6 +85,7 @@ class FestivalResource extends Resource
             TextInput::make($festival->minutes)->integer()->readOnly(),
             Repeater::belongsToMany($festival->bands->name, Appearance::class, fn (Columns $appearance): array => [
                 TextInput::make($appearance->fee)->integer()->required()->minValue(0),
+                TextInput::make($appearance->pass),
             ]),
         ]);
     }

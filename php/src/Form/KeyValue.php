@@ -163,7 +163,7 @@ final class KeyValue extends Field
     {
         return [...parent::rulesBeside($form), function (string $attribute, mixed $value, Closure $fail) use ($form): void {
             $held = $this->held($form->kept);
-            if (! array_all($this->pairs($value), fn (array $pair): bool => is_string($pair[1]) || self::find($pair, $held) !== null)) {
+            if (! array_all($this->pairs($value), fn (array $pair): bool => is_string($pair[1]) || self::heldAs($pair, $held) !== null)) {
                 $fail(Catalog::current()->message('validation.invalid'));
             }
         }];
@@ -185,8 +185,8 @@ final class KeyValue extends Field
         }
 
         return $this->isReorderable
-            ? array_map(fn (mixed $pair): mixed => self::isPair($pair) ? self::find($pair, $held) ?? $pair : $pair, $value)
-            : array_combine(array_keys($value), array_map(fn (mixed $one, int|string $key): mixed => (self::find([$key, $one], $held) ?? [$key, $one])[1], $value, array_keys($value)));
+            ? array_map(fn (mixed $pair): mixed => self::isPair($pair) ? self::heldAs($pair, $held) ?? $pair : $pair, $value)
+            : array_combine(array_keys($value), array_map(fn (mixed $one, int|string $key): mixed => (self::heldAs([$key, $one], $held) ?? [$key, $one])[1], $value, array_keys($value)));
     }
 
     /** @internal */
@@ -276,7 +276,7 @@ final class KeyValue extends Field
      * @param  list<array{array-key, mixed}>  $held
      * @return array{array-key, mixed}|null
      */
-    private static function find(array $pair, array $held): ?array
+    private static function heldAs(array $pair, array $held): ?array
     {
         $sent = self::text($pair[1]);
 
