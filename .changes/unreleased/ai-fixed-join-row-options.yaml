@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust, `describe-resources` lists the fields and the options of an attach's join row that the client's user may write, rather than every one.
+time: 2027-01-02T13:45:00.000000+07:00

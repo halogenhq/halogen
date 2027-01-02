@@ -1093,8 +1093,14 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let has_visibility = manager.is_visible.is_some();
     let join_row_input = manager.join_row.as_ref().map(|_| {
         quote! {
-            fn join_row_schema(&self) -> ::core::option::Option<::halogen::json::Value> {
-                ::core::option::Option::Some(::halogen::macro_support::join_row_schema(&self.join_row_form))
+            fn join_row_schema<'a>(
+                &'a self,
+                user: &'a #user,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::json::Value>> {
+                ::std::boxed::Box::pin(async move {
+                    let schema = ::halogen::macro_support::join_row_schema(&self.join_row_form, user).await?;
+                    ::core::result::Result::Ok(::core::option::Option::Some(schema))
+                })
             }
         }
     });
