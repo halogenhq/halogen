@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\PanelDefinition;
 use Halogen\Support\Dispatch;
+use Halogen\Support\RecordKey;
 use Illuminate\Auth\Events\Attempting;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Logout;
@@ -46,6 +47,14 @@ final readonly class PanelGuard
     public function isSession(): bool
     {
         return $this->auth->guard() instanceof SessionGuard;
+    }
+
+    /** Whether the session holds the user of Laravel's guard, as a login leaves it, and not one whom a test acts as. */
+    public function isHeld(Request $request): bool
+    {
+        $id = $request->session()->get($this->guard()->getName());
+
+        return $id !== null && (string) RecordKey::of($id) === (string) $this->guard()->id();
     }
 
     /** Ends the login of this browser, and leaves the user's others. Another guard's ends with the session, or where the application keeps it. */

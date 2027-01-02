@@ -7,7 +7,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use serde_json::{Map, Value};
 
-use crate::accounts::{NewAccount, REGISTRATION_PATH, Registration, login_key, registration_form, validate};
+use crate::accounts::{NewAccount, REGISTRATION_PATH, Registration, login_key, logins, registration_form, validate};
 use crate::events::{Registered, dispatch_reported, dispatch_security};
 use crate::form::Wording;
 use crate::http::handlers::auth::{log_in, throttled};
@@ -114,6 +114,7 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     })
     .await;
     log_in::<P::User, I>(&auth, request.session()?, &user, false).await?;
+    logins::keep_told(request.session()?, &user)?;
     let home = laravel::url::route(dashboard::show::<P::User, I>, ())?;
     if panel.auth.verification.is_some() {
         let session = request.session()?;

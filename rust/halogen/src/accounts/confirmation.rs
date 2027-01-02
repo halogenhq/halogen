@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::PanelUser;
-use crate::accounts::{idle, marks};
+use crate::accounts::{idle, logins, marks};
 use crate::http::precognition::Precognition;
 use crate::panel::AnyPanel;
 use crate::schema;
@@ -110,8 +110,10 @@ pub(crate) fn confirm<U: Authenticatable>(session: &Session, user: &U) -> larave
 /// factor, and for a user who has neither a password nor a second factor to confirm with. A panel with
 /// an [`idle_timeout`](crate::Panel::idle_timeout) or a
 /// [`login_lifetime`](crate::Panel::login_lifetime) counts from it, and refuses a login without one.
+/// The first panel that the user opens then dispatches [`LoggedIn`](crate::events::LoggedIn).
 pub fn record_login<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<()> {
     idle::forget_end(session);
+    logins::forget::<U>(session);
     note(session, LOGGED_IN, user)
 }
 

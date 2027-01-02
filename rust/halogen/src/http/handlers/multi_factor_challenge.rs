@@ -11,8 +11,9 @@ use laravel::validation::{InvalidInput, Rule, Rules, Sometimes};
 use crate::accounts::multi_factor_authentication::{self as mfa, PendingChallenge, PendingState};
 use crate::accounts::{
     Challenge, ChallengeInput, MultiFactorAuthentication, Prepared, attempt_challenge, confirmation, impersonation,
+    logins,
 };
-use crate::events::{LoggedIn, SecondFactorChanged, SecondFactorFailed, dispatch_security};
+use crate::events::{SecondFactorChanged, SecondFactorFailed, dispatch_security};
 use crate::form::Wording;
 use crate::http::handlers::dashboard;
 use crate::http::middleware::panel_access;
@@ -196,13 +197,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     if let Challenged::Pending(user, pending) = &challenged {
         auth.login(user).remember(pending.remember).await?;
         confirmation::record_login(session, user)?;
-        dispatch_security(LoggedIn {
-            panel: panel.path.to_string(),
-            actor: serde_json::to_value(user.auth_id())?,
-            ip: request.ip().to_string(),
-            remembered: false,
-        })
-        .await;
+        logins::tell(&panel, &request, user).await?;
     }
     mfa::pass(session, challenged.user()).await?;
     Ok(Redirect::intended(dashboard::show::<U, I>, ()).into_response())

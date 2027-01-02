@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Composer\InstalledVersions;
+use Halogen\Accounts\LoginTrail;
 use Halogen\Accounts\RecentLogin;
 use Halogen\Accounts\SendEmailVerificationNotification;
 use Halogen\ActivityLog\LogSecurityEvents;
@@ -80,6 +81,7 @@ final class HalogenServiceProvider extends ServiceProvider
         RateLimiter::for(OAuthLimits::OF_REGISTRATIONS, OAuthLimits::ofRegistrations(...));
         RateLimiter::for(CspReportController::LIMITER, CspReportController::limit(...));
         $this->listen(Login::class, RecentLogin::class);
+        $this->listen(Login::class, LoginTrail::class);
         $this->listen(ContextHydrated::class, CarriedPanel::class);
         $this->listen(WriteAnnouncer::EVENTS, WriteAnnouncer::class);
         $this->listen(LogSecurityEvents::EVENTS, LogSecurityEvents::class);

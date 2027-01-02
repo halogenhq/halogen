@@ -44,7 +44,7 @@ final readonly class IdleLogin
     /** Counts the request, or ends the login that it came too late for, and tells whether it did. */
     public function check(Request $request): bool
     {
-        if (! $this->isLimited() || Auth::user() === null || ! $this->isHeld($request)) {
+        if (! $this->isLimited() || Auth::user() === null || ! $this->guard->isHeld($request)) {
             return false;
         }
         [$limit, $lifetime] = [$this->panel->accounts->idleSeconds, $this->panel->accounts->lifetimeSeconds];
@@ -77,13 +77,13 @@ final readonly class IdleLogin
     /** The user whom the application logs in for each request, as a test does. They aren't in the session, though another user may be, and are never idle. */
     public function acting(Request $request): ?string
     {
-        return ! $this->isLimited() || Auth::user() === null || $this->isHeld($request) ? null : $this->user($request);
+        return ! $this->isLimited() || Auth::user() === null || $this->guard->isHeld($request) ? null : $this->user($request);
     }
 
     /** An impersonation puts one who acts in the session, whose time counts from there. */
     public function startActing(Request $request, string $user): void
     {
-        if ($this->isHeld($request)) {
+        if ($this->guard->isHeld($request)) {
             $this->note($request, self::ENTERED, $user);
             $this->note($request, self::ACTIVE, $user);
         }
@@ -92,13 +92,6 @@ final readonly class IdleLogin
     private function note(Request $request, string $key, string $user): void
     {
         $request->session()->put($this->key($key), ['user' => $user, 'at' => now()->getTimestamp()]);
-    }
-
-    private function isHeld(Request $request): bool
-    {
-        $id = $request->session()->get($this->guard->guard()->getName());
-
-        return $id !== null && (string) RecordKey::of($id) === (string) $this->guard->guard()->id();
     }
 
     /** Of a login that `check()` let through. */

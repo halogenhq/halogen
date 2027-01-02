@@ -14,11 +14,11 @@ use serde_json::{Map, Value};
 use crate::PanelId;
 use crate::accounts::timebox::Timebox;
 use crate::accounts::{
-    LOGIN_PATH, Login, PanelLogin, REQUEST_PASSWORD_RESET_PATH, confirmation, idle, login_form, login_key,
+    LOGIN_PATH, Login, PanelLogin, REQUEST_PASSWORD_RESET_PATH, confirmation, idle, login_form, login_key, logins,
     multi_factor_authentication, validate,
 };
 use crate::cache_lock::locked;
-use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, LoginFailure, dispatch_reported, dispatch_security};
+use crate::events::{Lockout, LoggedOut, LoginFailed, LoginFailure, dispatch_reported, dispatch_security};
 use crate::form::FieldAccess;
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
 use crate::http::precognition::Precognition;
@@ -247,13 +247,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     }
 
     log_in::<P::User, I>(&auth, request.session()?, &user, remember).await?;
-    dispatch_security(LoggedIn {
-        panel: panel.path.to_string(),
-        actor: serde_json::to_value(user.auth_id())?,
-        ip: request.ip().to_string(),
-        remembered: false,
-    })
-    .await;
+    logins::tell(&panel, &request, &user).await?;
     Ok(Redirect::intended(dashboard::show::<P::User, I>, ()))
 }
 
