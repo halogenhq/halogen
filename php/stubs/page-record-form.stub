@@ -1,0 +1,28 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+
+/** @extends RecordFormPage<{{ model }}, {{ data }}> */
+class {{ class }} extends RecordFormPage
+{
+    protected string $data = {{ data }}::class;
+
+    public function form(Columns $data): Form
+    {
+        return Form::make([
+            TextInput::make($data->title)->required()->maxLength(255),
+        ]);
+    }
+
+    public function mount({{ model }} ${{ record }}): {{ data }}
+    {
+        return new {{ data }}(title: '{{ title }}');
+    }
+
+    public function submit({{ model }} ${{ record }}, {{ data }} $data): void
+    {
+        //
+    }
+}

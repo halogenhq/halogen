@@ -50,7 +50,10 @@ final readonly class PageProblems
         $page = $resource->page;
         $at = $resource->declaredClass();
         $takesRecord = $page instanceof OfRecord;
-        $this->check->abilities->ability("{$at}::ability()", AbilityProblems::gated($resource), $page->ability(), takesRecord: $takesRecord);
+        // `update` opens the record's pages where its policy has no `view`.
+        if (! $takesRecord || $page->ability() !== 'view') {
+            $this->check->abilities->ability("{$at}::ability()", AbilityProblems::gated($resource), $page->ability(), takesRecord: $takesRecord);
+        }
         $holder = $resource->parentResource();
         if ($holder !== null) {
             $this->check->resources->recordSegment($at, $holder, $resource->slug());

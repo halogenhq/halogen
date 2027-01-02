@@ -11,6 +11,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelPage;
 use Halogen\PanelProvider;
 use Halogen\Panels;
+use Halogen\Resource;
 use Halogen\Schema\Icon;
 use Halogen\Tests\Console\ScratchTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
@@ -21,6 +22,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertAuthenticatedAs;
@@ -52,6 +54,28 @@ it('writes a page of each kind that boots', function (string $name, ?string $kin
     'read-only' => ['About', '--read-only', ['/** @extends Page<AboutData> */', 'TextEntry::make($data->title),']],
 ]);
 
+/** @param list<string> $expected */
+it('writes a page of a record, and says which line lists it', function (string $name, bool $isForm, array $expected) {
+    ScratchTestCase::model("{$name}Author", 'chapters');
+    ScratchTestCase::command('make:halogen-page', ['name' => $name, '--record' => "{$name}Author", '--form' => $isForm])
+        ->expectsOutputToContain("Add [SubNavigationPage::page({$name}Page::class)] to the recordSubNavigation() of {$name}AuthorResource")
+        ->assertSuccessful();
+
+    $model = lcfirst($name).'Author';
+    expect(File::get(app_path("Admin/Pages/{$name}Page.php")))->toContain("use App\\Models\\{$name}Author;", "public function mount({$name}Author \${$model}): {$name}Data", ...$expected)
+        ->and(File::exists(app_path("Admin/Pages/{$name}Data.php")))->toBeTrue();
+
+    ScratchTestCase::command('make:halogen-resource', ['model' => "{$name}Author", '--no-interaction' => true])->assertSuccessful();
+    $path = app_path("Admin/{$name}AuthorResource.php");
+    File::put($path, Str::replaceLast('}', "\n    public function recordSubNavigation(): array\n    {\n        return [\\Halogen\\Navigation\\SubNavigationPage::page(Pages\\{$name}Page::class)];\n    }\n}", File::get($path)));
+    Gate::define('open-admin', fn (): bool => true);
+    app(Panels::class)->add(Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([ScratchTestCase::written("App\\Admin\\{$name}AuthorResource", Resource::class)])->definition());
+    ScratchTestCase::assertPanelBoots();
+})->with([
+    'read-only' => ['Masthead', false, ['/** @extends RecordPage<MastheadAuthor, MastheadData> */', 'TextEntry::make($data->title),']],
+    'form' => ['Byline', true, ['class BylinePage extends RecordFormPage', 'public function submit(BylineAuthor $bylineAuthor, BylineData $data): void']],
+]);
+
 it('writes a custom page with its component, its schema and the build of the module', function () {
     app(Panels::class)->add(panelAt());
     File::put(base_path('package.json'), "{\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"vite build\"\n  },\n  \"dependencies\": {}\n}\n");
@@ -79,6 +103,8 @@ it('refuses two kinds, a component of no custom page and what exists', function 
     ScratchTestCase::command('make:halogen-page', ['name' => 'Settings', '--form' => true, '--custom' => true])->expectsOutputToContain('pass one of --form and --custom');
     ScratchTestCase::command('make:halogen-page', ['name' => 'Settings', '--element' => true])->expectsOutputToContain('pass --custom');
     ScratchTestCase::command('make:halogen-page', ['name' => 'Settings', '--custom' => true])->expectsOutputToContain('No panel has the ID [admin]');
+    ScratchTestCase::command('make:halogen-page', ['name' => 'Settings', '--custom' => true, '--record' => Publication::class])->expectsOutputToContain('--record writes a page of a record');
+    ScratchTestCase::command('make:halogen-page', ['name' => 'Settings', '--record' => 'Nobody'])->expectsOutputToContain('is no Eloquent model');
     File::ensureDirectoryExists(app_path('Admin/Pages'));
     File::put(app_path('Admin/Pages/SettingsData.php'), 'mine');
     ScratchTestCase::command('make:halogen-page', ['name' => 'Settings', '--form' => true])->expectsOutputToContain('[App\Admin\Pages\SettingsData] already exists.');
