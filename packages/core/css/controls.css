@@ -55,6 +55,11 @@
 
 /* On a page that reads from right to left, a value keeps its own direction and stays at the start of its box. */
 @layer base {
+    [dir='rtl'] bdi {
+        text-align: -webkit-match-parent;
+        text-align: match-parent;
+    }
+
     [dir='rtl'] :is(input, textarea),
     [dir='rtl'] :is(input, textarea)::placeholder {
         unicode-bidi: plaintext;

@@ -1,9 +1,8 @@
 // A panel in a right-to-left language, whose sides only a browser lays out: the sidebar at the right, the next page
-// pointing left, and a modal's close button and a menu's check at the left. The Forge has no such language, so its
-// English messages take the direction of one. It changes no data.
+// pointing left, and a modal's close button and a menu's check at the left. It changes no data.
 import type { Locator } from '@playwright/test';
 
-import { expect, staff, test } from './support';
+import { expect, gotoRightToLeft, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -14,19 +13,7 @@ const middle = async (locator: Locator) => {
 
 test('the sidebar, the pager, a modal and a menu take the other side', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.route(
-        ({ pathname }) => pathname.endsWith('/lang/en.js'),
-        async (route) => {
-            const response = await route.fetch();
-            const messages = (await response.text()).replace(/("layout\.direction"\s*:\s*)"ltr"/, '$1"rtl"');
-            await route.fulfill({ response, body: messages });
-        },
-    );
-    await page.goto('/admin/forge/posts');
-    // The server writes the document's direction from the same message.
-    await page.evaluate(() => {
-        document.documentElement.dir = 'rtl';
-    });
+    await gotoRightToLeft(page, '/admin/forge/posts');
     const main = page.getByRole('main');
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
     await expect

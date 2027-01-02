@@ -75,7 +75,6 @@ const COMMON = {
     slotDuration: '00:30',
     snapDuration: { minutes: SNAP_MINUTES },
     defaultTimedEventDuration: '01:00',
-    forceEventDuration: true,
     eventDisplay: 'block',
     eventTimeFormat: { hour: 'numeric', minute: '2-digit', meridiem: 'short' },
     listDayFormat: { weekday: 'long', day: 'numeric' },

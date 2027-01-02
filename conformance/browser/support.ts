@@ -606,6 +606,23 @@ export const headlineNotice = (page: Page, withOldLinks = true) =>
             : /^Renamed posts keep their old \/read\/ links\./,
     );
 
+// Opens `path` in a right-to-left language. The Forge has none, so its English messages take the direction of one.
+export async function gotoRightToLeft(page: Page, path: string) {
+    await page.route(
+        ({ pathname }) => pathname.endsWith('/lang/en.js'),
+        async (route) => {
+            const response = await route.fetch();
+            const messages = (await response.text()).replace(/("layout\.direction"\s*:\s*)"ltr"/, '$1"rtl"');
+            await route.fulfill({ response, body: messages });
+        },
+    );
+    await page.goto(path);
+    // The server writes the document's direction from the same message.
+    await page.evaluate(() => {
+        document.documentElement.dir = 'rtl';
+    });
+}
+
 /**
  * Runs axe against WCAG 2.2 A and AA on `name`, and expects no violation of any impact, apart from the `disabled`
  * rules, which another check of the suite holds the page to.
