@@ -198,7 +198,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ("tables/editable-cells/select-column-1", list_scene::<tables_columns::editable_cells::select_column::usage::OrderResource>()),
         ("tables/editable-cells/select-column-4", preview!(table: Order, OrderPolicy, tables_columns::editable_cells::select_column::options_1::table)),
         ("tables/editable-cells/select-column-swatch", preview!(table: Order, OrderPolicy, tables_columns::editable_cells::select_column::swatch::table)),
-        ("tables/editable-cells/select-column-5", preview!(table: Order, OrderPolicy, tables_columns::editable_cells::select_column::disabled_options::table)),
+        ("tables/editable-cells/select-column-5", preview!(seen table: Order, OrderPolicy, tables_columns::editable_cells::select_column::disabled_options::table)),
         ("tables/editable-cells/select-column-search", preview!(table: Customer, CustomerPolicy, tables_columns::editable_cells::select_column::searchable_options::table)),
         ("tables/editable-cells/select-column-placeholder", preview!(table: Customer, CustomerPolicy, tables_columns::editable_cells::select_column::placeholder::table)),
         ("tables/editable-cells/select-column-required", preview!(table: Customer, CustomerPolicy, tables_columns::editable_cells::select_column::without_selectable_placeholder::table)),

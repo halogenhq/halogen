@@ -8,7 +8,6 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::select::{OptionsFrom, Parents, as_text, labelled, options_problem};
-use crate::form::field::DisabledFn;
 use crate::form::{DefaultWith, Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Offer, RelatedValue, field};
 use crate::i18n::{KeyLabels, Label};
 use crate::model_column::ModelColumn;
@@ -448,8 +447,8 @@ impl<M, V> CheckboxList<M, V> {
                 && self.spec.field.options_from().is_none(),
             "the `{name}` checkbox list loads its options, which it can't disable"
         );
-        let disabled: Arc<DisabledFn> = Arc::new(disabled);
-        self.spec.field.set_disabled_options(self.spec.values(), disabled);
+        let values = self.spec.values();
+        self.spec.field.set_disabled_options(values, Arc::new(disabled));
         self
     }
 
@@ -616,14 +615,14 @@ fn list_value<V: FormValue, O: Serialize>(values: impl IntoIterator<Item = O>) -
 #[cfg(test)]
 mod tests {
     use laravel::db::Json;
-    use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
+    use laravel::validation::{Rule, ValidationError};
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{FieldAccess, Form, FormComponentSpec, FormInput, Operation, SchemaError};
+    use crate::form::fields::readers::{EDITOR, Reader, WRITER, save, seen};
+    use crate::form::{Form, FormComponentSpec, Operation, SchemaError};
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
-    use crate::resource::{Write, WriteKind};
     use crate::schema::ContainerSize;
 
     struct Column<T>(&'static str, PhantomData<T>);
@@ -732,58 +731,24 @@ mod tests {
         assert_eq!(errors(tags().required(), json!([])), ["The tags field is required."]);
     }
 
-    /// Who reads a form in these tests: an editor may choose every option.
-    struct Reader {
-        editor: bool,
-    }
-
-    fn access_of<V: 'static>(list: CheckboxList<Post, V>, reader: &Reader) -> (Form<Post>, FieldAccess) {
-        let form = Form::<Post>::new().components((list,));
-        let access = ready(form.spec.access(reader)).unwrap();
-        (form, access)
-    }
-
-    fn save(form: &Form<Post>, reader: &Reader, value: Value) -> Result<(), Vec<String>> {
-        let input = Map::from_iter([("tags".to_owned(), value)]);
-        let saved = ready(FormInput::validate(
-            &form.spec,
-            Operation::Edit,
-            reader,
-            Write::unversioned(WriteKind::Form, input),
-            None,
-            Rules::new(),
-            &[],
-            |_| -> Rule { unreachable!("no field is unique") },
-        ));
-        saved.map(|_| ()).map_err(|error| {
-            let invalid = error.downcast_ref::<InvalidInput>().expect("an error bag");
-            invalid.errors().values().flatten().cloned().collect()
-        })
+    fn form<V: 'static>(list: CheckboxList<Post, V>) -> Form<Post> {
+        Form::new().components((list,))
     }
 
     #[test]
     fn a_disabled_option_is_the_users_and_the_save_refuses_it() {
-        let list = || {
-            tags().disabled_options_with(|value, offer| {
-                assert_eq!((offer.field(), offer.locale()), ("tags", "en"));
-                value == "php" && offer.user::<Reader>().is_some_and(|reader| !reader.editor)
-            })
-        };
-        let writer = Reader { editor: false };
-        let (form, access) = access_of(list(), &writer);
-        let schema = serde_json::to_value(form.spec.to_schema_for(&access)).unwrap();
-        assert_eq!(schema["components"][0]["disabledOptions"], json!(["php"]));
-        assert_eq!(save(&form, &writer, json!(["rust", "go"])), Ok(()));
+        let form = form(tags().disabled_options_with(|value, offer| {
+            assert_eq!((offer.field(), offer.locale()), ("tags", "en"));
+            value == "php" && offer.user::<Reader>().is_some_and(|reader| !reader.editor)
+        }));
+        assert_eq!(seen(&form, &WRITER)["disabledOptions"], json!(["php"]));
+        assert_eq!(save(&form, &WRITER, None, json!(["rust", "go"])), Ok(()));
         assert_eq!(
-            save(&form, &writer, json!(["rust", "php"])),
+            save(&form, &WRITER, None, json!(["rust", "php"])),
             Err(vec!["The selected tags is invalid.".to_owned()])
         );
-
-        let editor = Reader { editor: true };
-        let (form, access) = access_of(list(), &editor);
-        let schema = serde_json::to_value(form.spec.to_schema_for(&access)).unwrap();
-        assert!(schema["components"][0].get("disabledOptions").is_none());
-        assert_eq!(save(&form, &editor, json!(["rust", "php"])), Ok(()));
+        assert!(seen(&form, &EDITOR).get("disabledOptions").is_none());
+        assert_eq!(save(&form, &EDITOR, None, json!(["rust", "php"])), Ok(()));
         assert!(
             serde_json::to_value(form.spec.to_schema()).unwrap()["components"][0]
                 .get("disabledOptions")
@@ -794,13 +759,13 @@ mod tests {
 
     #[test]
     fn option_groups_show_under_headings_after_the_options() {
-        let list = CheckboxList::<Post, _>::new(Post::TAGS)
-            .options([("web", "Website")])
-            .option_groups([("Print", [("print", "Quarterly"), ("flyer", "Flyer")])])
-            .disabled_options_with(|value, _| value == "flyer");
-        let (form, access) = access_of(list, &Reader { editor: false });
-        let schema = serde_json::to_value(form.spec.to_schema_for(&access)).unwrap();
-        let list = &schema["components"][0];
+        let form = form(
+            CheckboxList::new(Post::TAGS)
+                .options([("web", "Website")])
+                .option_groups([("Print", [("print", "Quarterly"), ("flyer", "Flyer")])])
+                .disabled_options_with(|value, _| value == "flyer"),
+        );
+        let list = seen(&form, &WRITER);
         assert_eq!(list["options"], json!([{ "value": "web", "label": "Website" }]));
         assert_eq!(
             list["optionGroups"],
@@ -810,10 +775,9 @@ mod tests {
             ] }])
         );
         assert_eq!(list["disabledOptions"], json!(["flyer"]));
-        let reader = Reader { editor: false };
-        assert_eq!(save(&form, &reader, json!(["web", "print"])), Ok(()));
-        assert!(save(&form, &reader, json!(["print", "flyer"])).is_err());
-        assert!(save(&form, &reader, json!(["fax"])).is_err());
+        assert_eq!(save(&form, &WRITER, None, json!(["web", "print"])), Ok(()));
+        assert!(save(&form, &WRITER, None, json!(["print", "flyer"])).is_err());
+        assert!(save(&form, &WRITER, None, json!(["fax"])).is_err());
     }
 
     #[test]

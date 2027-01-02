@@ -148,6 +148,10 @@ An order may have to ship through an action that also records the date. To show 
 
 The server refuses the choice too.
 
+:::rust
+Your function runs for each request. Its second argument gives you the user and their language, so you may disable a choice for some people only.
+:::
+
 :::go
 Your function runs for each request. You may read the user from its context, so you may disable a choice for some people only.
 :::

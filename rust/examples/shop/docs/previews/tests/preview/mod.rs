@@ -24,6 +24,13 @@ macro_rules! preview {
         }
         list_scene::<Preview>()
     }};
+    (seen table: $model:ident, $policy:ident, $table:expr) => {{
+        let build = $table;
+        crate::common::seen_list_scene(
+            preview!(table: $model, $policy, $table),
+            build(halogen::table::Table::<$model>::new()),
+        )
+    }};
     (infolist: $model:ident, $policy:ident, $infolist:expr) => {{
         use crate::common::infolist_scene;
         use app::models::User;

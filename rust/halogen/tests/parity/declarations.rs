@@ -31,7 +31,7 @@ use halogen::form::{
 };
 use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::macro_support::{ActionsSpec, BulkActionsSpec, FormSpec, InfolistSpec, Labels};
+use halogen::macro_support::{ActionsSpec, BulkActionsSpec, FormSpec, InfolistSpec, Labels, TableSpec};
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::rich_content::{CustomBlock, Mentions};
 use halogen::schema::props::NamedImage;
@@ -641,15 +641,13 @@ fn select() -> Vec<Built> {
                 .components((Select::new(Post::sponsored).boolean(),))
                 .to_schema(),
         ),
-        Built::form(
-            Form::<Post>::new()
-                .components((Select::new(Post::category)
-                    .option_groups([
-                        ("Engineering", [("rust", "Rust"), ("web", "Web")]),
-                        ("Community", [("events", "Events"), ("jobs", "Jobs")]),
-                    ])
-                    .disabled_options_with(|category| category == "jobs"),))
-                .to_schema(),
+        seen_form(
+            Form::<Post>::new().components((Select::new(Post::category)
+                .option_groups([
+                    ("Engineering", [("rust", "Rust"), ("web", "Web")]),
+                    ("Community", [("events", "Events"), ("jobs", "Jobs")]),
+                ])
+                .disabled_options_with(|category, _| category == "jobs"),)),
         ),
         Built::form(
             Form::<Post>::new()
@@ -886,6 +884,13 @@ fn seen_form(form: Form<Post>) -> Built {
     let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
     let access = runtime.block_on(form.access(&Editor)).unwrap();
     Built::form(form.to_schema_for(&access))
+}
+
+fn seen_table(table: Table<Post>) -> Built {
+    let table = TableSpec::from(table);
+    let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let seen = runtime.block_on(table.for_user(Some(&Editor))).unwrap();
+    Built::table(seen.to_schema())
 }
 
 fn radio() -> Vec<Built> {
@@ -1125,22 +1130,20 @@ fn choice_details() -> Vec<Built> {
                 .grid_direction(GridDirection::Column)
                 .max_items(2),)),
         ),
-        Built::form(
-            Form::<Post>::new()
-                .components((
-                    Radio::new(Post::status)
-                        .options([("draft", "Draft"), ("published", "Published"), ("sent", "Sent")])
-                        .disabled_options_with(|value| value == "sent")
-                        .columns(3),
-                    ToggleButtons::new(Post::channels)
-                        .options([("web", "Website"), ("newsletter", "Newsletter")])
-                        .icons([("web", Icon::Globe), ("newsletter", Icon::Mail)])
-                        .tooltips([("web", "On the website"), ("newsletter", "In the newsletter")])
-                        .hidden_button_labels()
-                        .size(ActionSize::Small)
-                        .full_width(),
-                ))
-                .to_schema(),
+        seen_form(
+            Form::<Post>::new().components((
+                Radio::new(Post::status)
+                    .options([("draft", "Draft"), ("published", "Published"), ("sent", "Sent")])
+                    .disabled_options_with(|value, _| value == "sent")
+                    .columns(3),
+                ToggleButtons::new(Post::channels)
+                    .options([("web", "Website"), ("newsletter", "Newsletter")])
+                    .icons([("web", Icon::Globe), ("newsletter", Icon::Mail)])
+                    .tooltips([("web", "On the website"), ("newsletter", "In the newsletter")])
+                    .hidden_button_labels()
+                    .size(ActionSize::Small)
+                    .full_width(),
+            )),
         ),
         Built::form(
             Form::<Post>::new()
@@ -3131,30 +3134,28 @@ fn table_counts() -> Vec<Built> {
 }
 
 fn editable_columns() -> Vec<Built> {
-    let table = Table::<Post>::new()
-        .columns((
-            TextColumn::new(Post::title),
-            ToggleColumn::new(Post::featured)
-                .on_icon(Icon::Star)
-                .on_color(Color::Success),
-            CheckboxColumn::new(Post::published).without_optimistic(),
-            SelectColumn::new(Post::status)
-                .options([("draft", "Draft"), ("published", "Published"), ("archived", "Archived")])
-                .disabled_options_with(|value| value == "archived")
-                .placeholder("No status"),
-            SelectColumn::new(Post::author_id)
-                .label("Author")
-                .options([(3, "Ada"), (4, "Linus")])
-                .searchable_options(),
-            TextInputColumn::new(Post::reading_time).suffix("min").placeholder("0"),
-            TextInputColumn::new(Post::fee)
-                .step(0.01)
-                .prefix("$")
-                .suffix_icon(Icon::Tag)
-                .suffix_icon_color(Color::Gray),
-        ))
-        .to_schema();
-    vec![Built::table(table)]
+    let table = Table::<Post>::new().columns((
+        TextColumn::new(Post::title),
+        ToggleColumn::new(Post::featured)
+            .on_icon(Icon::Star)
+            .on_color(Color::Success),
+        CheckboxColumn::new(Post::published).without_optimistic(),
+        SelectColumn::new(Post::status)
+            .options([("draft", "Draft"), ("published", "Published"), ("archived", "Archived")])
+            .disabled_options_with(|value, _| value == "archived")
+            .placeholder("No status"),
+        SelectColumn::new(Post::author_id)
+            .label("Author")
+            .options([(3, "Ada"), (4, "Linus")])
+            .searchable_options(),
+        TextInputColumn::new(Post::reading_time).suffix("min").placeholder("0"),
+        TextInputColumn::new(Post::fee)
+            .step(0.01)
+            .prefix("$")
+            .suffix_icon(Icon::Tag)
+            .suffix_icon_color(Color::Gray),
+    ));
+    vec![seen_table(table)]
 }
 
 fn select_column_relationship() -> Vec<Built> {

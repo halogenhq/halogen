@@ -492,7 +492,8 @@ impl FieldRules {
         }
     }
 
-    pub(crate) fn json_schema(&self, base: Schema) -> Schema {
+    // `disabled` is what `disabled_options_with` keeps the user from choosing.
+    pub(crate) fn json_schema(&self, base: Schema, disabled: &[String]) -> Schema {
         let mut schema = match &self.choices {
             Some((Choices::Codes(codes), list)) => match codes.only() {
                 Some(only) => {
@@ -508,6 +509,7 @@ impl FieldRules {
                     Some(base.clone())
                 };
                 let kind = kind.as_ref().and_then(type_of).map(str::to_owned);
+                let choices: Vec<_> = choices.iter().filter(|(text, _)| !disabled.contains(text)).collect();
                 let mut options = if choices.is_empty() {
                     Schema::try_from(serde_json::json!({ "enum": [] })).expect("an enum is a schema")
                 } else {

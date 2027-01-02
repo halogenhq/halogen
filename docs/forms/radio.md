@@ -132,7 +132,7 @@ Sometimes you want to show an option without letting anyone choose it. You may d
 The server refuses a disabled option too.
 
 :::rust
-Your function receives each value as text. It doesn't receive the user or the request, so it should always give the same answer for the same value.
+Your function runs for each request and receives each value as text. Its second argument gives you the user and their language, so you may disable an option for some people only.
 :::
 
 :::go

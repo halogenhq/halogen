@@ -1046,7 +1046,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/checkbox-list/radio-8",
-            form_scene(forms_fields::checkbox_list::radio::disabled_options::form(
+            seen_form_scene(forms_fields::checkbox_list::radio::disabled_options::form(
                 Form::new(),
             )),
         ),
@@ -1194,7 +1194,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/select/18",
-            form_scene(forms_fields::select::disabled_options::form(Form::new())),
+            seen_form_scene(forms_fields::select::disabled_options::form(Form::new())),
         ),
         (
             "forms/select/placeholder",
@@ -1402,7 +1402,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         ),
         (
             "forms/checkbox-list/toggle-buttons-9",
-            form_scene(
+            seen_form_scene(
                 forms_fields::checkbox_list::toggle_buttons::disabled_options::form(
                     Form::new(),
                 ),

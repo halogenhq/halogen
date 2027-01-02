@@ -59,7 +59,6 @@ pub(super) struct SelectSpec {
     fixed: bool,
     descriptions: BTreeMap<String, Label>,
     icons: BTreeMap<String, Icon>,
-    disabled: Option<Arc<DisabledFn>>,
     boolean: bool,
     searchable: bool,
     multiple: bool,
@@ -83,8 +82,6 @@ impl<M, V, R> std::fmt::Debug for Select<M, V, R> {
             .finish_non_exhaustive()
     }
 }
-
-type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
 #[derive(Debug, Clone, Default)]
 struct Words {
@@ -194,18 +191,30 @@ impl<M, V: FormValue> Select<M, V> {
     }
 
     /// Shows the options for which `disabled` holds, given each option's value as the browser sends
-    /// it (`"true"` and `"false"` on a [`boolean`](Self::boolean) select), but doesn't let the user
-    /// choose them, and a write may not choose them either.
+    /// it (`"true"` and `"false"` on a [`boolean`](Self::boolean) select) and the request's [`Offer`],
+    /// its user and locale, but doesn't let the user choose them, and a write may not choose them
+    /// either. The panel asks it on each request, for the page's schema and for the save:
+    ///
+    /// ```ignore
+    /// .disabled_options_with(|value, offer| value == "sent" && !offer.user::<User>().is_some_and(User::is_editor))
+    /// ```
     ///
     /// # Panics
     ///
-    /// When the options come from [`options_with`](Self::options_with), which the server only loads
-    /// for a parent's value, so that the panel fails to boot.
+    /// When the server loads the options, with [`options_with`](Self::options_with) or
+    /// [`search_results_with`](Self::search_results_with), so that the panel fails to boot.
     #[track_caller]
-    pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
-        self.spec.assert_static_options();
-        self.spec.disabled = Some(Arc::new(disabled));
-        self.spec.allow_options();
+    pub fn disabled_options_with(
+        mut self,
+        disabled: impl Fn(&str, &Offer<'_>) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        assert!(
+            self.spec.boolean || !self.spec.loads_options(),
+            "the `{}` select loads its options, which it can't disable",
+            self.spec.field.name()
+        );
+        let values = self.spec.values();
+        self.spec.field.set_disabled_options(values, Arc::new(disabled));
         self
     }
 
@@ -259,7 +268,7 @@ impl<M, V: FormValue> Select<M, V> {
         let name = self.spec.field.name();
         self.spec.assert_no_options();
         assert!(
-            self.spec.disabled.is_none(),
+            !self.spec.field.disables_options(),
             "the `{name}` select disables options, which `options_from` can't load"
         );
         let options = OptionsFrom::new(name, "select", parents, options);
@@ -293,7 +302,7 @@ impl<M, V: FormValue> Select<M, V> {
         let name = self.spec.field.name();
         self.spec.assert_no_options();
         assert!(
-            self.spec.disabled.is_none(),
+            !self.spec.field.disables_options(),
             "the `{name}` select disables options, which `search_results_with` finds as the user types"
         );
         let search = move |text: String| -> BoxFuture<'static, Vec<SelectOption>> {
@@ -571,7 +580,6 @@ impl<M, V: FormValue, R> Select<M, V, R> {
             option_labels: KeyLabels::default(),
             descriptions: BTreeMap::new(),
             icons: BTreeMap::new(),
-            disabled: None,
             boolean: false,
             searchable: false,
             multiple: V::LIST,
@@ -829,15 +837,6 @@ impl SelectSpec {
     }
 
     #[track_caller]
-    fn assert_static_options(&self) {
-        assert!(
-            self.field.options_from().is_none(),
-            "the `{}` select loads its options with `options_from`, so it can't disable some",
-            self.field.name()
-        );
-    }
-
-    #[track_caller]
     fn assert_no_options(&self) {
         assert!(
             !self.fixed && !self.loads_options(),
@@ -863,18 +862,11 @@ impl SelectSpec {
         }
     }
 
-    fn disabled_values(&self) -> Vec<String> {
-        match &self.disabled {
-            Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
-            None => Vec::new(),
-        }
-    }
-
+    // A disabled option stays among those that the rule allows: the request's `disabled_options_with` refuses it.
     fn allow_options(&mut self) {
-        let disabled = self.disabled_values();
-        let values = self.values().into_iter().filter(|value| !disabled.contains(value));
-        let allowed = labelled(values, self.fixed_options(), &self.option_labels);
+        let allowed = labelled(self.values(), self.fixed_options(), &self.option_labels);
         self.field.rules_mut().one_of_options(allowed, self.multiple);
+        self.field.set_disabled_values(self.values());
         self.settle_details();
     }
 
@@ -898,7 +890,8 @@ impl SelectSpec {
                     options: self.detailed(&group.options),
                 })
                 .collect(),
-            disabled_options: self.disabled_values(),
+            // The request's `FieldAccess` gives those of `disabled_options_with`.
+            disabled_options: Vec::new(),
             boolean: self.boolean,
             searchable: self.searchable || self.codes.as_ref().is_some_and(|codes| codes.only().is_none()),
             multiple: self.multiple,
@@ -1524,6 +1517,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
+    use crate::form::fields::readers::{EDITOR, Reader, WRITER, save, seen};
     use crate::form::{
         CheckboxList, FieldAccess, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater,
         TextInput, ToggleButtons, Wording, located, outer_field,
@@ -1797,25 +1791,40 @@ mod tests {
 
     #[test]
     fn disabled_options_show_but_cant_be_chosen() {
-        let select = || status().disabled_options_with(|value| value == "draft");
-        assert_eq!(schema(select())["disabledOptions"], json!(["draft"]));
-        assert!(errors(select(), json!("published")).is_empty());
-        assert_eq!(errors(select(), json!("draft")), ["The selected status is invalid."]);
+        let invalid = |field: &str| Err(vec![format!("The selected {field} is invalid.")]);
+        let form = Form::<Post>::new().components((status().disabled_options_with(|value, offer| {
+            value == "draft" && offer.user::<Reader>().is_some_and(|reader| !reader.editor)
+        }),));
+        assert_eq!(seen(&form, &WRITER)["disabledOptions"], json!(["draft"]));
+        assert_eq!(save(&form, &WRITER, None, json!("published")), Ok(()));
+        assert_eq!(save(&form, &WRITER, None, json!("draft")), invalid("status"));
+        assert!(seen(&form, &EDITOR).get("disabledOptions").is_none());
+        assert_eq!(save(&form, &EDITOR, None, json!("draft")), Ok(()));
         // Disabling before the options are set disables among them too.
-        let tags = Select::new(Post::TAGS)
-            .disabled_options_with(|value| value == "go")
-            .options([("rust", "Rust"), ("go", "Go")]);
-        assert_eq!(errors(tags, json!(["rust", "go"])), ["The selected tags is invalid."]);
-        assert!(schema(status()).get("disabledOptions").is_none());
+        let form = Form::<Post>::new().components((Select::new(Post::TAGS)
+            .disabled_options_with(|value, _| value == "go")
+            .options([("rust", "Rust"), ("go", "Go")]),));
+        assert_eq!(save(&form, &WRITER, None, json!(["rust", "go"])), invalid("tags"));
         // A boolean select disables `true` or `false`.
-        let closed = || {
-            Select::new(Post::PUBLISHED)
-                .boolean()
-                .disabled_options_with(|value| value == "true")
+        let form = Form::<Post>::new().components((Select::new(Post::PUBLISHED)
+            .boolean()
+            .disabled_options_with(|value, _| value == "true"),));
+        assert_eq!(seen(&form, &WRITER)["disabledOptions"], json!(["true"]));
+        assert_eq!(save(&form, &WRITER, None, json!(false)), Ok(()));
+        assert_eq!(save(&form, &WRITER, None, json!(true)), invalid("published"));
+    }
+
+    #[test]
+    fn a_program_reads_only_the_options_that_its_user_may_choose() {
+        let form = Form::<Post>::new().components((status().disabled_options_with(|value, offer| {
+            value == "draft" && offer.user::<Reader>().is_some_and(|reader| !reader.editor)
+        }),));
+        let choices = |reader: &Reader| {
+            let access = ready(form.spec.access(reader)).unwrap();
+            let schema = form.spec.json_schema(Operation::Create, &access).to_value();
+            schema["properties"]["status"]["oneOf"].as_array().map(Vec::len)
         };
-        assert_eq!(schema(closed())["disabledOptions"], json!(["true"]));
-        assert!(errors(closed(), json!(false)).is_empty());
-        assert_eq!(errors(closed(), json!(true)).len(), 1);
+        assert_eq!((choices(&WRITER), choices(&EDITOR)), (Some(1), Some(2)));
     }
 
     #[test]
@@ -1832,7 +1841,7 @@ mod tests {
         let city = Column::<Option<i64>>("city_id", PhantomData);
         let country = Column::<Option<i64>>("country_id", PhantomData);
         let _ = Select::new(city)
-            .disabled_options_with(|value| value == "1")
+            .disabled_options_with(|value, _| value == "1")
             .options_with(country, |_: i64| async { Ok([(1, "Paris")]) });
     }
 

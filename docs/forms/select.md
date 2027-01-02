@@ -271,6 +271,10 @@ Sometimes you want to show an option without letting anyone choose it. You may d
 
 The server refuses a disabled option too.
 
+:::rust
+Your function runs for each request. Its second argument gives you the user and their language, so you may disable an option for some people only.
+:::
+
 :::go
 Your function runs for each request. You may read the user from its context, so you may disable an option for some people only.
 

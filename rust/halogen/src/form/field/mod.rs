@@ -508,7 +508,8 @@ impl Field {
             Some(items) => items.json_schema(self.name, operation, access),
             None => self.value_json_schema.map_or_else(any, |schema| schema()),
         };
-        let mut value = self.rules.json_schema(base);
+        let disabled = access.disabled_options_of(self.name).unwrap_or_default();
+        let mut value = self.rules.json_schema(base, disabled);
         if self.translatable {
             value = self.locales_json_schema(value, operation);
         } else if self.nullable {

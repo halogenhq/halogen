@@ -135,7 +135,7 @@ pub mod disabled_options {
             // The carrier's tracking marks an order delivered, never the team.
             ToggleButtons::new(Order::status)
                 .enum_options()
-                .disabled_options_with(|status: &str| status == "delivered"),
+                .disabled_options_with(|status, _| status == "delivered"),
             //#endregion forms/checkbox-list/toggle-buttons-9
         ])
     }

@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust, a filter's form disables the options of a `CheckboxList` that `disabled_options_with` keeps from the user.
+time: 2027-01-02T13:21:00.000000+07:00
