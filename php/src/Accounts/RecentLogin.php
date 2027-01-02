@@ -11,7 +11,8 @@ use Illuminate\Contracts\Auth\Factory;
 use Illuminate\Http\Request;
 
 /**
- * Notes when the user logged in, on the panel's page or on the host's own. A "remember me" cookie proves nothing lately.
+ * Notes when the user logged in, on the panel's page or on the host's own. A "remember me" cookie proves nothing lately. The
+ * application dispatches the event itself for a guard that isn't the session's.
  *
  * @internal
  */
@@ -25,9 +26,10 @@ final readonly class RecentLogin
             return;
         }
         $guard = $this->auth->guard($event->guard);
-        if ($guard instanceof SessionGuard && ! $guard->viaRemember()) {
-            PasswordConfirmation::recordLogin($this->request, $event->guard, $event->user->getAuthIdentifier());
-            IdleLogin::forgetEnd($this->request);
+        if ($guard instanceof SessionGuard && $guard->viaRemember()) {
+            return;
         }
+        PasswordConfirmation::recordLogin($this->request, $event->guard, $event->user->getAuthIdentifier());
+        IdleLogin::forgetEnd($this->request);
     }
 }

@@ -7,12 +7,15 @@ namespace Halogen\Accounts;
 use Halogen\Accounts\MultiFactor\RelyingParty;
 use Halogen\PanelDefinition;
 use Halogen\Support\ConfiguredNumber;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use InvalidArgumentException;
 use Laravel\Socialite\SocialiteManager;
 use LogicException;
 
@@ -26,7 +29,7 @@ final class AccountProblems
         $user = $panel->userModel();
         $lacks = fn (string $contract): bool => $user !== null && ! is_a($user, $contract, true);
         $user ??= 'The users\' model';
-        $problems = [];
+        $problems = self::guard($panel);
         if ($accounts->resetsPasswords()) {
             if ($lacks(CanResetPassword::class)) {
                 $problems[] = "passwordReset(): {$user} doesn't implement ".CanResetPassword::class.'.';
@@ -80,6 +83,46 @@ final class AccountProblems
             if (! is_object($policy) || ! method_exists($policy, $accounts->deletionAbility)) {
                 $problems[] = "accountDeletionFor(): no gate and no policy of {$user} has the ability [{$accounts->deletionAbility}].";
             }
+        }
+
+        return $problems;
+    }
+
+    /** @return list<string> What a guard that isn't Laravel's session guard leaves without a login to start, to end or to time. */
+    private static function guard(PanelDefinition $panel): array
+    {
+        // Programs bring tokens, and take the users' provider alone from the guard.
+        if ($panel->renderer === null) {
+            return [];
+        }
+        $name = $panel->guard;
+        try {
+            if (config("auth.guards.{$name}.driver") === 'session' || Auth::guard($name) instanceof SessionGuard) {
+                return [];
+            }
+        } catch (InvalidArgumentException $undefined) {
+            return ["guard(): {$undefined->getMessage()}"];
+        }
+        $accounts = $panel->accounts;
+        $problems = [];
+        if (! is_string(config("auth.guards.{$name}.provider"))) {
+            $problems[] = "guard(): [{$name}] names no `provider` in `config/auth.php`, which finds the user again in a queued job.";
+        }
+        if ($accounts->login !== null) {
+            $problems[] = "guard(): the login page logs users in to Laravel's session guard, which [{$name}] isn't. Add `withoutLogin()`, which sends guests to the application's own.";
+        }
+        $refused = [
+            'passwordReset()' => $accounts->resetsPasswords(),
+            'registration()' => $accounts->registration !== null,
+            'socialLogin()' => $accounts->socialProviders !== [],
+            'passkeyLogin()' => $accounts->hasPasskeyLogin,
+            'withoutPasswordLogin()' => ! $accounts->hasPasswordLogin,
+            'impersonation()' => $accounts->impersonates,
+            'idleTimeout()' => $accounts->idleSeconds !== null,
+            'loginLifetime()' => $accounts->lifetimeSeconds !== null,
+        ];
+        foreach (array_keys($refused, true, true) as $setter) {
+            $problems[] = "guard(): `{$setter}` needs Laravel's session guard, which [{$name}] isn't. Leave out one of the two.";
         }
 
         return $problems;

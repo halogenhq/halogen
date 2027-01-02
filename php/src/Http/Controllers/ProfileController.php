@@ -40,7 +40,7 @@ final readonly class ProfileController
 
     public function updatePassword(Request $request, PanelValidator $validator, CurrentPassword $current, Hasher $hasher, Devices $devices): RedirectResponse
     {
-        abort_unless($this->panel->accounts->hasPasswordLogin, 404);
+        abort_unless($this->panel->accounts->hasPasswordLogin && $this->guard->isSession(), 404);
         $catalog = Catalog::current();
         $names = ['current_password', 'password'];
         /** @var array{current_password: string, password: string} $passwords */
@@ -70,7 +70,7 @@ final readonly class ProfileController
         if ($impersonation->isActive($request)) {
             throw new AuthorizationException($catalog->message('auth.devices.impersonating'));
         }
-        abort_unless($passwords->hasPassword($user), 404);
+        abort_unless($passwords->hasPassword($user) && $this->guard->isSession(), 404);
         /** @var array{password: string} $input */
         $input = $validator->make($request->request->all(), ['password' => 'required|string'], attributes: ['password' => Str::lcfirst($catalog->message('auth.profile.password.fields.current_password'))])->validate();
         if (! $current->isCurrent($input['password'])) {
@@ -101,9 +101,7 @@ final readonly class ProfileController
         $confirmation->check($request, ['delete_account' => '1']);
         $deletion->delete($user);
         // `logout()` would write the row that is gone.
-        $this->guard->guard()->logoutCurrentDevice();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $this->guard->logOut($request, isCurrentDeviceOnly: true);
         Inertia::clearHistory();
         Notification::make(Catalog::current()->message('auth.account_deletion.deleted'))->status(Status::Success)->send();
 
