@@ -1,0 +1,14 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A search engine that finds the login page leaves it out of its results, and follows no link of it.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/Login",
+                "meta": { "robots": "noindex, nofollow" }
+            }
+        }
+    ]
+}

@@ -1,0 +1,3 @@
+kind: Fixed
+body: Behind a login of its own, such as Cloudflare Access, the panel loads the page again once that login ends, in place of an endless row of requests, and Cloudflare's challenge shows in place of an error. A user with unsaved changes gets a message with a link instead.
+time: 2027-01-02T13:25:14.000000+07:00

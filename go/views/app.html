@@ -5,9 +5,10 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <meta name="robots" content="noindex, nofollow">
         <meta property="csp-nonce" nonce="{{cspNonce}}">
         {{$head.Modules}}
-        <link rel="stylesheet" href="{{vendorAsset .Data.assets "fonts.css"}}">
+        <link rel="stylesheet" href="{{.Data.fonts}}">
         <link rel="stylesheet" href="{{.Data.stylesheet}}">
         {{- range $head.Stylesheets}}
         <link rel="stylesheet" href="{{.}}">
@@ -86,7 +87,7 @@
         <link rel="modulepreload" href="{{.}}" nonce="{{cspNonce}}">
         {{- end}}
         {{- /* Cloudflare's Rocket Loader leaves a script with `data-cfasync="false"` before its `src` alone. */}}
-        <script type="module" data-cfasync="false" src="{{vendorAsset .Data.assets "app.js"}}" nonce="{{cspNonce}}"></script>
+        <script type="module" data-cfasync="false" src="{{.Data.script}}" nonce="{{cspNonce}}"></script>
         {{- range call .Data.prefetches .Component}}
         <link rel="prefetch" as="script" crossorigin href="{{.}}" nonce="{{cspNonce}}">
         {{- end}}

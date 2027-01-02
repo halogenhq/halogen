@@ -92,7 +92,7 @@ final class Bundle
     // With no `?id=`, as the entry's own import resolves it, so that the browser fetches each chunk once.
     private function url(string $file): string
     {
-        return asset("vendor/halogen-{$this->renderer->id}/{$file}");
+        return PublicFile::url("vendor/halogen-{$this->renderer->id}/{$file}");
     }
 
     private function hash(string $file): string
