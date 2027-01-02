@@ -242,7 +242,7 @@ async fn discussion<U: PanelUser>(
         url: context.url,
         latest,
         can_post: context.can_post,
-        polling_interval: (!broadcast::is_connected(panel)).then_some(POLLING_INTERVAL),
+        polling_interval: Some(POLLING_INTERVAL),
     }))
 }
 

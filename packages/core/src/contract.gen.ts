@@ -6098,8 +6098,8 @@ export interface Discussion {
      */
     latest?: string;
     /**
-     * How often the open sheet asks for new messages, in seconds, in a panel that doesn't broadcast:
-     * none when the prop is live.
+     * How often the open sheet asks for new messages, in seconds. A prop that is live needs it only while the panel's socket
+     * isn't open.
      */
     pollingInterval?: number;
     /**
@@ -14537,7 +14537,8 @@ export interface Widget {
      */
     placeholderHeight?: number;
     /**
-     * How often its data reloads, in milliseconds.
+     * How often its data reloads, in milliseconds. A widget whose prop is live needs it only while the panel's socket isn't
+     * open.
      */
     pollingInterval?: number;
     /**
@@ -15496,7 +15497,8 @@ export interface Table {
      */
     paginationPageOptions: number[];
     /**
-     * How often the list reloads its records, in milliseconds: once a second at most.
+     * How often the list reloads its records, in milliseconds: once a second at most. A list whose props are live needs it only
+     * while the panel's socket isn't open.
      */
     pollingInterval?: number;
     /**

@@ -105,7 +105,7 @@ final readonly class WidgetProps
             $own = is_array($own) ? $own : [];
             $asked = $context->picking(self::filter($widget, $own['filter'] ?? null), is_string($own['range'] ?? null) ? $own['range'] : null);
             $listeners = $this->live->ofWidget($placed, $widget);
-            $schemas[] = self::schema($placed, $widget, $asked, isLive: $listeners !== [], span: $spans[$widget->name()] ?? null);
+            $schemas[] = self::schema($placed, $widget, $asked, span: $spans[$widget->name()] ?? null);
             $props["widget:{$widget->name()}"] = LivePages::live(self::prop($placed, $widget, fn (): mixed => $this->data($request, $placed, $widget, $asked)), $listeners);
         }
 
@@ -172,10 +172,9 @@ final readonly class WidgetProps
      * @param  Placement<TFilters>  $placed
      * @param  Widget<TFilters>  $widget
      * @param  Context<TFilters>  $context
-     * @param  bool  $isLive  Whether it follows changes, and so needs no timer.
      * @param  'full'|int|null  $span  The width that the user chose.
      */
-    public static function schema(Placement $placed, Widget $widget, Context $context, bool $isLive = false, string|int|null $span = null): Schema
+    public static function schema(Placement $placed, Widget $widget, Context $context, string|int|null $span = null): Schema
     {
         return new Schema(
             component: $widget->component(),
@@ -185,7 +184,7 @@ final readonly class WidgetProps
             eager: $placed->isEager ?: Absent::Property,
             heading: $widget->heading($context) ?? Absent::Property,
             placeholderHeight: $placed->placeholderHeight ?? Absent::Property,
-            pollingInterval: $isLive || $placed->pollingSeconds === null ? Absent::Property : $placed->pollingSeconds * 1000,
+            pollingInterval: $placed->pollingSeconds === null ? Absent::Property : $placed->pollingSeconds * 1000,
             visibleFrom: $placed->visibleFrom ?? Absent::Property,
             whenVisible: ! $placed->isEager && $widget->isLoadedWhenVisible() ?: Absent::Property,
         );

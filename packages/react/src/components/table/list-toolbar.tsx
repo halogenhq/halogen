@@ -43,6 +43,7 @@ import { ReorderToggle } from '@/components/table/reorder-controls';
 import { DisplayPopover } from '@/components/table/display-popover';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useIsLive } from '@/hooks/use-polling';
 import type { Slot } from '@/hooks/use-slot';
 import { cn } from '@/lib/cn';
 import { useInlineChips } from '@/hooks/use-inline-chips';
@@ -63,7 +64,7 @@ const ListLayoutSwitch = lazyExport(() => import('@/components/table/list-layout
 
 const HIDDEN_FROM = { '3xl': '@3xl/list:hidden', '4xl': '@4xl/list:hidden' };
 
-// How often a live list polls in a panel that no Reverb server reaches, in milliseconds.
+// How often a live list without an interval of its own polls while no socket reaches it, in milliseconds.
 const LIVE_POLLING = 15_000;
 
 type Props = {
@@ -176,10 +177,11 @@ export function ListToolbar({
         onSearch(next);
     };
 
-    // A list that polls reloads its records alone, so its query, and with it the selection, stays. A list of a panel
-    // that broadcasts refreshes as its records change, or polls when no Reverb server reaches it.
+    // A list that polls reloads its records alone, so its query, and with it the selection, stays. A live list
+    // refreshes as its records change, and polls while the socket that says so isn't open.
     const live = !embedded ? resource.table.live : undefined;
-    const polling = resource.table.pollingInterval ?? (live && !panel.broadcasting ? LIVE_POLLING : undefined);
+    const isLive = useIsLive(LIST_PROPS) && !embedded;
+    const polling = isLive ? undefined : (resource.table.pollingInterval ?? (live ? LIVE_POLLING : undefined));
     // The Display button holds the sort, the group and the columns.
     // A calendar has its own order, and shows no column.
     const inCalendar = query.layout === 'calendar';

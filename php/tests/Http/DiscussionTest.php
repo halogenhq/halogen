@@ -337,7 +337,7 @@ it('tells the pages of the record where its discussion is', function () {
     $id = idOf(says(threadOf($dispatch)));
     foreach (['' => 'ResourcesViewProps', '/edit' => 'ResourcesEditProps'] as $page => $props) {
         $page = get("/bureau/forge/dispatches/{$dispatch->id}{$page}")->assertOk();
-        expect(wire(propsOf($page, $props))['discussion'] ?? null)->toEqual(['url' => threadOf($dispatch), 'canPost' => true, 'latest' => $id])
+        expect(wire(propsOf($page, $props))['discussion'] ?? null)->toEqual(['url' => threadOf($dispatch), 'canPost' => true, 'latest' => $id, 'pollingInterval' => 10])
             ->and(data_get(wire(pageOf($page)), 'liveProps.discussion.listeners.0'))->toEqual(['channel' => ['name' => "halogen.bureau.forge.dispatches.{$dispatch->id}", 'type' => 'private'], 'events' => ['DiscussionChanged']]);
     }
     config(['broadcasting.default' => 'log']);

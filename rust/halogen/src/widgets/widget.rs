@@ -423,7 +423,7 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
     }
 
     /// Reloads the widget's data every `interval` while the page is open. A widget that reloads
-    /// [`live`](Self::live) polls only where the panel reaches no Reverb server.
+    /// [`live`](Self::live) polls only while the panel's socket isn't open.
     pub fn poll(mut self, interval: impl Into<ExactDuration>) -> Self {
         let interval = *interval.into();
         self.poll = Some(interval);
@@ -784,7 +784,6 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         location: &Location,
         resource: Option<&dyn Resource<U>>,
         query_string: &str,
-        live: bool,
     ) -> schema::Widget {
         let query = scoped_query(query_string, &self.name);
         let (heading, description) = (self.words)(panel, user, filters, location, resource, &query);
@@ -794,12 +793,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             heading,
             description,
             column_span: self.options.column_span,
-            // A live widget reloads on the writes it follows rather than on an interval.
-            polling_interval: self
-                .options
-                .poll
-                .filter(|_| !live)
-                .map(|interval| interval.as_millis() as u64),
+            polling_interval: self.options.poll.map(|interval| interval.as_millis() as u64),
             eager: self.options.eager,
             when_visible: self.loads_when_visible(),
             visible_from: self.options.visible_from,
@@ -1034,7 +1028,6 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
             &location,
             resource.map(|resource| &**resource),
             query_string,
-            !listeners.is_empty(),
         ));
         let (widget_, panel, user) = (widget.clone(), Arc::clone(panel), user.clone());
         let (filters, location) = (Arc::clone(&filters), location.clone());

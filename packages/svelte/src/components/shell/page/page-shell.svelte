@@ -9,7 +9,14 @@
 </script>
 
 <script lang="ts">
-    import { pageWidth, navigationPlace, watchSlowVisits, type SubNavigationItem, paletteKeys } from '@halogenhq/core';
+    import {
+        pageWidth,
+        navigationPlace,
+        watchSlowVisits,
+        type SubNavigationItem,
+        followOpening,
+        paletteKeys,
+    } from '@halogenhq/core';
     import { usePage } from '@inertiajs/svelte';
     import { prepareAnnouncements } from '@ui-sdk/core';
     import { onMount, type Snippet } from 'svelte';
@@ -120,7 +127,8 @@
     // A panel that broadcasts connects once its first page has painted, and its live props refresh from then on.
     $effect(() => {
         const { broadcasting } = panel;
-        if (broadcasting) void import('@/lib/realtime').then(({ realtime }) => realtime.connect(broadcasting));
+        if (broadcasting)
+            followOpening(import('@/lib/realtime').then(({ realtime }) => realtime.connect(broadcasting)));
     });
     // UI SDK's live regions, which `announce` and the toasts write to, exist before the first announcement, as some
     // screen readers need.

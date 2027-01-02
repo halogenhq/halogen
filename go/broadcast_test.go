@@ -203,7 +203,7 @@ func TestThePanelRefusesAChannelThatAListCantFollow(t *testing.T) {
 	}
 }
 
-func TestAPanelThatBroadcastsMakesItsListsLiveWithNoPollWhileConnected(t *testing.T) {
+func TestAPanelThatBroadcastsMakesItsListsLiveAndKeepsTheirPollForALostSocket(t *testing.T) {
 	poll, toggle := int64(30000), true
 	table := schema.Table{PollingInterval: &poll, PollingToggle: &toggle, Live: &schema.Live{Auto: &toggle}}
 
@@ -221,7 +221,7 @@ func TestAPanelThatBroadcastsMakesItsListsLiveWithNoPollWhileConnected(t *testin
 
 	connected := schema.Table{PollingInterval: &poll, PollingToggle: &toggle}
 	(&panelBroadcasting{enabled: true, connection: &schema.Broadcasting{Key: "forge-key"}}).liveTable(&connected)
-	if connected.Live == nil || connected.Live.Auto != nil || connected.PollingInterval != nil || connected.PollingToggle != nil {
+	if connected.Live == nil || connected.Live.Auto != nil || connected.PollingInterval == nil || connected.PollingToggle == nil {
 		t.Errorf("a connected panel sends %+v", connected)
 	}
 }

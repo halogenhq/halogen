@@ -520,8 +520,8 @@ type Discussion struct {
 	// Latest is the ID of the newest message that the user may read, a ULID, which orders the
 	// messages: none before the first message.
 	Latest *string `json:"latest,omitzero"`
-	// PollingInterval is how often the open sheet asks for new messages, in seconds, in a panel that
-	// doesn't broadcast: none when the prop is live.
+	// PollingInterval is how often the open sheet asks for new messages, in seconds. A panel that
+	// broadcasts needs it only while its socket isn't open.
 	PollingInterval *int64 `json:"pollingInterval,omitzero"`
 	// URL is the discussion's URL: `{panel}/{resource}/{key}/discussion`, or
 	// `{panel}/{page}/discussion`.

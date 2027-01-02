@@ -182,12 +182,7 @@ func (p *panel) widgetProps(r *web.Request, widgets []bind.Widget, run bind.Widg
 		if err != nil {
 			return nil, err
 		}
-		shown := widgetSchema(r, widget, run)
-		if len(listeners) > 0 {
-			// A live widget reloads on the writes that it follows rather than on an interval.
-			shown.PollingInterval = nil
-		}
-		schemas = append(schemas, shown)
+		schemas = append(schemas, widgetSchema(r, widget, run))
 		data := func(ctx context.Context) (jsontext.Value, error) { return p.widgetData(ctx, widget, run) }
 		var prop *inertia.Prop
 		switch {

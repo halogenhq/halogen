@@ -29,7 +29,7 @@ import { WhenShown } from '@/components/when-shown';
 import { StatsLoading, WidgetFrame } from '@/components/widgets/widget-frame';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useBrowserState } from '@/hooks/use-hydrated';
-import { usePolling } from '@/hooks/use-polling';
+import { useIsLive, usePolling } from '@/hooks/use-polling';
 import { useRememberedKey } from '@/hooks/use-query-key';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
@@ -245,7 +245,7 @@ function HeaderTools({
 }
 
 export function Poll({ prop, interval }: { prop: string; interval: number }) {
-    usePolling(interval, () => ({ only: [prop] }), true);
+    usePolling(interval, () => ({ only: [prop] }), !useIsLive([prop]));
     return null;
 }
 

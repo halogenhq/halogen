@@ -1213,7 +1213,7 @@
                     "type": "string"
                 },
                 "pollingInterval": {
-                    "description": "How often the open sheet asks for new messages, in seconds, in a panel that doesn't broadcast:\nnone when the prop is live.",
+                    "description": "How often the open sheet asks for new messages, in seconds. A prop that is live needs it only while the panel's socket\nisn't open.",
                     "minimum": 0,
                     "type": "integer"
                 },

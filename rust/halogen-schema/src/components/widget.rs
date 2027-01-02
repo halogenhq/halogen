@@ -99,7 +99,8 @@ pub struct Widget {
     /// How many of the page's widget columns it spans, one unless set.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub column_span: Responsive<ColumnSpan>,
-    /// How often its data reloads, in milliseconds.
+    /// How often its data reloads, in milliseconds. A widget whose prop is live needs it only while the
+    /// panel's socket isn't open.
     pub polling_interval: Option<u64>,
     /// Whether its data comes with the page rather than right after it.
     #[serde(default, skip_serializing_if = "is_false")]

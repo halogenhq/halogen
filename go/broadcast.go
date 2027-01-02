@@ -129,7 +129,6 @@ func (b *panelBroadcasting) connectionAt(base string) schema.Broadcasting {
 	return connection
 }
 
-// A live list polls only while no Reverb connection reaches the browser.
 func (b *panelBroadcasting) liveTable(table *schema.Table) {
 	if !b.enabled {
 		table.Live = nil
@@ -137,9 +136,6 @@ func (b *panelBroadcasting) liveTable(table *schema.Table) {
 	}
 	if table.Live == nil {
 		table.Live = &schema.Live{}
-	}
-	if b.isConnected() {
-		table.PollingInterval, table.PollingToggle = nil, nil
 	}
 }
 
