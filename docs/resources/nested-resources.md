@@ -96,7 +96,7 @@ The nested resource's own policy decides what the user can do with an item. An i
 A nested resource depends on one parent record, so some options don't apply:
 
 - You can nest one level deep. A nested resource can't be the parent of another.
-- It can't have [lenses](lenses.md) or a [cluster](../panels/navigation.md).:php[ It can't have [record pages](record-pages.md) of its own either.]
+- It can't have [lenses](lenses.md) or a [cluster](../panels/navigation.md).
 - It can't be a [simple resource](listing-records.md#simple-resources), since its records have their own pages.
 - It needs a slug that no other resource under the same parent uses. The slug can't be a word that a record's address already uses, such as `edit` or `create`.
 
