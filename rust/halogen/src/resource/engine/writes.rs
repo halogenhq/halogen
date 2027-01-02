@@ -23,7 +23,7 @@ use crate::form::item_passwords::ItemPasswords;
 use crate::form::left_empty::remove_at;
 use crate::form::passwords::Passwords;
 use crate::form::spec::FormSpec;
-use crate::form::translatable::Translating;
+use crate::form::translatable::{Translating, is_blank};
 use crate::form::{FieldAccess, ItemKeys, Operation, StoredFiles, fields_of_page, with_attribute, word};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, pinned};
@@ -776,7 +776,15 @@ async fn keep_left_empty(
         names.retain(|name| shown.get(*name).is_none_or(Value::is_null));
     }
     write.kept = edit.form.left_empty_in_items(&write.values, stored, keys);
-    write.kept.extend(names.into_iter().map(str::to_owned));
+    for name in names {
+        match write.values.get_mut(name) {
+            // The locales that the user filled in are written, and the others keep their values.
+            Some(Value::Object(locales)) if !locales.values().all(is_blank) => {
+                locales.retain(|_, value| !is_blank(value));
+            }
+            _ => write.kept.push(name.to_owned()),
+        }
+    }
     for path in &write.kept {
         remove_at(&mut write.values, path);
     }

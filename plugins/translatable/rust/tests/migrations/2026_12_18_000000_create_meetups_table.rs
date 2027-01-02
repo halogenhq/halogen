@@ -6,6 +6,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.id();
             table.json("title");
             table.string("city");
+            table.json("briefing").nullable();
         })
         .await
 }

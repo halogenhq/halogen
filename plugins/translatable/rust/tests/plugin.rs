@@ -32,18 +32,26 @@ pub struct Meetup {
     pub id: i64,
     pub title: Json<Value>,
     pub city: String,
+    #[serde(skip)]
+    #[default]
+    pub briefing: Option<Json<Value>>,
 }
 
 impl HasTranslations for Meetup {
-    const TRANSLATABLE: &'static [&'static str] = &["title"];
+    const TRANSLATABLE: &'static [&'static str] = &["title", "briefing"];
 
     fn translation_attribute(&self, column: &str) -> Option<&Value> {
-        (column == "title").then_some(&self.title.0)
+        match column {
+            "title" => Some(&self.title.0),
+            "briefing" => self.briefing.as_ref().map(|briefing| &briefing.0),
+            _ => None,
+        }
     }
 
     fn translation_attribute_mut(&mut self, column: &str) -> Result<&mut Value> {
         match column {
             "title" => Ok(&mut self.title.0),
+            "briefing" => Ok(&mut self.briefing.get_or_insert(Json(Value::Null)).0),
             _ => Err(Error::UnknownColumn(column.into())),
         }
     }
@@ -121,6 +129,7 @@ impl<U: PanelUser> halogen::ResourceHooks for MeetupResource<U> {
         form.components((
             TextInput::new(Meetup::title).translatable().required(),
             TextInput::new(Meetup::city).required(),
+            TextInput::new(Meetup::briefing).translatable(),
         ))
     }
 
@@ -232,6 +241,45 @@ async fn an_edit_sets_only_the_changed_locales_and_keeps_one_that_the_panel_does
         .await
         .assert_redirect();
     unchanged.assert_nothing_dispatched();
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_column_that_the_model_hides_keeps_the_locales_that_the_page_shows_empty(
+    app: Application,
+) -> laravel::Result<()> {
+    app.post("/admin/meetups")
+        .json(json!({
+            "title": { "en": "Rust meetup" },
+            "city": "Hanoi",
+            "briefing": { "en": "Doors at six", "vi": "Mở cửa lúc sáu giờ" }
+        }))
+        .acting_as(&ada())
+        .await
+        .assert_redirect();
+    let meetup = Meetup::query().first_or_fail().await?;
+    let briefing = |meetup: Meetup| meetup.briefing.map(|briefing| briefing.0);
+    app.get(format!("/admin/meetups/{}/edit", meetup.id))
+        .acting_as(&ada())
+        .await
+        .assert_halogen()
+        .missing("record.briefing");
+
+    for (sent, kept) in [
+        (json!({ "en": "", "vi": null }), "Doors at six"),
+        (json!({ "en": "Doors at seven", "vi": "" }), "Doors at seven"),
+    ] {
+        app.patch(format!("/admin/meetups/{}", meetup.id))
+            .header("if-match", "*")
+            .json(json!({ "title": { "en": "Rust meetup" }, "city": "Hanoi", "briefing": sent }))
+            .acting_as(&ada())
+            .await
+            .assert_redirect();
+        assert_eq!(
+            briefing(Meetup::find_or_fail(meetup.id).await?),
+            Some(json!({ "en": kept, "vi": "Mở cửa lúc sáu giờ" }))
+        );
+    }
     Ok(())
 }
 
