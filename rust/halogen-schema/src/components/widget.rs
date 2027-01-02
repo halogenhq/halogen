@@ -119,7 +119,7 @@ pub struct Widget {
 /// What the prop of a widget holds in place of its data where that failed, for the developer: only
 /// while the application runs in its framework's debug mode. Everywhere else, Inertia's
 /// `rescuedProps` names the prop and no error is sent.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WidgetFailure {
     /// The error's message.
