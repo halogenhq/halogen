@@ -193,6 +193,8 @@ test("a create whose answer is lost isn't sent again by itself", async ({ page, 
     expect(creates).toBe(1);
     const link = await rows.getByRole('link').first().getAttribute('href');
     await page.goto(`/admin/forge/posts/${/posts\/(\d+)/.exec(link!)![1]}/edit`);
+    // The shared draft asks for its changes as the page opens, and a deleted post answers 404.
+    await page.waitForLoadState('networkidle');
     await deletePost(page);
 });
 
