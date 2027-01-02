@@ -28,7 +28,7 @@ pub(crate) use self::page::RegisteredPage;
 pub use self::page::{CustomPage, PageQuery, show};
 pub use self::params::param;
 pub(crate) use self::params::{
-    KeepParams, address, address_problems, fixed_path, has_params, is_segment, params_in, slug_problems, switch_path,
+    KeepParams, address, address_problems, fixed_path, has_params, is_segment, params_in, switch_path,
 };
 /// A boxed future of a `laravel::Result<T>`, as `futures::future::BoxFuture<'a, laravel::Result<T>>`
 /// is, which a hook returns where its trait boxes it.

@@ -24,7 +24,7 @@ use crate::PolicyAbility;
 use crate::RecordLink;
 use crate::ResourcePage;
 use crate::action::run::RunInput;
-use crate::action::{ActionResult, BulkCheck, BulkOutcome, QueuedRun};
+use crate::action::{ActionResult, ActionsSpec, BulkCheck, BulkOutcome, QueuedRun};
 use crate::activity_log::ActivityReach;
 use crate::ai::Scope;
 use crate::broadcast::LiveEvent;

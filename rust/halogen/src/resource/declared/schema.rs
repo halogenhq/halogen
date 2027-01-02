@@ -7,7 +7,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceParts, ResourceSchema};
-use crate::action::ModalAccess;
+use crate::action::{ActionsSpec, ModalAccess};
 use crate::broadcast::LiveEvent;
 use crate::console::doctor::Inspection;
 use crate::entries::infolist::InfolistSpec;

@@ -17,7 +17,7 @@ use crate::panel;
 use crate::plugin::{AssetModule, Target};
 use crate::renderer::PanelRenderer;
 use crate::resource::{Resource, TableAnswer};
-use crate::schema::{self, ActionItem, names};
+use crate::schema::{self, ActionItem};
 use crate::site::{place, within};
 use crate::widgets::WidgetConfiguration;
 
