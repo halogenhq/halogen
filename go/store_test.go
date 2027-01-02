@@ -651,6 +651,7 @@ func (latestClippings) Content(context.Context, *widgets.Context[staffer, struct
 	return widgets.NewTableWidget[clipping]().
 		Columns(func(c *clipping) []any { return []any{&c.Name} }).
 		DefaultSort(func(c *clipping) *string { return &c.Name }, table.SortDirectionDesc).
+		RecordActions().
 		Limit(1), nil
 }
 
@@ -658,7 +659,7 @@ func TestATableWidgetShowsAStoresRecords(t *testing.T) {
 	store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png"}}}, versions: map[string]string{"hanoi.png": "7"}}
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
 		Renderer(halogentest.NewFixtureRenderer()).
-		Resources(clippingResource(store).WithoutCreatePage().RecordActions().EditHeaderActions()).
+		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions()).
 		Dashboards(halogen.For[staffer]().NewDashboard[struct{}]("").Title("Home").Widgets(widgets.New(latestClippings{})))
 	member := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1})
 
@@ -668,6 +669,9 @@ func TestATableWidgetShowsAStoresRecords(t *testing.T) {
 	}
 	if len(data.Query.Sort) != 1 || data.Query.Sort[0].Name != "name" {
 		t.Errorf("the widget sorts by %+v", data.Query.Sort)
+	}
+	if _, ok := data.RecordActions["hanoi.png"]["edit"]; !ok {
+		t.Errorf("the row offers the actions %+v, not the edit", data.RecordActions)
 	}
 	if data.RecordURLs != nil {
 		t.Errorf("the rows, which lead to their records' pages, carry the URLs %v", data.RecordURLs)
