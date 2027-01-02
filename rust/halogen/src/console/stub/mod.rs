@@ -78,6 +78,7 @@ const NAMES: [&str; 139] = [
     "page.form.test.rs.stub",
     "page.profile.rs.stub",
     "page.read-only.rs.stub",
+    "page.record.rs.stub",
     "page.registration.rs.stub",
     "page.rs.stub",
     "page.tenant-profile.rs.stub",
