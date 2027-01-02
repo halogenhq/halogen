@@ -123,9 +123,16 @@ final readonly class RowImport
     /** @throws Throwable Where the row may be written on another try. */
     private function failed(Throwable $failure): string
     {
-        // The framework tells these by their message, which a hook's own error may share. 55P03 is a lock's timeout.
-        $isDatabaseAway = $failure instanceof PDOException
-            && ($failure instanceof DeadlockException || $failure->getCode() === '55P03' || $this->causedByConcurrencyError($failure) || $this->causedByLostConnection($failure));
+        // The framework tells these by their message, which a hook's own error may share. So may the message of a refused
+        // row, which quotes its text: the outer exceptions hold the query's values, and the driver's the row that broke a
+        // constraint (23) or that has a value of the wrong kind (22). 55P03 is a lock's timeout.
+        $cause = $failure;
+        while ($cause->getPrevious() instanceof PDOException) {
+            $cause = $cause->getPrevious();
+        }
+        $isDatabaseAway = $cause instanceof PDOException
+            && ! in_array(substr((string) $cause->getCode(), 0, 2), ['22', '23'], true)
+            && ($cause instanceof DeadlockException || $cause->getCode() === '55P03' || $this->causedByConcurrencyError($cause) || $this->causedByLostConnection($cause));
         if ($isDatabaseAway || $failure instanceof LockTimeoutException) {
             throw $failure;
         }

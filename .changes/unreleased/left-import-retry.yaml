@@ -1,0 +1,3 @@
+kind: Fixed
+body: "**Laravel PHP:** An import reports a row that the database refuses, also where the text of the row reads as a lost connection or a locked database. The import tried it again and then stopped."
+time: 2027-01-02T12:29:00+07:00

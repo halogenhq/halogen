@@ -8,11 +8,10 @@ import (
 	"html"
 	"html/template"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -430,13 +429,18 @@ func (l *panelLook) head(ctx context.Context, brandName, path string, dark bool)
 	return template.HTML(head.String()) //nolint:gosec // Every attribute is escaped, and the CSS's values were checked at boot.
 }
 
+// A letter as a reader sees it: a flag's two halves, or a character with its marks and what it's joined to. The
+// standard library has no segmenter.
+var firstLetter = regexp.MustCompile(`^(?:[\x{1F1E6}-\x{1F1FF}]{2}|.` + marks + `*(?:\x{200D}.` + marks + `*)*)`)
+
+const marks = `[\p{M}\x{1F3FB}-\x{1F3FF}\x{E0020}-\x{E007F}]`
+
 // The tab's icon of a panel that sets none: the sidebar's mark of the brand name, whose initials core's `initials` gives.
 func brandIcon(brandName string) string {
 	var initials strings.Builder
 	words := strings.Fields(brandName)
 	for _, word := range words[:min(len(words), 2)] {
-		first, _ := utf8.DecodeRuneInString(word)
-		initials.WriteRune(unicode.ToUpper(first))
+		initials.WriteString(strings.ToUpper(firstLetter.FindString(word)))
 	}
 	svg := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#151713"/><text x="16" y="16" dy=".35em" fill="#ffffff" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="600" text-anchor="middle">` + html.EscapeString(initials.String()) + `</text></svg>`
 

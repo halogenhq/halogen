@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The file of an import's failed rows goes back in once it is corrected. It quotes the last name that a spreadsheet would run as a formula, which the import reads without the quote, and has one column of reasons, however often a row comes back.",
+    "description": "The file of an import's failed rows goes back in once it is corrected. It quotes the last name that a spreadsheet would run as a formula, which the import reads without the quote, and has one column of reasons, however often a row comes back and whichever language it was made in.",
     "persona": "admin",
     "env": { "QUEUE_CONNECTION": "sync" },
     "steps": [
@@ -15,7 +15,7 @@
                 "inertia": true,
                 "from": "/admin/forge/subscribers",
                 "form": { "mapping[email]": "Email", "mapping[first_name]": "First name", "mapping[last_name]": "Last name" },
-                "files": { "file": { "name": "failures.csv", "content": "Email,First name,Last name,Error\r\nzz-dash,Mai,'-,An old reason\r\n" } }
+                "files": { "file": { "name": "failures.csv", "content": "Email,First name,Last name,Error,Lỗi\r\nzz-dash,Mai,'-,An old reason,Một lý do cũ\r\n" } }
             },
             "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
         },

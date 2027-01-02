@@ -626,15 +626,16 @@ impl Importer {
         })
     }
 
-    // The columns that the file of the failed rows repeats: no sensitive one, nor the `error` of a file of failed rows
-    // that came back.
-    fn repeated_columns(&self, headers: &[String], mapping: &[(String, usize)], error: &str) -> Vec<usize> {
+    // The columns that the file of the failed rows repeats: no sensitive one, nor one of `errors`, the headings that a
+    // file of failed rows has for its reasons in each language.
+    fn repeated_columns(&self, headers: &[String], mapping: &[(String, usize)], errors: &[String]) -> Vec<usize> {
         let is_sensitive = |name: &str| self.column_of(name).is_some_and(|(column, _)| column.is_sensitive);
         (0..headers.len())
             .filter(|index| {
                 let mut readers = mapping.iter().filter(|(_, read)| read == index).peekable();
                 let is_read = readers.peek().is_some();
-                (is_read || headers[*index].trim() != error) && !readers.any(|(name, _)| is_sensitive(name))
+                let is_error = errors.iter().any(|error| headers[*index].trim() == error);
+                (is_read || !is_error) && !readers.any(|(name, _)| is_sensitive(name))
             })
             .collect()
     }
@@ -988,7 +989,8 @@ impl QueuedImport {
 
     fn failures_csv<U: PanelUser>(&self, panel: &AnyPanel<U>, importer: &Importer, failures: Vec<Failure>) -> String {
         let error = panel.trans("imports.failures.error", &[]);
-        let columns = importer.repeated_columns(&self.headers, &self.mapping, &error);
+        let errors = panel.trans_in_each_locale("imports.failures.error");
+        let columns = importer.repeated_columns(&self.headers, &self.mapping, &errors);
         let line = |row: &[String], error: &str| {
             let cells = columns.iter().map(|index| row.get(*index).map_or("", String::as_str));
             export::csv::line(cells.chain([error]).map(|cell| (cell.into(), true)))
@@ -1546,9 +1548,10 @@ mod tests {
             ImportColumn::new(Post::TITLE),
             ImportColumn::new(Post::VIEWS).sensitive(),
         ]);
-        let headers = ["Title", "Notes", "Reads", " Error "].map(str::to_owned);
+        let headers = ["Title", "Notes", "Reads", " Error ", "Lỗi"].map(str::to_owned);
+        let errors = ["Error", "Lỗi"].map(str::to_owned);
         let mapping = |title| [("title".to_owned(), title), ("views".to_owned(), 2)];
-        let repeated = |title| action.importer().repeated_columns(&headers, &mapping(title), "Error");
+        let repeated = |title| action.importer().repeated_columns(&headers, &mapping(title), &errors);
         assert_eq!(repeated(0), [0, 1]);
         assert_eq!(repeated(3), [0, 1, 3], "the import reads the column");
     }
