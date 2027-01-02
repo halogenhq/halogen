@@ -151,6 +151,8 @@ Stat::new("Shipping, Germany", 1250.5)
 
 Both methods also accept a number written as text, such as `"1250.50"`. A currency is a code of three letters, and a locale is a language tag such as `de-DE`. If you pass something else, the widget fails when it loads.
 
+If your column stores amounts in cents, or in the smallest unit of another currency, add `minor_units`. A sum of `1999` is then $19.99 in dollars and ¥1,999 in yen. The [goal](#targets) is read the same way, so write it in cents too.
+
 ### Dates
 
 You may show a date or a time. Halogen writes it in the language and time zone of the user:
@@ -248,6 +250,25 @@ Stat::of(context.scope::<Customer>(Customer::query()))
 Set the comparison before you count. Halogen adds the dates to your query, so don't limit it to a period yourself. The query runs twice, once for each period.
 
 If the days before gave zero or no value, there is nothing to compare with, and the change doesn't appear. The shortest period is one day.
+
+### Comparing the days you name
+
+To cover two dates instead of a number of days, use the `compare_between` method. It takes the date column, the first day and the last day. In this example, the stat counts the customers of a sale that ran for 11 days, and compares them with the 11 days before it:
+
+```rs title="src/admin/widgets/shop_overview.rs"
+let first = civil::date(2026, 11, 20);
+let last = civil::date(2026, 11, 30);
+
+let stat = Stat::of(context.scope::<Customer>(Customer::query()))
+    .label("New customers during the sale")
+    .compare_between(Customer::created_at, first, last)
+    .count()
+    .await?;
+```
+
+Both days count in full, from midnight to midnight in the [user's time zone](../panels/languages.md#time-zones). If the last day is today or later, both figures stop at the current time of day, so a morning is compared with a morning. A [trend](charts.md#trends) between the same dates covers the same days.
+
+The dates may come from the [filters of a dashboard](dashboards.md#period). A stat with two dates can't offer ranges, because the dates already say what it covers.
 
 ### Letting the user choose the days
 
@@ -464,6 +485,7 @@ These methods read a figure from your records.
 | Query | `Stat::of` | Starts from the records of a query. |
 | Label | `label` | Replaces the label of the model or column. |
 | Comparison | `compare_previous` | Compares with the same number of days before. |
+| Days you name | `compare_between` | Covers the days between two dates, and compares with as many days before. |
 | Ranges | `ranges` | Lets the user choose the period. |
 | Range choices | `StatRange::days`, `MonthToDate`, `QuarterToDate`, `YearToDate` | Name a period. |
 | Count | `count` | Counts the records. |
@@ -477,6 +499,7 @@ These methods change what a card shows.
 |---|---|---|
 | Value | `Stat::new` | Shows a value you already have. |
 | Money | `money` | Shows an amount in a currency. |
+| Minor units | `minor_units` | Reads an amount and its goal in cents. |
 | Locale | `locale` | Formats the number for one place. |
 | Moments | `Formatted::date`, `date_time`, `time`, `since` | Show a date, a time or how long ago. |
 | Size and duration | `Formatted::bytes`, `duration` | Show a size or a length of time. |

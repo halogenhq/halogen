@@ -77,6 +77,46 @@ FileEntry::make($product->manual)->disk('public')->fileNames($product->manual_na
 
 The file also has this name when someone downloads it.
 
+## Loading files from elsewhere
+
+A product's certificates may be in a directory or a table of their own, and not in one of the product's fields. You may list them using `FileEntry::loaded`. Give the entry a name and a function that loads the files:
+
+```php title="app/Admin/ProductResource.php"
+use Halogen\Entries\FileEntry;
+
+FileEntry::loaded('certificates', Certificates::of(...))->disk('local'),
+```
+
+```php title="app/Admin/Certificates.php"
+use App\Models\Product;
+use Halogen\Files\EntryFile;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Storage;
+
+final class Certificates
+{
+    /**
+     * @param  Collection<int, Product>  $products
+     * @return array<int, list<EntryFile>>
+     */
+    public static function of(Collection $products): array
+    {
+        $files = [];
+        foreach ($products as $product) {
+            foreach (Storage::disk('local')->files("certificates/{$product->id}") as $place => $path) {
+                $files[$product->id][] = new EntryFile($path, 'Certificate '.($place + 1).'.pdf');
+            }
+        }
+
+        return $files;
+    }
+}
+```
+
+An `EntryFile` holds the path on the entry's disk and the name that your team sees. Without a name, the entry shows the last part of the path. The files appear in the order that you return them.
+
+If the answer leaves the record out, the entry shows its placeholder.
+
 ## Opening a file
 
 Images, PDFs, audio and video open in a viewer over the page. In the viewer, your team may zoom an image, walk through the files with the arrow keys, download the file or open it in another tab. When they close it, they're back where they were.
@@ -104,7 +144,7 @@ Halogen reads each file from its disk every time the page opens. This takes long
 
 ### Files on another address
 
-The panel serves PDFs itself, but the browser loads images, audio and video straight from the disk. If the disk has an address of its own, such as an S3 bucket, add the address to your [content security policy](../production/security.md#allowing-another-address). Allow it for images, and for audio and video if you keep any there.
+The panel serves PDFs itself, but the browser loads images, audio and video straight from the disk. If the disk has an address of its own, such as an S3 bucket, allow the disk in your [content security policy](../production/security.md#allowing-the-files-of-a-disk).
 
 ## Choosing the kind of URL
 
@@ -134,5 +174,6 @@ A file entry also has the [methods that entries share](entries.md).
 | Option | Method | Does |
 |---|---|---|
 | Files | `FileEntry::make` | List one file or several. |
+| Files from elsewhere | `FileEntry::loaded`, `new EntryFile` | List the files that your function returns. |
 | Storage | `disk`, `visibility` | Choose a disk and public or signed URLs. |
 | Names | `fileNames` | Show the names that the files had when they were uploaded. |

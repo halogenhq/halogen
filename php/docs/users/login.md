@@ -83,6 +83,26 @@ The limit is at least two minutes, and at most `SESSION_LIFETIME`, which would e
 
 Halogen dispatches `LoggedOutForInactivity` when the browser of such a user next opens a page. A browser that never comes back sends none.
 
+## Limiting how long a login lasts
+
+Someone who works all day is never idle, so their login doesn't end. You may end every login after a set time, however busy the user is, using the `loginLifetime`, in seconds, method:
+
+```php title="app/Providers/AdminPanelProvider.php"
+->loginLifetime(8 * 3600);
+```
+
+One minute before the end, a dialog says that the login is about to end. The user may close it, save their work and log in again. The login page says why they were logged out.
+
+The time counts from the login, and nothing moves it, not even [confirming a password](profile.md#what-counts-as-a-confirmation). The limit is at least two minutes. It may be longer than `SESSION_LIFETIME`, which only ends a login that nobody uses. These are common recommendations:
+
+| Source | Limit |
+|---|---|
+| [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#session-expiration), for an application that someone uses all day at work | 4 to 8 hours |
+| [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html), for a login with two factors (AAL2) | 24 hours at most |
+| NIST SP 800-63B, for its highest level (AAL3) | 12 hours at most |
+
+A panel may have both limits. Like the idle one, this limit [takes "Remember me" away](#what-else-a-limit-changes), and the next login opens the panel's first page. Halogen dispatches `LoginExpired` when the browser of such a user next opens a page.
+
 ## Hiding what is typed
 
 A button in the password field shows the password as it is typed. If your team works at a shared counter, you may remove it using `withoutRevealablePasswords`:
@@ -238,7 +258,30 @@ final class TeamLogin extends Login
 
 This check runs once the fields are valid. Read the values of your own fields from the request. Each refusal counts as a failed login.
 
-If you need to change what the user typed, call `dehydrateStateUsing` on the login field. Halogen looks for the account with the changed value.
+### Ignoring capitals in the address
+
+Halogen looks for the address as the user typed it. On PostgreSQL and SQLite, `Ana@Example.com` doesn't find an account that you saved as `ana@example.com`. If you save every address in lowercase, turn what the user types into lowercase too, using `dehydrateStateUsing` on the login field:
+
+```php title="app/Admin/Pages/TeamLogin.php"
+use Halogen\Accounts\Login;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Form;
+use Illuminate\Support\Str;
+
+final class TeamLogin extends Login
+{
+    public function form(Columns $columns): Form
+    {
+        return Form::make([
+            $this->login($columns)->dehydrateStateUsing(fn (string $email): string => Str::lower($email)),
+            $this->password($columns),
+            $this->remember($columns),
+        ])->columns(1);
+    }
+}
+```
+
+Halogen looks for the account with the changed value. Check your users table first, because an account that you saved with capitals can't log in through this form. If your panel [resets passwords](password-reset.md#changing-the-forms), change the address in the form that asks for a link in the same way.
 
 ## Logging in without a password
 
@@ -291,7 +334,7 @@ You may keep a record of logins, or warn a user about one, by listening for an e
 - `Failed` when the login form or a [social login](social-login.md) refuses someone.
 - `Lockout` when one of these two is over a limit.
 
-Halogen adds `LoggedOutForInactivity`, in `Halogen\Events`, after the panel [logged out an idle user](#idle-timeout).
+Halogen adds two in `Halogen\Events`: `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout), and `LoginExpired` after it ended [a login that lasted too long](#login-lifetime).
 
 ## Available methods
 
@@ -301,6 +344,7 @@ These are the methods of the panel:
 |---|---|---|
 | Login column | `loginField` | Choose the column users log in with. |
 | Idle logout | `idleTimeout` | Log out a user who does nothing for this long. |
+| Login lifetime | `loginLifetime` | End a login after this long. |
 | Reveal button | `withoutRevealablePasswords` | Remove the button that shows a password. |
 | Network limit | `loginRateLimit` | Set how many logins may fail from one network. |
 | Answer time | `timebox` | Set the least time a login takes. |

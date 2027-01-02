@@ -128,7 +128,7 @@ form.NewMarkdownEditor(&o.Notes).ToolbarButtons(
 ),
 ```
 
-The editor takes PNG, JPEG, GIF and WebP images of up to 12 MB. When someone saves the form, Halogen stores the images on the disk named `public` and writes their URLs into the Markdown.
+Your team may then press the button, paste an image into the text or drop it there. The editor takes PNG, JPEG, GIF and WebP images of up to 12 MB. When someone saves the form, Halogen stores the images on the disk named `public` and writes their URLs into the Markdown.
 
 Your team may also type the URL of an image on another site. The server refuses a URL on your own disk, unless the image already belongs to this text.
 

@@ -116,7 +116,9 @@ func StockTable(p *models.Product) *table.Table {
 
 ```
 
-The function runs on the server for each row. To leave a row as it is, return an empty string.
+The function runs on the server for each row. To leave a row as it is, return an empty string. On a phone and on a [board](board.md), the record's card takes the tint.
+
+Not everyone can tell two colors apart, so show a column that says the same, as the stock does here.
 
 ### Placing the row's actions
 

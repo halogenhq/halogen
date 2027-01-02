@@ -16,9 +16,11 @@ The log covers these events:
 - starting and finishing an import, and downloading an export
 - failing to delete the files of a record that's gone
 - being refused access, if the user is signed in
-- signing in and out, and every [change to how a user signs in](#changes-to-an-account)
+- signing in and out, a failed second step, and every [change to how a user signs in](#changes-to-an-account)
 
 An entry says what happened, such as "Deleted" or "Restored". For an action of your own, it says "Ran Cancel order", or the words that you give with [`PastLabel`](../actions/index.md#naming-what-it-did).
+
+While an admin [acts as a colleague](../users/impersonation.md), each entry names both: "Sam Rivera, by Minh Nguyen".
 
 An entry also keeps the [title of its record](labels-and-urls.md#name-individual-records), such as "Order 1042". The title stays readable after someone deletes the record.
 
@@ -53,6 +55,7 @@ Someone who takes over an account often changes its password or adds a passkey o
 | Changed their password | A user sets a new password on their [profile](../users/profile.md). | |
 | Reset their password | A user sets one through a [reset link](../users/password-reset.md). | |
 | Turned on two-factor authentication, Turned off two-factor authentication | A user changes their [second factors](../users/multi-factor-authentication.md). | Which factor |
+| Failed the second step of a login | Someone gives the right password and then a wrong code or passkey. Further wrong answers in the same login add no entry. | Which factor |
 | Replaced their recovery codes | A user asks for a fresh set. | |
 | Added a passkey, Removed a passkey | A user changes their passkeys. | |
 | Asked to change their email address | The new address gets its link. | |
@@ -96,7 +99,7 @@ ActivityLogPage(policies.ViewActivity).
 ActivityLogRetention(365 * 24 * time.Hour)
 ```
 
-The other two methods are optional. One adds [a page with every entry](#adding-the-activity-page), and the other [deletes old entries](#deleting-old-entries). Call them after `ActivityLog`.
+The other two methods are optional. One adds [a page with every entry](#adding-the-activity-page), which you may also let people [export](#exporting-the-entries). The other [deletes old entries](#deleting-old-entries). Call them after `ActivityLog`.
 
 Several panels may share one table. Each panel only shows its own entries. If the table or its `record_title` column is missing, `laravel halogen:doctor` tells you.
 
@@ -347,6 +350,24 @@ If the panel has [tenants](../users/tenancy.md), the page belongs to one of them
 
 If a resource uses a [custom data source](custom-data-sources.md), the source must be able to [tell a deleted record from a private one](custom-data-sources.md#telling-a-deleted-record-from-a-private-one). Otherwise, the page leaves those entries out.
 
+### Exporting the entries
+
+By default, nobody can export the page. To add an **Export** button, pass an ability to `ActivityLogExport`:
+
+```go title="admin/panel.go"
+ActivityLog(ActivityLog).
+ActivityLogPage(policies.ViewActivity).
+ActivityLogExport(policies.ExportActivity)
+```
+
+The button appears for a user whom both this ability and the page's allow. They choose the columns, then download a CSV file of the entries that the page shows them with its search and filters, from every page of the list.
+
+The file has a row for each field that an entry changed, with its value before and after. An entry without changes has one row. A secret value says only that it changed. The time of an entry is in the reader's time zone.
+
+A person may export ten times a minute, and the file must be ready within five minutes. For a long log, filter it by date first.
+
+Each export is an entry of the log too, with **Activity** as its resource.
+
 ### Linking to one person's entries
 
 You may link to the page with a filter for one person using `ActivityURL`. This example gives each admin a link to their own changes:
@@ -412,7 +433,7 @@ If you read the table yourself, each entry has these parts:
 | Panel, resource and record key | Where the record is. A page with a form has its own name in place of the resource. An action without a record has only the resource or the page. An action of the whole panel has neither. |
 | Record title | What the record was called when the entry was written. It is empty for an entry without a record, and for a title that is secret. |
 | Actor | The person who made the change. While an admin acts as a colleague, it is the colleague. |
-| Origin | Whether the change came from the panel, the API, the assistant or an MCP client. |
+| Origin | Whether the change came from the panel, the API, the assistant or an MCP client. While an admin acts as a colleague, it has the admin's ID. |
 | Batch | A key shared by the entries of one bulk action. |
 | Tenant | The tenant in which the change was made. |
 | Changes | Each field with its value before and after, and the titles of the related records that it names. In a list of related records, a record that the save didn't change is only its key. For a login or a change to an account, what the entry [also holds](#changes-to-an-account), such as `ip`. |
@@ -425,6 +446,7 @@ These methods keep the log and decide who reads it.
 |---|---|---|
 | Log | `ActivityLog`, `activitylog.New` | Record events and show timelines. |
 | Page | `ActivityLogPage` | Add a page with every entry. |
+| Export | `ActivityLogExport` | Let people export the page. |
 | Age | `ActivityLogRetention` | Set how long entries are kept. |
 | Off | `WithoutActivityLog` | Leave out a resource or a page. |
 | Permission | `ViewActivity` | Decide who reads a record's history. |

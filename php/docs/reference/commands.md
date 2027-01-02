@@ -38,7 +38,7 @@ php artisan halogen:install --renderer=vue
 
 `--renderer` names the [renderer](../getting-started/installation.md#choosing-a-renderer) that draws your panel: `react`, `vue` or `svelte`. If you leave it out, the command asks. For a renderer of your own, pass its class.
 
-The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`, and offers to install Larastan, which [checks your columns](.md#compile-errors) while you write them.
+The command writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`, and offers to install Larastan, which [checks your columns](error-messages.md#compile-errors) while you write them.
 
 The panel is called `admin` unless you pass another name, as in `php artisan halogen:install office`. The name is the panel's ID and its address.
 
@@ -95,7 +95,9 @@ The `make:halogen-*` commands write ordinary code for you to change. A few optio
 | `--panel` | Choose the panel, by its ID. The default is `admin`. |
 | `--force`, `-f` | Replace a file that exists. Without it, the command stops. |
 
-The classes go to a directory named after the panel, such as `app/Admin`. Each command prints the line that registers what it wrote. Add it to your panel or resource.
+The classes go to a directory named after the panel, such as `app/Admin`. The panel finds the resources, the pages and the dashboards there by itself. A command adds an export, an import and a relation manager to the resource of the model, and a component to the asset module in your panel's provider.
+
+If the file is laid out in another way, the command leaves it alone and prints the line to add. For anything else, such as an action, a widget or a plugin, it always prints the line.
 
 ### make
 
@@ -142,7 +144,7 @@ php artisan make:halogen-exporter Order
 
 | Option | Does |
 |---|---|
-| `--xlsx` | Write an Excel workbook in the queue, beside the CSV file. It needs OpenSpout [5.20.2 or later](../resources/exporting.md). |
+| `--xlsx` | Write an Excel workbook in the queue, beside the CSV file. It needs OpenSpout [5.21.0 or later](../resources/exporting.md). |
 
 ### make
 
@@ -213,16 +215,17 @@ A panel without a home of your own shows Halogen's.
 This command writes a [widget](../widgets/index.md) for your dashboard:
 
 ```sh
-php artisan make:halogen-widget RecentOrders --table --resource=OrderResource
+php artisan make:halogen-widget RecentOrders --table --model=Order
 ```
 
 | Option | Does |
 |---|---|
 | `--stats` | Write a row of figures. This is the default. |
 | `--chart` | Write a chart. |
-| `--table` | List five records of the resource that you name with `--resource`: the latest, if its model has timestamps. |
+| `--table` | List five records of the model that you name with `--model`: the latest, if it has timestamps. |
 | `--element` | Draw the widget with a [custom element](../customization/custom-elements.md) of your own. |
-| `--model` | Count the records of this model, for figures and charts. To count several in a row of figures, repeat it, as in `--model=Order --model=Customer`. |
+| `--model` | Use the records of this model. To count several in a row of figures, repeat it, as in `--model=Order --model=Customer`. |
+| `--resource` | Choose the resource that a table reads, if the model has several. |
 
 The command prints the line that adds the widget to a dashboard.
 
@@ -280,22 +283,6 @@ This command writes `resources/css/halogen/theme.css`, the start of [a theme](..
 php artisan make:halogen-theme
 ```
 
-To write a theme that you can share, give it a name and add `--package`:
-
-```sh
-php artisan make:halogen-theme Soft --package --vendor=acme
-```
-
-### make
-
-This command writes a package with [icons of your own](../panels/appearance.md#icon-sets):
-
-```sh
-php artisan make:halogen-icon-set Phosphor --vendor=acme
-```
-
-Replace the drawings in its `icons.json`, then run the test it comes with. The names `Phosphor` and `PhosphorIcons` give the same package.
-
 ### make
 
 This command writes a [plugin](../plugins/build-a-plugin.md) inside your application:
@@ -308,18 +295,13 @@ php artisan make:halogen-plugin StockAlerts --element
 |---|---|
 | `--element` | Draw its parts with [custom elements](../customization/custom-elements.md). |
 | `--package` | Write [a package](../plugins/publish-a-plugin.md) that you can share. |
-| `--migration` | Add a table of its own. It needs `--package`. |
+| `--migration` | Add a table of its own. |
+| `--vendor` | Put your name before the package's, as in `acme/halogen-stock-alerts`. |
+| `--repository` | Give the address of its repository. You need it, because the files of the package name it. |
 
-### Options of a package
+The last three options are for a package, so they need `--package`.
 
-A theme, an icon set or a plugin to share gets a directory of its own under `packages`. These options name it:
-
-| Option | Does |
-|---|---|
-| `--vendor` | Put your name before the package's, as in `acme/halogen-soft-theme`. |
-| `--repository` | Give the address of its repository. |
-
-To use the package in your application, [install it](../plugins/index.md#install) like any other.
+To use a package that you wrote in your application, [install it](../plugins/index.md#install) like any other.
 
 ## Changing the templates
 
@@ -341,7 +323,7 @@ The first part of a name tells you what the template is for:
 | `resource`, `policy`, `relation-manager` | The commands for a resource and a relation manager |
 | `action*`, `page*`, `dashboard`, `widget`, `cluster` | The command of that name |
 | `component*`, `element.*`, `elements.js`, `extensions.ts` | The command for a component |
-| `plugin*`, `plugin/`, `package/` | The commands for a plugin, a theme and an icon set |
+| `plugin*`, `plugin/`, `package/` | The command for a plugin |
 
 A policy that refuses everyone comes from Laravel's own `make:policy`.
 
@@ -360,9 +342,10 @@ php artisan halogen:doctor --strict
 | Option | Does |
 |---|---|
 | `--strict` | Exit with `1` when it finds something. |
+| `--advisories` | Also [look for known security problems](../production/health-checks.md#advisories) in Halogen. |
 | `--json` | Print the report [as JSON](../production/health-checks.md#reading-the-report-as-json). |
 
-It also looks at the panel's published assets, the queue and the settings of production. On your own machine, where `APP_ENV` is `local`, it also says what your PHPStan lacks to check your columns, which `--strict` doesn't count. For known security problems in your packages, use `composer audit`.
+It also looks at the panel's published assets, the queue and the settings of production. On your own machine, where `APP_ENV` is `local`, it also says what your PHPStan lacks to check your columns, which `--strict` doesn't count. For known security problems in your other packages, use `composer audit`.
 
 You may run it in a test, so that a mistake never reaches production:
 
@@ -384,7 +367,7 @@ The `halogen:lang` command adds Halogen's messages to a language file of your ap
 php artisan halogen:lang es
 ```
 
-It writes to `lang/es.json`, with the English text as the key and an empty translation. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
+It writes to `lang/es.json`, with the English text as the key. The translation is the [community's](../panels/languages.md#community-languages) if the language has one, and empty otherwise. Messages that you translated already stay as they are. Run it again after an upgrade to get the messages that Halogen added. For English and Vietnamese it does nothing, because Halogen has them.
 
 `halogen:doctor` lists the labels of your own that a language leaves in English.
 
@@ -392,7 +375,7 @@ It writes to `lang/es.json`, with the English text as the key and an empty trans
 
 ## Cleaning up
 
-The `halogen:prune` command deletes files and rows that aren't needed, such as old exports and uploads that were never saved:
+The `halogen:prune` command deletes files and rows that aren't needed, such as old exports, uploads that were never saved and the old rows of a plugin:
 
 ```sh
 php artisan halogen:prune
@@ -407,6 +390,20 @@ Schedule::command('halogen:prune')->hourly();
 ```
 
 If one part fails, the command goes on with the others and exits with `1` at the end. If it can't delete the record of an import's rows, it keeps the files of old exports and imports until the next run. See [what the cleanup deletes](../production/queues-and-files.md#schedule-halogenprune), and after how long.
+
+## Erasing a user
+
+The `halogen:forget-user` command erases a user from the tables that your panels keep, by their ID. Run it before you delete them:
+
+```sh
+php artisan halogen:forget-user 7
+```
+
+It prints how many rows it changed in each table. [Personal Data](../production/personal-data.md#removing-a-user) says what it deletes, what it empties and what is left for you.
+
+| Option | Does |
+|---|---|
+| `--panel` | Name a panel that the user logs in to, by its ID. You need it if your panels have users of several models. |
 
 ## Running the panel in production
 

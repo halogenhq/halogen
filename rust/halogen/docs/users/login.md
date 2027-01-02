@@ -109,6 +109,26 @@ If users log in on [a page of your application](#using-your-applications-login-p
 
 Halogen dispatches `LoggedOutForInactivity` when the browser of such a user next opens a page. A browser that never comes back sends none.
 
+## Limiting how long a login lasts
+
+Someone who works all day is never idle, so their login doesn't end. You may end every login after a set time, however busy the user is, using the `login_lifetime` method:
+
+```rs title="src/admin/mod.rs"
+.login_lifetime(8.hours())
+```
+
+One minute before the end, a dialog says that the login is about to end. The user may close it, save their work and log in again. The login page says why they were logged out.
+
+The time counts from the login, and nothing moves it, not even [confirming a password](profile.md#what-counts-as-a-confirmation). The limit is at least two minutes. It may be longer than `SESSION_LIFETIME`, which only ends a login that nobody uses. These are common recommendations:
+
+| Source | Limit |
+|---|---|
+| [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#session-expiration), for an application that someone uses all day at work | 4 to 8 hours |
+| [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html), for a login with two factors (AAL2) | 24 hours at most |
+| NIST SP 800-63B, for its highest level (AAL3) | 12 hours at most |
+
+A panel may have both limits. Like the idle one, this limit [takes "Remember me" away](#what-else-a-limit-changes), and the next login opens the panel's first page. Halogen dispatches `LoginExpired` when the browser of such a user next opens a page.
+
 ## Hiding what is typed
 
 A button in the password field shows the password as it is typed. If your team works at a shared counter, you may remove it using `without_revealable_passwords`:
@@ -298,7 +318,43 @@ impl Login for TeamLogin {
 
 This check runs once the fields are valid. Its first argument holds the values of your own fields. Each refusal counts as a failed login.
 
-If you need to change what the user typed, call `dehydrate_state_with` on the login field. Halogen looks for the account with the changed value.
+### Ignoring capitals in the address
+
+Halogen looks for the address as the user typed it. On PostgreSQL and SQLite, `Ana@Example.com` doesn't find an account that you saved as `ana@example.com`. If you save every address in lowercase, turn what the user types into lowercase too, using `dehydrate_state_with` on the login field:
+
+```rs title="src/admin/login.rs"
+use halogen::accounts::{Login, LoginFields};
+use halogen::form::Form;
+use halogen::json::Value;
+
+use crate::models::User;
+
+pub struct TeamLogin;
+
+impl Login for TeamLogin {
+    type User = User;
+    type Data = ();
+
+    fn form(form: Form<()>, fields: LoginFields<()>) -> Form<()> {
+        let LoginFields {
+            login,
+            password,
+            remember,
+            ..
+        } = fields;
+        form.components((
+            login.dehydrate_state_with(|email| match email {
+                Value::String(email) => Value::String(email.to_lowercase()),
+                other => other,
+            }),
+            password,
+            remember,
+        ))
+    }
+}
+```
+
+Halogen looks for the account with the changed value. Check your users table first, because an account that you saved with capitals can't log in through this form. If your panel [resets passwords](password-reset.md#changing-the-forms), change the address in the form that asks for a link in the same way.
 
 ## Logging in without a password
 
@@ -356,7 +412,7 @@ pub async fn enter_panel(
 }
 ```
 
-`record_login` notes the time of the login. A panel that [logs out idle users](#idle-timeout) only lets in a login with that time. A user without a password needs it too, when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
+`record_login` notes the time of the login. A panel that [logs out idle users](#idle-timeout) or [limits how long a login lasts](#login-lifetime) only lets in a login with that time. A user without a password needs it too, when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
 
 If your application has [Laravel's two-factor authentication](https://laravel.com/rust/docs/0.x/two-factor-authentication), write `auth.login(&user).with_two_factor().await?` instead. A user who turned it on is then asked for their code.
 
@@ -368,7 +424,7 @@ You may keep a record of logins, or warn a user about one, by listening for an e
 
 - `LoggedIn` after a login, once the user has passed any second factor. Its `remembered` field says whether "Remember me" brought the user back.
 - `LoggedOut` after they leave.
-- `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout).
+- `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout), and `LoginExpired` after it ended [a login that lasted too long](#login-lifetime).
 - `LoginFailed` when the login form or a [social login](social-login.md) refuses someone.
 - `Lockout` when one of these two is over a limit.
 
@@ -384,6 +440,7 @@ These are the methods of the panel:
 |---|---|---|
 | Login column | `#[auth(username)]` | Choose the column users log in with. |
 | Idle logout | `idle_timeout` | Log out a user who does nothing for this long. |
+| Login lifetime | `login_lifetime` | End a login after this long. |
 | Reveal button | `without_revealable_passwords` | Remove the button that shows a password. |
 | Network limit | `login_rate_limit` | Set how many logins may fail from one network. |
 | Answer time | `timebox` | Set the least time a login takes. |

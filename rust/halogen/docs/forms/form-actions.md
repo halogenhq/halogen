@@ -93,6 +93,8 @@ Implement `FormAction` for the model that the form edits. The action has three p
 - `authorize` decides who may run the action. It receives the record on the edit page and `None` on the create page.
 - `handle` does the work. Read a field using `get` and change one using `set`.
 
+The `Input` of an action that asks for nothing is `()`.
+
 ```rs title="src/admin/actions/use_customer_country.rs"
 use halogen::action::FormAction;
 use halogen::form::FormState;
@@ -106,6 +108,7 @@ pub struct UseCustomerCountry;
 
 impl FormAction<Order> for UseCustomerCountry {
     type User = User;
+    type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
@@ -127,6 +130,7 @@ impl FormAction<Order> for UseCustomerCountry {
     async fn handle(
         state: &mut FormState<Order>,
         _user: &User,
+        _: (),
     ) -> laravel::Result<ActionResult> {
         let customer = match state.get(Order::customer_id) {
             Some(id) => Customer::find(id).await?,
@@ -167,6 +171,81 @@ TextInput::new(Order::shipping_country).hint_action::<UseCustomerCountry>(),
 
 Place each action once in a form. Halogen finds an action by its name, so the panel doesn't start if two of them have the same one.
 
+## Asking for input
+
+Some actions need an answer first. For example, your team may write a product code as a department and a number, which the shop puts together. Give the action fields using `schema`, as you would for a [record action](../actions/modals.md#collecting-input). A click opens them in a modal:
+
+```rs title="src/admin/actions/compose_sku.rs" preview="A Compose the SKU dialog over the form, with a Department and a Number input and a Fill in the SKU button."
+use halogen::action::FormAction;
+use halogen::form::{FormState, TextInput};
+use halogen::{Action, ActionDefinition, ActionResult, Input};
+use laravel::auth::Access;
+use serde::{Deserialize, Serialize};
+
+use crate::models::{Product, ProductPolicy, User};
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct ComposeSkuInput {
+    pub department: String,
+    pub number: i32,
+}
+
+/// Builds a product code from its department and its number.
+#[derive(Action)]
+pub struct ComposeSku;
+
+impl FormAction<Product> for ComposeSku {
+    type User = User;
+    type Input = ComposeSkuInput;
+
+    fn definition(
+        definition: ActionDefinition<(), ComposeSkuInput>,
+    ) -> ActionDefinition<(), ComposeSkuInput> {
+        definition
+            .label("Compose")
+            .button()
+            .modal_heading("Compose the SKU")
+            .modal_submit_action_label("Fill in the SKU")
+            .schema((
+                TextInput::new(ComposeSkuInput::department)
+                    .required()
+                    .max_length(3)
+                    .placeholder("AUD"),
+                TextInput::new(ComposeSkuInput::number)
+                    .required()
+                    .min_value(1)
+                    .max_value(9999),
+            ))
+    }
+
+    async fn authorize(
+        user: &User,
+        _product: Option<&Product>,
+    ) -> laravel::Result<Access> {
+        Ok(ProductPolicy::create(user))
+    }
+
+    async fn handle(
+        state: &mut FormState<Product>,
+        _user: &User,
+        input: ComposeSkuInput,
+    ) -> laravel::Result<ActionResult> {
+        let department = input.department.to_uppercase();
+        state.set(Product::sku, format!("{department}-{:04}", input.number));
+        Ok(ActionResult::none())
+    }
+}
+```
+
+The struct is the action's `Input`, and `handle` receives it as the last argument. The server checks the values against the rules of the fields first. If one is wrong, its message shows in the modal. To refuse a value from `handle`, return an `InvalidInput` with a message for its field. Once the action has run, the modal closes and the form shows what changed.
+
+The fields work in the browser alone. You may use layouts, [conditions](conditional-fields.md) and [validation rules](validation.md), and a select with options that you list. The panel doesn't start if a field needs more:
+
+- A select that finds its options in the database or in another field, and an icon picker.
+- A file upload, a rich editor, and a Markdown editor whose toolbar attaches files.
+- A field with `after_state_updated`, or a wizard step with `after_validation`.
+- A field or a layout that a policy shows, using `visible_for` or `editable_for`.
+
 ## Asking for confirmation
 
 You may ask your team to confirm an action using `requires_confirmation`. To explain what will happen, use `modal_heading` and `modal_description`.
@@ -187,6 +266,7 @@ pub struct NormalizeSku;
 
 impl FormAction<Product> for NormalizeSku {
     type User = User;
+    type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
@@ -214,6 +294,7 @@ impl FormAction<Product> for NormalizeSku {
     async fn handle(
         state: &mut FormState<Product>,
         _user: &User,
+        _: (),
     ) -> laravel::Result<ActionResult> {
         if let Some(sku) = state.get(Product::sku) {
             state.set(Product::sku, sku.to_uppercase());
@@ -239,7 +320,7 @@ pub fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), 
 }
 ```
 
-A form action can't open a form of its own, have a keyboard shortcut, run on a queue, change a table row early or ask for a record's version. For any of these, use a [record action](../actions/modals.md).
+A form action can't open in a slide-over, have a second action in its modal's footer or a keyboard shortcut, run on a queue, change a table row early or ask for a record's version. For any of these, use a [record action](../actions/modals.md).
 
 ## Explaining why an action is unavailable
 
@@ -323,6 +404,7 @@ For the other methods of a button, see [actions](../actions/index.md).
 | Availability | `visible_with`, `disabled_with` | Show or disable the button with a function. |
 | Denial | `authorization_tooltip`, `authorization_notification` | Explain a denial in a tooltip or notification. |
 | Denial message | `authorization_message` | Explain a denial that has no message. |
+| Input | `schema`, `Input` | Ask for values in a modal. |
 | Confirmation | `requires_confirmation`, `modal_heading`, `modal_description` | Ask before making a change. |
 | Identity | `requires_password_confirmation` | Ask who is running the action. |
 | Frequency | `rate_limit` | Limit repeated runs. |

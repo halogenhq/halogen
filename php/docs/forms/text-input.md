@@ -295,6 +295,39 @@ TextInput::make($customer->phone)->tel()->nullable()->copyable(),
 
 For a button that changes the value, see [form actions](form-actions.md).
 
+## Inserting merge tags
+
+A merge tag stands for a value that you fill in later, such as the first name of a customer in the subject of an email. Pass the names and labels to `mergeTags`:
+
+```php title="app/Admin/NewsletterResource.php" preview="A Subject input with an open Insert a merge tag menu that offers First name and Country."
+use Halogen\Form\TextInput;
+
+TextInput::make($newsletter->subject)
+    ->required()
+    ->mergeTags(['first_name' => 'First name', 'country' => 'Country']),
+```
+
+The button in the input writes a tag where the cursor is, such as `{{ first_name }}`. Your team may also type it. If they write a tag that you didn't list, the form shows an error.
+
+The text keeps its tags when it is saved. Fill them in when you use it, with `MergeTags::fill`. Your function receives the name of each tag and returns its text, or `null` if it has none:
+
+```php title="app/Mail/NewsletterIssue.php"
+use Halogen\RichContent\MergeTags;
+use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Support\Str;
+
+public function envelope(): Envelope
+{
+    return new Envelope(subject: MergeTags::fill($this->text, fn (string $tag): ?string => match ($tag) {
+        'first_name' => Str::before($this->customer->name, ' '),
+        'country' => $this->customer->country,
+        default => null,
+    }));
+}
+```
+
+The result is plain text. Escape it before you put it in HTML. For a message with formatting, use a [rich editor](rich-editor.md#inserting-merge-tags), which has merge tags too.
+
 ## Suggesting values
 
 You may offer some common values using `datalist`. The browser suggests the ones that match as someone types:
@@ -361,7 +394,7 @@ TextInput::make($product->name),
 TextInput::make($product->slug)->deriveFrom($product->name, Derive::Slug)->required()->unique(),
 ```
 
-The slug stops following the name as soon as someone edits it. On the edit page, a saved slug that differs from the name's stays as it is. The server validates the slug like any other value.
+The slug stops following the name as soon as someone edits it. On the edit page, a saved slug that differs from the name's stays as it is. So does one that the edit page [disables](fields.md#preventing-changes). The server validates the slug like any other value.
 
 To combine several fields, use `deriveFromTemplate`. Each `{}` takes the value of the next field, in order:
 
@@ -413,6 +446,7 @@ A text input also has the [methods fields share](fields.md), [validation rules](
 | Text | `prefix`, `suffix` | Show text outside the value. |
 | Icons | `prefixIcon`, `suffixIcon` | Show an icon inside either end. |
 | Clipboard | `copyable` | Add a copy button. |
+| Merge tags | `mergeTags`, `MergeTags::fill` | Insert values to fill in later. |
 | Suggestions | `datalist` | Offer values without limiting the choices. |
 | Keyboard | `autocapitalize`, `autocomplete` | Suggest capitalization or autofill. |
 | Cleaning | `trim`, `withoutTrim`, `stripCharacters` | Remove characters or keep surrounding spaces. |

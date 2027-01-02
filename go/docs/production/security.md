@@ -20,6 +20,47 @@ The installer writes a rule for local work. Before you deploy, replace it with [
 
 You may also ask for a verified email address or a [second factor](../users/multi-factor-authentication.md).
 
+### Allowing only your own network
+
+Some companies want the panel to open only from their office or their VPN. Write a middleware that looks at the address of each request:
+
+```go title="network/network.go"
+import (
+	"slices"
+
+	"go.laravel.com/web"
+)
+
+// The addresses of the office and the warehouse.
+var shopNetwork = []string{"203.0.113.10", "203.0.113.20"}
+
+// OnlyFromTheShop refuses the requests from everywhere else.
+type OnlyFromTheShop struct{}
+
+func (OnlyFromTheShop) Handle(r *web.Request, next web.Next) *web.Response {
+	if !slices.Contains(shopNetwork, r.IP()) {
+		return web.Abort(403)
+	}
+
+	return next(r)
+}
+
+```
+
+Then add it to the panel:
+
+```go title="admin/panel.go"
+Middleware(network.OnlyFromTheShop{})
+```
+
+Anyone elsewhere gets a `403` response, on the login page too. If they leave the office while logged in, their next click gets the same.
+
+Behind a load balancer, [tell Laravel which proxies you trust](deployment.md#trusting-your-proxy-and-hosts). Otherwise every request seems to come from the load balancer.
+
+:::warning
+The panel's middleware doesn't run for the [HTTP API](../ai-and-api/http-api.md) or the [MCP server](../ai-and-api/mcp-server.md). If you use one of them, set the same rule in your proxy or firewall.
+:::
+
 ## Limiting records and actions
 
 Each resource has a [policy](../users/policies.md). A page may be old by the time somebody submits it, so Halogen checks the policy again when the request arrives.
@@ -52,7 +93,7 @@ You may turn it off using `WithoutHistoryEncryption`. The [health checks](health
 
 ### Keeping files private
 
-Keep exports, failed imports and uploads that wait for a save on [a private disk](queues-and-files.md#files). Anyone who has the address of a public file can open it without logging in.
+Keep exports, failed imports, the files that actions make and uploads that wait for a save on [a private disk](queues-and-files.md#files). Anyone who has the address of a public file can open it without logging in.
 
 By default, the panel uses your application's default disk, and you may choose another with `FilesDisk`. If that disk is public, the panel doesn't start. You may skip this check using `AllowPublicFilesDisk`, but only for a disk whose addresses nobody can guess or list.
 
@@ -104,7 +145,7 @@ It refuses `<object>`, `<embed>` and `<base>` elements.
 
 ### Allowing another address
 
-If your images come from a CDN, the browser refuses them until you allow its address. The same goes for audio and video on a disk with an address of its own, such as an S3 bucket. Use the `ContentSecurityPolicy` method:
+If your images come from a CDN, the browser refuses them until you allow its address. Use the `ContentSecurityPolicy` method:
 
 ```go title="admin/panel.go"
 ContentSecurityPolicy(halogen.DirectiveImgSrc, "https://cdn.shop.example.com")
@@ -127,6 +168,20 @@ Each call adds to the ones before it. You may allow addresses for these kinds of
 You don't need an entry for your own [components](../customization/custom-components.md). Most browsers ignore the address of a script. They run the scripts the panel loads, and those that these scripts load in turn.
 
 The panel won't start if you weaken the two strictest rules. For scripts, it refuses `*`, `'unsafe-inline'`, `'unsafe-eval'` and `'unsafe-hashes'`. For stylesheets, it refuses `'unsafe-inline'`.
+
+### Allowing the files of a disk
+
+If you keep files in a bucket, such as one on S3, the browser loads them from the bucket's address. Name the disk with the `ContentSecurityPolicyDisk` method, and your panel may show the disk's images, audio and video:
+
+```go title="admin/panel.go"
+ContentSecurityPolicyDisk("s3")
+```
+
+The policy allows the address of the disk's public URLs and the one that signs its private files. They follow the disk's configuration, so a bucket in staging needs no other code. If a disk reads through to another one, the files of both may show.
+
+You don't need this for a local disk, since your application serves its files.
+
+Laravel adds the `s3` disk only where `AWS_BUCKET` is set. Without it, the panel still starts, and logs a warning that the disk is missing. Set `AWS_DEFAULT_REGION` too, because the address of an S3 disk's private files holds its region.
 
 ### Adding a script or style of your own
 
@@ -178,13 +233,52 @@ When the log stays quiet, remove the call, since the policy protects nobody unti
 
 If your proxy sends a policy as well, the browser follows both. Allow the address in each of them.
 
+## Answering a company's questions
+
+Before a company lets its staff use your panel, it may send you a list of questions about security. These are the common ones, with what Halogen does and where to read more:
+
+| Question | Answer |
+|---|---|
+| Can we log in with our company's accounts? | Yes, with a provider that speaks [OpenID Connect](../users/company-login.md), such as Microsoft Entra ID, Okta, Keycloak or Google Workspace. |
+| Can we turn off passwords? | Yes. The [login page](../users/login.md#logging-in-without-a-password) then only shows your provider's button. |
+| Do our groups decide who may do what? | Yes, if your provider sends them. You [read the groups at each login](../users/company-login.md#giving-each-group-a-role) and save a role. |
+| Do you support SAML or SCIM? | [Neither](#saml-and-scim). |
+| Can you require a second factor? | Yes, for [everyone or for some users](../users/multi-factor-authentication.md#requiring-a-second-factor): an authenticator app, a code by email or a passkey. |
+| Who may see and change what? | You write [policies](../users/policies.md) in code. With the [Permissions plugin](https://halogenhq.dev/plugins/permissions), an admin edits the roles in the panel. |
+| Can we limit it to our network? | Yes, with a [middleware](#network). |
+| Are guessed passwords slowed down? | Yes. By default, one network may fail [five times a minute](../users/login.md#limit-failed-logins). |
+| Does a login end when nobody is there? | Yes, after the [time you choose](../users/login.md#idle-timeout). |
+| Can a user log out a lost device? | Yes, from [their profile](../users/profile.md#devices), with their password. For a user without one, [you end the session](../users/company-login.md#removing-someone). |
+| Is there an audit log? | Yes, once you turn on the [activity log](../resources/activity-log.md). It keeps who changed what, when, and the values before and after. While an admin [acts as a colleague](../users/impersonation.md), a change is in the colleague's name, and the log also shows when that started and stopped. |
+| Can we export the log, and how long do you keep it? | It [exports to CSV](../resources/activity-log.md#exporting-the-entries). You choose [how long it stays](../resources/activity-log.md#deleting-old-entries). By default, it stays forever. |
+| Can you send events to our monitoring? | Yes. Listen to the [security events](../reference/events.md#security-events) and the [write events](../reference/events.md#write-events), and pass them on. |
+| Is our data apart from that of other customers? | With tenants, each customer only reaches its own records. They [share one database](../users/tenancy.md). |
+| How is access by scripts and AI limited? | An [access token](../ai-and-api/access-tokens.md#choosing-what-a-token-may-do) has scopes and an end date, and never more rights than its owner. |
+| What personal data do you store? | The [list](personal-data.md#what-the-panel-stores) says what, where and for how long. |
+| Do you make backups? | That is up to you. [Backing up](deployment.md#backing-up) says what a backup needs, and the [Backup plugin](https://halogenhq.dev/plugins/backup) shows yours in the panel. |
+| Has somebody from outside tested it? | No. [Project status](../prologue/project-status.md#what-the-security-reviews-found) lists what the project's own reviews found. |
+| How do we report a hole? | [Privately on GitHub](../prologue/support-policy.md#security-policy). You get an answer within 7 days. |
+| Is it accessible? | It aims for WCAG 2.2 at level AA. [Nobody outside the project has audited it](../prologue/support-policy.md#accessibility). |
+
+Where your answer depends on your own code, such as a policy or a listener, check it before you send it.
+
+### SAML and SCIM
+
+Halogen has neither.
+
+If your customer's provider only speaks SAML, put a broker between the two. It speaks SAML to your customer and OpenID Connect to your panel. Keycloak can do this, and then you set it up as on the page about [company login](../users/company-login.md). You may also write the login yourself, on [a page of your application](../users/login.md#using-your-applications-login-page).
+
+With SCIM, a company adds and removes users in your application as its staff changes. Without it, the code on the page about [company login](../users/company-login.md#giving-each-group-a-role) adds a user at their first login and updates their role at each one. Someone who leaves can't log in again, but a login that is still open stays until it ends. [Removing someone](../users/company-login.md#removing-someone) shows how to end it at once.
+
 ## Available methods
 
 These methods go on the panel:
 
 | Option | Method | Does |
 |---|---|---|
+| Network | `Middleware` | Run your own check on every request to the panel. |
 | Address | `ContentSecurityPolicy` | Allow content from another address. |
+| Disk | `ContentSecurityPolicyDisk` | Show the images, audio and video of a disk with an address of its own. |
 | Reports in your log | `ContentSecurityPolicyReportToPanel` | Log what the browser refused. |
 | Reports elsewhere | `ContentSecurityPolicyReportTo` | Send the reports to a service. |
 | Trial | `ContentSecurityPolicyReportOnly` | Report without refusing. |

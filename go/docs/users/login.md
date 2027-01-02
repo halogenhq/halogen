@@ -98,6 +98,26 @@ If users log in on [a page of your application](#using-your-applications-login-p
 
 Halogen dispatches `LoggedOutForInactivity` when the browser of such a user next opens a page. A browser that never comes back sends none.
 
+## Limiting how long a login lasts
+
+Someone who works all day is never idle, so their login doesn't end. You may end every login after a set time, however busy the user is, using the `LoginLifetime` method:
+
+```go title="admin/panel.go"
+LoginLifetime(8 * time.Hour)
+```
+
+One minute before the end, a dialog says that the login is about to end. The user may close it, save their work and log in again. The login page says why they were logged out.
+
+The time counts from the login, and nothing moves it, not even [confirming a password](profile.md#what-counts-as-a-confirmation). The limit is at least two minutes. It may be longer than `SESSION_LIFETIME`, which only ends a login that nobody uses. These are common recommendations:
+
+| Source | Limit |
+|---|---|
+| [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#session-expiration), for an application that someone uses all day at work | 4 to 8 hours |
+| [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html), for a login with two factors (AAL2) | 24 hours at most |
+| NIST SP 800-63B, for its highest level (AAL3) | 12 hours at most |
+
+A panel may have both limits. Like the idle one, this limit [takes "Remember me" away](#what-else-a-limit-changes), and the next login opens the panel's first page. Halogen dispatches `LoginExpired` when the browser of such a user next opens a page.
+
 ## Hiding what is typed
 
 A button in the password field shows the password as it is typed. If your team works at a shared counter, you may remove it using `WithoutRevealablePasswords`:
@@ -280,7 +300,40 @@ func fromShopNetwork(r *web.Request, _ struct{}) error {
 
 This check runs once the fields are valid. Its second argument holds the values of your own fields. Each refusal counts as a failed login.
 
-If you need to change what the user typed, call `DehydrateStateFunc` on the login field. Halogen looks for the account with the changed value.
+### Ignoring capitals in the address
+
+Halogen looks for the address as the user typed it. On PostgreSQL and SQLite, `Ana@Example.com` doesn't find an account that you saved as `ana@example.com`. If you save every address in lowercase, turn what the user types into lowercase too, using `DehydrateStateFunc` on the login field:
+
+```go title="admin/login.go"
+import (
+	"strings"
+
+	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/form"
+)
+
+// TeamLogin returns the panel's login page, which takes an address in any
+// case.
+func TeamLogin() *accounts.Page[struct{}, accounts.LoginFields] {
+	return accounts.NewLogin[struct{}]().Form(teamLoginForm)
+}
+
+func teamLoginForm(_ *struct{}, fields accounts.LoginFields) *form.Form {
+	return form.New(
+		fields.Login.DehydrateStateFunc(func(state any) any {
+			if email, ok := state.(string); ok {
+				return strings.ToLower(email)
+			}
+			return state
+		}),
+		fields.Password,
+		fields.Remember,
+	)
+}
+
+```
+
+Halogen looks for the account with the changed value. Check your users table first, because an account that you saved with capitals can't log in through this form. If your panel [resets passwords](password-reset.md#changing-the-forms), change the address in the form that asks for a link in the same way.
 
 ## Logging in without a password
 
@@ -339,7 +392,7 @@ func enterPanel(r *web.Request, user *models.User) *web.Response {
 
 ```
 
-`accounts.RecordLogin` notes the time of the login. A panel that [logs out idle users](#idle-timeout) only lets in a login with that time. A user without a password needs it too, when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
+`accounts.RecordLogin` notes the time of the login. A panel that [logs out idle users](#idle-timeout) or [limits how long a login lasts](#login-lifetime) only lets in a login with that time. A user without a password needs it too, when the panel asks them to [confirm it's them](profile.md#what-counts-as-a-confirmation).
 
 If your application has [Laravel's two-factor authentication](https://laravel.com/go/docs/0.x/two-factor-authentication), call `auth.LoginWithTwoFactor` instead of `auth.Login`. A user who turned it on is then asked for their code.
 
@@ -353,7 +406,7 @@ You may keep a record of logins, or warn a user about one, by listening for an e
 
 - `LoggedIn` after a login, once the user has passed any second factor. Its `Remembered` field says whether "Remember me" brought the user back.
 - `LoggedOut` after they leave.
-- `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout).
+- `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout), and `LoginExpired` after it ended [a login that lasted too long](#login-lifetime).
 - `LoginFailed` when the login form or a [social login](social-login.md) refuses someone.
 - `Lockout` when one of these two is over a limit.
 
@@ -367,6 +420,7 @@ These are the methods of the panel:
 |---|---|---|
 | Login column | `LoginField` | Choose the column users log in with. |
 | Idle logout | `IdleTimeout` | Log out a user who does nothing for this long. |
+| Login lifetime | `LoginLifetime` | End a login after this long. |
 | Reveal button | `WithoutRevealablePasswords` | Remove the button that shows a password. |
 | Network limit | `LoginRateLimit` | Set how many logins may fail from one network. |
 | Answer time | `Timebox` | Set the least time a login takes. |

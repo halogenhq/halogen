@@ -264,7 +264,6 @@ final class TagNames extends RelatedValue implements SearchesOptions
 
     public function search(string $search): array
     {
-        /** @var array<string> */
         return Tag::query()
             ->whereLike('name', "%{$search}%")
             ->orderBy('name')
@@ -275,7 +274,6 @@ final class TagNames extends RelatedValue implements SearchesOptions
 
     public function labels(array $values): array
     {
-        /** @var array<string> */
         return Tag::query()->whereIn('name', $values)->pluck('name', 'name')->all();
     }
 

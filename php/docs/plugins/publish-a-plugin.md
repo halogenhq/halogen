@@ -473,7 +473,7 @@ Then install the release in another application, to see that it works for someon
 
 ## Listing the plugin in the directory
 
-The [plugin directory](https://halogenhq.dev/plugins) helps people find your plugin. To add yours, open a pull request in its [repository](https://github.com/halogenhq/plugins).
+The [plugin directory](https://halogenhq.dev/plugins) helps people find your plugin. To add yours, open a pull request in its [repository](https://github.com/halogenhq/plugins), with a `listing.toml` and a screenshot at least 1440 pixels wide.
 
 Your README should say:
 

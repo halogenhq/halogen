@@ -268,7 +268,7 @@ form.NewBuilder(&c.Page).
 	Collapsed(),
 ```
 
-A block opens by itself if one of its fields has an error.
+If there are two blocks or more, buttons above them fold and open all of them at once. A block opens by itself if one of its fields has an error.
 
 ## Available methods
 

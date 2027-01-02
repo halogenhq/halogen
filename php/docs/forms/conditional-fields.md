@@ -270,6 +270,8 @@ Select::enum($order->shipping_method)
 
 The server ignores a value sent for a disabled field, so the record keeps its own. On the create page, the column uses its default. If the column needs a value and has no default, set it in a [hook](../resources/lifecycle-hooks.md).
 
+A condition follows the values in the form, so someone who may change the status can open the field again. To keep a field from some users, [decide who may change it](fields.md#deciding-who-may-see-or-change-a-field) instead.
+
 ### Locking the whole form
 
 You may also call `disabledWhen` on the form. In this example, nobody can edit an order that was delivered or cancelled:
@@ -481,7 +483,56 @@ Your closure runs once for each item. It receives the item, which has the method
 
 Only the fields that you set change. Everything else that your team typed stays as it is, even in the same item. If the user can't see or change a field of the items, setting it has no effect.
 
-Setting a field of an item runs neither the function of that field nor the one of the repeater. You can't add or remove an item this way. To replace the whole list of a JSON column, use `set` with the column.
+Setting a field of an item runs neither the function of that field nor the one of the repeater. To replace the whole list of a JSON column, use `set` with the column.
+
+### Adding and removing the items of a repeater
+
+Sometimes a choice decides which items belong in the list. In this example, choosing a customer starts the order at the products of their last one. The blank lines go first, and an order that has a product already stays as it is:
+
+```php title="app/Admin/OrderResource.php"
+use App\Models\Order;
+
+Select::relationship($order->customer->name)
+    ->required()
+    ->afterStateUpdated(function (FormState $state) use ($order): void {
+        $last = Order::query()
+            ->where('customer_id', $state->get($order->customer_id))
+            ->latest('placed_at')
+            ->first();
+        if ($last === null) {
+            return;
+        }
+
+        $state->removeItems(
+            $order->items,
+            fn (FormState $line, Columns $item): bool => $line->get($item->product_id) === null,
+        );
+        if ($state->items($order->items)->isNotEmpty()) {
+            return;
+        }
+        foreach ($last->items as $sold) {
+            $state->addItem(
+                $order->items,
+                fn (FormState $line, Columns $item) => $line
+                    ->set($item->product_id, $sold->product_id)
+                    ->set($item->unit_price, $sold->unit_price),
+            );
+        }
+    }),
+Repeater::hasMany($order->items, fn (Columns $item): array => [
+    Select::relationship($item->product->name)->required(),
+    TextInput::make($item->quantity)->required()->default(1),
+    TextInput::make($item->unit_price)->prefix('$')->required(),
+]),
+```
+
+The `addItem` method puts an item at the end of the list and passes it to your closure. It returns `false` if the list already has its `maxItems`. To remove items, pass `removeItems` a closure that returns `true` for the ones to drop. For a list in a JSON column, use `addItemIn` and `removeItemsIn`, which also take the class of the items.
+
+An item that you add starts at the defaults of its fields, like one that the user adds. That is why each line here has a quantity of 1. The items that stay keep what your team typed in them and any file that is still uploading. The cursor stays where it was, and a screen reader says how many items came and went.
+
+If someone edits the list before the answer arrives, Halogen leaves their list as it is. Nothing is saved until they submit the form. The save then checks the `minItems` of the repeater and whether the user may create and delete the related records.
+
+You can add and remove items even if the repeater uses `withoutAdding` or `withoutDeleting`, which only remove the buttons. A repeater that the user can't change keeps its items.
 
 ### Filling a field in an action
 
@@ -666,5 +717,6 @@ These methods belong to a live field and the form its function receives:
 | Timing | `liveOnBlur`, `liveDebounced` | Send at each change, on leaving or after a pause. |
 | Values | `get`, `set` | Read or change a field. |
 | Items | `items`, `eachItem`, `eachItemIn` | Read or change the items of a repeater. |
+| Number of items | `addItem`, `addItemIn`, `removeItems`, `removeItemsIn` | Add or remove items. |
 | Appearance | `setOptions`, `setHidden`, `setDisabled`, `setRequired` | Change a field on the page. |
 | Page | `operation` | Tell the create page from the edit page. |

@@ -112,6 +112,8 @@ A [plugin](../plugins/index.md) or a [field of your own](../customization/custom
 
 The entry shows the photos to a user who may see the field. Each photo brings its own name and URL, so you don't need `Alt` or a disk. A file without a URL, such as a PDF, shows as an icon.
 
+A photo may also have a caption, such as who took it. Set the `Caption` of its `schema.NamedImage`, and the entry shows it under the photo. Photos that you [stack](#showing-several-photos) show no captions.
+
 ## Sizing the photos
 
 By default, photos are 128 pixels tall and keep their proportions. You may set another height using `Size`:

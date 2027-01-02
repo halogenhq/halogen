@@ -98,7 +98,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-## @codemirror/view - 6.44.3 (MIT)
+## @codemirror/view - 6.44.5 (MIT)
 
 MIT License
 
@@ -479,7 +479,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## @tanstack/table-core - 9.3.1 (MIT)
+## @tanstack/table-core - 9.3.8 (MIT)
 
 MIT License
 
@@ -503,7 +503,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## @tanstack/vue-table - 9.3.1 (MIT)
+## @tanstack/vue-table - 9.3.8 (MIT)
 
 MIT License
 
@@ -1752,7 +1752,7 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
-## @unovis/ts - 1.8.1 (Apache-2.0)
+## @unovis/ts - 1.9.0 (Apache-2.0)
 
 Apache License
                          Version 2.0, January 2004
@@ -1948,7 +1948,7 @@ Apache License
   This project uses multiple third-party components under different open-source
   licences. See license.txt for more details.
 
-## @unovis/vue - 1.8.1 (Apache-2.0)
+## @unovis/vue - 1.9.0 (Apache-2.0)
 
 Apache License
                          Version 2.0, January 2004
@@ -2700,7 +2700,7 @@ OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
 TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
-## dompurify - 3.5.1 ((MPL-2.0 OR Apache-2.0))
+## dompurify - 3.5.2 ((MPL-2.0 OR Apache-2.0))
 
 Apache License
                            Version 2.0, January 2004
@@ -3047,7 +3047,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-## marked - 18.4.2 (MIT)
+## marked - 18.4.4 (MIT)
 
 # License information
 

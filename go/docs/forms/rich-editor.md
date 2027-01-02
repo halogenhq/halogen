@@ -40,7 +40,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 
 ```
 
-The column holds HTML. When someone saves the form, the server keeps only the formatting that the editor can write, and removes the rest. An empty editor saves null, or an empty string if the column can't be null.
+The column holds HTML. When someone saves the form, the server keeps only the formatting that the editor can write, and removes the rest. Content that nobody changed stays as it is stored. An empty editor saves null, or an empty string if the column can't be null.
 
 You may store a JSON document instead of HTML. Give the field the type `db.JSON[map[string]any]`, or a pointer to one. The document has the format of TipTap, the library that the editor is built on.
 
@@ -161,6 +161,18 @@ form.NewRichEditor(&p.Description).MinHeight("16rem").MaxHeight("40rem"),
 
 Longer text scrolls inside the editor. Both methods take a CSS length, such as `16rem` or `400px`.
 
+## Limiting the length
+
+You may limit the characters of the text using `MaxLength`, and ask for a few of them using `MinLength`. Show [the count](fields.md#counting-characters) below the editor, so that your team sees what's left:
+
+```go title="admin/products.go"
+form.NewRichEditor(&p.Description).
+	MaxLength(300).
+	BelowContent(form.NewCharacterCountSlot()),
+```
+
+Only the text counts, the captions of images included. Formatting, links, images and line ends don't, and a mention counts as the name it shows. The editor lets someone write past the limit, where the count turns red, and the save asks for a shorter text.
+
 ## Choosing the text colors
 
 By default, the `TextColor` button offers eight colors. You may offer your own using the `TextColors` method. The button isn't in the default toolbar, so add it too:
@@ -192,7 +204,7 @@ You can't allow a protocol that may run code or hold a file, such as `javascript
 
 ## Adding images
 
-Your team may add images with the `AttachFiles` button. By default, the editor takes PNG, JPEG, GIF and WebP images of up to 12 MB.
+Your team may add an image with the `AttachFiles` button, paste it into the text or drop it where it goes. By default, the editor takes PNG, JPEG, GIF and WebP images of up to 12 MB. If you leave the button out of the toolbar, the editor takes no images.
 
 You may choose the types using `FileAttachmentsAcceptedFileTypes` and the largest size using `FileAttachmentsMaxSize`. The size is a number of kilobytes, each of 1,024 bytes:
 
@@ -224,6 +236,12 @@ The text keeps the path of a private image, not its URL. Use Halogen to [render 
 When someone selects an image, a button lets them write its alternative text. A screen reader reads this text aloud, and a browser shows it if the image doesn't load.
 
 An image that someone adds has an empty text, which tells a screen reader to skip it. That suits an image that is only a decoration. Your site receives the text in the `alt` attribute of the image.
+
+### Captioning an image
+
+When someone selects an image, the **Caption** button opens a line below it for words that every reader sees, such as who took the photo. They may format these words and link them. The down arrow moves from a selected image into its caption, Enter goes on below the image, and Backspace in an empty caption removes the caption alone.
+
+A caption doesn't replace the alternative text, so write both for an image that says something. Your site receives the image and its caption in a `<figure>`, with the words in its `<figcaption>`. An image without a caption stays a plain `<img>`.
 
 ### Resizing images
 
@@ -515,7 +533,32 @@ func Message(ctx context.Context, text string, customer *models.Customer, order 
 
 ```
 
-The renderer checks the HTML again before it returns it, and escapes the values. A tag without a value shows its name in braces. For a JSON document, call `Document` instead of `HTML`.
+The renderer checks the HTML again before it returns it, and escapes the text of each tag. A tag without a value shows its name in braces. For a JSON document, call `Document` instead of `HTML`.
+
+A tag may also stand for HTML of your own, such as a table of the items in an order. Return it from `MergeTagsHTMLFunc`. `MergeTagsFunc` then fills in the other tags:
+
+```go title="emails/order_items.go"
+import (
+	"context"
+	"html/template"
+
+	"halogenhq.dev/halogen/richcontent"
+
+	"shop/models"
+)
+
+// MessageWithItems returns the email's message, with the order's items as a
+// template renders them.
+func MessageWithItems(ctx context.Context, text string, order *models.Order, items template.HTML) (string, error) {
+	return richcontent.NewRenderer().
+		MergeTagsFunc(func(name string) (string, bool) { return order.Number, name == "order_number" }).
+		MergeTagsHTMLFunc(func(name string) (string, bool) { return string(items), name == "items" }).
+		HTML(ctx, text)
+}
+
+```
+
+The renderer doesn't check or escape this HTML, so escape what you put in it, as a template does.
 
 Give the renderer the same options as the editor that wrote the text, such as its blocks, colors and disk. It leaves out anything it doesn't know:
 
@@ -540,6 +583,8 @@ func Description(ctx context.Context, product *models.Product) (string, error) {
 
 ```
 
+Each link has `rel="noopener noreferrer"`, and search engines follow it. If people outside your team write the text, replace that with `rel="ugc noopener noreferrer"` before you show it, which [tells Google](https://developers.google.com/search/docs/crawling-indexing/qualify-outbound-links) that your users added the link.
+
 In the panel, a [text entry](../infolists/text-entry.md) or a [text column](../tables/text-column.md) may show the HTML.
 
 ## Available methods
@@ -555,6 +600,7 @@ A rich editor also has the [methods fields share](fields.md).
 | Floating toolbar | `FloatingToolbar` | Show buttons beside the cursor. |
 | Scrolling toolbar | `WithoutStickyToolbar` | Let the toolbar scroll away. |
 | Height | `MinHeight`, `MaxHeight` | Set where the editor starts and stops growing. |
+| Length | `MaxLength`, `MinLength` | Limit the characters of the text. |
 | Colors | `TextColors`, `NewTextColor`, `Dark`, `DefaultTextColors` | Choose the text colors. |
 | Links | `LinkProtocols` | Allow other kinds of link. |
 | Image types | `FileAttachmentsAcceptedFileTypes` | Limit the types of image. |
@@ -569,4 +615,4 @@ A rich editor also has the [methods fields share](fields.md).
 | Collaboration | `Collaborative` | Write together. |
 | Extension | `Extension` | Add a TipTap extension. |
 | Rendering | `NewRenderer`, `HTML`, `Document` | Turn stored text into HTML. |
-| Tag values | `MergeTagsFunc` | Fill in the merge tags. |
+| Tag values | `MergeTagsFunc`, `MergeTagsHTMLFunc` | Fill in the merge tags. |

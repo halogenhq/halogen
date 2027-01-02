@@ -140,8 +140,6 @@ These methods belong to the API itself:
 
 ```go title="admin/api.go"
 import (
-	"go.laravel.com/rate"
-
 	"halogenhq.dev/halogen/api"
 )
 
@@ -149,13 +147,13 @@ import (
 func Settings() *api.API {
 	return api.New().
 		Search().
-		RateLimit(rate.PerMinute(300)).
-		WriteRateLimit(rate.PerMinute(60))
+		RateLimit(300).
+		WriteRateLimit(60)
 }
 
 ```
 
-By default, each user may send 120 requests per minute with all their tokens together, and 30 of those may write or run an action. To change these numbers, use `RateLimit` and `WriteRateLimit`. One network may send 600 requests per minute, and you can't change that limit.
+By default, each user may send 120 requests per minute with all their tokens together, and 30 of those may write or run an action. To change these numbers, use `RateLimit` and `WriteRateLimit`. One network may send 600 requests per minute. If you let a user send more than that, one network may send as many as the user.
 
 The `Search` method opens the panel's [global search](../resources/global-search.md) at `/admin/api/search?search=anna`. It is off by default, and allows 60 searches per minute for each user. It leaves out resources that hide fields from the API.
 
@@ -252,6 +250,8 @@ curl -X PATCH https://shop.example.com/admin/api/orders/10263 \
 
 If the version is out of date, the answer is a `412` with the current version, and with the current record if the token may read it. Without the header, it is a `428`. To write whatever the version is, send `If-Match: *`. If the resource [doesn't check versions](../resources/editing-records.md), you don't need the header at all.
 
+Some proxies and CDNs change the `ETag` when they compress an answer: `"x"` becomes `W/"x"` or `"x-gzip"`. Halogen doesn't accept such a version, so your script gets a `412` for a record that nobody changed. If this happens, turn off compression for the API's path in your proxy, or send `Accept-Encoding: identity` when you read the record.
+
 If the items of a JSON list have a password, the answer leaves it out and gives each item a `_key`. To keep the passwords, send the list back with the keys. To clear one, send the item without its key and with `null` as the password. A list that would lose a password by mistake answers with a `422`.
 
 To keep the files within a list of items, send the list back with the addresses that you read. An address works in the field that gave it, in any item. One of another field or record answers with a `422`. With `If-Match: *`, it stands for the file that is in its place when the write runs.
@@ -287,9 +287,11 @@ A few things differ from the panel:
 
 - The API doesn't ask for confirmation. The request itself confirms the action.
 - An action that asks for the user's password answers with a `423`.
-- An action that returns a download answers with a `406`.
+- An action that returns a download answers with a `406`, unless it runs on the queue.
+- An action that needs a file from the user answers with a `406`.
+- An action that [shows a value once](../actions/results-and-undo.md#revealing-values) answers with a `406`.
 
-A [queued action](../actions/queued-actions.md) answers with a `202`. Its `Location` header gives an address, such as `/runs/{id}`, which you read from time to time. The `status` is `queued` until it becomes `finished` or `cancelled`, and `progress` is the percentage that is done.
+A [queued action](../actions/queued-actions.md) answers with a `202`. Its `Location` header gives an address, such as `/runs/{id}`, which you read from time to time. The `status` is `queued` until it becomes `finished` or `cancelled`, and `progress` is the percentage that is done. If the action makes a file, its user finds it in the panel's bell.
 
 ### Changing links between records
 

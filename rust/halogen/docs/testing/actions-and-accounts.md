@@ -153,7 +153,7 @@ If you only want to check that some records were skipped, use `assert_partial` o
 
 If an action runs without a record, use `call_resource_action`. For an action in the header of a page, use `call_page_action`.
 
-Some actions [only run on the version that the user saw](../actions/index.md). Send this version with `versions`.
+Some actions [only run on the version that the user saw](../actions/index.md). Send this version with `versions`. Without it, the test runs the action over any version.
 
 ### Testing an action with a form
 
@@ -238,6 +238,8 @@ async fn the_button_fills_the_customers_country(
 ```
 
 To run it on the Edit form, add `record` with the key. For the form of a page, use `call_page_form_action`.
+
+If the action [asks for input](../forms/form-actions.md#asking-for-input), give it with `input`, as `FormData` of the action's `Input`.
 
 ### Checking the result
 

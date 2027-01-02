@@ -16,7 +16,13 @@ A CSS hook is an attribute on one part of the panel, such as `data-halogen-card`
 
 This page lists all of them. You may use both in a [theme](themes.md), and the tokens in your [own components](custom-components.md). To change only a color or a font, use [the methods of the panel](../panels/appearance.md) instead.
 
-The tokens have the same names as those of [shadcn/ui](https://ui.shadcn.com/docs/theming), so you may use a palette made for it. Halogen adds a few more, such as `--success` and `--warning`.
+The tokens have the same names as those of [shadcn/ui](https://ui.shadcn.com/docs/theming), so a palette made for it changes the panel too. Delete a few of its lines first:
+
+- `--primary`, `--primary-foreground`, `--ring` and `--chart-1`. Set the main color with [the `colors` method](../panels/appearance.md#colors) instead, which also makes the shade for text.
+- `--destructive`, unless it's readable as text. Halogen uses it for error messages and for the background of a button.
+- `--font-sans`, `--font-mono` and `--font-serif`, unless your application [loads those fonts](../panels/appearance.md#changing-the-fonts).
+
+Halogen adds a few tokens that such a palette doesn't have, such as `--success` and `--warning`. [Check the contrast](#checking-the-contrast) after you paste it, in both modes.
 
 ## Changing a token
 
@@ -193,7 +199,25 @@ Choose five colors that a color-blind person can tell apart, and check them on `
 
 After you change a color, check its contrast in both modes. Text needs at least 4.5 to 1. Focus rings, charts and the edge of an empty checkbox need 3 to 1.
 
-Halogen has [a list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json) of the pairs to check. If you write a theme to share, [the theme test](themes.md#testing-the-theme) measures them for you.
+```sh
+php artisan halogen:doctor
+```
+
+The command reads your theme, your CSS files and the colors of your panel, in the order of the page. It lists each pair that is under its number:
+
+```text
+Colors that are hard to read
+--muted-foreground on --card is 2.44:1 in light mode, under 4.5:1 (comfortable and compact)
+```
+
+It knows the pairs of [Halogen's list](https://github.com/halogenhq/halogen/blob/main/packages/core/css/contrast.json), and the colors that you set under `:root` and `.dark`. Check these yourself:
+
+- The colors of one part, such as those under `data-halogen-sidebar`.
+- A color inside `@media` or `@layer`.
+- A color that the browser computes, as with `color-mix()`. The command names it, but can't measure it.
+- A CSS file from another website.
+
+If you write a theme to share, [the theme test](themes.md#testing-the-theme) measures the same pairs.
 
 ## Corners, fonts and the top bar
 
@@ -218,17 +242,19 @@ The [density of the panel](../panels/appearance.md#changing-the-spacing) sets it
 | Comfortable | `0.25rem` | 2rem high |
 | Compact | `0.21875rem` | 1.75rem high |
 
-To change the value for one density only, select its attribute:
+To change the value of a compact panel only, select the attribute on its layout:
 
 ```css {title="public/brand/theme.css"}
 @media (pointer: fine) {
-    [data-halogen-density='compact'] {
+    [data-halogen-layout][data-halogen-density='compact'] {
         --spacing: 0.2rem;
     }
 }
 ```
 
 On a device that is mainly used with a finger, such as a phone, a compact panel keeps the comfortable spacing, and buttons and fields are 2.75rem high. Keep the `@media` rule above, so that your value doesn't make them harder to press there.
+
+A table has the attribute too, with [a density of its own](../tables/layout.md#styling-the-rows), which is compact by default. To change the rows of every compact table as well, select `[data-halogen-density='compact']` alone. On the pages for guests, such as the login page, the attribute is beside `data-halogen-auth-page`.
 
 You may also give one area of a page its own density, by adding the attribute to an element of yours:
 
@@ -270,6 +296,7 @@ Select only these attributes. Halogen's class names and the structure of its HTM
 | `data-halogen-layout` | Everything around the page | | |
 | `data-halogen-density` | An area with its own density | `comfortable` or `compact` | |
 | `data-halogen-sidebar` | The sidebar | | `expanded`, `collapsed` |
+| `data-halogen-brand-logo` | One of the two logos, in a panel that has [a second one for dark mode](../panels/appearance.md#setting-the-name-and-logo) | `light` or `dark` | |
 | `data-halogen-topbar` | The bar at the top | | |
 | `data-halogen-environment` | The mark of the environment | `line` or `badge` | |
 | `data-halogen-navigation` | The links in the sidebar or the top bar | | |

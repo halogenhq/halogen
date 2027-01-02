@@ -168,6 +168,8 @@ The resource must also show the action to your team. An action goes on the rows,
 
 AI can't run the action that [copies a record](../actions/built-in-actions.md#copying-a-record), and the panel says so if you open it. Open `create` instead, so AI can read a record and create another one like it.
 
+The assistant asks the user before it runs an action, even one that changes nothing. If AI only has to look something up, such as where a parcel is, add a resource with [data from another source](../resources/custom-data-sources.md) and open it for reading. The assistant reads its records without asking.
+
 ### Explaining an action to the model
 
 The model knows an action only by its label. If that isn't clear, use `actionTool` instead of `action`. It takes a tool from `ActionTool::make`, whose `description` method tells the model what the action does and when to run it:

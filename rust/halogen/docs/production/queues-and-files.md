@@ -30,6 +30,8 @@ A worker keeps running the version it started with, so restart it after each rel
 
 A large Excel export is put together in the worker's temporary directory, which `TMPDIR` names. Make sure it has room. A CSV export doesn't use it.
 
+To see your queues and failed jobs in the panel, and to retry a job there, use the [Operations plugin](https://halogenhq.dev/plugins/operations).
+
 A job checks access again when it runs. If somebody loses their access after they start a [queued action](../actions/queued-actions.md), the job skips the records they may not change any more.
 
 ## Preparing for imports
@@ -115,13 +117,15 @@ The `halogen:prune` command deletes what your panels don't need any more:
 | Deletes | After |
 |---|---|
 | Uploads that no saved form uses | A day. |
-| Export and import files | A week, or the time you [choose below](#keeping-exports-longer). |
+| Export and import files, and the files of actions | A week, or the time you [choose below](#keeping-exports-longer). |
 | Drafts from [editing together](../panels/collaboration.md#deleting-old-drafts) | 30 days without an edit, or the time in `collaboration_draft_retention`. |
 | Conversations with the [assistant](../ai-and-api/assistant.md#limiting-use-and-cost) | 90 days without a message, or the time in the assistant's `retention`. |
 | Entries of the [activity log](../resources/activity-log.md#deleting-old-entries) | Only the time you set with `activity_log_retention`. |
 | Expired and revoked [access tokens](../ai-and-api/access-tokens.md) | A day after they stop working. |
 | Codes and tokens of apps that [log in with OAuth](../ai-and-api/oauth.md) | A day after they expire or are revoked. |
 | Discussions | When their record doesn't exist any more. |
+
+A [plugin may add its own rows](../plugins/build-a-plugin.md#deleting-old-rows), which your application may do too. For a table of yours, call `on_prune` on the panel.
 
 Everything else stays until you delete it. [Personal Data](personal-data.md) lists what your panel holds about people and how to remove it.
 
@@ -166,7 +170,7 @@ A few other settings of the field matter in production:
 
 ## Keeping private files private
 
-The panel keeps its own files on one private disk. These are uploads that wait for a save, finished exports and the rows an import couldn't write.
+The panel keeps its own files on one private disk. These are uploads that wait for a save, finished exports, the rows an import couldn't write and the [files that actions make](../actions/results-and-undo.md#kept-files).
 
 By default, this is your default disk, which `FILESYSTEM_DISK` names. You may choose another using the `files_disk` method:
 
@@ -188,8 +192,10 @@ A bucket also needs Laravel's `s3` feature.
 
 The panel won't start if the disk is public. Halogen can't read a bucket's own policy, so check in S3 that the bucket is private.
 
+If your panel keeps the files of actions, a local disk also needs a `mount`, which Laravel's own `local` disk has. The panel won't start without one, because nothing could open the links.
+
 :::warning
-You may skip this check using `allow_public_files_disk`. Anyone who has a file's address can then download your exports and your team's uploads.
+You may skip this check using `allow_public_files_disk`. Anyone who has a file's address can then download your exports, your team's uploads and the files of your actions.
 :::
 
 ## Limiting uploads
@@ -210,7 +216,7 @@ Your proxy may have a limit of its own, such as `client_max_body_size` in nginx.
 
 ## Keeping exports longer
 
-Halogen keeps the files of an [export](../resources/exporting.md) or an import for a week. After that, nobody can download the export or [try a failed import again](#restarting-a-stopped-import). You may change this time using `exports_retention`:
+Halogen keeps the files of an [export](../resources/exporting.md), an import or an [action](../actions/results-and-undo.md#kept-files) for a week. After that, nobody can download the file or [try a failed import again](#restarting-a-stopped-import). You may change this time using `exports_retention`:
 
 ```rs title="src/admin/mod.rs"
 .exports_retention(30.days())
@@ -227,7 +233,7 @@ These methods go on the panel:
 | Private disk | `files_disk` | Choose where the panel keeps its own files. |
 | Public disk | `allow_public_files_disk` | Skip the check that this disk is private. |
 | Waiting uploads | `max_pending_upload_bytes` | Limit what each user has waiting to be saved. |
-| Export files | `exports_retention` | Set how long export and import files are kept. |
+| Export files | `exports_retention` | Set how long the files of exports, imports and actions are kept. |
 | Drafts | `collaboration_draft_retention` | Set how long an unsaved draft is kept. |
 | Activity log | `activity_log_retention` | Set how long the log keeps its entries. |
 

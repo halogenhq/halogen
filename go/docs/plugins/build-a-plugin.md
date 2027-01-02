@@ -12,19 +12,13 @@ This page builds Stock alerts. It counts the products that are running low, show
 
 ## Creating the plugin
 
-This command writes a plugin into your application:
+This command writes a plugin into your application and adds it to your panel:
 
 ```shell
 laravel make:halogen-plugin StockAlerts --element
 ```
 
 With `--element`, its component is a [custom element](../customization/custom-elements.md). Leave the option out to write a component for the panel's renderer, in React, Vue or Svelte.
-
-Then add the plugin to the panel yourself, with the line that the command prints:
-
-```text
-.Plugins(plugins.StockAlerts{})
-```
 
 The plugin shows its element at the end of the sidebar. It names its JavaScript file and lists the element in it:
 
@@ -609,6 +603,42 @@ func PendingOrders(ctx context.Context, panel *halogen.Panel[models.User], user 
 
 `halogen.For[models.User]().CurrentPanel(ctx)` returns the open panel. `Records` takes a user and the slug of a resource. It follows the policy of the resource, and only returns records of the open tenant.
 
+### Changing records as the user
+
+To change a record for the user, read it first and pass its version to `Update`:
+
+```go title="admin/plugins/stock_alerts.go"
+import (
+	"context"
+
+	"halogenhq.dev/halogen"
+
+	"shop/models"
+)
+
+// Archive archives a product that its supplier stopped making.
+func Archive(ctx context.Context, panel *halogen.Panel[models.User], user *models.User, key string) error {
+	products, err := panel.Records(ctx, user, "products")
+	if err != nil {
+		return err
+	}
+	product, err := products.Read(ctx, key)
+	if err != nil {
+		return err
+	}
+	_, err = products.Update(ctx, key, product.Version, map[string]any{"status": "archived"})
+
+	return err
+}
+
+```
+
+This does what a save on the edit page does. The policy decides, the form's rules check the values, the [hooks](../resources/lifecycle-hooks.md) run and the [activity log](../resources/activity-log.md) names the user. Give only the fields that you change, by their names in the form. The others stay as they are.
+
+If somebody saved the record after you read it, the update is refused with a `*halogen.StaleRecordError`. Without a version, it replaces what they wrote.
+
+`Create` and `Delete` work the same way, and `Run` runs one of the resource's actions. To find out whether a call would be allowed without changing anything, use `CheckCreate`, `CheckUpdate`, `CheckDelete` or `CheckRun`. Show your button only if the answer is yes. These calls can't upload a file, and can't run an action that asks for a password.
+
 ## Adding settings
 
 Some settings belong to the application and not to one panel, such as the number of units at which stock is low. Read those from the environment:
@@ -704,6 +734,87 @@ func createMaintenanceWindowsTable(ctx context.Context) error {
 
 ```
 
+### Deleting old rows
+
+If your plugin writes a row each time something happens, its table grows until somebody deletes the old ones. Delete them in the panel's [cleanup](../production/queues-and-files.md#schedule-halogenprune) using the `OnPrune` method. Say that Stock alerts keeps a row for each email that it sent:
+
+```go title="admin/plugins/stock_alerts.go"
+import (
+	"context"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+
+	"halogenhq.dev/halogen"
+
+	"shop/models"
+)
+
+// StockAlerts keeps the emails that it sent for 30 days.
+type StockAlerts struct{}
+
+func (StockAlerts) ID() string { return "stock-alerts" }
+
+func (StockAlerts) Schema() int { return 1 }
+
+func (StockAlerts) Register(panel *halogen.Panel[models.User]) {
+	panel.OnPrune("stock alert emails", func(ctx context.Context) (int64, error) {
+		return db.Table("stock_alert_emails").WhereLt("sent_at", date.Now(ctx).AddDate(0, 0, -30)).Delete(ctx)
+	})
+}
+
+```
+
+The function returns how many rows it deleted, and `halogen:prune` prints that number with your name for them, such as "Deleted 12 stock alert emails". The panel's own hourly cleanup runs the function too. If the function fails, the command reports the error and goes on with the rest.
+
+The function runs once for each panel that has the plugin. If two panels keep the rows for a different time, the shorter one decides.
+
+### Calling an address that a user typed
+
+If an admin may type the address of another service in your settings, such as where to send a notice, check that it is on the public internet. Otherwise a typed address could reach a server inside your own network. Check it when the admin saves it, and again before each request:
+
+```go title="admin/plugins/stock_alerts.go"
+import (
+	"context"
+
+	"go.laravel.com/httpclient"
+
+	"halogenhq.dev/halogen/publicnetwork"
+)
+
+var transport = publicnetwork.Transport()
+
+// Notify tells the address in the settings that a product runs low.
+func Notify(ctx context.Context, url, sku string) error {
+	if err := publicnetwork.Check(url); err != nil {
+		return err
+	}
+	response, err := httpclient.Transport(transport).
+		CheckRedirect(publicnetwork.NoRedirect).
+		JSON(map[string]string{"low_stock": sku}).
+		Post(ctx, url)
+	if err != nil {
+		return err
+	}
+
+	return response.EnsureSuccessful()
+}
+
+```
+
+`publicnetwork.Check` returns an error that tells you what is wrong, so that you can show it below the field:
+
+| Error | The address |
+|---|---|
+| `ErrNotURL` | Isn't a URL with a host. |
+| `ErrNotHTTPS` | Doesn't start with `https`. |
+| `ErrNotPublic` | Is a private, local or reserved IP address, or writes its host as a number. |
+| `ErrUserInfo` | Holds a user name or a password. |
+
+`publicnetwork.Transport` makes the connections. Keep it in a variable, so that your requests share them. It looks up the host, refuses it if one of its addresses isn't public, and connects to the address that it looked up. It uses no proxy, and the answer to a redirect is the redirect itself because of `NoRedirect`.
+
+For a service inside your network, let the application name its host. Both functions take the allowed hosts as their last arguments. An allowed host may be private and may use `http`.
+
 ### Checking the settings at startup
 
 The `Boot` method runs when the application starts. Return an error to stop it, for example when a setting makes no sense or the plugin can't work with the panel:
@@ -753,6 +864,7 @@ The `PanelInfo` value describes the finished panel. You may use it to check that
 | What draws it | `Renderer` |
 
 | Its languages | `Locale`, `Locales` |
+| The languages of its records | `ContentLocales` |
 | Its tenants | `HasTenancy`, `TenantModel` |
 | Its resources | `Resources`, `HasResource` |
 
@@ -1151,6 +1263,8 @@ If your plugin lists the background jobs of the application, leave [imports](../
 
 If an action of your plugin changes your own tables, the activity log can't see it. Report the change with `action.Changed` and `action.NewChange`, which take a name, a label and the values before and after. This only works while the action runs on a record. [Activity Log](../resources/activity-log.md#record-an-actions-own-changes) has an example.
 
+To follow the actions that run in the background, listen for `QueuedActionStarted` and `QueuedActionEnded`. Both hold the [run's ID, its tenant and its user](../reference/events.md#queued-action-events). The jobs themselves have names that begin with `halogen.actions.`, so a list of the application's jobs can leave them out.
+
 If an action calls another service, use `WithoutDatabaseTransactions` on its definition. The database then doesn't stay locked while you wait for an answer. [Actions](../actions/index.md#call-a-service) shows how.
 
 ## Testing the plugin
@@ -1238,6 +1352,7 @@ These belong to the plugin:
 | Services | `Install` | Register migrations, listeners and commands. |
 | Startup | `Boot` | Stop the application if something is wrong. |
 | Own settings | `CheckSettings` | Check the values that the panel set. |
+| Old rows | `OnPrune` | Delete them when the panel cleans up. |
 
 | Schemas | An argument of the test | Say where the JSON Schemas are, for the test. |
 
@@ -1251,7 +1366,8 @@ These help you write one:
 | Lists | `ResourcesFunc` | Add columns, filters and actions to other resources. |
 | Configured resource | `Placement` | Add a resource with a setting. |
 | Panel | `Info` | Read what the panel has. |
-| Records | `Records` | Read records as the user, with the resource's policy. |
+| Records | `Records` | Read and change records as the user, with the resource's policy. |
+| Typed address | `publicnetwork` | Call an address that a user typed, on the public internet alone. |
 | Current plugin | `halogen.PluginOf` | Read the settings of the open panel. |
 | Current panel | `CurrentPanel` | Know which panel is open. |
 | Files | `NewEmbeddedAssetModule` | Load JavaScript from the plugin. |

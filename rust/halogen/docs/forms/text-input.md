@@ -405,6 +405,55 @@ TextInput::new(Customer::phone).tel().copyable(),
 
 For a button that changes the value, see [form actions](form-actions.md).
 
+## Inserting merge tags
+
+A merge tag stands for a value that you fill in later, such as the first name of a customer in the subject of an email. Pass the names and labels to `merge_tags`:
+
+```rs title="src/admin/actions/send_newsletter.rs" preview="A Subject input with an open Insert a merge tag menu that offers First name and Country."
+use halogen::HasOptions;
+use halogen::form::{Form, TextInput};
+use serde::{Deserialize, Serialize};
+
+/// What the shop fills in for each customer a newsletter goes to.
+#[derive(
+    Clone, Copy, Serialize, Deserialize, halogen::HasLabel, halogen::HasOptions,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum CustomerTag {
+    FirstName,
+    Country,
+}
+
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct Newsletter {
+    pub subject: String,
+}
+
+pub fn form(form: Form<Newsletter>) -> Form<Newsletter> {
+    form.components([TextInput::new(Newsletter::subject)
+        .required()
+        .merge_tags(CustomerTag::options())])
+}
+```
+
+The button in the input writes a tag where the cursor is, such as `{{ first_name }}`. Your team may also type it. If they write a tag that you didn't list, the form shows an error.
+
+The text keeps its tags when it is saved. Fill them in when you use it, with `fill_merge_tags`. Your function receives each tag as a variant of your enum and returns its text:
+
+```rs title="src/mail/newsletter.rs"
+use halogen::rich_content::fill_merge_tags;
+
+/// The newsletter's subject for `customer`.
+pub fn subject(text: &str, customer: &Customer) -> String {
+    fill_merge_tags(text, |tag: CustomerTag| match tag {
+        CustomerTag::FirstName => customer.name.split(' ').next().unwrap_or_default(),
+        CustomerTag::Country => customer.country.as_str(),
+    })
+}
+```
+
+The result is plain text. Escape it before you put it in HTML. For a message with formatting, use a [rich editor](rich-editor.md#inserting-merge-tags), which has merge tags too.
+
 ## Suggesting values
 
 You may offer some common values using `datalist`. The browser suggests the ones that match as someone types:
@@ -479,7 +528,7 @@ TextInput::new(Product::slug)
     .unique(),
 ```
 
-The slug stops following the name as soon as someone edits it. On the edit page, a saved slug that differs from the name's stays as it is. The server validates the slug like any other value.
+The slug stops following the name as soon as someone edits it. On the edit page, a saved slug that differs from the name's stays as it is. So does one that the edit page [disables](fields.md#preventing-changes). The server validates the slug like any other value.
 
 To combine several fields, use `derive_from_template`. Each `{}` takes the value of the next field, in order:
 
@@ -543,6 +592,7 @@ A text input also has the [methods fields share](fields.md), [validation rules](
 | Text | `prefix`, `suffix` | Show text outside the value. |
 | Icons | `prefix_icon`, `suffix_icon` | Show an icon inside either end. |
 | Clipboard | `copyable` | Add a copy button. |
+| Merge tags | `merge_tags`, `rich_content::fill_merge_tags` | Insert values to fill in later. |
 | Suggestions | `datalist` | Offer values without limiting the choices. |
 | Keyboard | `autocapitalize`, `autocomplete` | Suggest capitalization or autofill. |
 | Cleaning | `trim`, `without_trim`, `strip_characters` | Remove characters or keep surrounding spaces. |

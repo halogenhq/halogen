@@ -1,0 +1,1 @@
+import{Lt as e,it as n}from"./vue-DsQ-uCCU.js";import{t}from"./saved-views-4sIG5q-Q.js";var r=n({render:()=>null,__name:`saved-view-layout`,props:{views:{},url:{}},emits:[`layout`],setup(n,{emit:r}){let i=r;return e(()=>{let e=t(n.views.views,n.url);e?.isDefault&&e.isOwn&&e.state.layout&&i(`layout`,e.state.layout)}),()=>{}}});export{r as default};

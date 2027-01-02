@@ -42,7 +42,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 
 The pairs are saved as a JSON object, such as `{"Weight": "250 g"}`. The field's type is `db.JSON[map[string]string]`, or a pointer to it.
 
-A row without a key isn't saved. If two rows have the same key, the last one is saved.
+A row without a key isn't saved. If two rows have the same key, the last one is saved. The form says so on the row.
 
 If the field has another type, the panel doesn't start.
 

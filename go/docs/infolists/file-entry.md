@@ -72,6 +72,52 @@ entries.NewFileEntry(&p.Manual).
 
 The file also has this name when someone downloads it.
 
+## Loading files from elsewhere
+
+A product's certificates may be in a directory or a table of their own, and not in one of the product's fields. You may list them using `entries.NewLoadedFileEntry`. Give the entry a name, a function that returns the key to look up and one that loads the files:
+
+```go title="admin/products.go"
+import (
+	"context"
+	"fmt"
+
+	"go.laravel.com/storage"
+
+	"halogenhq.dev/halogen/entries"
+
+	"shop/models"
+)
+
+// CertificatesInfolist lists the product's safety certificates.
+func CertificatesInfolist(*models.Product) *entries.Infolist {
+	return entries.New(
+		entries.NewLoadedFileEntry("certificates", func(p *models.Product) int64 { return p.ID }, certificates).
+			Disk("local"),
+	)
+}
+
+// certificates lists the files in the directory of each product.
+func certificates(ctx context.Context, products []int64) (map[int64][]entries.EntryFile, error) {
+	files := make(map[int64][]entries.EntryFile)
+	for _, id := range products {
+		for path, err := range storage.Use("local").Files(ctx, fmt.Sprintf("certificates/%d", id)) {
+			if err != nil {
+				return nil, err
+			}
+			name := fmt.Sprintf("Certificate %d.pdf", len(files[id])+1)
+			files[id] = append(files[id], entries.EntryFile{Path: path, Name: name})
+		}
+	}
+
+	return files, nil
+}
+
+```
+
+An `EntryFile` holds the path on the entry's disk and the name that your team sees. Without a name, the entry shows the last part of the path. The files appear in the order that you return them.
+
+If the answer leaves the key out, the entry shows its placeholder.
+
 ## Opening a file
 
 Images, PDFs, audio and video open in a viewer over the page. In the viewer, your team may zoom an image, walk through the files with the arrow keys, download the file or open it in another tab. When they close it, they're back where they were.
@@ -99,7 +145,7 @@ Halogen reads each file from its disk every time the page opens. This takes long
 
 ### Files on another address
 
-The panel serves PDFs itself, but the browser loads images, audio and video straight from the disk. If the disk has an address of its own, such as an S3 bucket, add the address to your [content security policy](../production/security.md#allowing-another-address). Allow it for images, and for audio and video if you keep any there.
+The panel serves PDFs itself, but the browser loads images, audio and video straight from the disk. If the disk has an address of its own, such as an S3 bucket, allow the disk in your [content security policy](../production/security.md#allowing-the-files-of-a-disk).
 
 ## Choosing the kind of URL
 
@@ -132,5 +178,6 @@ A file entry also has the [methods that entries share](entries.md).
 | Option | Method | Does |
 |---|---|---|
 | Files | `NewFileEntry` | List one file or several. |
+| Files from elsewhere | `NewLoadedFileEntry`, `EntryFile` | List the files that your function returns. |
 | Storage | `Disk`, `Visibility` | Choose a disk and public or signed URLs. |
 | Names | `FileNames` | Show the names that the files had when they were uploaded. |

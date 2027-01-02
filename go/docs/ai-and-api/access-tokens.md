@@ -322,7 +322,7 @@ Old tokens stay in the table until you clean up. The `laravel halogen:prune` com
 
 ## Following what happens
 
-Halogen dispatches an event when someone creates or revokes a token, or connects or disconnects an app. Listen to these [events](../reference/events.md) to keep a log or to warn your team:
+Halogen dispatches an event when someone creates or revokes a token, or connects or disconnects an app, and when an app calls a tool. Listen to these [events](../reference/events.md) to keep a log or to warn your team:
 
 | Event | When |
 |---|---|
@@ -330,6 +330,7 @@ Halogen dispatches an event when someone creates or revokes a token, or connects
 | `ClientAuthorized`, `ClientRevoked` | A user connects or disconnects an app, or a password reset disconnects it. |
 | `ScopeElevated` | A user gives a connected app more than it had. |
 | `GrantRefused` | Halogen refuses a login from your [identity provider](oauth.md#enterprise). |
+| `halogen.AIToolCalled` | An app [calls a tool](mcp-server.md#following-what-apps-do), such as the one that lists records. |
 
 No event holds the token itself. Creating or revoking a token in your own code dispatches the same events.
 

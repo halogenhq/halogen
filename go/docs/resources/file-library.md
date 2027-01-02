@@ -167,6 +167,68 @@ func Folders() *halogen.Resource[models.Folder, models.User] {
 
 `IgnoreRecord` leaves the folder itself out of the tree, so that nobody puts a folder inside itself.
 
+## Adding several pictures at once
+
+After a photo shoot, your team may have twenty pictures to add. A [resource action](../actions/index.md#running-an-action-without-a-record) takes them all in one upload, and creates a record for each:
+
+```go title="admin/upload_pictures.go"
+
+// UploadPicturesInput is the pictures, and the name that each file had on
+// the user's computer, by its path.
+type UploadPicturesInput struct {
+	Pictures []string          `json:"pictures"`
+	Names    map[string]string `json:"names"`
+}
+
+// UploadPictures adds a record to the library for each picture.
+type UploadPictures struct{}
+
+// Definition asks for the pictures.
+func (UploadPictures) Definition(d *action.Definition[struct{}, UploadPicturesInput]) *action.Definition[struct{}, UploadPicturesInput] {
+	return d.Schema(func(in *UploadPicturesInput) []form.Component {
+		return []form.Component{
+			form.NewFileUpload(&in.Pictures).
+				Image().
+				Disk("public").
+				Directory("library").
+				Required().
+				MaxFiles(20).
+				StoreFileNamesIn(&in.Names),
+			form.NewHidden(&in.Names),
+		}
+	})
+}
+
+// Authorize lets everyone who may add one picture add several.
+func (UploadPictures) Authorize(ctx context.Context, user *models.User) error {
+	return policies.CreateAsset()(ctx, user)
+}
+
+// Handle adds a record for each picture, with the name of its file as title.
+func (UploadPictures) Handle(ctx context.Context, _ *models.User, input UploadPicturesInput) (*action.Result, error) {
+	for _, file := range input.Pictures {
+		name := input.Names[file]
+		asset := models.Asset{Title: strings.TrimSuffix(name, path.Ext(name)), File: file}
+		if err := model.Create(ctx, &asset); err != nil {
+			return nil, err
+		}
+	}
+
+	return action.Success(fmt.Sprintf("Added %d pictures.", len(input.Pictures))), nil
+}
+
+```
+
+Each picture needs a title. `StoreFileNamesIn` keeps the name that each file had on the user's computer, so `Summer sale.png` becomes "Summer sale". The hidden field holds the names.
+
+Add the action to the header of the list:
+
+```go title="admin/assets.go"
+assets.IndexHeaderActions(action.NewResourceAction(UploadPictures{}))
+```
+
+The button only appears for someone who may create a picture. The action asks the policy below.
+
 ## Deciding who can change a file
 
 A change in the library reaches every record that uses the file. You may let the whole team add pictures, and only admins replace or delete them:

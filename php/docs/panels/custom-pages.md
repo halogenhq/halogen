@@ -115,7 +115,9 @@ A panel that [discovers `app/Admin`](index.md#adding-pages-to-a-panel) finds the
 
 For settings that your code reads in one call, use the [Settings plugin](https://halogenhq.dev/plugins/settings). It saves them in one table, and your team edits each group on a page.
 
-If you need something that fields can't do, such as scanning parcels, you may [draw the page yourself](#custom-pages).
+To scan a barcode into a field, or to open a record by its code, use the [Barcodes plugin](https://halogenhq.dev/plugins/barcodes). It also prints labels.
+
+If you need something that fields can't do, such as shipping an order with one scan, you may [draw the page yourself](#custom-pages).
 
 ## Building the form
 
@@ -248,7 +250,7 @@ public function version(): string
 
 If someone else saved in the meantime, Halogen writes nothing. The form takes over the other person's changes and asks the user to choose where both changed the same field.
 
-Halogen reads the version again inside a database transaction. Lock the row there, as this example does, so that a second save waits for the first. The form sends the version under the name `version`, so you can't have a field with that name.
+Halogen reads the version again inside a database transaction. Lock the row there, as this example does, so that a second save waits for the first.
 
 ### Keeping loading and saving together
 
@@ -863,6 +865,38 @@ Each framework has its own place for the function:
 - In Vue, you set it with `defineOptions`.
 - In Svelte, you export it from the `<script module>` block.
 - A custom element sends a `halogen-layout` event instead, to change its breadcrumbs.
+
+## Opening a page of plain HTML
+
+You may already have a page that needs nothing of the panel, such as a board for the screen in the warehouse. To show it inside the panel, write a [custom element](../customization/custom-elements.md), which needs no build. To keep it as it is, serve it from a route of your application:
+
+```php title="routes/web.php"
+use Illuminate\Support\Facades\Route;
+
+Route::view('/packing-board', 'packing-board')->middleware(['auth', 'can:open-admin']);
+```
+
+Your panel shares its users and sessions with your application, so someone who logged in to the panel opens this page without another login. The route asks for a login and then for the rule that opens the panel.
+
+Keep the address outside the panel's path, as in `/packing-board` and not `/admin/packing-board`. Unless a link opens in a new tab, the panel opens an address below its path as one of its own pages. Then [add a link](navigation.md#adding-your-own-links) to the sidebar.
+
+A guest goes to the route named `login`. If only the panel has a login page, send them there in `bootstrap/app.php`, where `admin` is the ID of your panel:
+
+```php title="bootstrap/app.php"
+use Illuminate\Foundation\Configuration\Middleware;
+
+->withMiddleware(function (Middleware $middleware): void {
+    $middleware->redirectGuestsTo(fn () => route('halogen.admin.login'));
+});
+```
+
+:::warning
+This page has neither the panel's sidebar nor its [content security policy](../production/security.md#csp). A [second factor](../users/multi-factor-authentication.md) that the panel requires, a [verified email address](../users/registration.md#email-verification) and the [limit on idle users](../users/login.md#idle-timeout) don't protect it either.
+:::
+
+If the page needs them, add its route to [the panel's own routes](index.md#adding-your-own-routes) instead. Then its address is below the panel's path, so open its link with `openUrlInNewTab`. The panel's policy applies to this page too, so an inline script or a `<style>` element needs [the nonce](../production/security.md#adding-a-script-or-style-of-your-own).
+
+A page of your own may also send its content bit by bit, for a long report for example. Laravel calls this a [streamed response](https://laravel.com/docs/responses#streamed-responses).
 
 ## Available methods
 

@@ -1,0 +1,1 @@
+import{r}from"./rolldown-runtime-BLXQ4ufn.js";import{l as t}from"./combobox-empty-xnfjGwSU.js";import{r as n}from"./react-C-0LP9pA.js";var e=r(n(),1);function i({label:r,placeholder:n,autoFocus:i=!0}){return e.jsx(t,{autoFocus:i,showTrigger:!1,"aria-label":r,placeholder:n,className:`group-data-[presentation=sheet]/combobox-content:hidden`})}export{i as t};

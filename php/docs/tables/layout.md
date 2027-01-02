@@ -93,7 +93,9 @@ $lowStock = Table::make([
 ])->recordColorUsing(fn (Product $product): ?Color => $product->stock < 30 ? Color::Danger : null);
 ```
 
-The function runs on the server for each row. To leave a row as it is, return `null`.
+The function runs on the server for each row. To leave a row as it is, return `null`. On a phone and on a [board](board.md), the record's card takes the tint.
+
+Not everyone can tell two colors apart, so show a column that says the same, as the stock does here.
 
 ### Placing the row's actions
 

@@ -96,13 +96,20 @@ The form shows one status beside its buttons, the first of these that applies:
 |---|---|
 | Saving… | A save is running. |
 | Not saved | The last save failed. A **Try again** button sends it again. |
+| The server didn't answer | The connection dropped during the save, so it may have reached the server. **Try again** sends it again. |
 | 3 errors | Three fields have a wrong value. A click goes to the next one. |
 | Unsaved changes | The form has changes that aren't saved. |
 | Saved | The last automatic save succeeded. |
 
-Your team may go on typing while a save runs. If the save returns to the same form, what they changed stays there as an unsaved change. If it opens another page, those later changes are lost.
+Your team may go on typing while a save runs. If the save returns to the same form, what they changed stays there as an unsaved change. If a new record opens its edit page, they stay there as a draft. If the save opens any other page, those later changes are lost.
 
-If the connection drops during a save, the status says so. The form keeps its values and saves again once the browser is back online.
+If the connection drops, the form keeps its values. Once the browser is back online, it saves again by itself when a repeat can't write twice:
+
+- A save that started offline never reached the server, so it goes again.
+- An edit goes again too, because the server [notices a save that came first](../resources/editing-records.md#stale-saves). If you turned that check off, it waits for **Try again**.
+- A new record whose answer was lost may exist already. Your team checks the list, and then uses **Try again** if it's missing.
+
+If a [live field](conditional-fields.md#live-fields) couldn't get its answer, a save asks for it again first. It isn't sent until the answer arrives, so the values that your function sets are never out of date.
 
 If a save finds a wrong value, the form goes to the first one. It opens the [tab](sections.md#tabs), the section or the item that holds the field.
 
