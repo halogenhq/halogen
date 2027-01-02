@@ -3,10 +3,11 @@ use std::sync::{Arc, Mutex};
 
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 use schemars::Schema;
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::form::word;
-use crate::form::{Field, FormValue, RuleKind, SchemaError, field};
+use crate::form::{DefaultWith, Field, FormValue, RuleKind, SchemaError, field};
 use crate::model_column::{ModelColumn, SliderValue};
 use crate::schema;
 
@@ -72,6 +73,29 @@ impl<M, V: SliderValue> Slider<M, V> {
         };
         slider.spec.settle_json_bounds();
         slider
+    }
+
+    /// Sets the value that the create page starts with for the user who opens it, which `default`
+    /// gives, or the low and the high end of a range, as in `default_with(async |_: &User| Ok(10))`
+    /// and `Ok([10, 40])`. A create also writes it when the input leaves the field out.
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
+    pub fn default_with<U, N>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = N> + Send + Sync + 'static,
+    ) -> Self
+    where
+        U: Send + Sync + 'static,
+        N: Serialize,
+        V: FormValue,
+    {
+        self.spec.field.set_default_with(default, |value| {
+            serde_json::to_value(value)
+                .ok()
+                .filter(|value| V::decode(value.clone()).is_some())
+        });
+        self
     }
 
     /// Sets the lowest value, which the server requires too.
