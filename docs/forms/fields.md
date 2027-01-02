@@ -156,11 +156,11 @@ To require a value without showing the asterisk, use :rust[`without_required_mar
 ::include[../../php/examples/shop/docs/forms/fields.php#forms/field-basics/15]{meta='title="app/Admin/CategoryResource.php"'}
 
 :::rust
-If the column can't be null, its select, radio, toggle buttons, icon or date is required without calling the method. If you give the field a [default](#setting-a-default), the asterisk isn't shown, because the form starts with a value.
+If the column can't be null, its number, select, radio, toggle buttons, icon or date is required without calling the method. To let your team leave it empty, make the column nullable and its field an `Option`, such as `Option<i64>`. If you give the field a [default](#setting-a-default), the asterisk isn't shown, because the form starts with a value.
 :::
 
 :::go
-If the column can't be null, its select, radio, toggle buttons, icon or date is required without calling the method. If you give the field a [default](#setting-a-default), the asterisk isn't shown, because the form starts with a value.
+If the column can't be null, its number, select, radio, toggle buttons, icon or date is required without calling the method. To let your team leave it empty, make the column nullable and its field a pointer, such as `*int64`. If you give the field a [default](#setting-a-default), the asterisk isn't shown, because the form starts with a value.
 :::
 
 :::php

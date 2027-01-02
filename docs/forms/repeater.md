@@ -346,6 +346,8 @@ If you call :rust[`without_deleting`]:go[`WithoutDeleting`]:php[`withoutDeleting
 
 The related model needs a [resource](../resources/index.md) in the same panel, or the panel doesn't start. The [policy](../users/policies.md) of that resource decides who may create, update and delete each record. If it refuses one, nothing is saved.
 
+If your team never opens these records on their own, [keep the resource out of the sidebar](../resources/labels-and-urls.md#hiding-an-item).:rust[ It needs no form or table.] Its list still opens at its address for everyone whom the policy lets list these records.
+
 A relation manager also suits longer lists, since your team may search and sort them.
 
 ### Keeping the order

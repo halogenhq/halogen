@@ -508,10 +508,11 @@ php artisan halogen:doctor
 It names each problem and what to change. [Health Checks](../production/health-checks.md) explains the findings.
 
 - :rust[**The application doesn't start.**]:go[**The application doesn't start.**]:php[**The panel shows an error.**] :rust[Halogen checks the panel at boot and prints every problem it finds, with what to change. [Error Messages](../reference/error-messages.md) shows how to read them.]:go[Halogen checks the panel at boot and prints every problem it finds, with what to change. [Error Messages](../reference/error-messages.md) shows how to read them.]:php[While `APP_DEBUG` is on, Halogen checks the panel on each request and lists every problem it finds, with what to change. [Error Messages](../reference/error-messages.md) shows how to read them.]
-- **You can't sign in.** Check that `APP_ENV` is `local`:rust[, that the user's email is verified] and that the panel's rule admits the user.
+- **You can't sign in.** Check that `APP_ENV` is `local`:rust[, that the user's email is verified] and that the panel's rule admits the user. If the login page comes back without a message, the address starts with `http` while `SESSION_SECURE_COOKIE` is `true`, and the browser refuses the cookie. If nobody knows the password, [set another one](../users/password-reset.md#from-the-server).
 - **A record answers `404`.** Check the key in the address. If your panel has [tenants](../users/tenancy.md), check that the record belongs to the current one.
 - **Search fails on PostgreSQL.** Install the `unaccent` extension, as [Databases](../reference/databases.md) shows.
-- :rust[**Your own theme or script looks out of date.** Build it again after you change its source.]:go[**Your own theme or script looks out of date.** Build it again after you change its source.]:php[**A resource doesn't show in the sidebar.** Check that the `viewAny` method of its policy lets the user in. The policy that Halogen generates refuses everyone.]
+- **A resource doesn't show in the sidebar.** Check that :rust[the panel [registers it](../panels/index.md#adding-pages-to-a-panel), and that the `view_any` method]:go[the panel [registers it](../panels/index.md#adding-pages-to-a-panel), and that `ViewAny`]:php[the `viewAny` method] of its policy lets the user in. The policy that Halogen generates refuses everyone.
+- **Your own theme or script looks out of date.** Build it again after you change its source.
 
 :::rust
 If a generator can't find your files, check that each module is exported from the root of your library.

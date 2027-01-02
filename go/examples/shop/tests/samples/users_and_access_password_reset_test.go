@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 
 	passwordreset "shop/docs/users-and-access/password-reset/admin"
+	passwordcommands "shop/docs/users-and-access/password-reset/commands"
 	"shop/tests"
 )
 
@@ -50,4 +51,15 @@ func TestAResetIsRequestedAndDoneWithItsSecurityEvents(t *testing.T) {
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.PasswordReset) bool {
 		return e.Panel == "/admin" && e.Actor != ""
 	})
+}
+
+func TestAPasswordIsSetFromTheServer(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Commands = append(options.Commands, &passwordcommands.SetPassword{})
+	}))
+	const password = "replacement-password"
+	client.Command("user:password staff@example.com", laraveltest.Answer("New password", password)).AssertSuccessful()
+	client.Client.NewBrowser().WithoutRedirects().
+		PostJSON("/admin/login", map[string]any{"email": "staff@example.com", "password": password}).
+		AssertRedirect("/admin")
 }

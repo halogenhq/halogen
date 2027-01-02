@@ -293,6 +293,8 @@ By default, the bell asks the server for the number of unread messages every 30 
 
 ::include[../../php/examples/shop/docs/app/Notifications/Snippets.php#panels/notifications/database-10]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
+Every open tab asks, even if nobody looks at it. If your server sleeps when it has no requests, one forgotten tab keeps it awake. Choose a longer interval there, or none.
+
 To ask only when the user opens another page, use :rust[`without_database_notifications_polling`]:go[`WithoutDatabaseNotificationsPolling`]:php[`withoutDatabaseNotificationsPolling`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/without-polling]{meta='title="src/admin/mod.rs"'}

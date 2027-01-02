@@ -175,6 +175,7 @@ it('declares what a resource can place', function (string $action) {
     Actions\ToggleFeatured::class,
     ActivityLog\RotateKey::class,
     ActivityLog\SetReorderPoint::class,
+    BulkActions\ChangeCategory::class,
     BulkActions\CopyCategoryToSelected::class,
     BulkActions\EmailCustomers::class,
     BulkActions\MarkSelectedAsShipped::class,
@@ -254,6 +255,13 @@ it('copies a category to the products of the selection', function () {
     (new BulkActions\CopyCategoryToSelected)->handle($source, new BulkActions\Selection([$source->slug, $other->slug]));
 
     expect($other->refresh()->category_id)->toBe($source->category_id);
+});
+
+it('moves a product to the chosen category', function () {
+    [$source, $product] = Product::query()->get()->unique('category_id')->take(2)->values()->all();
+    (new BulkActions\ChangeCategory)->handle($product, new BulkActions\ChangeCategoryInput($source->category_id));
+
+    expect($product->refresh()->category_id)->toBe($source->category_id);
 });
 
 it('sends what a sample sends', function () {

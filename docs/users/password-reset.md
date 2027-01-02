@@ -109,6 +109,46 @@ On the first page, the check runs before Halogen looks for the account. On the s
 
 Each page may also have [fields of its own](login.md#asking-for-something-else):rust[, whose type you name as `Data`. The check receives their values.]:go[, whose type you name in the brackets, as in `accounts.NewResetPassword[Captcha]()`. The check receives their values.]:php[. The check reads their values from the request.] Don't name one `email`, or on the second page `password`, `password_confirmation` or `token`, because the panel uses these names.
 
+## Setting a password from the server [#from-the-server]
+
+If the only administrator forgot their password, and the panel has no password reset or can't send mail, you set another one on the server. `make:halogen-user` doesn't help here, because it refuses an address that exists. Write a small command of your own:
+
+::include[../../rust/examples/shop/docs/users-and-access/tests/samples/password_reset.rs#users-and-access/password-reset/set-password]{meta='title="src/console/set_password.rs"'}
+
+::include[../../go/examples/shop/docs/users-and-access/password-reset/commands/set_password.go#users-and-access/password-reset/set-password]{meta='title="commands/set_password.go"'}
+
+::include[../../php/examples/shop/docs/routes/password.php#users-and-access/password-reset/set-password]{meta='title="routes/console.php"'}
+
+:::rust
+Add `mod set_password;` to `src/console/mod.rs`. Release your application, and run the command on the server:
+
+```sh
+./shop user:password olivia@example.com
+```
+:::
+
+:::go
+Add `&SetPassword{}` to the list in `commands/commands.go`. Release your application, and run the command on the server:
+
+```sh
+./shop user:password olivia@example.com
+```
+:::
+
+:::php
+Release your application, and run the command on the server:
+
+```sh
+php artisan user:password olivia@example.com
+```
+:::
+
+The command asks for the password and hides it, so your shell's history doesn't keep it. Only the hash is stored.
+
+To let a user who already exists into the panel, set what your [access rule](index.md#panel-access) reads in the same way, such as the `role` column.
+
+If someone else may know the old password, also [revoke the user's access tokens](../ai-and-api/access-tokens.md#revoking-tokens-in-code), which this command leaves alone.
+
 ## Listening for resets
 
 :rust[Halogen dispatches two events, which are in `halogen::events`:]:go[Halogen dispatches two events, which are in the `halogen` package:]:php[You may listen for Laravel's own events, which are in `Illuminate\Auth\Events`:]
