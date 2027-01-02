@@ -33,6 +33,8 @@ Read a list with `ReadList`, a form with `ReadFormPage` and a View page with `Re
 Call `resource` on the panel, then open a page with `index`, `create`, `show` or `edit`. Each returns the page with its assertions.
 
 Name a record by its model or its key. Name a column or a field by its name, or with `Columns` as in your resource. Check any other value of the page with `assertProp` and `assertMissingProp`, or read it with `prop`.
+
+If you check a panel's page with Inertia's own `assertInertia`, pass `false` as the second argument of `component`, as in `component('Halogen/Resources/Index', false)`. Inertia looks for a page's file in your application, and the panel's pages are in the package.
 :::
 
 ## Testing the list [#tables]

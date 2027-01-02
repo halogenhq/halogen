@@ -106,7 +106,15 @@ it('keeps the views of a list, and writes the migration of their table once', fu
     ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class, '--saved-views' => true])->expectsOutputToContain('The migrations for --saved-views exist, and stay as they are.')->assertSuccessful();
 
     expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->savedViews()\n            ->discover(")
-        ->and(File::glob(database_path('migrations/*_create_saved_views_table.php')))->toHaveCount(1);
+        ->and(File::glob(database_path('migrations/*_create_halogen_saved_views_table.php')))->toHaveCount(1);
+});
+
+it('writes no second migration for a table that the application renamed', function () {
+    File::put(database_path('migrations/2027_01_02_000000_rename_the_tables_of_halogen.php'), "<?php // Schema::rename('saved_views', 'halogen_saved_views');");
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--saved-views' => true, '--dashboard-layouts' => true])
+        ->expectsOutputToContain('The migrations for --saved-views exist, and stay as they are.')
+        ->expectsOutputToContain('The migrations for --dashboard-layouts published.')
+        ->assertSuccessful();
 });
 
 it('keeps how each user arranges the dashboards, and writes the migration of their table once', function () {
@@ -117,7 +125,7 @@ it('keeps how each user arranges the dashboards, and writes the migration of the
     ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class, '--dashboard-layouts' => true])->expectsOutputToContain('The migrations for --dashboard-layouts exist, and stay as they are.')->assertSuccessful();
 
     expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->dashboardLayouts()\n            ->discover(")
-        ->and(File::glob(database_path('migrations/*_create_dashboard_layouts_table.php')))->toHaveCount(1);
+        ->and(File::glob(database_path('migrations/*_create_halogen_dashboard_layouts_table.php')))->toHaveCount(1);
 });
 
 it('publishes the tables of the activity log, the discussions and the drafts', function () {

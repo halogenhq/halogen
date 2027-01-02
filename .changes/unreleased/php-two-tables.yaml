@@ -1,0 +1,3 @@
+kind: Changed
+body: "In PHP, the tables of the saved views and the dashboards' layouts are `halogen_saved_views` and `halogen_dashboard_layouts`, so they leave those names to your application. The upgrade guide renames yours."
+time: 2027-01-02T13:24:47+07:00

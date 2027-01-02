@@ -122,8 +122,8 @@ it('takes no layout of a dashboard that has none, or from those who can\'t open 
 
 it('asks for the table that keeps them', function () {
     $findings = fn (): string => json_encode(app(Checkup::class)->reports()['panels'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-    expect($findings())->not->toContain('[dashboard_layouts]');
+    expect($findings())->not->toContain('[halogen_dashboard_layouts]');
 
-    Schema::drop('dashboard_layouts');
-    expect($findings())->toContain('The database has no table [dashboard_layouts]: run `php artisan vendor:publish --tag=halogen-dashboard-layouts-migrations`, then `php artisan migrate`.');
+    Schema::drop('halogen_dashboard_layouts');
+    expect($findings())->toContain('The database has no table [halogen_dashboard_layouts]: run `php artisan vendor:publish --tag=halogen-dashboard-layouts-migrations`, then `php artisan migrate`.');
 });

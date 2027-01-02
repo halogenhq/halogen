@@ -26,6 +26,10 @@ Before you turn it on, do two things:
 
 This server is for your team's records. To let an AI tool help you write the panel's code, see [AI coding agents](../getting-started/ai-coding-agents.md).
 
+:::php
+Your application may have another MCP server that you wrote with `laravel/mcp`. If it uses OAuth, call `Mcp::oauthRoutes()` from the `then` of `withRouting()` in `bootstrap/app.php`, and not in `routes/ai.php`. Those routes answer for every address below `/.well-known/oauth-protected-resource`, so they must come after the panel's. `php artisan halogen:doctor` tells you when they don't.
+:::
+
 ## Connecting an app [#connect-clients]
 
 In the AI app, add a remote MCP server with your panel's address:

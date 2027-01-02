@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Middleware;
+use Inertia\ResponseFactory;
 use Inertia\Support\Header;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,10 +32,16 @@ final class HandlePanelRequests extends Middleware
     {
         // It's the host's, for its own pages: it has no file of the panel's.
         config(['inertia.pages.ensure_pages_exist' => false]);
-        // A browser's history keeps the pages of a user who logged out.
-        Inertia::encryptHistory($this->panel->security->encryptsHistory);
-
-        $response = parent::handle($request, fn (Request $request): Response => $this->failure->answer($request, $next($request)));
+        // Octane keeps the host's for its next page, which the panel's settings would reach.
+        $host = app(ResponseFactory::class);
+        Inertia::swap(clone $host);
+        try {
+            // A browser's history keeps the pages of a user who logged out.
+            Inertia::encryptHistory($this->panel->security->encryptsHistory);
+            $response = parent::handle($request, fn (Request $request): Response => $this->failure->answer($request, $next($request)));
+        } finally {
+            Inertia::swap($host);
+        }
         if ($request->hasHeader(Header::INERTIA) && $response instanceof RedirectResponse && ! $this->isHere($request, $response->getTargetUrl())) {
             // The browser follows a redirect within a fetch, which another host's page can't answer.
             $response = Inertia::location($response->getTargetUrl());

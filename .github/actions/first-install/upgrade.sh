@@ -20,7 +20,7 @@ DB_URL=$database|" .env
 
 install_features() {
   local flags=(--notifications --saved-views --activity-log --discussions --collaboration --ai --assistant)
-  if [ "$APP_LANGUAGE" != php ]; then flags+=(--imports); fi
+  if [ "$APP_LANGUAGE" = php ]; then flags+=(--dashboard-layouts); else flags+=(--imports); fi
   artisan halogen:install "${flags[@]}"
 }
 
@@ -69,12 +69,13 @@ follow_guide() {
   done < <(sed -nE 's/^(laravel|php artisan) make:migration ([a-z0-9_]+)$/\2/p' "$scratch/guide.md")
 }
 
+# A table that the guide renames keeps the names of its indexes.
 tables() {
   psql "$1" --quiet --no-align --tuples-only <<'SQL'
 select 'column', table_name, column_name, udt_name, character_maximum_length, numeric_precision, numeric_scale,
   datetime_precision, is_nullable, column_default
 from information_schema.columns where table_schema = 'public' and table_name <> 'products' order by 2, 3;
-select 'index', tablename, indexdef from pg_indexes where schemaname = 'public' and tablename <> 'products' order by 2, 3;
+select 'index', tablename, regexp_replace(indexdef, 'INDEX \S+ ON', 'INDEX ON') from pg_indexes where schemaname = 'public' and tablename <> 'products' order by 2, 3;
 select 'constraint', conrelid::regclass::text, pg_get_constraintdef(oid) from pg_constraint
 where connamespace = 'public'::regnamespace and conrelid::regclass::text <> 'products' order by 2, 3;
 SQL
