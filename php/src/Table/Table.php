@@ -38,6 +38,7 @@ use Halogen\Schema\SearchMode;
 use Halogen\Schema\TableDensity;
 use Halogen\Schema\Width;
 use Halogen\Support\Responsive;
+use Halogen\Widgets\ListUrl;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Builder;
@@ -1039,7 +1040,7 @@ final class Table
      *
      * @template TModel of Model
      *
-     * @param  Closure(TModel): (string|null)  $url
+     * @param  Closure(TModel): (string|ListUrl<*>|null)  $url
      */
     public function recordUrlUsing(Closure $url): self
     {

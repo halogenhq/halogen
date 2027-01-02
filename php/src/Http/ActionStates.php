@@ -98,9 +98,9 @@ final readonly class ActionStates
         }
         $shown = $action->definition;
         if ($shown instanceof UrlAction) {
-            $url = $shown->url === null ? null : ($record === null ? ($shown->url)() : ($shown->url)($record));
+            $url = $shown->url === null ? null : SafeUrl::given($record === null ? ($shown->url)() : ($shown->url)($record));
 
-            return ! is_string($url) || $url === '' || ! SafeUrl::isSafe($url) ? null : new RecordActionState(url: $url);
+            return $url === null ? null : new RecordActionState(url: $url);
         }
         if ($action->isDisabled($record)) {
             return $this->styled($action, $record, ['disabled' => true]);

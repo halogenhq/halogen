@@ -271,8 +271,8 @@ final readonly class RecordEntries
             if ($entry instanceof TextEntry && ! in_array($entry->name(), $withheld, true)) {
                 $currencies[$entry->name()] = $entry->currencyOf($of());
             }
-            $url = $entry->url === null ? null : ($entry->url)($of());
-            if (is_string($url) && $url !== '' && SafeUrl::isSafe($url)) {
+            $url = $entry->url === null ? null : SafeUrl::given(($entry->url)($of()));
+            if ($url !== null) {
                 $urls[$entry->name()] = $url;
             }
         }

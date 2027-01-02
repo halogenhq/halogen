@@ -40,6 +40,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use LogicException;
+use Stringable;
 
 /**
  * What the sidebar, a cluster's own navigation and the user menu show the user.
@@ -470,6 +471,7 @@ final readonly class PanelNavigation
     {
         // A closure takes the user, whom a guest isn't.
         $url = $url instanceof Closure ? ($user === null ? null : $url($user)) : $url;
+        $url = $url instanceof Stringable ? (string) $url : $url;
         if ($url === null || $url === '') {
             return null;
         }

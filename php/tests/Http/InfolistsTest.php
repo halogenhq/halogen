@@ -15,8 +15,10 @@ use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Tests\DeskTestCase;
 use Halogen\Tests\Fixtures\Desk\DossierResource;
+use Halogen\Tests\Fixtures\Desk\StoryResource;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Post;
+use Halogen\Widgets\ListUrl;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
@@ -146,7 +148,7 @@ it('gives an entry the color, the icon and the tooltip that its closures read fr
             ->colorUsing(fn (Post $post): Color => Color::Danger)
             ->iconUsing(fn (Post $post): Icon => Icon::Pin)
             ->tooltipUsing(fn (Post $post): string => "Paid {$post->fee}"),
-        TextEntry::make($columns->status)->tooltipUsing(fn (Post $post): ?string => null),
+        TextEntry::make($columns->status)->tooltipUsing(fn (Post $post): ?string => null)->urlUsing(fn (Post $post): ListUrl => ListUrl::to(StoryResource::class)->tab('drafts')),
         RepeatableEntry::relationship($columns->comments)->schema(Comment::class, fn (Columns $comment): array => [
             TextEntry::make($comment->body)->iconUsing(fn (Comment $comment): ?Icon => $comment->body === 'Spam' ? Icon::Trash : null),
         ]),
@@ -154,7 +156,8 @@ it('gives an entry the color, the icon and the tooltip that its closures read fr
     $states = app(RecordEntries::class)->infolist(app(PanelResources::class)->get(DossierResource::class), $infolist, $post)->states;
     $sent = json_decode((string) json_encode($states), true);
 
-    expect(data_get($sent, 'values.$entries'))->toBe(['title' => ['color' => 'danger', 'icon' => 'pin', 'tooltip' => 'Paid 80.00']])
+    expect(data_get($sent, 'urls'))->toBe(['status' => 'http://localhost/desk/stories?tab=drafts'])
+        ->and(data_get($sent, 'values.$entries'))->toBe(['title' => ['color' => 'danger', 'icon' => 'pin', 'tooltip' => 'Paid 80.00']])
         ->and(data_get($sent, 'values.comments.*.values'))->toBe([['body' => 'Good'], ['body' => 'Spam', '$entries' => ['body' => ['icon' => 'trash']]]])
         ->and(array_keys((array) data_get($sent, 'iconNodes')))->toEqualCanonicalizing(['pin', 'trash']);
 });

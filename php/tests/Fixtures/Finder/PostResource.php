@@ -14,6 +14,7 @@ use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Models\Post;
+use Halogen\Widgets\ListUrl;
 use Illuminate\Database\Eloquent\Builder;
 
 /** @extends \Halogen\Resource<Post> */
@@ -52,8 +53,9 @@ final class PostResource extends Resource
             ->sort(1)
             ->queryUsing(fn (Builder $query): Builder => $query->with('author'))
             ->detailsUsing(fn (Post $post): array => ['Author' => $post->author->name ?? ''])
-            ->urlUsing(fn (Post $post): ?string => match ($post->title) {
+            ->urlUsing(fn (Post $post): ListUrl|string|null => match ($post->title) {
                 'Moved' => '/blog/moved',
+                'Gathered' => ListUrl::to(self::class)->filter('title', 'Gathered'),
                 'Trapped' => "java\tscript:alert(1)",
                 default => null,
             })

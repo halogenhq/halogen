@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Table;
 
 use Closure;
+use Halogen\Widgets\ListUrl;
 use Illuminate\Database\Eloquent\Model;
 
 /** @internal */
@@ -17,7 +18,7 @@ trait LinksCells
      *
      * @template TModel of Model
      *
-     * @param  Closure(TModel): (string|null)  $url
+     * @param  Closure(TModel): (string|ListUrl<*>|null)  $url
      */
     public function urlUsing(Closure $url): self
     {

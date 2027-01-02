@@ -411,7 +411,7 @@ abstract class Column implements Laid
             description: is_string($description) && $description !== '' ? $description : Absent::Property,
             icon: $icon instanceof Icon || $icon instanceof CustomIcon ? $icon : Absent::Property,
             tooltip: is_string($tooltip) && $tooltip !== '' ? $tooltip : Absent::Property,
-            url: is_string($url) && $url !== '' && SafeUrl::isSafe($url) ? $url : Absent::Property,
+            url: SafeUrl::given($url) ?? Absent::Property,
         );
 
         return $cell == new CellState ? null : $cell;

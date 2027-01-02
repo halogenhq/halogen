@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Widgets\ListUrl;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -38,7 +39,7 @@ final class GlobalSearch
     /** @var (Closure(Model): array<string, string>)|null */
     public private(set) ?Closure $details = null;
 
-    /** @var (Closure(Model): ?string)|null */
+    /** @var (Closure(Model): (string|ListUrl<*>|null))|null */
     public private(set) ?Closure $url = null;
 
     /** @var list<UrlAction> */
@@ -151,11 +152,11 @@ final class GlobalSearch
      *
      * @template TModel of Model
      *
-     * @param  Closure(TModel): (string|null)  $url
+     * @param  Closure(TModel): (string|ListUrl<*>|null)  $url
      */
     public function urlUsing(Closure $url): self
     {
-        /** @var Closure(Model): ?string $url */
+        /** @var Closure(Model): (string|ListUrl<*>|null) $url */
         $this->url = $url;
 
         return $this;

@@ -31,6 +31,7 @@ use Halogen\Schema\EntryState;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\Computed;
+use Halogen\Widgets\ListUrl;
 use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Model;
 
@@ -210,7 +211,7 @@ abstract class Entry implements FormComponent
      *
      * @template TRecord of object
      *
-     * @param  Closure(TRecord): (string|null)  $url
+     * @param  Closure(TRecord): (string|ListUrl<*>|null)  $url
      */
     public function urlUsing(Closure $url): static
     {
