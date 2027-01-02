@@ -229,7 +229,7 @@ impl<M, V> DateTimePicker<M, V> {
             panic!("`{zone}` isn't a time zone: {error}");
         }
         if self.spec.zone.picker.set(zone.to_owned()).is_err() {
-            panic!("the `{name}` picker has a time zone already");
+            panic!("the `{name}` picker calls `timezone` twice: keep one");
         }
         self
     }
@@ -942,7 +942,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the `published_at` picker has a time zone already")]
+    #[should_panic(expected = "the `published_at` picker calls `timezone` twice")]
     fn a_picker_has_one_time_zone() {
         let _ = DateTimePicker::new(Post::PUBLISHED_AT)
             .timezone("Asia/Ho_Chi_Minh")

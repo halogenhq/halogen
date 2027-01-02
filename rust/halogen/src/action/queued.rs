@@ -504,6 +504,7 @@ pub fn declared_actions(places: &[Vec<schema::ActionItem>]) -> Vec<schema::Actio
         .collect()
 }
 
+#[track_caller]
 pub(super) fn assert_queueable(name: &str, definition: &ActionSpec) {
     if !definition.queued {
         assert!(

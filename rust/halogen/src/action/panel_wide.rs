@@ -169,6 +169,7 @@ impl<U> std::fmt::Debug for AddedAction<U> {
 }
 
 impl<U: Send + Sync + 'static> AddedAction<U> {
+    #[track_caller]
     pub(crate) fn header<A: PanelResourceAction<U>>() -> Self {
         let definition = A::definition(ActionDefinition::new()).spec;
         assert_not_bulk(A::NAME, &definition);
@@ -190,6 +191,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         }
     }
 
+    #[track_caller]
     pub(crate) fn record<A: PanelRecordAction<U>>() -> Self {
         let definition = A::definition(ActionDefinition::new()).spec;
         assert_not_bulk(A::NAME, &definition);
@@ -203,6 +205,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         }
     }
 
+    #[track_caller]
     pub(crate) fn record_header<A: PanelRecordAction<U>>() -> Self {
         Self {
             placement: Placement::RecordHeader(A::ABILITY),
@@ -210,6 +213,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         }
     }
 
+    #[track_caller]
     pub(crate) fn bulk<A: PanelBulkAction<U>>() -> Self {
         let mut definition = A::definition(ActionDefinition::new()).spec;
         let (atomic, titles) = (definition.atomic, std::mem::take(&mut definition.titles));
@@ -320,6 +324,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
 }
 
 // It takes no uploads, since it runs where the resource's own uploads don't reach.
+#[track_caller]
 fn defined<A: 'static, U: Send + Sync + 'static>(name: &str, definition: ActionSpec) -> RecordLessAction<U> {
     assert_not_builtin(TypeId::of::<A>(), name);
     assert!(
@@ -341,6 +346,7 @@ fn defined<A: 'static, U: Send + Sync + 'static>(name: &str, definition: ActionS
     action
 }
 
+#[track_caller]
 fn assert_not_bulk(name: &str, definition: &ActionSpec) {
     assert!(
         !definition.atomic && definition.titles.is_empty(),

@@ -249,11 +249,12 @@ impl<M, V, A> ImageColumn<M, V, A> {
     /// # Panics
     ///
     /// When `pixels` is over 8.
+    #[track_caller]
     pub fn ring(mut self, pixels: u8) -> Self
     where
         V: List,
     {
-        assert!(pixels <= 8, "a stacked image's ring is at most 8 pixels wide");
+        assert!(pixels <= 8, "`ring` takes 0 to 8 pixels, not {pixels}");
         self.spec.builtin.ring = Some(pixels);
         self
     }
@@ -494,7 +495,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "at most 8 pixels")]
+    #[should_panic(expected = "`ring` takes 0 to 8 pixels, not 9")]
     fn a_ring_is_at_most_eight_pixels_wide() {
         let _ = ImageColumn::new(Post::TAGS).decorative().stacked().ring(9);
     }

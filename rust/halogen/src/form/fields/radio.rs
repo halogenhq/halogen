@@ -170,7 +170,7 @@ impl<M, V: FormValue> Radio<M, V> {
         let name = self.spec.field.name();
         assert!(
             !self.spec.fixed && !self.spec.boolean,
-            "the options of the `{name}` radio are already set"
+            "the `{name}` radio has two sources of options: keep one, such as `options` or `boolean`"
         );
         self.spec.boolean = true;
         self.spec.allow_options();
@@ -614,7 +614,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the options of the `published` radio are already set")]
+    #[should_panic(expected = "the `published` radio has two sources of options")]
     fn options_leave_no_room_for_boolean() {
         let _ = Radio::new(Post::PUBLISHED).options([(true, "Open")]).boolean();
     }

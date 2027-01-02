@@ -433,6 +433,7 @@ impl<U: PanelUser> Assistant<U> {
     ///
     /// When the assistant offers another widget of `W`'s name, so that the panel fails to boot.
     #[must_use]
+    #[track_caller]
     pub fn widget<W: Widget<User = U>>(self) -> Self {
         self.widget_with::<W>(|widget| widget)
     }
@@ -446,6 +447,7 @@ impl<U: PanelUser> Assistant<U> {
     ///
     /// When the assistant offers another widget of `W`'s name, so that the panel fails to boot.
     #[must_use]
+    #[track_caller]
     pub fn widget_with<W: Widget<User = U>>(
         self,
         configure: impl FnOnce(WidgetOptions<U>) -> WidgetOptions<U>,
@@ -453,6 +455,7 @@ impl<U: PanelUser> Assistant<U> {
         self.offer(lone::<W>(configure))
     }
 
+    #[track_caller]
     fn offer(mut self, widget: Arc<dyn LoneWidget<U>>) -> Self {
         assert!(
             self.widgets.iter().all(|offered| offered.name() != widget.name()),

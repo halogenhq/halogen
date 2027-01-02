@@ -68,6 +68,7 @@ impl<R: ModelResource> ActionGroup<R> {
     /// # Panics
     ///
     /// As [`Actions::add`](super::Actions::add) does.
+    #[track_caller]
     pub fn add<A>(self) -> Self
     where
         A: ActionOf<R, Model = R::Model, User = R::User>,
@@ -80,6 +81,7 @@ impl<R: ModelResource> ActionGroup<R> {
     /// # Panics
     ///
     /// As [`Actions::add_with`](super::Actions::add_with) does.
+    #[track_caller]
     pub fn add_with<A>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self
     where
         A: ActionOf<R, Model = R::Model, User = R::User>,
@@ -94,6 +96,7 @@ impl<R: ModelResource> ActionGroup<R> {
     /// # Panics
     ///
     /// As [`Actions::add_url`](super::Actions::add_url) does.
+    #[track_caller]
     pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
         let action = RecordAction::from_url(action.into_spec());
         self.spec.add(Entry::Action(Box::new(action)));
@@ -107,6 +110,7 @@ impl<R: ModelResource> ActionGroup<R> {
     /// # Panics
     ///
     /// When the group has an action of the same name as one of the section's.
+    #[track_caller]
     pub fn group(mut self, section: ActionGroup<R>) -> Self {
         self.spec.add(Entry::Group(Box::new(section.spec)));
         self
@@ -141,6 +145,7 @@ impl<U: Send + Sync + 'static> ActionGroupSpec<U> {
         }
     }
 
+    #[track_caller]
     fn add(&mut self, entry: Entry<U>) {
         for id in entry.ids() {
             assert_new("action", self.entries.iter().flat_map(Entry::ids), id);
