@@ -331,7 +331,7 @@ write_event!(
 );
 
 macro_rules! action_event {
-    ($(#[$doc:meta])* $name:ident) => {
+    ($(#[$doc:meta])* $name:ident $({ $($(#[$own_doc:meta])* $own:ident: $type:ty,)* })?) => {
         $(#[$doc])*
         #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
         #[non_exhaustive]
@@ -358,6 +358,7 @@ macro_rules! action_event {
             /// them. An undo puts the form's fields back alone.
             #[serde(default)]
             pub action_changes: Vec<ActionChange>,
+            $($($(#[$own_doc])* pub $own: $type,)*)?
         }
 
         impl $name {
@@ -382,7 +383,11 @@ action_event!(
     /// A run on several records dispatches one for each record it ran on, and none for a record that
     /// it skipped or that rolled back. Its changes hold the form's fields whose columns the action
     /// changed.
-    BulkActionRan
+    BulkActionRan {
+        /// What the events of one run share, such as `01K3V6ZJ8Q4M5N7P9R2S4T6V8X`.
+        #[serde(default)]
+        batch: String,
+    }
 );
 
 /// A user ran an action of a resource on no record, such as one of its list's header.

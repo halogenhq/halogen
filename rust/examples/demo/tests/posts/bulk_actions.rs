@@ -237,6 +237,11 @@ async fn the_bulk_delete_deletes_each_record_and_dispatches_its_events(app: Appl
             event.key == json!(draft.id) && event.action == "delete" && event.changes.is_empty()
         });
     }
+    let ran = events.dispatched::<BulkActionRan>();
+    assert!(
+        !ran[0].batch.is_empty() && ran[0].batch == ran[1].batch,
+        "the posts of one run share a batch"
+    );
     Ok(())
 }
 

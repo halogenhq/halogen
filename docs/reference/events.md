@@ -99,6 +99,8 @@ Every write event says where the change was made and who made it. The other fiel
 | `action_changes` | `Vec<ActionChange>` | What a record or bulk action reported itself. |
 
 `PageSaved` and `PageActionRan` have a page in place of a resource, a key and a title. `ResourceActionRan` has no key and no title, and `PanelActionRan` has only the panel, the user, the origin and the action.
+
+`BulkActionRan` also has a `batch`. It is the same for every record of one run.
 :::
 
 :::go
