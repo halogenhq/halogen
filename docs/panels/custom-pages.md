@@ -483,9 +483,13 @@ The panel also has to know which file holds the component. Name it once, using t
 
 If no asset module names the component, :rust[the application doesn't start]:go[the application doesn't start]:php[the panel shows an error while `APP_DEBUG` is on].
 
-The component finds your data under `props`, whose type comes from [the JSON Schema beside it](../customization/custom-components.md#draw). This one lists the orders that were shipped. To ship another, it would send the number to `props.shipUrl`:
+The component finds your data under `props`, whose type comes from [the JSON Schema beside it](../customization/custom-components.md#draw). This one sends each number that the scanner reads to `props.shipUrl`, and lists the orders that were shipped:
 
 ::include[../../packages/{renderer}/samples/panels/custom-pages/halogen/pages/scan-to-ship.{ext}]{meta='title="resources/js/halogen/pages/scan-to-ship.{ext}"'}
+
+`requestJson` sends the session and the CSRF token with your data, and returns the answer of your handler. `toast` shows a message in the corner of the panel. `router.reload` then asks the server for the page's data again, so the list has the order that just shipped.
+
+If the server refuses the request, `requestJson` throws an error. `errorMessage` reads the server's words from it, such as "No order #1042.", and `endSession` asks the user to log in again. [Sending requests](../shared/javascript-packages.md#sending-requests) shows the other functions, such as the one that reads the message of each field.
 
 Then build the module:
 

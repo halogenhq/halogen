@@ -43,6 +43,59 @@ pub mod write_bulk_action {
     //#endregion actions/bulk-actions/1
 }
 
+pub mod change_a_field {
+    //#region actions/bulk-actions/change-a-field
+    use halogen::form::Select;
+    use halogen::{Action, ActionDefinition, BulkAction, Icon, Input};
+    use laravel::auth::Access;
+    use serde::{Deserialize, Serialize};
+
+    use crate::models::{Category, Product, ProductPolicy, User};
+
+    /// Moves the selected products to one category.
+    #[derive(Action)]
+    pub struct ChangeCategory;
+
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct ChangeCategoryInput {
+        pub category_id: i64,
+    }
+
+    impl BulkAction for ChangeCategory {
+        type Model = Product;
+        type User = User;
+        type Input = ChangeCategoryInput;
+
+        fn definition(
+            definition: ActionDefinition<Product, ChangeCategoryInput>,
+        ) -> ActionDefinition<Product, ChangeCategoryInput> {
+            definition
+                .icon(Icon::FolderInput)
+                .schema([Select::relationship(
+                    ChangeCategoryInput::category_id,
+                    Category::name,
+                )
+                .label("Category")
+                .searchable()
+                .required()])
+                .deselect_records_after_completion()
+        }
+
+        async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
+            Ok(ProductPolicy::update(user, product))
+        }
+
+        async fn handle(
+            product: &mut Product,
+            _user: &User,
+            input: &ChangeCategoryInput,
+        ) -> laravel::Result<()> {
+            product.update().category_id(input.category_id).await
+        }
+    }
+    //#endregion actions/bulk-actions/change-a-field
+}
+
 pub mod write_bulk_action_2 {
     //#region actions/bulk-actions/2
     use halogen::action::{BulkActionGroup, BulkActions, DeleteBulkAction};

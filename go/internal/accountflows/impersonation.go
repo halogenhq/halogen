@@ -193,6 +193,7 @@ func (a *Accounts) start(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	r.Session().Put(accountsession.ImpersonatorKey, state)
+	accountsession.PutTold(r.Session(), impersonator, actor)
 	a.carry(r, state.Passed, target)
 	inertia.ClearHistory(r)
 	dispatch(r, accounts.ImpersonationStarted{Panel: panel, Actor: actor, Impersonated: state.Target, IP: r.IP()})

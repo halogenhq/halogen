@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Tag;
 use Docs\Authorization;
+use Docs\Labels\Filtered;
 use Docs\Labels\NewOrderLinks;
 use Docs\Labels\Queue;
 use Docs\Nested;
@@ -238,4 +239,14 @@ it('starts an order with a customer', function () {
     get('/admin/orders')->assertOk();
 
     get((new NewOrderLinks)->for($customer))->assertOk()->assertSee($customer->name);
+});
+
+it('leads from a category to its products', function () {
+    serveWithShop(Filtered\CategoryResource::class);
+    ServesPanel::signIn(Role::Staff);
+    $product = Product::query()->firstOrFail();
+    $link = "/admin/products?filter%5Bcategory%5D={$product->category_id}";
+
+    expect((string) json_encode(get('/admin/categories')->assertOk()->inertiaProps(), JSON_UNESCAPED_SLASHES))->toContain($link)
+        ->and(get($link)->assertOk()->inertiaProps('records.data'))->toHaveCount(Product::query()->where('category_id', $product->category_id)->count());
 });

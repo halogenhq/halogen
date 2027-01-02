@@ -210,6 +210,10 @@ Inside a [repeater](../forms/repeater.md), the names are those of the same item.
 
 `usePanel` returns the panel, with its `path` and `locale` among others. `useAuth` returns the logged-in user as `user`, which is `null` for a guest. In Vue, both are computed refs, and in Svelte you read their `current`. Every kind of component may use them.
 
+### Asking the server
+
+To send something to your application, or to read data from it, use [`requestJson`](../shared/javascript-packages.md#sending-requests) from `@halogenhq/core`. It sends the session and the CSRF token. To tell the user how it went, use [`toast`](panel-controls.md#messages-and-the-frame-of-the-page) from your panel's renderer. The page that [scans parcels](../panels/custom-pages.md#draw-a-custom-page) uses both.
+
 ### Translating the text [#give-the-component-words]
 
 If your component has text of its own, send it in the props as :rust[a `Label`]:go[an `i18n.Label`]:php[a call to `__()`]. Once you [add the translations](../panels/languages.md), users read it in the language of the panel. Replace placeholders such as `:count` in the component.

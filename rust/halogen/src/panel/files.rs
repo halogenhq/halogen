@@ -77,7 +77,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// [keeps the files of actions](crate::ActionDefinition::downloads) also fails to boot on a local
     /// disk without a `mount`, which has no temporary URLs.
     ///
-    /// `halogen:prune`, which the application schedules, deletes the stale files.
+    /// `halogen:prune`, which the panel schedules, deletes the stale files.
     pub fn files_disk(mut self, disk: impl Into<String>) -> Self {
         self.checks.sets("files_disk");
         self.files.disk = Some(disk.into());

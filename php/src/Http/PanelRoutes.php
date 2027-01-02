@@ -105,6 +105,7 @@ use Halogen\Http\Middleware\RequireVerifiedEmail;
 use Halogen\Http\Middleware\SendContentSecurityPolicy;
 use Halogen\Http\Middleware\ServePanel;
 use Halogen\Http\Middleware\StartSession;
+use Halogen\Http\Middleware\TellLogin;
 use Halogen\Http\Middleware\UseLocale;
 use Halogen\Http\Pages\OfRecord;
 use Halogen\Mcp\McpRoutes;
@@ -146,6 +147,7 @@ final readonly class PanelRoutes
         AuthenticateSession::class,
         EndRefusedImpersonation::class,
         EndIdleLogin::class,
+        TellLogin::class,
         // Around the answer to a refusal, which the activity log keeps.
         NameImpersonator::class,
         UseLocale::class,

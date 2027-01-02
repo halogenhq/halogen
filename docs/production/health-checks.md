@@ -307,6 +307,22 @@ Your load balancer may ask as often as it likes. The checks read the structure o
 Each server keeps the result in Laravel's `file` cache store, whichever store your application uses. The route still works when the cache that your servers share is down.
 :::
 
+### When the check answers `400` [#probe-host]
+
+A load balancer often asks a server by its IP address. Laravel [trusts only your hosts](deployment.md#trusting-your-proxy-and-hosts):rust[, which is `APP_URL`'s by default,]:go[, which is `APP_URL`'s by default,]:php[ once you list them with `trustHosts`,] so it answers `400`. In Kubernetes, send your host with the probe:
+
+```yaml
+readinessProbe:
+  httpGet:
+    path: /admin/ready
+    port: 8000
+    httpHeaders:
+      - name: Host
+        value: shop.example.com
+```
+
+The load balancer of AWS can't send a host. Trust the addresses of your servers as hosts too:rust[. Each one has to be on the list, as in `10.0.0.10`.]:go[. Each one has to be on the list, as in `10.0.0.10`.]:php[, with a pattern such as `^10\.0\.\d+\.\d+$`.] By default, it also counts only `200` as healthy. Set its success codes to `200-299`, since a ready panel answers `204`.
+
 ## Tracing requests [#observability]
 
 :::rust

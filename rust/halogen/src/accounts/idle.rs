@@ -46,7 +46,7 @@ fn held(session: &Session) -> Held {
     [session.get(GUARD), session.get(IMPERSONATOR)]
 }
 
-fn is_held<U: PanelUser>(session: &Session, user: &U) -> laravel::Result<bool> {
+pub(crate) fn is_held<U: PanelUser>(session: &Session, user: &U) -> laravel::Result<bool> {
     let id = serde_json::to_value(user.auth_id())?;
     Ok(session.get::<Value>(GUARD).is_some_and(|held| held["id"] == id))
 }
@@ -208,7 +208,11 @@ fn noted_at<U: PanelUser>(session: &Session, key: &str, id: &Value) -> Option<i6
 }
 
 // The one who acts as another, or the user themselves.
-fn at_the_keyboard<U: PanelUser>(panel: &AnyPanel<U>, session: &Session, user: &U) -> laravel::Result<Value> {
+pub(crate) fn at_the_keyboard<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    session: &Session,
+    user: &U,
+) -> laravel::Result<Value> {
     match impersonator_of(panel, session, user)? {
         Some(id) => Ok(id),
         None => Ok(serde_json::to_value(user.auth_id())?),

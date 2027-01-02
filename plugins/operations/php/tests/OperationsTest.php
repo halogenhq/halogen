@@ -261,9 +261,9 @@ final class OperationsTest extends TestCase
         $rows = $this->panel()->list('schedule')->prop('records.data');
 
         $this->assertIsArray($rows);
-        $this->assertSame(['failed' => 'failed', 'fine' => 'healthy', 'late' => 'late', 'running' => 'running', 'unsynced' => 'not_synced'], array_column($rows, 'health', 'name'));
+        $this->assertSame(['failed' => 'failed', 'fine' => 'healthy', 'halogen:prune' => 'healthy', 'late' => 'late', 'running' => 'running', 'unsynced' => 'not_synced'], array_column($rows, 'health', 'name'));
         $this->assertStringStartsWith('2026-12-24T09:00:00', $rows[1]['next_due_at']);
-        $this->assertNull($rows[4]['next_due_at'] ?? null);
+        $this->assertNull($rows[5]['next_due_at'] ?? null);
         $this->assertSame(['/admin/schedule' => ['label' => '2', 'color' => 'danger']], $this->badges());
     }
 
@@ -280,11 +280,10 @@ final class OperationsTest extends TestCase
             ['failed', ['runtime' => 192, 'exit_code' => 1, 'output' => null]],
             ['failed', ['failure_message' => 'Scheduled command [fine] failed with exit code [1].']],
         ] as [$type, $meta]) {
-            MonitoredScheduledTask::query()->sole()->logItems()->create(['type' => $type, 'meta' => $meta]);
+            MonitoredScheduledTask::query()->where('name', 'fine')->sole()->logItems()->create(['type' => $type, 'meta' => $meta]);
         }
-        $name = MonitoredScheduledTask::query()->sole()->getAttribute('name');
 
-        $page = $this->panel()->resource(ScheduledTaskResource::class)->show($name);
+        $page = $this->panel()->resource(ScheduledTaskResource::class)->show('fine');
 
         $this->assertSame([
             ['failed', '3 min 12 s', 1, 'Scheduled command [fine] failed with exit code [1].'],

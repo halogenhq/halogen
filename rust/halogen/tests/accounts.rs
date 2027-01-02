@@ -987,6 +987,51 @@ async fn a_remember_cookies_login_is_on_the_trail_when_inertia_answers_the_reque
 }
 
 #[laravel::test(app = create)]
+async fn a_login_on_the_applications_page_is_on_the_trail_of_the_panel_it_opens_once(app: Application) {
+    let events = event::fake();
+    let sam = app.get("/sso/callback").await;
+    events.assert_not_dispatched::<LoggedIn>();
+    for path in ["/admin", "/admin", "/site"] {
+        app.get(path).with_cookies_from(&sam).await.assert_ok();
+    }
+    let logged_in = events.dispatched::<LoggedIn>();
+    assert_eq!(logged_in.len(), 1);
+    assert_eq!(
+        (logged_in[0].panel.as_str(), &logged_in[0].actor),
+        ("/admin", &json!(3))
+    );
+    assert!(!logged_in[0].remembered);
+
+    // The application notes another login over the same session.
+    let again = app.get("/sso/callback").with_cookies_from(&sam).await;
+    app.get("/admin").with_cookies_from(&again).await.assert_ok();
+    events.assert_dispatched_times::<LoggedIn>(2);
+}
+
+#[laravel::test(app = create)]
+async fn a_login_on_the_applications_page_is_no_login_to_a_panel_that_denies_the_member(app: Application) {
+    let events = event::fake();
+    let eve = app
+        .post("/login")
+        .json(json!({ "username": "eve", "password": "password" }))
+        .await;
+    app.get("/admin").with_cookies_from(&eve).await.assert_forbidden();
+    events.assert_not_dispatched::<LoggedIn>();
+
+    app.get("/site").with_cookies_from(&eve).await.assert_ok();
+    let logged_in = events.dispatched::<LoggedIn>();
+    assert_eq!(logged_in.len(), 1);
+    assert_eq!(logged_in[0].panel, "/site");
+}
+
+#[laravel::test(app = create)]
+async fn a_member_whom_a_test_acts_as_logs_in_nowhere(app: Application) {
+    let events = event::fake();
+    app.get("/admin").acting_as(&Member::new(1, "ada")).await.assert_ok();
+    events.assert_not_dispatched::<LoggedIn>();
+}
+
+#[laravel::test(app = create)]
 async fn a_remember_cookie_of_a_member_whom_the_panel_denies_is_no_login_to_it(app: Application) {
     let (_, cookie) = remember(&app, "eve").await;
     let events = event::fake();

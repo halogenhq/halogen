@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::PanelUser;
-use crate::accounts::multi_factor_authentication as mfa;
+use crate::accounts::{logins, multi_factor_authentication as mfa};
 use crate::events::ORIGIN;
 use crate::hash::keyed_hash;
 use crate::http::middleware::{panel_access, request_auth};
@@ -107,7 +107,7 @@ pub(crate) async fn begin<U: PanelUser>(
     mfa::forget_passed::<U>(session);
     session.put(IMPERSONATOR, impersonator.auth_id());
     session.put(IMPERSONATION, impersonation);
-    Ok(())
+    logins::keep_told(session, impersonator)
 }
 
 pub(crate) async fn end<U: PanelUser>(

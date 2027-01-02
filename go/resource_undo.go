@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -336,6 +337,7 @@ func (pg *resourcePages) runUndo(r *web.Request, key string, pending pendingUndo
 		transaction = func(ctx context.Context, write func(ctx context.Context) error) error { return write(ctx) }
 	}
 	var restored, kept, refused int
+	var reasons refusalReasons
 	var last any
 	var written *db.TransactionObserver
 	var marked bool
@@ -356,6 +358,7 @@ func (pg *resourcePages) runUndo(r *web.Request, key string, pending pendingUndo
 				kept++
 			case web.StatusOf(err) >= 400 && web.StatusOf(err) < 500:
 				refused++
+				reasons.add(r, err)
 			default:
 				return err
 			}
@@ -405,7 +408,7 @@ func (pg *resourcePages) runUndo(r *web.Request, key string, pending pendingUndo
 	}
 	toast := NewNotification(pg.panel.trans(r, title, nil)).Status(status)
 	var lines []string
-	for i, count := range []int{kept, refused} {
+	for i, count := range []int{kept, refused - reasons.explained} {
 		if count == 0 {
 			continue
 		}
@@ -417,11 +420,32 @@ func (pg *resourcePages) runUndo(r *web.Request, key string, pending pendingUndo
 		text := pg.panel.transChoice(r, []string{"actions.undo.kept", "actions.undo.refused"}[i], count)
 		lines = append(lines, strings.ReplaceAll(text, ":label", label))
 	}
+	lines = append(lines, reasons.messages...)
 	if len(lines) > 0 {
 		toast.Body(strings.Join(lines, " "))
 	}
 	toast.send(r)
 	return web.Back()
+}
+
+// What the refusals of an undo say beyond that the user may not, for the first few that differ.
+type refusalReasons struct {
+	messages  []string
+	explained int
+}
+
+func (w *refusalReasons) add(r *web.Request, err error) {
+	if status := web.StatusOf(err); status == http.StatusForbidden || status == http.StatusNotFound {
+		return
+	}
+	message := web.PublicMessage(r, err)
+	if !slices.Contains(w.messages, message) {
+		if len(w.messages) == maxNamedReasons {
+			return
+		}
+		w.messages = append(w.messages, message)
+	}
+	w.explained++
 }
 
 // keptUndoError tells the toast that its Undo may run again.

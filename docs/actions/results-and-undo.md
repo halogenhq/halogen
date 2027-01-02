@@ -309,7 +309,7 @@ If the action is also :rust[`undoable`]:go[`Undoable`]:php[`undoable`], the toas
 
 ### Restoring a deleted record
 
-If your resource [keeps deleted records](../resources/deleting-records.md), the toast after a delete offers to restore the record to anyone who may. After a bulk delete, it restores the records together. You don't need to add anything for this.
+If your resource [keeps deleted records](../resources/deleting-records.md), the toast after a delete offers to restore the record to anyone who may. After a bulk delete, it restores the records together. You don't need to add anything for this. If you restore records with an action of your own, [turn the built-in restore off](../resources/deleting-records.md#using-your-own-restore) in the policy.
 
 If your team should be able to restore a record later, list :rust[`RestoreAction`]:go[`action.NewRestoreAction`]:php[`RestoreAction`] too. See [Deleting and restoring](built-in-actions.md#deleting-and-restoring).
 

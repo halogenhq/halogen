@@ -20,6 +20,7 @@ use Halogen\Tests\Fixtures\Academy\Open;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -247,6 +248,88 @@ it('offers the action that takes a run back where the user may run it', function
     $toast = toasted();
     expect($toast['title'])->toBe('Closed.')->and(data_get($toast, 'actions.0.runUrl'))->toBe($isOffered ? "http://localhost/academy/forge/courses/{$course->id}/actions/reopen" : null);
 })->with([['chief', true], ['editor', false]]);
+
+describe('the hooks of the trash', function () {
+    beforeEach(function () {
+        app()->instance(CourseResource::class, new class extends CourseResource
+        {
+            /** @var list<string> */
+            public array $calls = [];
+
+            public function beforeDelete(Model $course): void
+            {
+                $this->calls[] = "beforeDelete {$course->title}";
+            }
+
+            public function beforeRestore(Model $course): void
+            {
+                $this->calls[] = "beforeRestore {$course->title}";
+                $course->newQuery()->withTrashed()->whereKey($course->id)->update(['stage' => 'open']);
+            }
+
+            /** Refuses once the record is out of the trash, so that the restore itself has to go back too. */
+            public function afterRestore(Model $course): void
+            {
+                abort_if($course->newQuery()->count() > 1, 409, 'The room is taken.');
+                $this->calls[] = "afterRestore {$course->title}";
+            }
+
+            public function beforeForceDelete(Model $course): void
+            {
+                abort_if($course->title === 'Kept', 409, 'This course stays on file.');
+                $this->calls[] = "beforeForceDelete {$course->title}";
+            }
+
+            public function afterForceDelete(Model $course): void
+            {
+                $this->calls[] = "afterForceDelete {$course->title} ".($course->exists ? 'kept' : 'gone');
+            }
+        });
+    });
+    $calls = fn (): mixed => data_get(app(CourseResource::class), 'calls');
+
+    it('refuses a restore with its message, and leaves nothing written', function () use ($calls) {
+        $forge = academy('chief');
+        [$one, $two] = [course($forge, 'One'), course($forge, 'Two')];
+        $keys = [(string) $one->id, (string) $two->id];
+        $refused = fn () => expect($two->refresh()->trashed())->toBeTrue()->and($two->stage)->toBe('draft');
+
+        teach('courses/bulk-actions/delete', ['keys' => $keys, 'input' => []]);
+        from('/academy/forge/courses')->post(offeredByToast('undo'));
+        expect(toasted())->toBe(['status' => 'warning', 'title' => 'Undone', 'body' => 'The room is taken.'])
+            ->and($calls())->toBe(['beforeDelete One', 'beforeDelete Two', 'beforeRestore One', 'afterRestore One', 'beforeRestore Two'])
+            ->and($one->refresh()->trashed())->toBeFalse()->and($one->stage)->toBe('open');
+        $refused();
+
+        teach("courses/{$two->id}/actions/restore")->assertRedirect();
+        expect(toasted())->toMatchArray(['status' => 'danger', 'title' => 'The room is taken.']);
+        $refused();
+        teach('courses/bulk-actions/restore', ['keys' => [(string) $two->id], 'input' => []]);
+        $toast = toasted();
+        expect($toast['status'])->toBe('danger')->and(textOf($toast['body'] ?? null))->toContain('The room is taken.');
+        $refused();
+    });
+
+    it('runs its own around a delete for good', function () use ($calls) {
+        $forge = academy('chief');
+        [$kept, $gone] = [trashed($forge, 'Kept'), trashed($forge, 'Gone')];
+
+        teach("courses/{$kept->id}/actions/force-delete")->assertRedirect();
+        expect(toasted())->toMatchArray(['status' => 'danger', 'title' => 'This course stays on file.']);
+        teach('courses/bulk-actions/force-delete?filter[trashed]=0', ['keys' => [(string) $kept->id, (string) $gone->id], 'input' => []]);
+
+        expect($calls())->toBe(['beforeForceDelete Gone', 'afterForceDelete Gone gone'])->and(Course::withTrashed()->pluck('title')->all())->toBe(['Kept']);
+    });
+});
+
+it('refuses a hook of the trash of a model that has none', function () {
+    $tags = new class extends TagResource
+    {
+        public function afterRestore(Model $tag): void {}
+    };
+
+    expect(faults([$tags]))->toContain('has a hook of its trash, but keeps none: use SoftDeletes on the model');
+});
 
 it('refuses the trash of a model that has none', function () {
     $tags = new class extends TagResource
