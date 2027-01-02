@@ -79,7 +79,7 @@ it('gives a component no record that its page refuses', function () {
 
 it("links the panel's own stylesheet last", function () {
     $html = (string) get('/annex/login')->getContent();
-    $url = 'http://localhost/build/print.css?id='.hash_file('xxh64', public_path('build/print.css'));
+    $url = '/build/print.css?id='.hash_file('xxh64', public_path('build/print.css'));
     expect(substr_count($html, $url))->toBe(1)->and(strpos($html, $url))->toBeGreaterThan((int) strpos($html, '/build/studio/extensions.css'));
 
     $problems = fn (Panel $panel): array => (new PanelStylesheets($panel->definition()))->problems();

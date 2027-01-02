@@ -48,7 +48,7 @@ it('paints the look of the panel into its first page', function () {
         '<link rel="stylesheet" href="/fonts/lexend.css">',
         ':root{--font-sans:"Lexend", ui-sans-serif, system-ui, sans-serif;--primary:#1447e6;',
         '.custom-color-teal{--tone:var(--custom-teal);',
-        '<link rel="stylesheet" href="http://localhost/vendor/soft/theme.css?id=',
+        '<link rel="stylesheet" href="/vendor/soft/theme.css?id=',
     )
         ->and(substr_count($html, '<link rel="icon"'))->toBe(1)
         ->and((int) strpos($html, 'vendor/halogen-plain/app.css'))->toBeLessThan((int) strpos($html, 'vendor/soft/theme.css'))
