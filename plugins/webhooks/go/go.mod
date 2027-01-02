@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/spatie/laravel-webhook-client-go v0.1.4
 	github.com/spatie/laravel-webhook-server-go v0.1.4
-	go.laravel.com v0.7.0
+	go.laravel.com v0.7.1-0.20261230220945-37b0a07c2afe
 	halogenhq.dev/halogen v0.10.0
 )
 

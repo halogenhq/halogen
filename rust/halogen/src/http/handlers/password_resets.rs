@@ -1,4 +1,4 @@
-use laravel::auth::{Authenticatable, Passwords, ResetPasswordEmail};
+use laravel::auth::{Authenticatable, InvalidResetToken, Passwords, ResetPasswordEmail};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::mail::{self, Address};
@@ -158,9 +158,10 @@ pub(crate) async fn show_reset_password<R: ResetPassword, I: PanelId>(
         .find(|(name, _)| name == EMAIL)
         .map(|(_, email)| email.into_owned())
         .unwrap_or_default();
-    let is_valid = match passwords.validate(&email, &token).await? {
-        Some(user) => panel.access.rule.check(&user).await?.allowed(),
-        None => false,
+    let is_valid = match passwords.validate(&email, &token).await {
+        Ok(user) => panel.access.rule.check(&user).await?.allowed(),
+        Err(error) if error.is::<InvalidResetToken>() => false,
+        Err(error) => return Err(error),
     };
     let form = reset_password_form::<R>(&panel).to_schema();
     Ok(inertia::render(
@@ -208,8 +209,9 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     let email = validated_email(&input).await?;
     R::authenticate(data, &request).await?;
 
-    let user = match passwords.validate(email, &token).await? {
-        Some(user) if panel.access.rule.check(&user).await?.allowed() => user,
+    let user = match passwords.validate(email, &token).await {
+        Ok(user) if panel.access.rule.check(&user).await?.allowed() => user,
+        Err(error) if !error.is::<InvalidResetToken>() => return Err(error),
         _ => {
             return Err(InvalidInput::new()
                 .with(EMAIL, panel.trans("auth.password_reset.reset.invalid", &[]))

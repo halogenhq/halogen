@@ -231,7 +231,7 @@ fn signs_links(filesystems: &Filesystems, name: &str, depth: usize) -> bool {
     }
 }
 
-// An S3 bucket's policy, which the panel can't read, decides for its files.
+// An S3 bucket's policy or a driver of the application's own, which the panel can't read, decides for its files.
 fn is_public_disk(filesystems: &Filesystems, name: &str, depth: usize) -> bool {
     // A read-through disk that reads through itself, however far, would never end.
     if depth > filesystems.disks.len() {
@@ -244,7 +244,7 @@ fn is_public_disk(filesystems: &Filesystems, name: &str, depth: usize) -> bool {
             is_public_disk(filesystems, &disk.primary, depth + 1)
                 || is_public_disk(filesystems, &disk.fallback, depth + 1)
         }
-        Some(DiskConfig::S3(_)) | None => false,
+        _ => false,
     }
 }
 

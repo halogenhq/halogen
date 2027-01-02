@@ -57,6 +57,14 @@ pub(super) fn write_helpers(columns: &[impl ToTokens]) -> TokenStream {
             form.take::<T>(column.name())
         }
 
+        fn leave_out_held<T: ::halogen::form::FormValue>(
+            form: &mut ::halogen::macro_support::FormInput,
+            column: ::laravel::model::Column<ResourceModel, T>,
+            held: &Value,
+        ) {
+            form.leave_out_held::<T>(column.name(), held);
+        }
+
         /// Hands `builder` back typed through `column`, whose setter is called on it next. A
         /// column that doesn't resolve, such as `Post::titel`, leaves the type unknown, so that
         /// the setter named after it is no error of its own beside the column's.

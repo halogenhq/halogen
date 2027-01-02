@@ -237,7 +237,7 @@ func (r *resource) inputValues(record, input any) db.Values {
 	from, to := reflect.ValueOf(record).Elem(), reflect.ValueOf(filled).Elem()
 	for _, field := range db.Fields(r.model.Type()) {
 		value := to.FieldByIndex(field.Index).Interface()
-		if !reflect.DeepEqual(from.FieldByIndex(field.Index).Interface(), value) {
+		if !equalValues(from.FieldByIndex(field.Index).Interface(), value) {
 			values[field.Column] = value
 		}
 	}

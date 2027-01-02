@@ -11,8 +11,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -814,5 +816,31 @@ func TestAnItemsPositionFillsANullableOrderColumn(t *testing.T) {
 	}
 	if _, fits := positionOf(reflect.TypeFor[*int8](), 300); fits {
 		t.Error("a position past the column's integer fits")
+	}
+}
+
+func TestASaveLeavesOutWhatTheRecordHolds(t *testing.T) {
+	type visit struct {
+		ID       int64
+		Title    string
+		StartsAt time.Time
+		EndsAt   *time.Time
+		Tags     db.JSON[[]string]
+		Views    int
+	}
+	starts := time.Date(2027, 3, 4, 11, 0, 0, 0, time.UTC)
+	hanoi := starts.In(time.FixedZone("Hanoi", 7*60*60))
+	r := &resource{model: rows.ModelOf[visit]()}
+	record := &visit{ID: 1, Title: "Open house", StartsAt: starts, EndsAt: &starts, Views: 5}
+
+	got := r.changedValues(record, db.Values{
+		"title": "Open house", "starts_at": hanoi, "ends_at": &hanoi, "tags": record.Tags, "views": db.Raw("views + 1"),
+	})
+	if len(got) != 1 || got["views"] == nil {
+		t.Errorf("the save writes %v", got)
+	}
+	got = r.changedValues(record, db.Values{"title": "Closed", "ends_at": (*time.Time)(nil)})
+	if len(got) != 2 {
+		t.Errorf("the save writes %v", got)
 	}
 }

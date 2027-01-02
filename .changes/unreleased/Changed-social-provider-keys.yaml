@@ -1,0 +1,3 @@
+kind: Changed
+body: '**Laravel Go:** A provider that you register with `app.SocialProvider` takes its client ID and secret there. The panel doesn''t read them from your environment.'
+time: 2026-12-30T17:00:00+07:00

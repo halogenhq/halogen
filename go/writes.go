@@ -14,7 +14,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
-	"strings"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
@@ -373,8 +373,6 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 			return err
 		}
 	}
-	// Update writes the values that differ from record's fields, and reads
-	// them back into record.
 	values := db.Values{}
 	for _, input := range written.inputs {
 		value := childValue{field: input.Field, value: written.scratch.Elem().FieldByIndex(input.Field.Index), canonical: input.Canonical}
@@ -463,7 +461,7 @@ func (r *resource) save(ctx context.Context, record, before any, values db.Value
 		replaced = w.replaced
 	}
 	if replaced == nil {
-		return r.model.Update(ctx, record, values)
+		return r.model.Update(ctx, record, r.changedValues(record, values))
 	}
 	if err := replaced(ctx, record, values); err != nil {
 		return err
@@ -475,8 +473,35 @@ func (r *resource) save(ctx context.Context, record, before any, values db.Value
 	return r.keepsTenant(ctx, record)
 }
 
-// Update moves updated_at only when a column changes, and a save that changes a related value alone must still move
-// the version that updated_at gives, or another save from the same version would overwrite the value.
+// changedValues leaves out the values that record holds. Update writes each value it's given and moves updated_at, and
+// that would make a save that changes nothing a conflict for everyone who has the record open.
+func (r *resource) changedValues(record any, values db.Values) db.Values {
+	changed, held := maps.Clone(values), reflect.ValueOf(record).Elem()
+	for _, field := range db.Fields(r.model.Type()) {
+		if value, ok := values[field.Column]; ok && equalValues(held.FieldByIndex(field.Index).Interface(), value) {
+			delete(changed, field.Column)
+		}
+	}
+
+	return changed
+}
+
+// The database gives a time in another location than a form does.
+func equalValues(held, value any) bool {
+	switch held := held.(type) {
+	case time.Time:
+		value, ok := value.(time.Time)
+		return ok && held.Equal(value)
+	case *time.Time:
+		value, ok := value.(*time.Time)
+		return ok && (held == nil) == (value == nil) && (held == nil || held.Equal(*value))
+	default:
+		return reflect.DeepEqual(held, value)
+	}
+}
+
+// A save that changes a related value alone writes no column, and must still move the version that updated_at gives, or
+// another save from the same version would overwrite the value.
 func (r *resource) touch(ctx context.Context, record, before any) error {
 	stamp := r.resolved.updatedAt
 	if r.resolved.versionField != nil || stamp == nil {
@@ -579,16 +604,11 @@ func inUse(ctx context.Context, err error) error {
 	return &web.Error{Status: http.StatusConflict, Message: messages.Message(ctx, "resources.in_use"), Err: err}
 }
 
-// The framework classifies no constraint that restricts at once: PostgreSQL 18 reports one with a code of its own, MySQL
-// has one for a user who may not read the other table, and SQLite reports it as a trigger's, with no code.
+// MySQL has a code of its own for a user who may not read the other table, which the framework doesn't classify.
 func isReferenced(err error) bool {
 	failed, ok := errors.AsType[*db.QueryError](err)
-	if !ok {
-		return false
-	}
 
-	return failed.Failure == db.ForeignKeyViolation || failed.Code == "23001" || failed.Code == "1217" ||
-		failed.Code == "" && strings.Contains(failed.Err.Error(), "FOREIGN KEY constraint failed")
+	return ok && (failed.Failure == db.ForeignKeyViolation || failed.Code == "1217")
 }
 
 // A hook sets any of the form's columns but a relationship's, whose links and related records are the request's.

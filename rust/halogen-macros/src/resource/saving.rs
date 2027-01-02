@@ -77,6 +77,13 @@ impl Saving {
         };
         let fill_update = super::pageless::fill(declaration, &quote!(update));
         let update = write(quote!(update), quote!(record.update()), columns, related, &fill_update);
+        let leave_out_held = (!columns.is_empty() && declaration.args.representation.is_none()).then(|| {
+            quote! {
+                let mut form = form;
+                let held = ::halogen::macro_support::to_wire(::halogen::json::to_value(&*record)?);
+                #( leave_out_held(&mut form, ResourceModel::#columns, &held); )*
+            }
+        });
         // A record that a replaced create returns in a relation manager is the owner's: the owner's key
         // goes into the data for the manager's `foreign_key`, and a `#[belongs_to_many]` relation, which
         // its manager attaches through, attaches it unless the replacement returned a record that the
@@ -310,6 +317,7 @@ impl Saving {
                 ::core::result::Result::Ok(())
             },
             None => quote! {
+                #leave_out_held
                 #update
                 #increment_version
                 update.await?;

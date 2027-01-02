@@ -91,7 +91,7 @@ func bucketURLs(disk config.Disk) (public, signed string, err error) {
 	default:
 		return "", "", nil
 	}
-	built, err := storage.New(config.Filesystems{Default: "bucket", Disks: map[string]config.Disk{"bucket": disk}}, "", slog.Default())
+	built, err := storage.New(config.Filesystems{Default: "bucket", Disks: map[string]config.Disk{"bucket": disk}}, "", slog.Default(), nil)
 	if err != nil {
 		return public, "", err
 	}

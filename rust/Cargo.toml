@@ -79,3 +79,8 @@ debug = false
 [workspace.metadata.cargo-machete.renamed]
 inertia-laravel-rust = "inertia"
 laravel-rust = "laravel"
+
+# Laravel 1.0 until its tag, and the macros of its models, which Spatie's ports name.
+[patch.crates-io]
+laravel-rust = { git = "https://github.com/laravel/rust-framework", rev = "76694b87f3d04602effab054b7eec40593ab2786" }
+laravel-rust-database-macros = { git = "https://github.com/laravel/rust-framework", rev = "76694b87f3d04602effab054b7eec40593ab2786" }

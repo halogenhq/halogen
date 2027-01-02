@@ -195,13 +195,13 @@ func (p *panel) validatedEmail(r *web.Request) (string, error) {
 func (p *panel) showResetPassword(r *web.Request) *web.Response {
 	token := r.PathValue("token")
 	email := r.URL.Query().Get("email")
-	valid := false
-	if user, err := p.users.ValidateResetToken(r, email, token); err == nil && user != nil {
-		allowed, err := p.access.Allows(p.users.With(r, user))
-		if err != nil {
-			return web.Fail(err)
-		}
-		valid = allowed
+	user, err := p.users.ValidateResetToken(r, email, token)
+	valid := err == nil
+	if valid {
+		valid, err = p.access.Allows(p.users.With(r, user))
+	}
+	if err != nil && !errors.Is(err, auth.ErrInvalidResetToken) {
+		return web.Fail(err)
 	}
 	form, err := p.account.pages.resetPassword.Form(r)
 	if err != nil {
@@ -259,14 +259,17 @@ func (p *panel) resetPassword(r *web.Request) *web.Response {
 	}
 	invalid := web.Invalid("email", p.trans(r, "auth.password_reset.reset.invalid", nil))
 	user, err := p.users.ValidateResetToken(r, email, form.Token)
-	if err != nil || user == nil {
+	if errors.Is(err, auth.ErrInvalidResetToken) {
 		return invalid
+	}
+	if err != nil {
+		return web.Fail(err)
 	}
 	if allowed, err := p.access.Allows(p.users.With(r, user)); err != nil || !allowed {
 		return invalid
 	}
 	if user, err = p.users.ResetPassword(r, email, form.Token, form.Password); err != nil {
-		if _, ok := errors.AsType[*web.InputError](err); ok {
+		if errors.Is(err, auth.ErrInvalidResetToken) {
 			return invalid
 		}
 		return web.Fail(err)

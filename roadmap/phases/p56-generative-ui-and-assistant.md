@@ -210,7 +210,7 @@ type TextProvider interface {
 - **A refusal** shows its text, and its step ends with `content_filter`.
 - **A step that ends before its response,** as one that the user stopped, counts the tokens that the provider reported of it, and no less than a token for each byte that it sent and wrote, so that stopping each answer spares nothing.
 
-**What each SDK lacks.** `conformance/assistant/providers` has a case for each, and the swap waits until every case passes on a release. The 45 cases ran against both SDKs at 0.7.0 on 2026-12-27, through an adapter over the public API and faked answers.
+**What each SDK lacks.** `conformance/assistant/providers` has a case for each, and the swap waits until every case passes on a release. The 45 cases ran against both SDKs at 0.7.0 on 2026-12-27, through an adapter over the public API and faked answers. On the heads of `0.x` of 2026-12-29, read from the source without a run, Rust has the refusal (rust#1621) and Go sends the reasoning items back in order (go#1067). The other rows stand.
 
 | What 0.7.0 lacks | Rust | Go |
 |---|---|---|

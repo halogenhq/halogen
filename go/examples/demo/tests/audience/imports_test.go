@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
+	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/web"
 	"go.laravel.com/workflow"
@@ -46,7 +47,7 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	queue, workflows, emails := queuetest.New(client), workflowtest.New(client), mailtest.New(client)
+	fake, workflows, emails := queuetest.New(client), workflowtest.New(client), mailtest.New(client)
 
 	// The organizer's sheet names the address "E-mail", which the import
 	// guesses, and leaves a known reader's last name blank, which keeps the
@@ -60,9 +61,9 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 		AssertProp("queuedRuns.0.label", "Import Subscribers").
 		AssertProp("queuedRuns.0.records", 2)
 	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
-	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+	batch := halogentest.AssertImportQueued(t, fake, "subscribers", 1)
 	for _, job := range batch.Jobs {
-		client.Attempt(job).AssertSucceeded()
+		client.Attempt(job.(queue.Job)).AssertSucceeded()
 	}
 	halogentest.RunBatchFinally(t, ctx, batch, false)
 	run.Advance().AssertCompleted()
@@ -164,7 +165,7 @@ func TestAMeetupsWorkbookAddsTheReadersOfItsFirstSheet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	queue, workflows := queuetest.New(client), workflowtest.New(client)
+	fake, workflows := queuetest.New(client), workflowtest.New(client)
 
 	// The organizer's workbook keeps the sign-ups on its first sheet and
 	// the venue's notes on another, which is no list.
@@ -199,9 +200,9 @@ func TestAMeetupsWorkbookAddsTheReadersOfItsFirstSheet(t *testing.T) {
 	halogentest.Import(moderator.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.xlsx", file.Bytes(), nil).
 		AssertRedirect("/admin/forge/subscribers")
 	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
-	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+	batch := halogentest.AssertImportQueued(t, fake, "subscribers", 1)
 	for _, job := range batch.Jobs {
-		client.Attempt(job).AssertSucceeded()
+		client.Attempt(job.(queue.Job)).AssertSucceeded()
 	}
 	halogentest.RunBatchFinally(t, ctx, batch, false)
 	run.Advance().AssertCompleted()
@@ -259,7 +260,7 @@ func TestARowOfASheetAddsAReaderOrComesBackWithWhy(t *testing.T) {
 
 func TestEachChunkOfASheetTellsTheOpenListsOfItsReadersInOneEvent(t *testing.T) {
 	client := tests.New(t)
-	queue, workflows, broadcasts := queuetest.New(client), workflowtest.New(client), broadcasttest.New(client)
+	fake, workflows, broadcasts := queuetest.New(client), workflowtest.New(client), broadcasttest.New(client)
 	linh := tests.As(t, client, models.RoleAdmin)
 
 	sheet := strings.Builder{}
@@ -270,8 +271,8 @@ func TestEachChunkOfASheetTellsTheOpenListsOfItsReadersInOneEvent(t *testing.T) 
 	halogentest.Import(linh.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet.String()), nil).
 		AssertRedirect("/admin/forge/subscribers")
 	halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
-	for _, job := range halogentest.AssertImportQueued(t, queue, "subscribers", 3).Jobs {
-		client.Attempt(job).AssertSucceeded()
+	for _, job := range halogentest.AssertImportQueued(t, fake, "subscribers", 3).Jobs {
+		client.Attempt(job.(queue.Job)).AssertSucceeded()
 	}
 
 	if told := recordsTold(t, broadcasts); !slices.Equal(told, []int{100, 100, 50}) {
@@ -282,13 +283,13 @@ func TestEachChunkOfASheetTellsTheOpenListsOfItsReadersInOneEvent(t *testing.T) 
 func TestARetriedChunkSkipsTheReadersAlreadyWritten(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
+	fake, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
 	member := tests.Staff(t, ctx, models.RoleAdmin)
 	browser := tests.AsUser(client, member)
 	sheet := "Email,First name\r\nmai.tran@example.com,Mai\r\nbao.ngo@example.com,Bao\r\n"
 	halogentest.Import(browser.From(subscribersList), subscribersList, "meetup.csv", []byte(sheet), nil).AssertRedirect(subscribersList)
 	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
-	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+	batch := halogentest.AssertImportQueued(t, fake, "subscribers", 1)
 
 	// The first worker committed line zero and its receipt. A replay must
 	// leave the reader's later edit alone even though this import upserts.
@@ -301,7 +302,7 @@ func TestARetriedChunkSkipsTheReadersAlreadyWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.Attempt(batch.Jobs[0]).AssertSucceeded()
+	client.Attempt(batch.Jobs[0].(queue.Job)).AssertSucceeded()
 	client.AssertDatabaseHas("imported_rows", db.Values{"import_id": id, "line": 1})
 	halogentest.RunBatchFinally(t, ctx, batch, false)
 	run.Advance().AssertCompleted()
@@ -323,14 +324,14 @@ func TestARetriedChunkSkipsTheReadersAlreadyWritten(t *testing.T) {
 func TestAnImportWritesTheChunkThatItsWorkerLeft(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
+	fake, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
 	linh := tests.As(t, client, models.RoleAdmin)
 
 	sheet := "Email,First name\r\nmai.tran@example.com,Mai\r\nbao.ngo@example.com,Bao\r\n"
 	halogentest.Import(linh.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet), nil).
 		AssertRedirect("/admin/forge/subscribers")
 	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
-	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+	batch := halogentest.AssertImportQueued(t, fake, "subscribers", 1)
 	// The batch's one job never ran, as on a worker that stopped, and the
 	// queue failed it, which finishes the batch.
 	halogentest.RunBatchFinally(t, ctx, batch, false)
@@ -355,14 +356,14 @@ func TestAnImportWritesTheChunkThatItsWorkerLeft(t *testing.T) {
 func TestAnImportGoesOnOnceItsBatchFinishedWithoutAWord(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
+	fake, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
 	linh := tests.As(t, client, models.RoleAdmin)
 
 	sheet := "Email,First name\r\nmai.tran@example.com,Mai\r\n"
 	halogentest.Import(linh.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet), nil).
 		AssertRedirect("/admin/forge/subscribers")
 	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
-	halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+	halogentest.AssertImportQueued(t, fake, "subscribers", 1)
 	run.Advance().AssertStepNotRan("complete batch 0")
 
 	// The fake queue keeps no batch, as after queue:prune-batches, which
@@ -391,14 +392,14 @@ func TestAnImportGoesOnOnceItsBatchFinishedWithoutAWord(t *testing.T) {
 func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
+	fake, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
 	member := tests.Hire(t, ctx, models.RoleModerator, "lan.pham@example.com")
 	moderator := tests.AsUser(client.NewBrowser(), member)
 	list := "/admin/forge/subscribers"
 	sheet := "Email,First name\r\nmai.tran@example.com,Mai\r\n"
 	halogentest.Import(moderator.From(list), list, "meetup.csv", []byte(sheet), nil).AssertRedirect(list)
 	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
-	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+	batch := halogentest.AssertImportQueued(t, fake, "subscribers", 1)
 
 	moveTo := func(role models.Role) {
 		member.Role = role
@@ -407,7 +408,7 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 		}
 	}
 	moveTo(models.RoleAuthor)
-	client.Attempt(batch.Jobs[0]).AssertFailed()
+	client.Attempt(batch.Jobs[0].(queue.Job)).AssertFailed()
 	client.Travel(11 * time.Minute)
 	run.Advance().AssertStepRan("check batch 0 #1").AssertFailed()
 	halogentest.RunBatchFinally(t, ctx, batch, false)
@@ -546,7 +547,7 @@ func TestTheActivityLogTellsHowAnImportEnded(t *testing.T) {
 		AssertRedirect(list)
 
 	// The admin cancels the next one while a worker has its chunk, which tells of the end once it has stopped.
-	queue := queuetest.New(client)
+	fake := queuetest.New(client)
 	halogentest.Import(linh.From(list), list, "meetup.csv", []byte("Email,First name\r\nan.ho@example.com,An\r\n"), nil).AssertRedirect(list)
 	runs, err := workflow.Runs(ctx, workflow.Filter{Limit: 1})
 	if err != nil || len(runs) != 1 {
@@ -559,7 +560,7 @@ func TestTheActivityLogTellsHowAnImportEnded(t *testing.T) {
 	if err := workflow.From(ctx).Advance(ctx, runs[0].ID, nil); err != nil {
 		t.Fatal(err)
 	}
-	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+	batch := halogentest.AssertImportQueued(t, fake, "subscribers", 1)
 	linh.WithoutRedirects().From(list).Delete("/admin/forge/queued-runs/" + linh.Get(list).Prop[string]("queuedRuns.1.id")).AssertRedirect(list)
 	linh.Get(list).
 		AssertProp("queuedRuns.0.notification.actions.0.label", "Download failed rows").
@@ -568,7 +569,7 @@ func TestTheActivityLogTellsHowAnImportEnded(t *testing.T) {
 	if ends, want := importEnds(t, ctx), []string{"import_finished 1 1"}; !slices.Equal(ends, want) {
 		t.Errorf("before the chunk stopped, the activity log tells of the ends %q, not %q", ends, want)
 	}
-	client.Attempt(batch.Jobs[0]).AssertSucceeded()
+	client.Attempt(batch.Jobs[0].(queue.Job)).AssertSucceeded()
 	halogentest.RunBatchFinally(t, ctx, batch, false)
 
 	linh.Get(list).AssertProp("queuedRuns.1.notification.title", "Import cancelled")

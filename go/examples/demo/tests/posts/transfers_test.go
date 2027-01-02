@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -202,13 +203,13 @@ func TestARowThatMeetsADeadlockIsWrittenOnAnotherTry(t *testing.T) {
 
 		return nil
 	}))
-	queue, workflows := queuetest.New(client), workflowtest.New(client)
+	fake, workflows := queuetest.New(client), workflowtest.New(client)
 	editor := tests.As(t, client, models.RoleEditor)
 	sheet := "Name,Handle\r\nWasm,wasm\r\nZig,zig\r\n"
 	halogentest.Import(editor.From("/sheets/forge/tags"), "/sheets/forge/tags", "tags.csv", []byte(sheet), nil).AssertRedirect("/sheets/forge/tags")
 	run := halogentest.RunImportWorkflow(t, client, workflows, "tags")
-	batch := halogentest.AssertImportQueued(t, queue, "tags", 1)
-	client.Attempt(batch.Jobs[0]).AssertFailed()
+	batch := halogentest.AssertImportQueued(t, fake, "tags", 1)
+	client.Attempt(batch.Jobs[0].(queue.Job)).AssertFailed()
 
 	waits = false
 	halogentest.RunBatchFinally(t, client.Context(), batch, false)
@@ -235,13 +236,13 @@ func (c *flakyCache) AcquireLock(ctx context.Context, name, owner string, ttl ti
 func TestARowWhoseRecordCouldNotBeLockedIsWrittenOnAnotherTry(t *testing.T) {
 	store := &flakyCache{Store: cache.NewMemoryStore(), isAway: true}
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) { options.Cache = store }))
-	queue, workflows := queuetest.New(client), workflowtest.New(client)
+	fake, workflows := queuetest.New(client), workflowtest.New(client)
 	editor := tests.As(t, client, models.RoleEditor)
 	sheet := "Title,Original URL,Category\r\nLocked out,https://partner.example/locked-out,News\r\n"
 	halogentest.Import(editor.From("/admin/forge/posts"), "/admin/forge/posts", "feed.csv", []byte(sheet), nil).AssertRedirect("/admin/forge/posts")
 	run := halogentest.RunImportWorkflow(t, client, workflows, "posts")
-	batch := halogentest.AssertImportQueued(t, queue, "posts", 1)
-	client.Attempt(batch.Jobs[0]).AssertFailed()
+	batch := halogentest.AssertImportQueued(t, fake, "posts", 1)
+	client.Attempt(batch.Jobs[0].(queue.Job)).AssertFailed()
 
 	store.isAway = false
 	halogentest.RunBatchFinally(t, client.Context(), batch, false)

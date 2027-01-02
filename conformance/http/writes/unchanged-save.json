@@ -1,0 +1,71 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator's save of a meetup with the values that it holds leaves its version, so a save from an edit page that was open before it is no conflict.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6",
+                "headers": { "if-match": "*" },
+                "json": {
+                    "title": "WebAssembly beyond the browser",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 70
+                },
+                "from": "/admin/forge/meetups/6/edit",
+                "inertia": true
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/6/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "capacity": 70, "$version": { "$capture": "version" }, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6",
+                "headers": { "if-match": "{version}" },
+                "json": {
+                    "title": "WebAssembly beyond the browser",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 70
+                },
+                "from": "/admin/forge/meetups/6/edit",
+                "inertia": true
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/6/edit" }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6",
+                "headers": { "if-match": "{version}" },
+                "json": {
+                    "title": "WebAssembly beyond the browser",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "capacity": 75
+                },
+                "from": "/admin/forge/meetups/6/edit",
+                "inertia": true
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/meetups/6/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/6/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "capacity": 75, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

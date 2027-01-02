@@ -1,7 +1,7 @@
 use std::net::IpAddr;
 
 use laravel::auth::events as laravel_events;
-use laravel::auth::{Auth, Authenticatable, TwoFactorRequired};
+use laravel::auth::{Auth, Authenticatable, InvalidCredentials, TwoFactorRequired};
 use laravel::hash::Password;
 use laravel::http::StatusCode;
 use laravel::inertia::{self, Page, props};
@@ -204,28 +204,30 @@ pub(crate) async fn login<P: Login, I: PanelId>(
         attempt.begin(remember).await;
         let (refusal, denied, reason) = match P::authenticate(data, request).await {
             Err(refusal) => (refusal, None, LoginFailure::LoginPage),
-            Ok(()) => match auth.validate(login, &credentials.password).await {
-                // Laravel's own limit, which failures on the application's login page count against too. It has
-                // dispatched its event, and its message has the seconds.
-                Err(error) => {
-                    let Some(refusal) = error.downcast_ref::<InvalidInput>().cloned() else {
-                        return Err(error);
-                    };
-                    attempt.record_lockout().await;
-                    return Err(refusal.into());
-                }
-                Ok(Some(user)) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
-                Ok(denied) => {
-                    let message = if denied.is_some() && laravel::config().app.debug {
-                        "auth.login.refused"
-                    } else {
-                        "auth.login.failed"
-                    };
-                    let refusal = InvalidInput::new().with(login_field, panel.trans(message, &[]));
-                    let reason = LoginFailure::of(denied.as_ref());
-                    (refusal.into(), denied, reason)
-                }
-            },
+            Ok(()) => {
+                let denied = match auth.validate(login, &credentials.password).await {
+                    Ok(user) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
+                    Ok(user) => Some(user),
+                    Err(error) if error.is::<InvalidCredentials>() => None,
+                    // Laravel's own limit, which failures on the application's login page count against too. It has
+                    // dispatched its event, and its message has the seconds.
+                    Err(error) => {
+                        let Some(refusal) = error.downcast_ref::<InvalidInput>().cloned() else {
+                            return Err(error);
+                        };
+                        attempt.record_lockout().await;
+                        return Err(refusal.into());
+                    }
+                };
+                let message = if denied.is_some() && laravel::config().app.debug {
+                    "auth.login.refused"
+                } else {
+                    "auth.login.failed"
+                };
+                let refusal = InvalidInput::new().with(login_field, panel.trans(message, &[]));
+                let reason = LoginFailure::of(denied.as_ref());
+                (refusal.into(), denied, reason)
+            }
         };
         for (key, limit) in &buckets {
             rate_limit::hit(key, *limit).await?;

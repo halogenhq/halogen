@@ -15,6 +15,8 @@ func Options() laravel.Options {
 				AuthorizeURL: "https://acme.okta.com/oauth2/v1/authorize",
 				TokenURL:     "https://acme.okta.com/oauth2/v1/token",
 				Scopes:       []string{"openid", "profile", "email", "groups"},
+				ClientID:     app.Env().String("OKTA_CLIENT_ID"),
+				ClientSecret: app.Env().String("OKTA_CLIENT_SECRET"),
 				User:         social.UserInfo("https://acme.okta.com/oauth2/v1/userinfo"),
 			})
 

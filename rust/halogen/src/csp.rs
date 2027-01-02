@@ -146,8 +146,8 @@ impl ContentSecurityPolicy {
                     DiskConfig::S3(disk.clone().credentials("halogen", "halogen")),
                 ),
                 DiskConfig::LaravelCloud(disk) => (&disk.public_url, DiskConfig::LaravelCloud(disk.clone())),
-                // The application's own origin serves the files of a local disk.
-                DiskConfig::Local(_) | DiskConfig::ReadThrough(_) => continue,
+                // The application's own origin serves the files of a local disk, and a custom driver tells no address.
+                _ => continue,
             };
             let signed = match signed_url(bucket).await {
                 Ok(url) => Some(url),

@@ -21,7 +21,7 @@
 | T82.9 | **What Laravel merges next.** Each replaces Halogen's own only where it covers what a host uses. The table below has the verdicts. | the API, `ai`, accounts | in progress: the verdicts on 0.7.0 are below. API resources (rust#1267), the OAuth server (rust#1502) and MCP (rust#1142) aren't in it |
 | T82.10 | **0.8.0 on Laravel 0.7,** in Rust and Go, with the plugins. | both implementations and `plugins/` | done: released 2026-12-27 |
 | T82.11 | **Sort a list by a sum, an average, a maximum or a minimum of related records,** in Rust, Go and PHP together. Rust orders by the relation aggregates of Laravel 0.6 (rust#1416). A sum of nothing sorts as 0. An empty average, maximum or minimum comes last in both directions unless `sort_nulls` says otherwise (D41). A related resource with soft deletes keeps its trash out of the order as it does out of the value, for which Rust totals the related table in a subquery of its own, since those aggregates take no condition. SQLite reads that table again for each row of a long list. A user can't sort by a column that they don't see. | the order of each engine, `conformance/http/lists` | done |
-| T82.12 | **0.11.0 on Laravel 1.0,** in Rust and Go, with the plugins. | both implementations and `plugins/` | on the day of the tag |
+| T82.12 | **0.11.0 on Laravel 1.0,** in Rust and Go, with the plugins. | both implementations and `plugins/` | in progress on `build/laravel-1-port`, which pins a commit of `0.x`. The tags take its place |
 
 ## The port
 
@@ -38,6 +38,9 @@
 | A command's `isolation_lock_expires_at` is `isolated_for` (rust#1413). The old name compiles and falls back to one hour | `halogen:prune` sets `isolated_for` |
 | `auth.login` doesn't ask for Laravel's second factor (rust#1472, go#929) | A password, a social login and a registration go through `log_in` and `LogIn`, which lead to the application's challenge page. A passkey, the panel's own challenge and an impersonation ask nothing more |
 | `auth.validate` counts failures and refuses with a `429` (rust#1472, go#929) | The refusal shows under the login field, with the panel's `Lockout` |
+| `validate` returns an error for a wrong password and for a wrong reset token, in place of no user (rust#1609, go#1010) | The login and the reset tell them apart by `InvalidCredentials` and `InvalidResetToken` in Rust, and `ErrInvalidCredentials` and `ErrInvalidResetToken` in Go |
+| `DiskConfig` may grow, and has a disk of the application's own driver (rust#1515, go#1032) | Such a disk counts as private, as an S3 bucket does. The Media library serves its files through its own route. A panel's own file fields need a driver that signs URLs |
+| An update writes each value it's given and moves `updated_at` (rust#1625, go#946) | A save leaves out the values that the record holds, or saving an unchanged form would be a conflict for everyone who has it open. A Rust resource without pages writes its whole input |
 | Plurals follow Doctrine in Rust and Go | Slugs and labels use Laravel's helpers. `pluralizer` and `go-pluralize` are gone. The 0.8 upgrade guide lists the names that change |
 | `m.Proxies` is `m.TrustedProxies` (go#818) | Shop's deployment sample |
 | `numeric.Decimal` has no `==` in Go 0.7, and two `any` that hold one panic | Nothing: records, stores and targets are compared by key or after `Comparable()`, and values with `reflect.DeepEqual` |
@@ -49,6 +52,8 @@ These change nothing in Halogen: a route's constraint decides whether the route 
 | Halogen's | Laravel's | Verdict |
 |---|---|---|
 | Plurals | `str`'s plural | replaced |
+| The callback URL of each panel's social login, and in Go the keys of a registered provider | `redirect_uri` (rust#1654) and `Options.RedirectURI` (go#1056) | replaced. Go's application gives its provider's keys to `app.SocialProvider`, as Laravel's docs do |
+| The codes of a foreign key that restricts at once | rust#1651, go#1060 | replaced. Go keeps MySQL's 1217, which Laravel doesn't classify |
 | The cache lock's wait through a deadlock on MySQL | rust#1455 | replaced |
 | The `queue:retry` command to copy, in the Rust Operations plugin | `queue::retry` (rust#1451) | replaced by the Retry actions that Go and PHP have. A batch keeps its command: Rust has no public retry of one |
 | The login's limit | `auth.validate`'s | stays. Laravel's has no limit of a network whatever the login, and a right password that the access rule refuses clears its count |

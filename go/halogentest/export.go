@@ -67,7 +67,7 @@ func ReadCSV(t testing.TB, file []byte) [][]string {
 // is slug that fake recorded, which client.Attempt runs: it freezes the
 // keys of the records in ranges and queues the batch of their jobs, which
 // AssertExportQueued then finds.
-func QueuedExportPlan(t testing.TB, fake *queuetest.Fake, slug string) any {
+func QueuedExportPlan(t testing.TB, fake *queuetest.Fake, slug string) queue.Job {
 	t.Helper()
 
 	return queuedTransfer(t, fake, "halogen.exports.plan:", slug, "no export of %s was queued")
@@ -78,15 +78,15 @@ func QueuedExportPlan(t testing.TB, fake *queuetest.Fake, slug string) any {
 // RunBatchCatch ran its batch's callback, and which client.Attempt runs: it
 // writes the file and sends its link, or, after RunBatchCatch, deletes what
 // the export wrote and tells the user that it failed.
-func QueuedExportFinish(t testing.TB, fake *queuetest.Fake, slug string) any {
+func QueuedExportFinish(t testing.TB, fake *queuetest.Fake, slug string) queue.Job {
 	t.Helper()
 
 	return queuedTransfer(t, fake, "halogen.exports.finish:", slug, "no export of %s was finished: run its batch's callback with RunBatchThen or RunBatchCatch")
 }
 
-func queuedTransfer(t testing.TB, fake *queuetest.Fake, prefix, slug, missing string) any {
+func queuedTransfer(t testing.TB, fake *queuetest.Fake, prefix, slug, missing string) queue.Job {
 	t.Helper()
-	pushed := fake.Pushed[any]()
+	pushed := fake.Pushed[queue.Job]()
 	for _, job := range slices.Backward(pushed) {
 		if transfer, ok := job.Job.(transferJob); ok && strings.HasPrefix(transfer.JobName(), prefix) && transfer.Resource() == slug {
 			return job.Job
