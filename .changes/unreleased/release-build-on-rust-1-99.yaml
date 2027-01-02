@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'In Rust, an application with Laravel''s `s3` feature builds in release mode on Rust 1.99, where the compiler stopped with "queries overflow the depth limit".'
+time: 2027-01-02T06:30:00.000000+07:00

@@ -88,6 +88,11 @@ impl Narrowing {
         self.choices.as_ref()
     }
 
+    /// Whether it reads the records for a select or a widget, whose page names no parent of a nested resource.
+    pub(crate) fn names_no_parent(&self) -> bool {
+        self.of_widget || self.choices.is_some()
+    }
+
     /// Whether it reads the page of a list as the list lays it out, rather than some records for another use.
     pub(crate) fn is_of_page(&self) -> bool {
         !self.of_widget && self.lays_out()

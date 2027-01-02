@@ -65,10 +65,14 @@
 {#if instructions}
     <SortableList keys={values} orientation={layout === 'grid' ? 'grid' : 'vertical'} {onReorder}>
         {#snippet render({ props, children, state })}
-            <ul {...props} class={classes}>{@render children?.(state)}</ul>
+            <ul {...props} class={classes}>
+                {@render children?.(state)}
+            </ul>
         {/snippet}
         {#snippet children(order)}{@render rows(ordered(order))}{/snippet}
     </SortableList>
 {:else}
-    <ul class={classes}>{@render rows(items)}</ul>
+    <ul class={classes}>
+        {@render rows(items)}
+    </ul>
 {/if}

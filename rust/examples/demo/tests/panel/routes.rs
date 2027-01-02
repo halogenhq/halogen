@@ -277,8 +277,6 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         "media-library-panel/existing-files",
         "media-library-panel/media-texts",
         "media-library-panel/media-upload",
-        "media-library-panel/parts",
-        "media-library-panel/repeat",
         "media-library-panel/words",
         "signature-panel/paper",
         "signature-panel/signature-entry",

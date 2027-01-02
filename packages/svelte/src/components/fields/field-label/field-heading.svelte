@@ -98,7 +98,9 @@ from its start, rather than over the control. -->
     <FieldLegend id={legendId} variant="label" class={cn(LEGEND, labelClass)} data-field-control={id}>
         {component.label}{#if isRequired}<span aria-hidden="true" class={MARK}>{ASTERISK}</span>{/if}
     </FieldLegend>
-    {#if isRequired}<span class="sr-only"><RequiredMark /></span>{/if}
+    {#if isRequired}
+        <span class="sr-only"><RequiredMark /></span>
+    {/if}
     {#if hasSlots || hasNote}
         <div class={ROW}>
             {@render slots()}

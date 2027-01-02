@@ -308,7 +308,8 @@
             </Suspense>
         {/if}
         <!-- On a wide row it grows from what it shows, so that its toolbar measures the row's room rather than its own width. On a narrow one it gives up its room before the search does. -->
-        {#if actions}<div
+        {#if actions}
+            <div
                 class={cn(
                     'min-w-0 @xl/list:block @xl/list:flex-auto',
                     embedded?.actionsAbove
@@ -317,7 +318,8 @@
                 )}
             >
                 {@render actions()}
-            </div>{/if}
+            </div>
+        {/if}
     </div>
     {#if chips}
         <div

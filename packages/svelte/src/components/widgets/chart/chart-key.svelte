@@ -27,7 +27,10 @@
     >
         {#each names as name, index (index)}
             <li class="flex items-center gap-1.5">
-                <span class="size-2 rounded-[2px]" aria-hidden="true" style={styleOf({ background: marks[index] })}
+                <span
+                    class="size-2 rounded-[2px]"
+                    aria-hidden="true"
+                    style={styleOf({ background: marks[index] })}
                 ></span>
                 {name}
             </li>

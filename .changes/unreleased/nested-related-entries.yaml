@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust, the View page of a record shows and counts the related records of a nested resource, under every parent that the user reaches, where it showed none or answered a 500.
+time: 2027-01-02T04:10:00.000000+07:00

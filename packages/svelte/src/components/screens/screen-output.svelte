@@ -64,7 +64,11 @@
 
 <section class="p-px" aria-label={view.title}>
     {#if shown}
-        <Card size="sm"><CardHeader><CardTitle><h4>{view.title}</h4></CardTitle></CardHeader></Card>
+        <Card size="sm">
+            <CardHeader>
+                <CardTitle><h4>{view.title}</h4></CardTitle>
+            </CardHeader>
+        </Card>
     {:else}
         <Card class="gap-0 py-0" size="sm">
             <CardHeader class="px-4 py-2">

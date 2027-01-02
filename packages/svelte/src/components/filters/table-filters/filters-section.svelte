@@ -29,7 +29,8 @@
                     <Button class="group -ms-2.75 self-start" type="button" variant="ghost" size="sm" {...props}>
                         {@render children?.(state)}
                     </Button>
-                {/snippet} <span class="text-sm font-medium" id={heading}>{section.heading}</span>
+                {/snippet}
+                <span class="text-sm font-medium" id={heading}>{section.heading}</span>
                 <ChevronDownIcon class="transition-transform group-data-closed:-rotate-90" />
             </CollapsibleTrigger>
             <CollapsibleContent class="flex flex-col gap-2" keepMounted>

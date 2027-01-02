@@ -195,7 +195,7 @@ pub(super) async fn model_page(
         Some(planner) => Some(planner.read_rows(lanes(engine, planner.rows()).await?, query).await?),
         None => None,
     };
-    let (records, page, board_columns) = match table.board_of(query).filter(|_| narrowing.is_of_page()) {
+    let (mut records, page, board_columns) = match table.board_of(query).filter(|_| narrowing.is_of_page()) {
         Some(board) => {
             let lanes = lanes(engine, &board.lanes).await?;
             let (records, page, columns) = board::read(table, query, &board.lanes, lanes, &listing).await?;
@@ -210,6 +210,7 @@ pub(super) async fn model_page(
             (records, page, None)
         }
     };
+    model.load_relations(&mut records, &loaded, &related).await?;
     let matching = listing.matching;
     let count = if narrowing.is_counted() && !matches!(page, Page::Numbered(_)) {
         let limit = count_limit(table);

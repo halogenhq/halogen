@@ -33,8 +33,8 @@
             </NavigationMenuItem>
         {/each}
         {#each nav.grouped as group (group.label)}
-            {@const items = group.items.map(nav.link)}
-            {@const isCurrent = items.some((item) => item.active || item.childActive)}
+            {const items = $derived(group.items.map(nav.link))}
+            {const isCurrent = $derived(items.some((item) => item.active || item.childActive))}
             <NavigationMenuItem value={group.label ?? undefined} data-halogen-navigation-group="">
                 <NavigationMenuTrigger data-current={isCurrent ? '' : undefined}>
                     {#if group.icon}<Icon name={group.icon} />{/if}

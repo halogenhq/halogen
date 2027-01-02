@@ -15,7 +15,6 @@
 </script>
 
 <script lang="ts">
-    import { usePage } from '@inertiajs/svelte';
     import ScreenActions from '@/components/screens/screen-actions.svelte';
     import ScreenView from '@/components/screens/screen-view.svelte';
 
@@ -25,9 +24,6 @@
 
 {#snippet shared()}<SharedScreenDescription />{/snippet}
 
-{#snippet actions()}
-    {@const { saved, source } = usePage<Pick<ScreensShowProps, 'saved' | 'source'>>().props}
-    <ScreenActions {saved} {source} />
-{/snippet}
+{#snippet actions()}<ScreenActions />{/snippet}
 
 <ScreenView {view} place="page" />

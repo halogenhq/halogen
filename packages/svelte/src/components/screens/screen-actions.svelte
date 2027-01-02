@@ -3,8 +3,8 @@
 </script>
 
 <script lang="ts">
-    import type { SavedScreen, ScreenSource } from '@halogenhq/core';
-    import { router } from '@inertiajs/svelte';
+    import type { ScreenSource, ScreensShowProps } from '@halogenhq/core';
+    import { router, usePage } from '@inertiajs/svelte';
     import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
     import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
     import ConfirmDialog from '@/components/confirm-dialog.svelte';
@@ -26,8 +26,8 @@
     // A screen's page reads it anew with **Refresh**. A screen of a conversation is saved, and another user's is copied,
     // each opening the user's own. The owner of a saved one shares, pins, renames and deletes it. Each write is a visit,
     // whose page brings the sidebar's pinned screens and the server's toast.
-    let { saved, source }: { saved?: SavedScreen; source?: ScreenSource } = $props();
-
+    const page = usePage<Pick<ScreensShowProps, 'saved' | 'source'>>();
+    const { saved, source } = $derived(page.props);
     const t = useTranslator();
     const panel = usePanel();
     const assistant = $derived(panel.current.assistant);

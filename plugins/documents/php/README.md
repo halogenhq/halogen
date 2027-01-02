@@ -298,4 +298,4 @@ Ask in [Discussions](https://github.com/halogenhq/halogen/discussions) or report
 
 ## License
 
-[MIT](LICENSE)
+[MIT](../LICENSE)

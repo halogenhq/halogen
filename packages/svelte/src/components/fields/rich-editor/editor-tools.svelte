@@ -53,7 +53,7 @@
     >
         <Toolbar {@attach fitting.hold} aria-label={label} class="flex min-w-0 flex-1 flex-nowrap items-center">
             {#each groups as group, index (groupKey(group))}
-                {@const isPart = index === 0 && fitting.tools > 0}
+                {const isPart = $derived(index === 0 && fitting.tools > 0)}
                 <div
                     data-group={index}
                     data-part={isPart || undefined}

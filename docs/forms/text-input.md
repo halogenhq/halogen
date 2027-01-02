@@ -405,7 +405,7 @@ You may fill in one field as your team types in another, using :rust[`derive_fro
 
 ::include[../../php/examples/shop/docs/forms/text-input.php#forms/text-input/32]{meta='title="app/Admin/ProductResource.php"'}
 
-The slug stops following the name as soon as someone edits it. On the edit page, a saved slug that differs from the name's stays as it is. The server validates the slug like any other value.
+The slug stops following the name as soon as someone edits it. On the edit page, a saved slug that differs from the name's stays as it is. So does one that the edit page [disables](fields.md#preventing-changes). The server validates the slug like any other value.
 
 To combine several fields, use :rust[`derive_from_template`]:go[`DeriveFromTemplate`]:php[`deriveFromTemplate`]. Each `{}` takes the value of the next field, in order:
 

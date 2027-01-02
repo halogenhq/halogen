@@ -5,4 +5,6 @@
     let { class: className, children, ...props }: SvelteHTMLElements['thead'] = $props();
 </script>
 
-<thead data-slot="table-header" class={cn('[&_tr]:border-b', className)} {...props}>{@render children?.()}</thead>
+<thead data-slot="table-header" class={cn('[&_tr]:border-b', className)} {...props}>
+    {@render children?.()}
+</thead>

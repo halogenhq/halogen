@@ -1,5 +1,4 @@
-<script module lang="ts">
-</script>
+<script module lang="ts"></script>
 
 <script lang="ts">
     import { defersFilters, DROPDOWN_WIDTHS } from '@halogenhq/core/filters';

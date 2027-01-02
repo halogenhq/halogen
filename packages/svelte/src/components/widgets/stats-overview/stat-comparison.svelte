@@ -23,7 +23,7 @@
 </script>
 
 {#if change}
-    {@const Trend = ICONS[change.direction]}
+    {const Trend = $derived(ICONS[change.direction])}
     <p class={cn('flex items-center gap-1', tone ? colorClass(tone, 'text') : 'text-muted-foreground')}>
         {#if Trend}
             <Trend class="size-3.5 shrink-0" aria-hidden="true" />

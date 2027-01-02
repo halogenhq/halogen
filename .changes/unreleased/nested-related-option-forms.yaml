@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust, a select of a nested resource's records offers no form that creates or edits one, which only the pages under a parent save.
+time: 2027-01-02T04:10:00.000000+07:00

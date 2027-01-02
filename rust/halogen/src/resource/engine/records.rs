@@ -23,6 +23,8 @@ trait RecordList: Send + Sync {
 
     fn as_any(&self) -> &dyn Any;
 
+    fn as_any_mut(&mut self) -> &mut dyn Any;
+
     fn into_any(self: Box<Self>) -> Box<dyn Any>;
 
     fn type_name(&self) -> &'static str;
@@ -64,6 +66,10 @@ impl<M: Send + Sync + 'static> RecordList for Vec<M> {
     }
 
     fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
 
@@ -119,6 +125,11 @@ impl Records {
     // Each record, which it keeps, as a record of the resource whose slug is `resource`.
     pub(crate) fn into_owned(self, resource: &str) -> Vec<ErasedRecord<'static>> {
         self.0.into_owned(resource)
+    }
+
+    // None for those of another model.
+    pub(crate) fn of_mut<M: 'static>(&mut self) -> Option<&mut [M]> {
+        self.0.as_any_mut().downcast_mut::<Vec<M>>().map(Vec::as_mut_slice)
     }
 
     /// The records, as records of `M`.

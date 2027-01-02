@@ -30,14 +30,14 @@
     "devDependencies": {
         "changie": "1.27.0",
         "eslint-plugin-i18next": "^6.1.5",
-        "fumadocs-core": "16.20.6",
+        "fumadocs-core": "17.0.2",
         "json-schema-to-typescript": "^16.0.0",
         "knip": "^6.55.0",
         "lucide-static": "1.96.0",
         "mdast-util-to-string": "^4.0.0",
         "remark": "^15.0.1",
         "remark-directive": "^4.0.0",
-        "skills": "1.11.0"
+        "skills": "1.12.2"
     },
     "overrides": {
         "@intlify/eslint-plugin-svelte": {

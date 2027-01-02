@@ -159,7 +159,9 @@
     }
 </script>
 
-<svelte:head><title>{pageTitle}</title></svelte:head>
+<svelte:head>
+    <title>{pageTitle}</title>
+</svelte:head>
 
 <SidePanelProvider>
     <ShellSidebarProvider
@@ -238,7 +240,9 @@
         <AssistantOwner />
         <!-- In the layout's own code: a letter typed after the shortcut has no field until the palette draws. -->
         <CommandPalette bind:open={isPaletteOpen} onShowShortcuts={openSheet} />
-        {#if sheet.loaded}<Suspense><ShortcutSheet bind:open={sheet.open} /></Suspense>{/if}
+        {#if sheet.loaded}
+            <Suspense><ShortcutSheet bind:open={sheet.open} /></Suspense>
+        {/if}
     </ShellSidebarProvider>
     <RenderHook hook="bodyEnd" />
 </SidePanelProvider>
