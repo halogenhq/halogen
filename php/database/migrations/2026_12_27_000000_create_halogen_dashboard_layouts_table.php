@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('dashboard_layouts', function (Blueprint $table): void {
+        Schema::create('halogen_dashboard_layouts', function (Blueprint $table): void {
             $table->ulid('id')->primary();
             $table->foreignIdFor(UserTable::DashboardLayouts->userModel(), 'user_id')->constrained()->cascadeOnDelete();
             $table->string('panel');
@@ -22,6 +22,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('dashboard_layouts');
+        Schema::dropIfExists('halogen_dashboard_layouts');
     }
 };

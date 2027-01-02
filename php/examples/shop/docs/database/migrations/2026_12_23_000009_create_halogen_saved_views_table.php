@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('saved_views', function (Blueprint $table): void {
+        Schema::create('halogen_saved_views', function (Blueprint $table): void {
             $table->ulid('id')->primary();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('panel');
@@ -24,6 +24,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('saved_views');
+        Schema::dropIfExists('halogen_saved_views');
     }
 };

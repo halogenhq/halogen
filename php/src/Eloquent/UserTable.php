@@ -14,8 +14,8 @@ use Illuminate\Support\Str;
 /** The tables whose rows belong to the users of a panel. */
 enum UserTable: string
 {
-    case SavedViews = 'saved_views';
-    case DashboardLayouts = 'dashboard_layouts';
+    case SavedViews = 'halogen_saved_views';
+    case DashboardLayouts = 'halogen_dashboard_layouts';
     case Conversations = 'halogen_conversations';
     case ConversationTokens = 'halogen_conversation_tokens';
     case Screens = 'halogen_screens';
@@ -55,11 +55,13 @@ enum UserTable: string
             if (! $table->isKeptBy($panel) || ! Schema::hasTable($table->value)) {
                 continue;
             }
-            /** @var list<array{columns: list<string>, foreign_table: string}> $keys */
+            /** @var list<array{name: string|null, columns: list<string>, foreign_table: string}> $keys */
             $keys = Schema::getForeignKeys($table->value);
-            foreach ($keys as ['columns' => $columns, 'foreign_table' => $other]) {
+            foreach ($keys as ['name' => $name, 'columns' => $columns, 'foreign_table' => $other]) {
                 if ($columns === ['user_id'] && strcasecmp($other, $prefixed) !== 0) {
-                    $problems[] = "The [{$panel->id}] panel keeps its users in [{$users}], and [{$table->value}.user_id] is a foreign key of [{$other}], which refuses them: drop it in a migration, with `\$table->dropForeign(['user_id'])`.";
+                    // A renamed table keeps the name of its key, which SQLite never has.
+                    $key = $name === null ? "['user_id']" : "'{$name}'";
+                    $problems[] = "The [{$panel->id}] panel keeps its users in [{$users}], and [{$table->value}.user_id] is a foreign key of [{$other}], which refuses them: drop it in a migration, with `\$table->dropForeign({$key})`.";
                 }
             }
         }

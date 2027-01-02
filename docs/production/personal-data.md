@@ -66,7 +66,7 @@ Three more places aren't in these tables:
 | :rust[`activity_log`]:go[`activity_log`]:php[`halogen_activity_log`] | `user_id` for who did it, and `origin` for who [acted as them](../users/impersonation.md). `record_key`, `record_title` and `changes` for whom it is about. |
 | `halogen_conversations` | `user_id` |
 | `halogen_conversation_messages` | The conversation of `conversation_id` |
-| `halogen_conversation_tokens`, `halogen_screens`, `saved_views`, `dashboard_layouts`, `halogen_discussion_mutes` | `user_id` |
+| `halogen_conversation_tokens`, `halogen_screens`, :rust[`saved_views`]:go[`saved_views`]:php[`halogen_saved_views`], :rust[`dashboard_layouts`]:go[`dashboard_layouts`]:php[`halogen_dashboard_layouts`], `halogen_discussion_mutes` | `user_id` |
 | `notifications` | :rust[`user_id`]:go[`user_id`]:php[`notifiable_id`, with the model in `notifiable_type`] |
 | `halogen_discussion_messages` | `user_id` for the author, or for the person who asked if the row is an answer, `mentions` for the people it mentions, and `body` |
 | `halogen_collaboration_drafts` | No column names a writer. `resource` and `record_key` name the record. |

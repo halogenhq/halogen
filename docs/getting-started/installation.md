@@ -571,8 +571,8 @@ Write a migration that drops the tables of the features you turned on:
 | Feature | Tables |
 |---|---|
 | Activity log | :rust[`activity_log`]:go[`activity_log`]:php[`halogen_activity_log`] |
-| Saved views | `saved_views` |
-| Dashboard layouts | `dashboard_layouts` |
+| Saved views | :rust[`saved_views`]:go[`saved_views`]:php[`halogen_saved_views`] |
+| Dashboard layouts | :rust[`dashboard_layouts`]:go[`dashboard_layouts`]:php[`halogen_dashboard_layouts`] |
 | Imports | :rust[`imported_rows`]:go[`imported_rows`]:php[`halogen_import_rows`] |
 | Discussions | `halogen_discussion_mutes`, `halogen_discussion_messages` |
 | Shared drafts | `halogen_collaboration_drafts` |
