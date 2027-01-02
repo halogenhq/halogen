@@ -247,7 +247,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     }
 
     log_in::<P::User, I>(&auth, request.session()?, &user, remember).await?;
-    logins::tell(&panel, &request, &user).await?;
+    logins::tell(&panel, request, &user).await?;
     Ok(Redirect::intended(dashboard::show::<P::User, I>, ()))
 }
 
