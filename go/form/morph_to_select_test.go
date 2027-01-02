@@ -218,7 +218,8 @@ func TestAMorphToSelectsNotesReadInEachRequest(t *testing.T) {
 	if got := notes(bound.Schema.Components); got != [2]string{`"Stream"`, `"<strong>Stream</strong>"`} {
 		t.Errorf("the notes at boot are %s", got)
 	}
-	adjusted, err := bind.Adjust(leadKinds.In(t, "vi"), bound.Adjustments, bound.Schema)
+	words := langtest.Words{"Stream": "Phát trực tiếp", "**Stream**": "**Phát trực tiếp**"}
+	adjusted, err := bind.Adjust(words.In(t, "vi"), bound.Adjustments, bound.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}

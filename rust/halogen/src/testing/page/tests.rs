@@ -5,7 +5,7 @@ use super::*;
 use crate::action::InputField;
 use crate::form::OUTER;
 use crate::schema::{Color, Status};
-use crate::testing::EntryName;
+use crate::testing::{EntryName, FieldPath};
 
 struct Post;
 
@@ -285,7 +285,7 @@ fn a_related_record_is_disabled_by_its_layout() {
             "children": [{ "component": "TextInput", "name": "name" }],
         },
     ]));
-    let author = || FieldPath::relationship(Post::user, Author::NAME);
+    let author = || FieldPath::related(Post::user, Author::NAME);
     posts(page_of("Halogen/Resources/Create", json!({ "resource": form }))).assert_form_field_enabled(author());
     let record = json!({ "id": 1, "published": true, "user": { "id": 4, "name": "Ann" } });
     posts(page_of(
