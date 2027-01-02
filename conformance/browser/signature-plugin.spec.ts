@@ -8,9 +8,9 @@ test.use({ storageState: staff('admin'), colorScheme: 'dark' });
 test("a meetup's page shows the caretaker's signature", async ({ page }) => {
     await page.goto('/admin/forge/meetups/1');
     const entry = page.getByRole('main').locator('signature-entry');
-    await expect(entry).toContainText('Quang Dinh');
+    await expect(entry).toContainText('Quoc Dat');
     await expect(entry).toContainText('The room was returned in good order.');
-    const picture = entry.getByRole('img', { name: 'Signature of Quang Dinh', exact: true });
+    const picture = entry.getByRole('img', { name: 'Signature of Quoc Dat', exact: true });
     await picture.scrollIntoViewIfNeeded();
     await expect
         .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth), {

@@ -236,11 +236,11 @@ final class EventSeeder extends Seeder
             'record_type' => $meetup->getMorphClass(),
             'record_id' => $meetup->id,
             'name' => 'room_return',
-            'signer' => 'Quang Dinh',
+            'signer' => 'Quoc Dat',
             'method' => SigningMethod::Drawn,
             'statement' => 'The room was returned in good order.',
             'disk' => 'local',
-            'path' => 'signatures/quang-dinh.png',
+            'path' => 'signatures/quoc-dat.png',
             'collected_by' => $this->member('moderator@example.com')->id,
             'signed_at' => $meetup->ends_at,
         ]);
