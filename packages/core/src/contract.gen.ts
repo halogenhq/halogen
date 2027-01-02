@@ -10564,6 +10564,24 @@ export type FusedGroup = Visibility & {
      */
     columns?: ResponsiveCount;
     /**
+     * Text shown under the box.
+     */
+    helperText?: string;
+    /**
+     * HTML shown under the box in place of `helperText`, which the server rendered from Markdown
+     * and sanitized.
+     */
+    helperTextHtml?: string;
+    /**
+     * A short note under the label.
+     */
+    hint?: string;
+    /**
+     * HTML under the label in place of `hint`, which the server rendered from Markdown and
+     * sanitized.
+     */
+    hintHtml?: string;
+    /**
      * The label of the fused fields.
      */
     label: string;
@@ -13210,12 +13228,17 @@ export interface Visibility {
 /**
  * The one related record that a layout of a form edits, of a has-one or a belongs-to relationship.
  * The form takes the layout as one field, named for the relationship, which the layout's conditions
- * hide or show whole. Its children are named within it, so an error of one is at `customer.email`.
+ * hide, show or disable whole. Its children are named within it, so an error of one is at `customer.email`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "LayoutRelationship".
  */
 export interface LayoutRelationship {
+    /**
+     * Disables the record's fields while the condition holds over the values of the form around it. The record
+     * then submits nothing.
+     */
+    disabledWhen?: Expr;
     /**
      * The name of the related record's key, such as `id`, under which the values of a record that exists hold it.
      * A save writes no other record than the one that the values name. Empty for a relation manager's join row,

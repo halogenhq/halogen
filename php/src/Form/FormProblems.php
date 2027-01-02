@@ -82,7 +82,7 @@ final readonly class FormProblems
         $abilities = [];
         foreach ($form->layouts() as $layout) {
             array_push($this->check->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", $layout->misuses()));
-            foreach (array_diff($layout->shown->abilities, $abilities) as $ability) {
+            foreach (array_diff($layout->shown->allAbilities(), $abilities) as $ability) {
                 $isModal
                     ? $this->check->abilities->ability("{$at}: ".class_basename($layout), AbilityProblems::gated($resource), $ability, takesRecord: false)
                     : $this->check->abilities->itemAbility("{$at}: ".class_basename($layout), $resource, $ability);

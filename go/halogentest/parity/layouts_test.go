@@ -48,6 +48,16 @@ func relatedRecords(t testing.TB) []conformance.Parts {
 				}),
 			)
 		}))},
+		{Form: new(formOf(t, func(p *post) *form.Form {
+			return form.New(
+				form.NewToggle(&p.Published),
+				form.NewGroup().
+					DisabledWhen(form.Field(&p.Published).IsTrue()).
+					Relationship(&p.Author, func(s *staff) []form.Component {
+						return []form.Component{form.NewTextInput(&s.Name).Required()}
+					}),
+			)
+		}))},
 	}
 }
 
@@ -124,6 +134,15 @@ func formLayouts(t testing.TB) []conformance.Parts {
 		}))},
 		{Form: new(formOf(t, func(p *post) *form.Form {
 			return form.New(entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime(), form.NewTextInput(&p.Title))
+		}))},
+		{Form: new(formOf(t, func(p *post) *form.Form {
+			return form.New(
+				form.NewToggle(&p.Published),
+				form.NewSection("Address").DisabledWhen(form.Field(&p.Published).IsTrue()).Schema(
+					form.NewTextInput(&p.Slug).DisabledWhen(form.Field(&p.Keywords).Filled()),
+					form.NewTextInput(&p.Keywords),
+				),
+			)
 		}))},
 	}
 }

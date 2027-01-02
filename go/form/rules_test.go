@@ -236,8 +236,16 @@ func TestAFieldForAPolicySaysSoAndBindsItsAbilities(t *testing.T) {
 	}
 }
 
+func (author) AuthIdentifier() string    { return "1" }
+func (author) AuthPassword() string      { return "" }
+func (author) AuthRememberToken() string { return "" }
+
 func everyone() auth.Ability[author] {
 	return func(context.Context, *author) error { return nil }
+}
+
+func nobody() auth.Ability[author] {
+	return func(context.Context, *author) error { return auth.Deny("") }
 }
 
 func equalErrors(a, b map[string][]string) bool {

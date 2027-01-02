@@ -379,6 +379,26 @@ export function runLayouts({ mount }: LayoutsOptions): void {
                 expect(await viewed({ postal_code: null, city: '' })).toMatch(/^Postal code and city ?— ?Empty$/);
                 expect(await viewed({ postal_code: null, city: 'Hanoi' })).toContain('Hanoi');
             });
+
+            it('is described by its hint and its helper text, which the View page leaves out', async () => {
+                const described = {
+                    ...place,
+                    hint: 'Optional',
+                    helperTextHtml: 'As on <a href="https://theforge.test">the map</a>.',
+                };
+                await form.show([described]);
+                const group = await get('group', 'Postal code and city');
+                const notes = group.getAttribute('aria-describedby')!.split(' ');
+                const texts = notes.map((id) => said(document.getElementById(id)!));
+                expect(texts.sort()).toEqual(['As on the map.', 'Optional']);
+                within(group).getByRole('link', { name: 'the map' });
+                await form.audit();
+                await form.clear();
+                await form.show([described], { page: 'view', record: { postal_code: null, city: null } });
+                const viewed = await get('group', 'Postal code and city');
+                expect(viewed.hasAttribute('aria-describedby')).toBe(false);
+                expect(said(viewed)).not.toMatch(/Optional|the map/);
+            });
         });
 
         describe('has a table of contents, which', () => {

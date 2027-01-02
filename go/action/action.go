@@ -27,6 +27,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"go.laravel.com/auth"
 
@@ -263,6 +264,9 @@ func (a *FormAction[M, U, I]) bindFormAction(probe *bind.Probe, run bind.StateRu
 	}
 	if problems := bind.BrowserProblems(bound.Inputs, fmt.Sprintf("the %s form action's modal", name)); len(problems) > 0 {
 		return bind.FormAction{}, errors.Join(problems...)
+	}
+	if slices.ContainsFunc(bound.Adjustments, func(adjustment bind.Adjustment) bool { return adjustment.VisibleFor != nil }) {
+		return bind.FormAction{}, fmt.Errorf("the %s form action's modal can't show a component by a policy, since it works in the browser alone: remove its VisibleFor", name)
 	}
 	bound.Type = bind.TypeOf(a.action)
 	bound.Authorizes(true, func(ctx context.Context, user *U, record any) error {

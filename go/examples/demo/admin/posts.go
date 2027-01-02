@@ -235,12 +235,12 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 									EnumIcons(workflow...).
 									Default(models.StageDraft).
 									ResponsiveColumns(schema.NewResponsive(2)),
-								form.NewCheckbox(&p.Published).
-									EditableFor(policies.PublishPosts),
-								form.NewDateTimePicker(&p.PublishedAt).
-									MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
-									VisibleWhen(form.Field(&p.Published).IsTrue()).
-									EditableFor(policies.PublishPosts),
+								form.NewGroup().EditableFor(policies.PublishPosts).Schema(
+									form.NewCheckbox(&p.Published),
+									form.NewDateTimePicker(&p.PublishedAt).
+										MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
+										VisibleWhen(form.Field(&p.Published).IsTrue()),
+								),
 								form.NewDatePicker(&p.ExpiresOn).HelperText("Last day on the website"),
 								form.NewRadio(&p.Visibility).
 									EnumOptions(models.VisibilityPublic, models.VisibilityMembers, models.VisibilityPrivate).

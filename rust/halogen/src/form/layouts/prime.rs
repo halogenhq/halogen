@@ -2,9 +2,9 @@
 
 use std::marker::PhantomData;
 
-use super::{content, infolist_content};
+use super::{Shown, content, infolist_content};
 use crate::i18n::Label;
-use crate::schema::{self, Color, ColumnSpan, Responsive, Visibility};
+use crate::schema::{self, Color, ColumnSpan, Responsive};
 
 /// A line of text among a form's components, in the muted text's color unless
 /// [`color`](Self::color) sets one.
@@ -23,7 +23,7 @@ struct TextSpec {
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
-    visibility: Visibility,
+    shown: Shown,
 }
 
 impl<M> std::fmt::Debug for Text<M> {
@@ -45,7 +45,7 @@ impl<M> Text<M> {
                 column_span: Responsive::default(),
                 column_start: Responsive::default(),
                 column_order: Responsive::default(),
-                visibility: Visibility::default(),
+                shown: Shown::default(),
             },
             model: PhantomData,
         }
@@ -66,13 +66,13 @@ impl TextSpec {
             column_span: self.column_span,
             column_start: self.column_start,
             column_order: self.column_order,
-            visibility: self.visibility.clone(),
+            visibility: self.shown.visibility.clone(),
         }
     }
 }
 
 content!(Text, TextSpec, "text");
-infolist_content!(Text);
+infolist_content!(Text, TextSpec, "text");
 
 /// An icon among a form's components, in the muted text's color unless [`color`](Self::color) sets
 /// one. It is decorative unless [`label`](Self::label) says what it means.
@@ -92,7 +92,7 @@ struct IconSpec {
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
-    visibility: Visibility,
+    shown: Shown,
 }
 
 impl<M> std::fmt::Debug for Icon<M> {
@@ -115,7 +115,7 @@ impl<M> Icon<M> {
                 column_span: Responsive::default(),
                 column_start: Responsive::default(),
                 column_order: Responsive::default(),
-                visibility: Visibility::default(),
+                shown: Shown::default(),
             },
             model: PhantomData,
         }
@@ -143,13 +143,13 @@ impl IconSpec {
             column_span: self.column_span,
             column_start: self.column_start,
             column_order: self.column_order,
-            visibility: self.visibility.clone(),
+            visibility: self.shown.visibility.clone(),
         }
     }
 }
 
 content!(Icon, IconSpec, "icon");
-infolist_content!(Icon);
+infolist_content!(Icon, IconSpec, "icon");
 
 /// An image among a form's components. It fills its column unless [`width`](Self::width) sets its
 /// size. [`new`](Self::new) takes its text alternative, and [`decorative`](Self::decorative) makes
@@ -171,7 +171,7 @@ struct ImageSpec {
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
-    visibility: Visibility,
+    shown: Shown,
 }
 
 impl<M> std::fmt::Debug for Image<M> {
@@ -207,7 +207,7 @@ impl<M> Image<M> {
                 column_span: Responsive::default(),
                 column_start: Responsive::default(),
                 column_order: Responsive::default(),
-                visibility: Visibility::default(),
+                shown: Shown::default(),
             },
             model: PhantomData,
         }
@@ -236,13 +236,13 @@ impl ImageSpec {
             column_span: self.column_span,
             column_start: self.column_start,
             column_order: self.column_order,
-            visibility: self.visibility.clone(),
+            visibility: self.shown.visibility.clone(),
         }
     }
 }
 
 content!(Image, ImageSpec, "image");
-infolist_content!(Image);
+infolist_content!(Image, ImageSpec, "image");
 
 /// A bulleted list of lines among a form's components, such as the steps that a page asks for.
 ///
@@ -259,7 +259,7 @@ struct UnorderedListSpec {
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
-    visibility: Visibility,
+    shown: Shown,
 }
 
 impl<M> std::fmt::Debug for UnorderedList<M> {
@@ -280,7 +280,7 @@ impl<M> UnorderedList<M> {
                 column_span: Responsive::default(),
                 column_start: Responsive::default(),
                 column_order: Responsive::default(),
-                visibility: Visibility::default(),
+                shown: Shown::default(),
             },
             model: PhantomData,
         }
@@ -294,13 +294,13 @@ impl UnorderedListSpec {
             column_span: self.column_span,
             column_start: self.column_start,
             column_order: self.column_order,
-            visibility: self.visibility.clone(),
+            visibility: self.shown.visibility.clone(),
         }
     }
 }
 
 content!(UnorderedList, UnorderedListSpec, "list");
-infolist_content!(UnorderedList);
+infolist_content!(UnorderedList, UnorderedListSpec, "list");
 
 #[cfg(test)]
 mod tests {

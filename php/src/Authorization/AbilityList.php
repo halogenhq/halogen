@@ -229,7 +229,7 @@ final class AbilityList
     private function ofForm(Resource $resource, Form $form, string|array $subject): void
     {
         foreach ($form->layouts() as $layout) {
-            $this->addAll($layout->shown->abilities, $subject);
+            $this->addAll($layout->shown->allAbilities(), $subject);
             $this->ofActions($this->actions->inLayout($resource, $layout->actions())->all(), $subject);
         }
         foreach ($form->saveButtons as $button) {
@@ -247,7 +247,7 @@ final class AbilityList
     private function ofFields(Resource $resource, array $fields, string|array $subject): void
     {
         foreach ($fields as $field) {
-            $this->addAll([...$field->abilitiesToSee(), ...array_filter([$field->editableAbility])], $subject);
+            $this->addAll([...$field->abilitiesToSee(), ...$field->abilitiesToEdit()], $subject);
             foreach ($field->related?->abilities() ?? [] as [$ability, $model]) {
                 $this->add($ability, $model);
             }

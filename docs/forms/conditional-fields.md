@@ -201,6 +201,8 @@ The server ignores a value sent for a disabled field, so the record keeps its ow
 
 A condition follows the values in the form, so someone who may change the status can open the field again. To keep a field from some users, [decide who may change it](fields.md#deciding-who-may-see-or-change-a-field) instead.
 
+To disable several fields together, [lock their section or group](layout.md#locking-a-layout) instead of repeating the condition.
+
 ### Locking the whole form
 
 You may also call :rust[`disabled_when`]:go[`DisabledWhen`]:php[`disabledWhen`] on the form. In this example, nobody can edit an order that was delivered or cancelled:

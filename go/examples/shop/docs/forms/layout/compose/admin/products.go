@@ -97,3 +97,36 @@ func CostForm(p *models.Product) *form.Form {
 }
 
 //#endregion forms/layout/visibility
+
+//#region forms/layout/lock
+
+// ShippingForm keeps how an order ships once it has left.
+func ShippingForm(o *models.Order) *form.Form {
+	return form.New(
+		form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...),
+		form.NewSection("Shipping").
+			DisabledWhen(form.Field(&o.Status).IsIn(models.OrderStatusShipped, models.OrderStatusDelivered)).
+			Schema(
+				form.NewSelect(&o.ShippingMethod).
+					EnumOptions(models.ShippingMethodStandard, models.ShippingMethodExpress, models.ShippingMethodPickup),
+				form.NewToggle(&o.GiftWrap),
+			),
+	)
+}
+
+//#endregion forms/layout/lock
+
+// PricesForm leaves the prices of a product to an admin.
+func PricesForm(p *models.Product) *form.Form {
+	return form.New(
+		form.NewTextInput(&p.Name).Required(),
+		//#region forms/layout/lock-for-users
+		form.NewSection("Prices").
+			EditableFor(policies.ViewProductCost).
+			Schema(
+				form.NewTextInput(&p.Price).Prefix("$"),
+				form.NewTextInput(&p.SalePrice).Prefix("$"),
+			),
+		//#endregion forms/layout/lock-for-users
+	)
+}

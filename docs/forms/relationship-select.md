@@ -313,6 +313,14 @@ If either column can't be null, the field is required without calling `Required`
 By default, your team must choose a record. If both columns can be null, call `nullable`. Your team may then leave both empty, but not only one.
 :::
 
+You may explain the choice below the two inputs using :rust[`helper_text`]:go[`HelperText`]:php[`helperText`], and add a short note under the label using :rust[`hint`]:go[`Hint`]:php[`hint`]:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-notes]{meta='title="src/admin/resources/banners.rs" preview="An Opens field with Home page under its label and a line about the banner below its two inputs."'}
+
+::include[../../go/examples/shop/docs/forms/relationship-select/morph-to-select/admin/banners.go#forms/relationship-select/morph-to-select-notes]{meta='title="admin/banners.go"'}
+
+::include[../../php/examples/shop/docs/forms/relationship-select.php#forms/relationship-select/morph-to-select-notes]{meta='title="app/Admin/BannerResource.php"'}
+
 The field also has the methods from the [fields page](fields.md) that set its label and placeholder, require it, disable it, hide it or place it in the grid.
 
 ### Customizing each type

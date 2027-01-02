@@ -94,7 +94,7 @@ pub struct InfolistLayout<'a> {
     shown: &'a Shown,
     entries: Vec<&'static str>,
     header: Option<(&'a str, &'a [ShownAction])>,
-    // Whether its `visible_with` holds a `visible_when` or a `hidden_when`, and whether it shows form actions.
+    // Whether the record decides if it shows, which a place without one can't ask, and whether it shows form actions.
     pub(super) asks_record: bool,
     pub(super) has_form_actions: bool,
 }
@@ -593,8 +593,8 @@ impl InfolistSpec {
             });
         let conditions = self.all_layouts().any(|layout| layout.asks_record).then(|| {
             format!(
-                "{place} has a component with `visible_when` or `hidden_when`, which read the record of a View page: \
-                 show it in the resource's `infolist()`"
+                "{place} has a component with `visible_with`, `visible_when` or `hidden_when`, which read the record \
+                 of a View page: show it in the resource's `infolist()`"
             )
         });
         files.chain(conditions).collect()
@@ -1409,6 +1409,10 @@ mod tests {
         let infolist = Infolist::new().components((
             Callout::new("Empty").hidden_when(field(Body).filled()),
             Section::new("Notes").schema((Text::new("Written").visible_when(field(Body).filled()),)),
+            Callout::new("Long")
+                .visible_with(|note: &Note| note.body.len() > 5)
+                .hidden_when(field(Body).eq("Hidden")),
+            Callout::new("Private").visible_for(|_: &Reader| false),
         ));
         let shown = |body| {
             let note = Note { body };
@@ -1429,12 +1433,14 @@ mod tests {
             section["children"],
             json!([{ "component": "Text", "content": "Written" }])
         );
+        assert_eq!(shown("Hello there")[1]["heading"], json!("Long"));
+        assert_eq!(shown("Hidden").len(), 1, "both conditions must hold");
         assert!(infolist.spec.problems().is_empty());
         assert_eq!(
             infolist.spec.page_problems("the row expansion"),
             [
-                "the row expansion has a component with `visible_when` or `hidden_when`, which read the record of a View \
-                 page: show it in the resource's `infolist()`"
+                "the row expansion has a component with `visible_with`, `visible_when` or `hidden_when`, which read the \
+                 record of a View page: show it in the resource's `infolist()`"
             ]
         );
     }

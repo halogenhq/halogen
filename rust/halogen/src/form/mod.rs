@@ -110,7 +110,7 @@ pub use save_button::SaveButton;
 pub(crate) use save_button::save_buttons_problem;
 pub use secret::Secret;
 pub(crate) use spec::{
-    FormComponentSpec, FormSpec, Restriction, field_of_page, fields_json_schema, fields_of_page, format_states,
+    FormComponentSpec, FormSpec, Lock, Restriction, field_of_page, fields_json_schema, fields_of_page, format_states,
     html_entry_problem,
 };
 pub use state::{ByColumn, ByRelation, FormState, ItemsIn, ItemsMut, StateUpdated};
@@ -998,6 +998,89 @@ mod tests {
     }
 
     #[test]
+    fn a_layout_locks_its_fields_as_their_own_lock_does() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE).required(),
+            Toggle::new(Post::PUBLISHED),
+            Section::new("Notes")
+                .editable_for(is_admin)
+                .schema((
+                    Group::new().schema((Textarea::new(Post::BODY),)),
+                    TextInput::new(Post::SHARES).editable_for(never),
+                ))
+                .disabled_when(field(Post::PUBLISHED).is_true()),
+            Tabs::new()
+                .tab(
+                    Tab::new("Numbers")
+                        .schema((TextInput::new(Post::VIEWS).disabled_when(field(Post::TITLE).filled()),)),
+                )
+                .disabled_when(field(Post::PUBLISHED).is_true())
+                .editable_for(is_admin),
+        ));
+        let schema = serde_json::to_value(form.to_schema()).unwrap();
+        let published = json!({ "op": "isTrue", "field": "published" });
+        let section = &schema["components"][2];
+        assert_eq!(section["children"][0]["children"][0]["disabledWhen"], published);
+        assert_eq!(section["children"][1]["disabledWhen"], published);
+        assert!(section.get("disabledWhen").is_none());
+        assert_eq!(
+            schema["components"][3]["children"][0]["children"][0]["disabledWhen"],
+            json!({ "op": "or", "exprs": [{ "op": "filled", "field": "title" }, published] })
+        );
+
+        let admin = ready(form.spec.access(&Editor { admin: true })).unwrap();
+        assert!(!admin.is_locked("body") && !admin.is_locked("views"));
+        assert!(
+            admin.is_locked("shares"),
+            "the field's own ability must allow the user too"
+        );
+        let editor = ready(form.spec.access(&Editor { admin: false })).unwrap();
+        assert!(!editor.is_locked("title"));
+        for name in ["body", "shares", "views"] {
+            assert!(editor.is_read_only(name) && !editor.is_hidden(name), "{name}");
+        }
+
+        let written = |access: &FieldAccess, published: bool| {
+            let input = object(json!({ "title": "A", "published": published, "body": "B" }));
+            let wording = crate::form::Wording::english();
+            let resolved = form.spec.resolve(Operation::Edit, input, None, access, &[], &wording);
+            Value::Object(resolved.unwrap().1)
+        };
+        assert_eq!(
+            written(&admin, false),
+            json!({ "title": "A", "published": false, "body": "B" })
+        );
+        assert_eq!(written(&admin, true), json!({ "title": "A", "published": true }));
+        assert_eq!(written(&editor, false), json!({ "title": "A", "published": false }));
+        assert!(
+            form.spec.check(&["views"]).is_err(),
+            "a create may leave out a field that its layout locks"
+        );
+    }
+
+    #[test]
+    fn content_shows_to_the_users_that_its_ability_allows() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            Callout::new("Ask a lead first").visible_for(is_admin),
+            Section::new("Help").schema((prime::Text::new("How to price").visible_for(is_admin),)),
+        ));
+        let shown = |admin: bool| {
+            let access = ready(form.spec.access(&Editor { admin })).unwrap();
+            let schema = serde_json::to_value(form.spec.to_schema_for(&access)).unwrap();
+            schema["components"].as_array().unwrap().len()
+        };
+        assert_eq!((shown(true), shown(false)), (3, 1));
+    }
+
+    #[test]
+    #[should_panic(expected = "a text with `visible_with` reads the record of an infolist")]
+    fn a_form_shows_no_content_by_its_record() {
+        let text = prime::Text::new("How to price").visible_with(|_: &Post| true);
+        let _ = Form::<Post>::new().components((text,));
+    }
+
+    #[test]
     fn a_layout_that_denies_the_user_takes_its_entries_along_and_leaves_a_fields_own_value() {
         let shows = |name, value: &'static str| TextEntry::computed(name, move |_: &Post| value);
         let form = Form::<Post>::new().components((
@@ -1132,6 +1215,34 @@ mod tests {
         assert_eq!(access.default_of("title"), Some(&json!("Notes")));
         assert_eq!(access.default_of("published"), Some(&json!(true)));
         assert_eq!(access.default_of("expires_on"), Some(&json!("2026-12-07")));
+        let form = Form::<Post>::new().components((
+            KeyValue::new(Post::DETAILS)
+                .default_with(async |_: &Editor| Ok(BTreeMap::from([("Color", "Black"), ("Size", "M")]))),
+            KeyValue::new(Post::LINKS).default_with(async |_: &Editor| Ok([("Site", "https://theforge.test")])),
+            Slider::new(Post::VIEWS).default_with(async |editor: &Editor| Ok(if editor.admin { 40 } else { 10 })),
+            Slider::new(Post::PRICES).default_with(async |_: &Editor| Ok([10.0, 40.0])),
+            CodeEditor::new(Post::BODY).default_with(async |_: &Editor| Ok("fn main() {}")),
+            RichEditor::new(Post::TITLE).default_with(async |_: &Editor| Ok("<p>Dear reader,</p>")),
+            RichEditor::new(Post::CONTENT).default_with(async |_: &Editor| Ok(json!({ "type": "doc", "content": [] }))),
+        ));
+        let access = ready(form.spec.access(&Editor { admin: true })).unwrap();
+        for (name, value) in [
+            ("details", json!({ "Color": "Black", "Size": "M" })),
+            ("links", json!([["Site", "https://theforge.test"]])),
+            ("views", json!(40)),
+            ("prices", json!([10.0, 40.0])),
+            ("body", json!("fn main() {}")),
+            ("title", json!("<p>Dear reader,</p>")),
+            ("content", json!({ "type": "doc", "content": [] })),
+        ] {
+            assert_eq!(access.default_of(name), Some(&value), "{name}");
+        }
+        let form = Form::<Post>::new()
+            .components((KeyValue::new(Post::DETAILS).default_with(async |_: &Editor| Ok("Black")),));
+        assert!(
+            ready(form.spec.access(&Editor { admin: true })).is_err(),
+            "a text is no map"
+        );
     }
 
     #[test]

@@ -20,7 +20,7 @@ pub(crate) use self::sanitize::{
 };
 use self::sanitize::{attach, attachment_ids, detach, sanitize, text_length};
 use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};
-use crate::form::{Field, RuleKind, field, json_schema, word};
+use crate::form::{DefaultWith, Field, RuleKind, field, json_schema, word};
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, RichContent};
 use crate::panel::css_length;
@@ -715,6 +715,34 @@ impl<M, V> RichEditor<M, V> {
         };
         editor.spec.settle_colors();
         editor
+    }
+
+    /// Sets the content that the create page starts with for the user who opens it, which `default`
+    /// gives: HTML, or TipTap's JSON document for a JSON column, as in
+    /// `default_with(async |_: &User| Ok("<p>Dear reader,</p>"))`. A create also
+    /// writes it when the input leaves the field out.
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
+    pub fn default_with<U, S>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = S> + Send + Sync + 'static,
+    ) -> Self
+    where
+        U: Send + Sync + 'static,
+        S: Into<Value>,
+        V: RichContent,
+    {
+        self.spec.field.set_default_with(default, |content| {
+            let content = content.into();
+            let holds = if V::JSON {
+                content.is_object()
+            } else {
+                content.is_string()
+            };
+            holds.then_some(content)
+        });
+        self
     }
 
     /// Sets the toolbar's buttons and dropdowns, in groups, as in

@@ -1,7 +1,9 @@
 use std::marker::PhantomData;
 
-use super::select::Select;
-use crate::form::{Field, FormValue, field};
+use serde::Serialize;
+
+use super::select::{Select, option_value};
+use crate::form::{DefaultWith, Field, FormValue, field};
 use crate::model_column::{HasKey, HasQuery, KeyOf, Marker, ModelColumn, Searchable};
 use crate::resource::RecordOptions;
 use crate::schema;
@@ -79,6 +81,27 @@ impl<M, V, R> TreeSelect<M, V, R> {
     /// Starts with every branch expanded, rather than only those above the chosen record.
     pub fn expanded(mut self) -> Self {
         self.spec.expanded = true;
+        self
+    }
+
+    /// Sets the record that the create page starts with for the user who opens it, by the key that
+    /// `default` gives, as in `default_with(async |user: &User| Ok(user.desk_id))`. A create also
+    /// writes it when the input leaves the field out.
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
+    pub fn default_with<U, O>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = O> + Send + Sync + 'static,
+    ) -> Self
+    where
+        U: Send + Sync + 'static,
+        O: Serialize,
+        V: FormValue,
+    {
+        self.spec
+            .field
+            .set_default_with(default, |key| option_value::<V>(key, false, false));
         self
     }
 

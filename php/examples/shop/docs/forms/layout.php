@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Admin\Items\Address;
+use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
@@ -20,6 +21,7 @@ use Halogen\Form\Icon as IconNote;
 use Halogen\Form\Image;
 use Halogen\Form\Repeater;
 use Halogen\Form\Section;
+use Halogen\Form\Select;
 use Halogen\Form\Text;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
@@ -120,6 +122,28 @@ return [
                 TextInput::make($product->sale_price)->nullable()->prefix('$'),
             ]),
         // #endregion forms/layout/visibility
+    ]),
+    'forms/layout/lock' => Form::make([
+        // #region forms/layout/lock
+        Select::enum($order->status),
+        Section::make('Shipping')
+            ->disabledWhen(field($order->status)->isIn([OrderStatus::Shipped, OrderStatus::Delivered]))
+            ->schema([
+                Select::enum($order->shipping_method),
+                Toggle::make($order->gift_wrap),
+            ]),
+        // #endregion forms/layout/lock
+    ]),
+    'forms/layout/lock-for-users' => Form::make([
+        TextInput::make($product->name)->required(),
+        // #region forms/layout/lock-for-users
+        Section::make('Prices')
+            ->editableFor('viewCost')
+            ->schema([
+                TextInput::make($product->price)->required()->prefix('$'),
+                TextInput::make($product->sale_price)->nullable()->prefix('$'),
+            ]),
+        // #endregion forms/layout/lock-for-users
     ]),
     'forms/layout/content-4' => Form::make([
         // #region forms/layout/content-4

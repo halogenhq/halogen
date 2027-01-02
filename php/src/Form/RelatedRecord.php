@@ -174,7 +174,12 @@ final class RelatedRecord extends ListField
 
     public function relationship(): LayoutRelationship
     {
-        return new LayoutRelationship(key: (string) $this->recordForm()->key, label: $this->resolvedLabel(), name: $this->name());
+        return new LayoutRelationship(
+            key: (string) $this->recordForm()->key,
+            label: $this->resolvedLabel(),
+            name: $this->name(),
+            disabledWhen: $this->base()->disabledWhen,
+        );
     }
 
     public function toSchema(): Component

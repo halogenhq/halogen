@@ -77,7 +77,7 @@ final readonly class PolicyMethods
         foreach ($fields as $field) {
             $name = $under.$field->name();
             $methods[] = $this->item('field', $name, 'visible', $model, $field->abilitiesToSee());
-            $methods[] = $this->item('field', $name, 'editable', $model, array_filter([$field->editableAbility]));
+            $methods[] = $this->item('field', $name, 'editable', $model, $field->abilitiesToEdit());
             if (! $field instanceof ListField) {
                 continue;
             }

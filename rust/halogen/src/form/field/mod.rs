@@ -25,7 +25,7 @@ use super::related::Offer;
 use super::rules::{FieldRules, SchemaError};
 use super::state::StateHook;
 use super::text::{Slot, Text};
-use super::{FieldAccess, Operation};
+use super::{FieldAccess, Lock, Operation, format_items};
 use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::Decides;
@@ -115,10 +115,10 @@ pub struct Field {
     visible_when: Option<Expr>,
     hidden_when: Option<Expr>,
     required_when: Option<Expr>,
-    disabled_when: Option<Expr>,
     derive_from: Option<DeriveFrom>,
     visible_for: Option<FieldAbility>,
-    editable_for: Option<FieldAbility>,
+    // Its own, with those of the layouts around it.
+    lock: Lock,
     options_from: Option<OptionsFrom>,
     search_options: Option<SearchOptions>,
     icons: Option<Vec<Icon>>,
@@ -214,10 +214,9 @@ impl Field {
             visible_when: None,
             hidden_when: None,
             required_when: None,
-            disabled_when: None,
             derive_from: None,
             visible_for: None,
-            editable_for: None,
+            lock: Lock::default(),
             options_from: None,
             search_options: None,
             icons: None,
@@ -466,9 +465,9 @@ impl Field {
         !self.is_writable_on(Operation::Create)
             || self.visible_when.is_some()
             || self.hidden_when.is_some()
-            || self.disabled_when.is_some()
+            || self.lock.disabled_when.is_some()
             || self.visible_for.is_some()
-            || self.editable_for.is_some()
+            || !self.lock.editable_for.is_empty()
     }
 
     /// The value the create page starts with, which a create also writes when the input leaves
@@ -755,7 +754,7 @@ impl Field {
 
     pub(crate) async fn hydrated_default(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
         let default = match &self.default_with {
-            Some(default) => (default.0)(user).await?,
+            Some(default) => format_items(self, (default.0)(user).await?)?,
             None if self.hydrated.is_empty() => return Ok(None),
             None => match &self.default {
                 Some(default) => default.clone(),
@@ -791,7 +790,12 @@ impl Field {
     }
 
     pub(crate) async fn is_editable_by(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
-        allows(self.editable_for.as_ref(), user).await
+        for ability in &self.lock.editable_for {
+            if !ability.allows(user).await? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// The rules that validate the field's input on both pages: `required` first when both require
@@ -850,7 +854,7 @@ impl Field {
             visible_when: self.visible_when.clone(),
             hidden_when: self.hidden_when.clone(),
             required_when: self.required_when.clone(),
-            disabled_when: self.disabled_when.clone(),
+            disabled_when: self.lock.disabled_when.clone(),
             derive_from: self.derive_from.clone(),
             visible_to: self.visible_for.is_some(),
             // Only a hook makes a request worth sending.
@@ -868,7 +872,7 @@ impl Field {
     pub(crate) fn has_expressions(&self) -> bool {
         self.visible_when.is_some()
             || self.hidden_when.is_some()
-            || self.disabled_when.is_some()
+            || self.lock.disabled_when.is_some()
             || self.required_when.is_some()
     }
 
@@ -884,7 +888,7 @@ impl Field {
 
     pub(crate) fn excluded_by(&self) -> Vec<&str> {
         let mut names = Vec::new();
-        for expr in [&self.visible_when, &self.hidden_when, &self.disabled_when]
+        for expr in [&self.visible_when, &self.hidden_when, &self.lock.disabled_when]
             .into_iter()
             .flatten()
         {
@@ -898,7 +902,7 @@ impl Field {
         FieldState {
             hidden: holds(&self.visible_when) == Some(false) || holds(&self.hidden_when) == Some(true),
             required: holds(&self.required_when) == Some(true),
-            disabled: holds(&self.disabled_when) == Some(true),
+            disabled: holds(&self.lock.disabled_when) == Some(true),
         }
     }
 
@@ -1163,8 +1167,28 @@ impl Field {
         );
     }
 
+    /// Where the field shows, for a component that shows as its fields do.
+    pub(crate) fn visibility(&self) -> Visibility {
+        Visibility {
+            hidden_on: OPERATIONS
+                .into_iter()
+                .filter(|operation| self.is_hidden_on(*operation))
+                .collect(),
+            visible_when: self.visible_when.clone(),
+            hidden_when: self.hidden_when.clone(),
+        }
+    }
+
+    pub(crate) fn lock_with(&mut self, layout: &Lock) {
+        self.lock.add(layout);
+    }
+
+    pub(crate) fn disabled_when(&self) -> Option<&Expr> {
+        self.lock.disabled_when.as_ref()
+    }
+
     pub(crate) fn set_disabled_when(&mut self, expr: Expr) {
-        self.disabled_when = Some(expr);
+        self.lock.disabled_when = Some(expr);
     }
 
     #[track_caller]
@@ -1223,13 +1247,13 @@ impl Field {
     }
 
     pub(crate) fn set_editable_by(&mut self, ability: FieldAbility) {
-        self.editable_for = Some(ability);
+        self.lock.editable_for = vec![ability];
     }
 
     pub(crate) fn own_abilities(&self) -> impl Iterator<Item = &FieldAbility> {
         self.visible_for
             .iter()
-            .chain(&self.editable_for)
+            .chain(&self.lock.editable_for)
             .chain(self.new_tags_ability())
     }
 
@@ -1261,7 +1285,12 @@ impl Field {
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn abilities(&self) -> impl Iterator<Item = (Decides, &FieldAbility)> {
         let visible = self.visible_for.iter().map(|ability| (Decides::Visible, ability));
-        visible.chain(self.editable_for.iter().map(|ability| (Decides::Editable, ability)))
+        visible.chain(
+            self.lock
+                .editable_for
+                .iter()
+                .map(|ability| (Decides::Editable, ability)),
+        )
     }
 
     pub(crate) fn options_from(&self) -> Option<&OptionsFrom> {

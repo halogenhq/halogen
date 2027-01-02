@@ -303,7 +303,7 @@ final readonly class ResourceAccess
      */
     public function edits(Resource $resource, Field $field, ?Model $record): bool
     {
-        return $this->lets($resource, $field->editableAbility, $record);
+        return array_all($field->abilitiesToEdit(), fn (string $ability): bool => $this->lets($resource, $ability, $record));
     }
 
     /** @param Resource<*> $resource */
@@ -320,7 +320,7 @@ final readonly class ResourceAccess
     public function mayLetEdit(Resource $resource, Field $field): bool
     {
         return ! $this->isGuest() && array_all(
-            array_filter([...$field->abilitiesToSee(), $field->editableAbility]),
+            [...$field->abilitiesToSee(), ...$field->abilitiesToEdit()],
             fn (string $ability): bool => $this->takesRecord($resource, $ability) || $this->lets($resource, $ability, null),
         );
     }

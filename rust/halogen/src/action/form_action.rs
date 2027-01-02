@@ -551,9 +551,24 @@ fn browser_problem(form: &FormSpec, owner: &str) -> Option<String> {
             names.join(", ")
         ));
     }
+    if asks_policy(form) {
+        return Some(format!(
+            "{owner} can't show a component by a policy, since it works in the browser alone: remove its `visible_for`"
+        ));
+    }
     form.steps()
         .any(|step| step.after_validation_hook().is_some())
         .then(|| format!("{owner} is validated as the action runs: remove the `after_validation` of its steps"))
+}
+
+// Whether a layout of `form` or of its lists' items asks a policy, even one that holds no field.
+fn asks_policy(form: &FormSpec) -> bool {
+    form.asks_policy()
+        || form
+            .fields()
+            .filter_map(Field::items)
+            .flat_map(Items::kinds)
+            .any(|kind| asks_policy(kind.form))
 }
 
 // The fields of `form` and of its lists' items that ask the server or a policy for something.
@@ -603,7 +618,7 @@ mod tests {
 
     use super::*;
     use crate::action::InputField;
-    use crate::form::{Fieldset, Form, FormActions, FormComponent, FormValue, Repeater, TextInput};
+    use crate::form::{Callout, Fieldset, Form, FormActions, FormComponent, FormValue, Repeater, TextInput};
     use crate::model_column::fixtures::Post;
     use crate::ready::ready;
     use crate::schema::Derive;
@@ -922,5 +937,11 @@ mod tests {
                 "{problem}"
             );
         }
+        let notice = Callout::new("Ask an editor first").visible_for(never);
+        assert!(
+            problem(Form::new().components((notice,)))
+                .expect("a notice for a policy")
+                .starts_with("the modal can't show a component by a policy")
+        );
     }
 }

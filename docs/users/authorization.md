@@ -176,6 +176,8 @@ You may put the fields in a section, and call :rust[`visible_for`]:go[`VisibleFo
 
 ::include[../../php/examples/shop/docs/app/Authorization/Shipment/OrderResource.php#users-and-access/authorization/field-authorization-3]{meta='title="app/Admin/OrderResource.php"'}
 
+If the others may read the section but not change it, [lock it](../forms/layout.md#locking-a-layout) for them instead.
+
 ### Setting a value on the server
 
 Some values shouldn't come from the browser, such as the time an order was placed. :rust[The `Hidden::fill_on_create` method sets the value as the record is created:]:go[The `FillOnCreateFunc` method of a hidden field sets the value as the record is created:]:php[The resource's `mutateBeforeCreate` [hook](../resources/lifecycle-hooks.md) sets the value as the record is created:]

@@ -1416,7 +1416,7 @@ fn texts(value: &Value) -> Vec<String> {
     }
 }
 
-fn option_value<V: FormValue>(value: impl Serialize, multiple: bool, boolean: bool) -> Option<Value> {
+pub(super) fn option_value<V: FormValue>(value: impl Serialize, multiple: bool, boolean: bool) -> Option<Value> {
     match serde_json::to_value(value) {
         Ok(Value::Array(items)) if multiple => items
             .into_iter()

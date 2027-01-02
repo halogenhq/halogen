@@ -338,17 +338,19 @@ impl<'a> FormState<'a> {
 }
 
 fn expressions(component: &Value, values: &Map<String, Value>) -> (bool, bool) {
-    let holds = |prop: &str| {
-        component
-            .get(prop)
+    let holds = |of: &Value, prop: &str| {
+        of.get(prop)
             .map(|expr| match serde_json::from_value::<Expr>(expr.clone()) {
                 Ok(expr) => expr.evaluate(values),
                 Err(error) => panic!("the `{prop}` of `{}` isn't an expression: {error}", component["name"]),
             })
     };
     (
-        holds("visibleWhen") == Some(false) || holds("hiddenWhen") == Some(true),
-        holds("disabledWhen") == Some(true),
+        holds(component, "visibleWhen") == Some(false) || holds(component, "hiddenWhen") == Some(true),
+        // A layout's own is that of the related record that it edits.
+        [component, &component["relationship"]]
+            .into_iter()
+            .any(|of| holds(of, "disabledWhen") == Some(true)),
     )
 }
 

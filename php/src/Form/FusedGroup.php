@@ -10,7 +10,7 @@ use Halogen\Schema\FusedGroup as Schema;
 /** Draws fields as one control under one label, such as a city beside its postcode. */
 final class FusedGroup extends Layout
 {
-    use HoldsComponents, TakesLayoutColumns, TakesPlace;
+    use HoldsComponents, LocksFields, TakesLayoutColumns, TakesPlace;
 
     private function __construct(private readonly string $label) {}
 

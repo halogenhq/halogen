@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
 use laravel::db::Json;
+use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::form::{Field, FormValue, field};
+use crate::form::{DefaultWith, Field, FormValue, field};
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, TextMap, TextPairs};
 use crate::schema;
@@ -88,6 +89,30 @@ impl<M, V> KeyValue<M, V> {
             },
             model: PhantomData,
         }
+    }
+
+    /// Sets the pairs that the create page starts with for the user who opens it, which `default`
+    /// gives, a map, or a list of pairs for a column that keeps their order, as in
+    /// `default_with(async |_: &User| Ok(BTreeMap::from([("Color", "Black")])))`. A create also
+    /// writes them when the input leaves the field out.
+    ///
+    /// A value that isn't one the column takes is a server error when the page opens. An error of
+    /// `default` answers the page.
+    pub fn default_with<U, P>(
+        mut self,
+        default: impl for<'a> DefaultWith<'a, U, Value = P> + Send + Sync + 'static,
+    ) -> Self
+    where
+        U: Send + Sync + 'static,
+        P: Serialize,
+        V: FormValue,
+    {
+        self.spec.field.set_default_with(default, |pairs| {
+            serde_json::to_value(pairs)
+                .ok()
+                .filter(|pairs| V::decode(pairs.clone()).is_some())
+        });
+        self
     }
 
     /// Heads the keys' column with `label`, rather than "Key".

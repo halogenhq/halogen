@@ -2,14 +2,16 @@ use super::wizard::StepSpec;
 use super::{
     Layout, LayoutChild, LayoutChildSpec, Shown, bind_children, children_actions, children_entries, children_fields,
     children_restrictions, children_schema, children_steps, children_visibilities, hide_children, infolist_entries,
-    infolist_layouts, infolist_schema, infolist_schema_for, visibility,
+    infolist_layouts, infolist_schema, infolist_schema_for, lock_children, visibility,
 };
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{
     EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, InfolistEntry,
     InfolistLayout,
 };
-use crate::form::{Field, FieldAccess, FormComponent, FormComponentSpec, IntoComponents, Restriction, relation_name};
+use crate::form::{
+    Field, FieldAccess, FormComponent, FormComponentSpec, IntoComponents, Lock, Restriction, relation_name,
+};
 use crate::i18n::Label;
 use crate::model_column::HasRelation;
 use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Visibility, names};
@@ -145,6 +147,7 @@ impl<C: LayoutChild + ?Sized> Tabs<C> {
     /// Adds a tab after the ones the tabs already have.
     pub fn tab(mut self, mut tab: Tab<C>) -> Self {
         tab.spec.hide_children(&self.spec.shown.visibility);
+        tab.spec.lock_children(&self.spec.shown.lock);
         self.spec.tabs.push(tab.spec);
         self
     }
@@ -158,6 +161,12 @@ impl<C: LayoutChildSpec + ?Sized> Layout for TabsSpec<C> {
     fn hide_children(&mut self, layout: &Visibility) {
         for tab in &mut self.tabs {
             tab.hide_children(layout);
+        }
+    }
+
+    fn lock_children(&mut self, layout: &Lock) {
+        for tab in &mut self.tabs {
+            tab.lock_children(layout);
         }
     }
 }
@@ -274,7 +283,7 @@ impl<C: LayoutChild + ?Sized> Tab<C> {
     /// Adds components after the ones the tab already has, as [`Form::components`](crate::form::Form::components) does.
     pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
         let mut components = components.into_components();
-        hide_children(&mut components, &self.spec.shown.visibility);
+        self.spec.shown.cover(&mut components);
         self.spec.components.extend(components);
         self
     }
@@ -287,6 +296,10 @@ impl<C: LayoutChildSpec + ?Sized> Layout for TabSpec<C> {
 
     fn hide_children(&mut self, layout: &Visibility) {
         hide_children(&mut self.components, layout);
+    }
+
+    fn lock_children(&mut self, layout: &Lock) {
+        lock_children(&mut self.components, layout);
     }
 }
 
@@ -373,6 +386,10 @@ impl FormComponentSpec for TabsSpec<dyn FormComponentSpec> {
 
     fn hide_with(&mut self, layout: &Visibility) {
         self.hide(layout);
+    }
+
+    fn lock_with(&mut self, layout: &Lock) {
+        self.lock(layout);
     }
 
     fn entries(&self) -> Vec<&dyn EntrySpec> {

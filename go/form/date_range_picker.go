@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/validation"
 
@@ -54,6 +55,13 @@ func (d *DateRangePicker) pickers() []*DateTimePicker {
 	return []*DateTimePicker{d.start, d.end}
 }
 
+func (d *DateRangePicker) both(set func(picker *DateTimePicker)) *DateRangePicker {
+	set(d.start)
+	set(d.end)
+
+	return d
+}
+
 // Label sets the range's label, which names its group of inputs, in place of
 // the start's.
 func (d *DateRangePicker) Label[T i18n.Words](label T) *DateRangePicker {
@@ -93,39 +101,41 @@ func (d *DateRangePicker) HelperText[T i18n.Words](text T) *DateRangePicker {
 
 // Required requires both ends.
 func (d *DateRangePicker) Required() *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.Required()
-	}
+	return d.both(func(picker *DateTimePicker) { picker.Required() })
+}
 
-	return d
+// RequiredWhen requires both ends while expression holds over the form's
+// values, in the browser and on the server.
+func (d *DateRangePicker) RequiredWhen(expression *Expression) *DateRangePicker {
+	return d.both(func(picker *DateTimePicker) { picker.RequiredWhen(expression) })
+}
+
+// Disabled shows the range without letting the user change it, and the panel
+// never writes either end.
+func (d *DateRangePicker) Disabled() *DateRangePicker {
+	return d.both(func(picker *DateTimePicker) { picker.Disabled() })
+}
+
+// DisabledWhen disables the range while expression holds over the form's
+// values, so that it submits neither end.
+func (d *DateRangePicker) DisabledWhen(expression *Expression) *DateRangePicker {
+	return d.both(func(picker *DateTimePicker) { picker.DisabledWhen(expression) })
 }
 
 // WithoutTime picks dates alone.
 func (d *DateRangePicker) WithoutTime() *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.WithoutTime()
-	}
-
-	return d
+	return d.both(func(picker *DateTimePicker) { picker.WithoutTime() })
 }
 
 // WithoutSeconds picks hours and minutes alone.
 func (d *DateRangePicker) WithoutSeconds() *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.WithoutSeconds()
-	}
-
-	return d
+	return d.both(func(picker *DateTimePicker) { picker.WithoutSeconds() })
 }
 
 // Seconds picks the seconds of both ends too, even when the panel's
 // FormDefaults leave them out.
 func (d *DateRangePicker) Seconds() *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.Seconds()
-	}
-
-	return d
+	return d.both(func(picker *DateTimePicker) { picker.Seconds() })
 }
 
 // AfterDate requires a start after date, as [DateTimePicker.AfterDate]
@@ -136,61 +146,45 @@ func (d *DateRangePicker) AfterDate(date RelativeDate) *DateRangePicker {
 	return d
 }
 
+// BeforeDate requires an end before date, as [DateTimePicker.BeforeDate]
+// does.
+func (d *DateRangePicker) BeforeDate(date RelativeDate) *DateRangePicker {
+	d.end.BeforeDate(date)
+
+	return d
+}
+
 // Timezone shows both ends in the IANA time zone zone, as
 // [DateTimePicker.Timezone] does.
 func (d *DateRangePicker) Timezone(zone string) *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.Timezone(zone)
-	}
-
-	return d
+	return d.both(func(picker *DateTimePicker) { picker.Timezone(zone) })
 }
 
 // MinDate rejects dates before day at either end.
 func (d *DateRangePicker) MinDate(day date.Date) *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.MinDate(day)
-	}
-
-	return d
+	return d.both(func(picker *DateTimePicker) { picker.MinDate(day) })
 }
 
 // MaxDate rejects dates after day at either end.
 func (d *DateRangePicker) MaxDate(day date.Date) *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.MaxDate(day)
-	}
-
-	return d
+	return d.both(func(picker *DateTimePicker) { picker.MaxDate(day) })
 }
 
 // DisabledDates refuses days at either end, which the calendar shows but
 // doesn't let the user pick.
 func (d *DateRangePicker) DisabledDates(days ...date.Date) *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.DisabledDates(days...)
-	}
-
-	return d
+	return d.both(func(picker *DateTimePicker) { picker.DisabledDates(days...) })
 }
 
 // FirstDayOfWeek starts the calendar's weeks on day.
 func (d *DateRangePicker) FirstDayOfWeek(day time.Weekday) *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.FirstDayOfWeek(day)
-	}
-
-	return d
+	return d.both(func(picker *DateTimePicker) { picker.FirstDayOfWeek(day) })
 }
 
 // MinutesStep makes each end's minute a multiple of step, as
 // [DateTimePicker.MinutesStep] does.
 func (d *DateRangePicker) MinutesStep(step int) *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.MinutesStep(step)
-	}
-
-	return d
+	return d.both(func(picker *DateTimePicker) { picker.MinutesStep(step) })
 }
 
 // ColumnSpan spans columns of the form's grid, from 1 to 255.
@@ -232,30 +226,41 @@ func (d *DateRangePicker) ColumnOrder(order schema.Responsive[int]) *DateRangePi
 // HiddenOn hides the range on the pages of operations, where the panel
 // writes neither end.
 func (d *DateRangePicker) HiddenOn(operations ...schema.Operation) *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.HiddenOn(operations...)
-	}
+	return d.both(func(picker *DateTimePicker) { picker.HiddenOn(operations...) })
+}
 
-	return d
+// VisibleOn shows the range on the pages of operations alone, and hides it on
+// the others, as HiddenOn does. Each call adds to the earlier ones.
+func (d *DateRangePicker) VisibleOn(operations ...schema.Operation) *DateRangePicker {
+	return d.both(func(picker *DateTimePicker) { picker.VisibleOn(operations...) })
+}
+
+// VisibleFor shows the range only to the users whom ability allows, a policy's
+// function without a record. For any other user the pages leave it and both its
+// values out, and the panel neither validates nor writes them.
+func (d *DateRangePicker) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *DateRangePicker {
+	return d.both(func(picker *DateTimePicker) { picker.VisibleFor(ability) })
+}
+
+// EditableFor lets only the users whom ability allows change the range, as
+// VisibleFor lets them see it. Any other user sees it read-only.
+func (d *DateRangePicker) EditableFor[U any, A ~func() auth.Ability[U]](ability A) *DateRangePicker {
+	return d.both(func(picker *DateTimePicker) { picker.EditableFor(ability) })
+}
+
+func (d *DateRangePicker) audienceCheck() (*bind.Ability, func(record any) bool) {
+	return d.start.visibleFor, nil
 }
 
 // VisibleWhen shows the range only while expression holds over the form's
 // values.
 func (d *DateRangePicker) VisibleWhen(expression *Expression) *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.VisibleWhen(expression)
-	}
-
-	return d
+	return d.both(func(picker *DateTimePicker) { picker.VisibleWhen(expression) })
 }
 
 // HiddenWhen hides the range while expression holds over the form's values.
 func (d *DateRangePicker) HiddenWhen(expression *Expression) *DateRangePicker {
-	for _, picker := range d.pickers() {
-		picker.HiddenWhen(expression)
-	}
-
-	return d
+	return d.both(func(picker *DateTimePicker) { picker.HiddenWhen(expression) })
 }
 
 func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
@@ -312,7 +317,7 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 		ColumnOrder: d.columnOrder,
 		ColumnSpan:  d.columnSpan,
 		ColumnStart: d.columnStart,
-		HiddenOn:    d.start.hiddenOn,
+		HiddenOn:    first.HiddenOn,
 		HiddenWhen:  first.Conditions.HiddenWhen,
 		Label:       label,
 		VisibleWhen: first.Conditions.VisibleWhen,
@@ -354,17 +359,24 @@ func (d *DateRangePicker) bindWithin(probe *bind.Probe, outer visibility) (schem
 		return component, inputs, err
 	}
 
-	return shownWithin(component, inputs, outer)
+	component, _, err = shownWithin(component, nil, outer)
+
+	return component, inputs, err
 }
 
-// Each end reads its label in the request's language, and
-// follows the panel's seconds unless the range sets them.
+// Each end takes on what the layouts around the range make of it, reads its
+// label in the request's language, and follows the panel's seconds unless the
+// range sets them.
 func (d *DateRangePicker) finishEnds(component *schema.Component, inputs []bind.Input, outer visibility) error {
 	var children []schema.Component
 	if err := json.Unmarshal(component.Props["children"], &children); err != nil {
 		return err
 	}
 	for i, picker := range d.pickers() {
+		var err error
+		if children[i], _, err = shownWithin(children[i], inputs[i:i+1], outer); err != nil {
+			return err
+		}
 		label, seconds := picker.shownLabel(), picker.followsSeconds()
 		if label != nil {
 			inputs[i].LabelKey = label

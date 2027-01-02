@@ -165,7 +165,9 @@ func morphToSelect(t testing.TB) []conformance.Parts {
 		{Form: new(formOf(t, func(b *banner) *form.Form {
 			return form.New(form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType(func(a *article) *string { return &a.Title })).
 				Label("Opens").
-				Placeholder("Search the archive"))
+				Placeholder("Search the archive").
+				Hint("Articles alone").
+				HelperText(form.Markdown("Readers land on [the archive](https://theforge.test/archive) from the banner.")))
 		}))},
 	}
 }
@@ -565,6 +567,16 @@ func dateRangePicker(t testing.TB) []conformance.Parts {
 				HiddenLabel().
 				Timezone("Asia/Ho_Chi_Minh").
 				MinutesStep(15))
+		}))},
+		{Form: new(formOf(t, func(p *meetup) *form.Form {
+			return form.New(
+				form.NewTextInput(&p.Title),
+				form.NewDateRangePicker(&p.StartsAt, &p.EndsAt).
+					WithoutSeconds().
+					Timezone("Asia/Ho_Chi_Minh").
+					VisibleOn(schema.OperationEdit).
+					DisabledWhen(form.Field(&p.Title).Filled()),
+			)
 		}))},
 	}
 }

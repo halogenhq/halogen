@@ -1204,6 +1204,18 @@ fn date_range_picker() -> Vec<Built> {
                     .minutes_step(15),))
                 .to_schema(),
         ),
+        Built::form(
+            Form::<Meetup>::new()
+                .components((
+                    TextInput::new(Meetup::title),
+                    DateRangePicker::new(Meetup::starts_at, Meetup::ends_at)
+                        .without_seconds()
+                        .timezone("Asia/Ho_Chi_Minh")
+                        .visible_on(Operation::Edit)
+                        .disabled_when(field(Meetup::title).filled()),
+                ))
+                .to_schema(),
+        ),
     ]
 }
 
@@ -1725,6 +1737,16 @@ fn related_records() -> Vec<Built> {
                 ))
                 .to_schema(),
         ),
+        Built::form(
+            Form::<Post>::new()
+                .components((
+                    Toggle::new(Post::published),
+                    Group::belongs_to(author)
+                        .schema(|author: Form<Staff>| author.components((TextInput::new(Staff::name).required(),)))
+                        .disabled_when(field(Post::published).is_true()),
+                ))
+                .to_schema(),
+        ),
     ]
 }
 
@@ -1831,6 +1853,19 @@ fn layouts() -> Vec<Built> {
                 .components((
                     TextEntry::new(Post::created_at).label("Created").date_time(),
                     TextInput::new(Post::title),
+                ))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Post>::new()
+                .components((
+                    Toggle::new(Post::published),
+                    Section::new("Address")
+                        .disabled_when(field(Post::published).is_true())
+                        .schema((
+                            TextInput::new(Post::slug).disabled_when(field(Post::keywords).filled()),
+                            TextInput::new(Post::keywords),
+                        )),
                 ))
                 .to_schema(),
         ),
@@ -3621,7 +3656,11 @@ fn morph_to_select() -> Vec<Built> {
                     (MorphToSelectType::new(Article::title),),
                 )
                 .label("Opens")
-                .placeholder("Search the archive"),))
+                .placeholder("Search the archive")
+                .hint("Articles alone")
+                .helper_text(Text::markdown(
+                    "Readers land on [the archive](https://theforge.test/archive) from the banner.",
+                )),))
                 .to_schema(),
         ),
     ]

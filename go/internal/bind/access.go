@@ -103,6 +103,10 @@ func fieldAccess(ctx context.Context, inputs []Input) (Access, error) {
 			if err != nil {
 				return Access{}, err
 			}
+			// A layout shows its record's fields read-only one by one.
+			if input.Items.One && access.readOnly[column] {
+				items = items.LockAll(kind.Inputs)
+			}
 			if !items.isRestricted() {
 				continue
 			}

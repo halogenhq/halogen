@@ -2,12 +2,13 @@ use std::collections::BTreeSet;
 
 use super::{
     Layout, LayoutChild, LayoutChildSpec, Shown, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, children_steps, children_visibilities, hide_children, visibility,
+    children_restrictions, children_schema, children_steps, children_visibilities, hide_children, lock_children,
+    visibility,
 };
 use crate::action::form_action::FormActionEntry;
 use crate::entries::EntrySpec;
 use crate::form::state::{Reach, StateHook, StateUpdated};
-use crate::form::{Field, FieldAccess, FormComponent, FormComponentSpec, IntoComponents, Operation, Restriction};
+use crate::form::{Field, FieldAccess, FormComponent, FormComponentSpec, IntoComponents, Lock, Operation, Restriction};
 use crate::i18n::Label;
 use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 
@@ -145,6 +146,7 @@ impl<C: LayoutChild + ?Sized> Wizard<C> {
     /// Adds a step after the ones the wizard already has.
     pub fn step(mut self, mut step: Step<C>) -> Self {
         step.spec.hide_children(&self.spec.shown.visibility);
+        step.spec.lock_children(&self.spec.shown.lock);
         self.spec.steps.push(step.spec);
         self
     }
@@ -158,6 +160,12 @@ impl<C: LayoutChildSpec + ?Sized> Layout for WizardSpec<C> {
     fn hide_children(&mut self, layout: &Visibility) {
         for step in &mut self.steps {
             step.hide_children(layout);
+        }
+    }
+
+    fn lock_children(&mut self, layout: &Lock) {
+        for step in &mut self.steps {
+            step.lock_children(layout);
         }
     }
 }
@@ -273,7 +281,7 @@ impl<C: LayoutChild + ?Sized> Step<C> {
     /// Adds components after the ones the step already has, as [`Form::components`](crate::form::Form::components) does.
     pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
         let mut components = components.into_components();
-        hide_children(&mut components, &self.spec.shown.visibility);
+        self.spec.shown.cover(&mut components);
         self.spec.components.extend(components);
         self
     }
@@ -286,6 +294,10 @@ impl<C: LayoutChildSpec + ?Sized> Layout for StepSpec<C> {
 
     fn hide_children(&mut self, layout: &Visibility) {
         hide_children(&mut self.components, layout);
+    }
+
+    fn lock_children(&mut self, layout: &Lock) {
+        lock_children(&mut self.components, layout);
     }
 }
 
@@ -407,6 +419,10 @@ impl FormComponentSpec for WizardSpec<dyn FormComponentSpec> {
 
     fn hide_with(&mut self, layout: &Visibility) {
         self.hide(layout);
+    }
+
+    fn lock_with(&mut self, layout: &Lock) {
+        self.lock(layout);
     }
 
     fn entries(&self) -> Vec<&dyn EntrySpec> {

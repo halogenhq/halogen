@@ -10,7 +10,7 @@ use Halogen\Schema\Tabs as Schema;
 /** Shows one tab of fields at a time. A save sends the fields of each, and a tab with an error says so. */
 final class Tabs extends Layout
 {
-    use TakesInlineLabel, TakesPlace;
+    use LocksFields, TakesInlineLabel, TakesPlace;
 
     private int $activeTab = 1;
 

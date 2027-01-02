@@ -283,11 +283,12 @@ class PostResource extends Resource
                 Group::make()->withoutGrow()->schema([
                     Section::make(__('Publishing'))->icon(Icon::Send)->collapsible()->headerActions([PublishNow::class])->schema([
                         ToggleButtons::enum($post->stage)->default(Stage::Draft)->columns(['default' => 2]),
-                        Checkbox::make($post->published)->editableFor('publishPosts'),
-                        DateTimePicker::make($post->published_at)
-                            ->minDate(Carbon::parse(self::FOUNDED_ON))
-                            ->visibleWhen(field($post->published)->isTrue())
-                            ->editableFor('publishPosts'),
+                        Group::make()->editableFor('publishPosts')->schema([
+                            Checkbox::make($post->published),
+                            DateTimePicker::make($post->published_at)
+                                ->minDate(Carbon::parse(self::FOUNDED_ON))
+                                ->visibleWhen(field($post->published)->isTrue()),
+                        ]),
                         DatePicker::make($post->expires_on)->helperText(__('Last day on the website')),
                         Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->cards()->default(Visibility::Public),
                         Checkbox::make($post->comments_enabled)->label(__('Comments'))->default(true),

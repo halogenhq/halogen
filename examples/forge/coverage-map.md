@@ -321,7 +321,7 @@ The map ends with the [planned phases](#planned-phases), what waits on a feature
 | Fields that conditions show | A draft has no publication date, and a reviewer is chosen once a post is in review. Case `protected-state/hidden-by-expression`, `reactivity.spec.ts`. | [Show, hide and disable fields](../../docs/forms/conditional-fields.md) |
 | Fields that conditions hide, require and forbid | An online meetup has no venue, and only a paid entry has a price. | [Show, hide and disable fields](../../docs/forms/conditional-fields.md) |
 | A comparison between two fields | "Sponsors hold every seat" warns the organiser at once. `meetup-seats.spec.ts`. | [Show, hide and disable fields](../../docs/forms/conditional-fields.md) |
-| A field that an ability hides or locks | Only an admin reads or sets the fee, and an editor files and publishes a contributor's post. Case `protected-state/forged-values`. | [Control who sees and changes a field](../../docs/users/authorization.md) |
+| A field that an ability hides or locks | Only an admin reads or sets the fee, and an editor files a contributor's post. Case `protected-state/forged-values`. | [Control who sees and changes a field](../../docs/users/authorization.md) |
 | A change that fills other fields on the server | A meetup fills its venue's room, and the organiser can still lower the capacity. Meetup `venue_id`. Case `writes/venue-fills-the-capacity`, `live-forms.spec.ts`. | [React to input on the server](../../docs/forms/conditional-fields.md) |
 | The same in an action's modal | A touring speaker gives one talk in every city, so their name fills its topic and length in Add speakers. Case `actions/modal-form-state`. | [React to input on the server](../../docs/forms/conditional-fields.md) |
 | Items that a hook adds and removes | An admin pastes the addresses of a mail into Invite staff. Each colleague gets a row, with the name that the mail gives, in place of the blank ones. Case `actions/modal-form-state-items`. | [Adding and removing the items of a repeater](../../docs/forms/conditional-fields.md#adding-and-removing-the-items-of-a-repeater) |
@@ -342,6 +342,7 @@ The map ends with the [planned phases](#planned-phases), what waits on a feature
 | A list of plain text | The checks before an issue goes out, which can't be taken back. | [Content components](../../docs/forms/layout.md) |
 | A callout with a status, and an action under it | The issue's send time is Hanoi's. The sign-up says that an editor adds the writer to a title. An organiser tests the stream from the notice that the meetup is recorded. | [Content components](../../docs/forms/layout.md) |
 | A fieldset, and two fields fused into one | A venue's address as an envelope reads it, under its heading, with its postcode and city on one line. `joined-controls.spec.ts`. | [FusedGroup](../../docs/forms/layout.md) |
+| A layout that an ability locks | A contributor reads whether and when their post is out, and an editor sets both. Post `published`, `published_at`. Cases `protected-state/forged-values` and `resources/posts-as-contributor`. | [Locking a layout](../../docs/forms/layout.md#locking-a-layout) |
 | A layout that an ability hides | Only an admin hands out an API token, so nobody else receives the section. | [Control who sees and changes a field](../../docs/users/authorization.md) |
 
 ## Columns

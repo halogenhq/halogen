@@ -3,7 +3,7 @@
 // `@halogenhq/core/form-control`: what a field's control takes, and the ones that the focus goes to.
 import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, type FieldComponent, type FormField } from './components';
-import type { FieldBase, Operation, Component, Select } from './contract.gen';
+import type { FieldBase, FusedGroup, Operation, Component, Select } from './contract.gen';
 import type { FieldState } from './expr';
 import { descriptionId, errorId, hintId } from './field-text';
 import { changeField, leaveField, type FieldSnapshot, type FormStore } from './form-store';
@@ -21,6 +21,15 @@ export function hasHint(component: FieldBase) {
     return !!(component.hint || component.hintHtml || component.hintIcon);
 }
 
+// The ids of the texts that describe the control of `id`.
+export function describedBy(component: FieldBase, id: string, error?: string) {
+    return (
+        [hasHelperText(component) && descriptionId(id), hasHint(component) && hintId(id), error && errorId(id)]
+            .filter(Boolean)
+            .join(' ') || undefined
+    );
+}
+
 // What every control takes, with the listeners of its events.
 export function controlProps(
     component: FormField,
@@ -34,10 +43,7 @@ export function controlProps(
         onChange: (next: FormDataConvertible) => changeField(store, component, next),
         onBlur: () => leaveField(store, component, operation),
         id,
-        ariaDescribedBy:
-            [hasHelperText(component) && descriptionId(id), hasHint(component) && hintId(id), error && errorId(id)]
-                .filter(Boolean)
-                .join(' ') || undefined,
+        ariaDescribedBy: describedBy(component, id, error),
         error,
         disabled: isControlDisabled(component, state, operation, disablesReadOnly),
     };
@@ -158,6 +164,13 @@ export function hasRoomForLink(component: Component) {
 // Fused fields keep their labels for screen readers alone.
 export function inGroup<C extends FormField>(component: C, { fused }: { fused?: boolean }): C {
     return fused ? { ...component, hiddenLabel: true } : component;
+}
+
+// A fused group's label and notes, as those of the one field that it reads as. A View page shows a field's label alone.
+export function groupField(group: FusedGroup, readOnly: boolean): FieldBase {
+    const { label, hint, hintHtml, helperText, helperTextHtml } = group;
+    const field = { name: '', label, required: false };
+    return readOnly ? field : { ...field, hint, hintHtml, helperText, helperTextHtml };
 }
 
 // `inline-label` puts the label beside the control once the field's grid is `sm` wide.

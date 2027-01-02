@@ -11,5 +11,6 @@ final readonly class LayoutRelationship extends WireObject
         public string $key,
         public string $label,
         public string $name,
+        public Expr|Absent $disabledWhen = Absent::Property,
     ) {}
 }

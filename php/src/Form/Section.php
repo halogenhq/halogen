@@ -17,7 +17,7 @@ use Halogen\Support\Name;
 /** Groups fields under a heading. */
 final class Section extends Layout
 {
-    use HoldsComponents, TakesInlineLabel, TakesLayoutColumns, TakesPlace;
+    use HoldsComponents, LocksFields, TakesInlineLabel, TakesLayoutColumns, TakesPlace;
 
     private string|Absent $description = Absent::Property;
 

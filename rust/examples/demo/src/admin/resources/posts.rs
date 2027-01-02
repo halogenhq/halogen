@@ -429,11 +429,12 @@ impl halogen::ResourceHooks for PostResource {
                                 .enum_icons()
                                 .default(Stage::Draft)
                                 .columns(Responsive::new(2)),
-                            Checkbox::new(Post::published).editable_for(ability!(PostPolicy::publish_posts)),
-                            DateTimePicker::new(Post::published_at)
-                                .min_date(Self::FOUNDED_ON)
-                                .visible_when(field(Post::published).is_true())
-                                .editable_for(ability!(PostPolicy::publish_posts)),
+                            Group::new().editable_for(ability!(PostPolicy::publish_posts)).schema((
+                                Checkbox::new(Post::published),
+                                DateTimePicker::new(Post::published_at)
+                                    .min_date(Self::FOUNDED_ON)
+                                    .visible_when(field(Post::published).is_true()),
+                            )),
                             DatePicker::new(Post::expires_on).helper_text("Last day on the website"),
                             Radio::new(Post::visibility)
                                 .enum_options()
