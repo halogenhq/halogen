@@ -37,6 +37,7 @@ abstract class PortalTestCase extends PanelTestCase
             'inertia.testing.ensure_pages_exist' => false,
         ]);
         Auth::viaRequest('customers', Customers::user(...));
+        Gate::define('open-vault', fn (Customer $user): bool => true);
         Gate::define('open-portal', fn (Customer $user): Response => $user->role === 'barred' ? Response::deny('The account is blocked.') : Response::allow());
     }
 

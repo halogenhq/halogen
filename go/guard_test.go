@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -28,42 +29,43 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/internal/maintenance"
 	"halogenhq.dev/halogen/navigation"
 )
 
-// A customer's credential is in the session or in a header. The session guard opens the staff's panel in the same browser.
-type customer struct {
+// A shopper's credential is in the session or in a header. The session guard opens the staff's panel in the same browser.
+type shopper struct {
 	ID         int64  `json:"id"`
 	Password   string `json:"-"`
 	Unverified bool   `json:"-"`
 }
 
-func (c customer) AuthIdentifier() string    { return strconv.FormatInt(c.ID, 10) }
-func (c customer) AuthPassword() string      { return c.Password }
-func (c customer) AuthRememberToken() string { return "" }
+func (c shopper) AuthIdentifier() string    { return strconv.FormatInt(c.ID, 10) }
+func (c shopper) AuthPassword() string      { return c.Password }
+func (c shopper) AuthRememberToken() string { return "" }
 
-func (c customer) HasVerifiedEmail() bool     { return !c.Unverified }
-func (customer) EmailForVerification() string { return "ada@example.com" }
-func (*customer) MailAddress() mail.Address   { return mail.Address{Email: "ada@example.com"} }
+func (c shopper) HasVerifiedEmail() bool     { return !c.Unverified }
+func (shopper) EmailForVerification() string { return "ada@example.com" }
+func (*shopper) MailAddress() mail.Address   { return mail.Address{Email: "ada@example.com"} }
 
-func (customer) CanImpersonate() bool { return false }
+func (shopper) CanImpersonate() bool { return false }
 
-func (*customer) FindForSocialLogin(context.Context, *social.Profile) (*customer, error) {
+func (*shopper) FindForSocialLogin(context.Context, *social.Profile) (*shopper, error) {
 	return nil, nil
 }
 
 const (
-	blockedCustomer         = 9
-	customerWithoutPassword = 8
+	blockedShopper         = 9
+	shopperWithoutPassword = 8
 )
 
-func findCustomer(id string) *customer {
+func findShopper(id string) *shopper {
 	key, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
 		return nil
 	}
-	found := &customer{ID: key}
-	if key != customerWithoutPassword {
+	found := &shopper{ID: key}
+	if key != shopperWithoutPassword {
 		found.Password = newColleague(1, "ada").Password
 	}
 
@@ -72,22 +74,22 @@ func findCustomer(id string) *customer {
 
 var errUnreachable = errors.New("the identity provider doesn't answer")
 
-// customers counts the requests that ask the guard.
-type customers struct {
+// shoppers counts the requests that ask the guard.
+type shoppers struct {
 	asked      atomic.Int64
 	unverified atomic.Bool
 }
 
-func (c *customers) User(r *web.Request) (*customer, error) {
+func (c *shoppers) User(r *web.Request) (*shopper, error) {
 	c.asked.Add(1)
 	if r.Header.Get("X-Revoked") != "" {
-		r.Session().Forget("customer")
+		r.Session().Forget("shopper")
 	}
 	if r.Header.Get("X-Unreachable") != "" {
 		return nil, &web.Error{Status: http.StatusBadGateway, Err: errUnreachable}
 	}
-	id, _ := r.Session().Value[string]("customer")
-	if found := findCustomer(cmp.Or(r.Header.Get("X-Customer"), id)); found != nil {
+	id, _ := r.Session().Value[string]("shopper")
+	if found := findShopper(cmp.Or(r.Header.Get("X-Shopper"), id)); found != nil {
 		found.Unverified = c.unverified.Load()
 
 		return found, nil
@@ -96,9 +98,9 @@ func (c *customers) User(r *web.Request) (*customer, error) {
 	return nil, auth.ErrUserNotFound
 }
 
-func admitCustomers() auth.Ability[customer] {
-	return func(_ context.Context, c *customer) error {
-		if c.ID == blockedCustomer {
+func admitShoppers() auth.Ability[shopper] {
+	return func(_ context.Context, c *shopper) error {
+		if c.ID == blockedShopper {
 			return auth.Deny("The account is blocked.")
 		}
 		return nil
@@ -111,18 +113,18 @@ func (closeOrders) Definition(d *action.Definition[struct{}, struct{}]) *action.
 	return d.RequiresPasswordConfirmation()
 }
 
-func (closeOrders) Authorize(context.Context, *customer) error { return nil }
+func (closeOrders) Authorize(context.Context, *shopper) error { return nil }
 
-func (closeOrders) Handle(context.Context, *customer, struct{}) (*action.Result, error) {
+func (closeOrders) Handle(context.Context, *shopper, struct{}) (*action.Result, error) {
 	return action.Success("Closed."), nil
 }
 
-func customerPortal(guard *customers) *halogen.Panel[customer] {
-	return halogen.NewPanel("portal", admitCustomers).
+func shopperPortal(guard *shoppers) *halogen.Panel[shopper] {
+	return halogen.NewPanel("portal", admitShoppers).
 		Renderer(halogentest.NewFixtureRenderer()).
 		Guard(guard.User).
 		WithoutLogin().
-		Profile(halogen.NewPage[struct{}]("Profile", letIn[customer]).Form(func(*struct{}) *form.Form { return form.New() })).
+		Profile(halogen.NewPage[struct{}]("Profile", letIn[shopper]).Form(func(*struct{}) *form.Form { return form.New() })).
 		AccountDeletion().
 		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(closeOrders{}))).
 		AuthenticatedRoutes(func(route *routing.Router) {
@@ -136,36 +138,46 @@ func customerPortal(guard *customers) *halogen.Panel[customer] {
 func shopLogin(route *routing.Router, _ *config.Config) {
 	route.Get("/login", func(*web.Request) *web.Response { return web.Text("The shop's login") }).Name("login")
 	route.Post("/login/{id}", func(r *web.Request) *web.Response {
-		r.Session().Put("customer", r.PathValue("id"))
-		accounts.RecordLogin(r, findCustomer(r.PathValue("id")))
+		r.Session().Put("shopper", r.PathValue("id"))
+		accounts.RecordLogin(r, findShopper(r.PathValue("id")))
 		return auth.RedirectIntended("/")
 	})
+	route.Get("/two-factor-challenge", func(*web.Request) *web.Response { return web.NoContent() }).Name("two-factor.challenge")
 	route.Post("/staff-login", func(r *web.Request) *web.Response {
-		if err := auth.Login(r, newColleague(7, "ada"), false); err != nil {
+		user := newColleague(shopperWithoutPassword, "ada")
+		if err := auth.Login(r, user, false); err != nil {
 			return web.Fail(err)
 		}
+		accounts.RecordLogin(r, user)
 		return web.Redirect("/")
 	})
 }
 
-func portalClient(t *testing.T, configure func(*halogen.Panel[customer]) *halogen.Panel[customer]) (*laraveltest.Client, *customers) {
+func portalClient(t *testing.T, configure func(*halogen.Panel[shopper]) *halogen.Panel[shopper]) (*laraveltest.Client, *shoppers) {
 	t.Helper()
-	guard := &customers{}
+	guard := &shoppers{}
 	client := laraveltest.New(t, laravel.Options{
-		Routes:   laravel.Routes{Web: shopLogin},
-		Packages: []laravel.Package{configure(customerPortal(guard))},
-		Users:    []laravel.UserProvider{laravel.Users[colleague](&colleagues{rows: []*colleague{newColleague(7, "ada")}})},
+		Routes:     laravel.Routes{Web: shopLogin},
+		Middleware: func(m *laravel.Middleware, _ *config.Config) { m.Web.Append(auth.Session[colleague]{}) },
+		Packages:   []laravel.Package{configure(shopperPortal(guard))},
+		Users:      []laravel.UserProvider{laravel.Users[colleague](&colleagues{rows: []*colleague{newColleague(shopperWithoutPassword, "ada")}})},
 	})
 
 	return client, guard
 }
 
-func asItIs(panel *halogen.Panel[customer]) *halogen.Panel[customer] { return panel }
+func closesOrders(browser *webtest.Client) *webtest.Response {
+	return browser.From("/portal/profile").PostJSON("/portal/user-menu/actions/close-orders", nil)
+}
+
+func asItIs(panel *halogen.Panel[shopper]) *halogen.Panel[shopper] { return panel }
+
+var pageVersion = regexp.MustCompile(`"version":"([0-9a-f]{16})"`)
 
 func reloadOrders(browser *webtest.Client) *webtest.Response {
-	version := browser.WithHeader("X-Customer", "7").Get("/portal/profile").Page().Version
+	version := pageVersion.FindStringSubmatch(browser.WithHeader("X-Shopper", "7").Get("/portal/profile").AssertOK().Body)
 
-	return browser.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).
+	return browser.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version[1]).
 		WithHeader("X-Inertia-Partial-Component", "Orders").WithHeader("X-Inertia-Partial-Data", "orders").Get("/portal/orders")
 }
 
@@ -176,7 +188,7 @@ func TestAGuardsGuestLogsInOnTheApplicationsPageAndComesBack(t *testing.T) {
 	browser.WithHeader("X-Inertia", "true").Get("/portal/orders").AssertConflict().AssertHeaderContains("X-Inertia-Location", "/portal/orders")
 	browser.Post("/login/7", nil).AssertRedirectContains("/portal/orders")
 	browser.Get("/portal/orders").AssertOK().AssertSee("Orders of 7")
-	browser.WithHeader("X-Customer", strconv.Itoa(blockedCustomer)).Get("/portal/orders").AssertForbidden()
+	browser.WithHeader("X-Shopper", strconv.Itoa(blockedShopper)).Get("/portal/orders").AssertForbidden()
 }
 
 func TestAUserOfTheSessionGuardIsAGuestToAGuard(t *testing.T) {
@@ -184,6 +196,9 @@ func TestAUserOfTheSessionGuardIsAGuestToAGuard(t *testing.T) {
 	browser := client.Client.NewBrowser().WithoutRedirects()
 	browser.Post("/staff-login", nil).AssertRedirect("/")
 	browser.Get("/portal/orders").AssertRedirect("/login")
+
+	// Their login confirms nothing for the shopper with their ID.
+	closesOrders(browser.WithHeader("X-Shopper", strconv.Itoa(shopperWithoutPassword))).AssertStatus(http.StatusLocked)
 }
 
 func TestAReloadAsksTheGuardAndKeepsWhatItWrites(t *testing.T) {
@@ -201,19 +216,23 @@ func TestAnExpiredWriteKeepsItsPageAndAForgedOneIsRefusedByAGuardsPanel(t *testi
 	browser := client.Client.NewBrowser().WithoutRedirects()
 	forged := browser.WithHeader("Sec-Fetch-Site", "cross-site")
 	forged.WithHeader("X-Inertia", "true").Post("/portal/orders", nil).AssertUnauthorized().AssertJSONPath("message", "Unauthenticated.")
-	forged.WithHeader("X-Customer", "7").Post("/portal/orders", nil).AssertForbidden()
-	browser.WithHeader("X-Customer", "7").Post("/portal/orders", nil).AssertOK()
+	forged.WithHeader("X-Shopper", "7").Post("/portal/orders", nil).AssertForbidden()
+	browser.WithHeader("X-Shopper", "7").Post("/portal/orders", nil).AssertOK()
 }
 
 func TestAHeldRequestNeverReachesTheGuard(t *testing.T) {
 	client, guard := portalClient(t, asItIs)
-	browser := client.Client.NewBrowser().WithoutRedirects().WithHeader("X-Customer", "7")
-	client.Command("halogen:down").AssertSuccessful()
+	browser := client.Client.NewBrowser().WithoutRedirects().WithHeader("X-Shopper", "7")
+	if err := maintenance.Start(client.Context(), maintenance.Mode{}); err != nil {
+		t.Fatal(err)
+	}
 	browser.Get("/portal/orders").AssertStatus(http.StatusServiceUnavailable)
 	if asked := guard.asked.Load(); asked != 0 {
 		t.Errorf("the guard ran %d times", asked)
 	}
-	client.Command("halogen:up").AssertSuccessful()
+	if _, err := maintenance.Stop(client.Context()); err != nil {
+		t.Fatal(err)
+	}
 	browser.Get("/portal/orders").AssertOK()
 	if asked := guard.asked.Load(); asked != 1 {
 		t.Errorf("the guard ran %d times", asked)
@@ -222,7 +241,7 @@ func TestAHeldRequestNeverReachesTheGuard(t *testing.T) {
 
 func TestTheGuardsOwnErrorAnswersTheRequest(t *testing.T) {
 	client, _ := portalClient(t, asItIs)
-	browser := client.Client.NewBrowser().WithoutRedirects().WithHeader("X-Unreachable", "1").WithHeader("X-Customer", "7")
+	browser := client.Client.NewBrowser().WithoutRedirects().WithHeader("X-Unreachable", "1").WithHeader("X-Shopper", "7")
 	browser.Get("/portal/orders").AssertStatus(http.StatusBadGateway)
 	browser.Post("/portal/orders", nil).AssertStatus(http.StatusBadGateway)
 }
@@ -232,36 +251,33 @@ func TestALogoutEndsTheSessionOfAGuardsPanel(t *testing.T) {
 	events := eventtest.New(client)
 	browser := client.Client.NewBrowser().WithoutRedirects()
 	browser.Post("/login/7", nil)
-	browser.Post("/portal/logout", nil).AssertRedirect("/portal").AssertSessionMissing("customer")
+	browser.Post("/portal/logout", nil).AssertRedirect("/portal").AssertSessionMissing("shopper")
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.LoggedOut) bool { return e.Panel == "/portal" && e.Actor == "7" })
 	browser.Get("/portal/orders").AssertRedirect("/login")
 
-	outside := browser.WithHeader("X-Customer", "7")
+	outside := browser.WithHeader("X-Shopper", "7")
 	outside.Post("/portal/logout", nil).AssertRedirect("/portal")
 	outside.Get("/portal/orders").AssertOK()
 }
 
 func TestAGuardsUserConfirmsWithTheirPasswordOrTheirRecentLogin(t *testing.T) {
 	client, _ := portalClient(t, asItIs)
-	closes := func(browser *webtest.Client) *webtest.Response {
-		return browser.From("/portal/profile").PostJSON("/portal/user-menu/actions/close-orders", nil)
-	}
 	browser := client.Client.NewBrowser().WithoutRedirects()
 	browser.Post("/login/7", nil)
-	closes(browser).AssertStatus(http.StatusLocked)
+	closesOrders(browser).AssertStatus(http.StatusLocked)
 	halogentest.ConfirmPassword(browser, "/portal", "wrong").AssertInvalid("password")
 	halogentest.ConfirmPassword(browser, "/portal", "password")
-	closes(browser).AssertRedirect("/portal/profile")
+	closesOrders(browser).AssertRedirect("/portal/profile")
 
 	recent := client.Client.NewBrowser().WithoutRedirects()
-	recent.Post("/login/"+strconv.Itoa(customerWithoutPassword), nil)
-	closes(recent).AssertRedirect("/portal/profile")
-	closes(client.Client.NewBrowser().WithoutRedirects().WithHeader("X-Customer", strconv.Itoa(customerWithoutPassword))).AssertStatus(http.StatusLocked)
+	recent.Post("/login/"+strconv.Itoa(shopperWithoutPassword), nil)
+	closesOrders(recent).AssertRedirect("/portal/profile")
+	closesOrders(client.Client.NewBrowser().WithoutRedirects().WithHeader("X-Shopper", strconv.Itoa(shopperWithoutPassword))).AssertStatus(http.StatusLocked)
 }
 
 func TestTheProfileOfAGuardsPanelLeavesOutThePasswordAndTheDevices(t *testing.T) {
 	client, _ := portalClient(t, asItIs)
-	browser := client.Client.NewBrowser().WithoutRedirects().WithHeader("X-Customer", "7")
+	browser := client.Client.NewBrowser().WithoutRedirects().WithHeader("X-Shopper", "7")
 	browser.Get("/portal/profile").AssertOK().AssertProp("withoutPasswordLogin", true).AssertPropMissing("devices")
 	for _, refused := range []*webtest.Response{
 		browser.PutJSON("/portal/password", map[string]any{"current_password": "password", "password": "another-password", "password_confirmation": "another-password"}),
@@ -275,17 +291,17 @@ func TestTheProfileOfAGuardsPanelLeavesOutThePasswordAndTheDevices(t *testing.T)
 
 func TestActingAsLogsAUserInWithoutTheGuard(t *testing.T) {
 	client, guard := portalClient(t, asItIs)
-	client.ActingAs(&customer{ID: 7}).Get("/portal/orders").AssertOK().AssertSee("Orders of 7")
+	client.ActingAs(&shopper{ID: 7}).Get("/portal/orders").AssertOK().AssertSee("Orders of 7")
 	if asked := guard.asked.Load(); asked != 0 {
 		t.Errorf("the guard ran %d times", asked)
 	}
 }
 
 func TestASecondFactorFollowsTheGuard(t *testing.T) {
-	sms := halogentest.NewFakeMultiFactorAuthenticationProvider[customer]("sms")
-	sms.Enable(&customer{ID: 7})
-	client, _ := portalClient(t, func(panel *halogen.Panel[customer]) *halogen.Panel[customer] {
-		return panel.MultiFactorAuthentication(accounts.NewMultiFactorAuthentication[customer]().Provider(sms))
+	sms := halogentest.NewFakeMultiFactorAuthenticationProvider[shopper]("sms")
+	sms.Enable(&shopper{ID: 7})
+	client, _ := portalClient(t, func(panel *halogen.Panel[shopper]) *halogen.Panel[shopper] {
+		return panel.MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().Provider(sms))
 	})
 	const challenge = "/portal/multi-factor-authentication/challenge"
 	browser := client.Client.NewBrowser().WithoutRedirects()
@@ -298,7 +314,7 @@ func TestASecondFactorFollowsTheGuard(t *testing.T) {
 }
 
 func TestAGuardsUserVerifiesTheirEmailAddress(t *testing.T) {
-	client, guard := portalClient(t, func(panel *halogen.Panel[customer]) *halogen.Panel[customer] { return panel.EmailVerification() })
+	client, guard := portalClient(t, func(panel *halogen.Panel[shopper]) *halogen.Panel[shopper] { return panel.EmailVerification() })
 	emails := mailtest.New(client)
 	guard.unverified.Store(true)
 	browser := client.Client.NewBrowser().WithoutRedirects()
@@ -318,14 +334,14 @@ func TestAGuardsUserVerifiesTheirEmailAddress(t *testing.T) {
 
 func TestTheStaffsImpersonationSaysNothingOfAGuardsUser(t *testing.T) {
 	client, _ := portalClient(t, asItIs)
-	browser := halogentest.ImpersonatedBy(client, "/admin", newColleague(1, "ada"), &customer{ID: 7}).WithHeader("X-Customer", "7")
+	browser := halogentest.ImpersonatedBy(client, "/admin", newColleague(1, "ada"), &shopper{ID: 7}).WithHeader("X-Shopper", "7")
 	browser.Get("/portal/orders").AssertOK()
-	browser.Get("/portal/profile").AssertOK().AssertPropMissing("auth.impersonation").AssertProp("accountDeletion.denial", nil)
+	browser.Get("/portal/profile").AssertOK().AssertPropMissing("auth.impersonation").AssertPropMissing("accountDeletion.denial")
 }
 
 func TestTheBootRefusesWhatNeedsTheSessionGuardBesideAGuard(t *testing.T) {
-	guard := &customers{}
-	message := func(panel *halogen.Panel[customer]) string {
+	guard := &shoppers{}
+	message := func(panel *halogen.Panel[shopper]) string {
 		t.Helper()
 		_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
 		if err == nil {
@@ -333,23 +349,23 @@ func TestTheBootRefusesWhatNeedsTheSessionGuardBesideAGuard(t *testing.T) {
 		}
 		return err.Error()
 	}
-	for setter, panel := range map[string]*halogen.Panel[customer]{
-		"PasswordReset":        customerPortal(guard).PasswordReset(),
-		"SocialLogin":          customerPortal(guard).SocialLogin(accounts.NewProvider(social.GitHub)),
-		"PasskeyLogin":         customerPortal(guard).PasskeyLogin(),
-		"WithoutPasswordLogin": customerPortal(guard).WithoutPasswordLogin(),
-		"Impersonation":        customerPortal(guard).Impersonation(),
-		"IdleTimeout":          customerPortal(guard).IdleTimeout(15 * time.Minute),
-		"LoginLifetime":        customerPortal(guard).LoginLifetime(8 * time.Hour),
+	for setter, panel := range map[string]*halogen.Panel[shopper]{
+		"PasswordReset":        shopperPortal(guard).PasswordReset(),
+		"SocialLogin":          shopperPortal(guard).SocialLogin(accounts.NewProvider(social.GitHub)),
+		"PasskeyLogin":         shopperPortal(guard).PasskeyLogin(),
+		"WithoutPasswordLogin": shopperPortal(guard).WithoutPasswordLogin(),
+		"Impersonation":        shopperPortal(guard).Impersonation(),
+		"IdleTimeout":          shopperPortal(guard).IdleTimeout(15 * time.Minute),
+		"LoginLifetime":        shopperPortal(guard).LoginLifetime(8 * time.Hour),
 	} {
 		want := "halogen: the portal panel has Guard and " + setter + ", which needs Laravel's session guard: drop one of the two"
 		if got := message(panel); !strings.Contains(got, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, got)
 		}
 	}
-	for want, panel := range map[string]*halogen.Panel[customer]{
-		"add WithoutLogin, which sends guests to the application's own": halogen.NewPanel("portal", admitCustomers).Renderer(halogentest.NewFixtureRenderer()).Guard(guard.User),
-		"Guard needs a function that returns the request's user":        halogen.NewPanel("portal", admitCustomers).Renderer(halogentest.NewFixtureRenderer()).Guard(nil),
+	for want, panel := range map[string]*halogen.Panel[shopper]{
+		"add WithoutLogin, which sends guests to the application's own": halogen.NewPanel("portal", admitShoppers).Renderer(halogentest.NewFixtureRenderer()).Guard(guard.User),
+		"Guard needs a function that returns the request's user":        halogen.NewPanel("portal", admitShoppers).Renderer(halogentest.NewFixtureRenderer()).Guard(nil),
 	} {
 		if got := message(panel); !strings.Contains(got, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, got)

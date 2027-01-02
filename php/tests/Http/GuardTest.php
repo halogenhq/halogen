@@ -58,6 +58,12 @@ function reloadsOrders(array $headers = []): TestResponse
     return sends('GET', '/portal/orders', ['X-Inertia' => 'true', 'X-Inertia-Version' => version('portal'), 'X-Inertia-Partial-Component' => 'Orders', 'X-Inertia-Partial-Data' => 'orders', ...$headers]);
 }
 
+/** @return TestResponse<Response> */
+function closesOrders(?Customer $customer = null): TestResponse
+{
+    return sends('POST', '/portal/profile/actions/close-orders', ['Accept' => 'application/json', ...($customer === null ? [] : ['X-Customer' => $customer->id])]);
+}
+
 it('sends a guest to the login of the application, and back to the page that they asked for', function () {
     $ada = Customer::join();
     sends('GET', '/portal/orders')->assertRedirect('/login');
@@ -68,9 +74,13 @@ it('sends a guest to the login of the application, and back to the page that the
 });
 
 it('takes a user of the session guard for a guest', function () {
-    Customer::join();
+    $ada = Customer::join();
+    Customer::query()->toBase()->update(['password' => '']);
     sends('POST', '/staff-login')->assertRedirect('/');
     sends('GET', '/portal/orders')->assertRedirect('/login');
+
+    // Their login confirms nothing for the customer with their ID.
+    closesOrders($ada)->assertStatus(423);
 });
 
 it('asks the guard on a reload, and keeps what the guard writes to the session', function () {
@@ -82,6 +92,7 @@ it('asks the guard on a reload, and keeps what the guard writes to the session',
 });
 
 it('keeps the page of an expired write, and refuses a forged one', function () {
+    app()->detectEnvironment(fn () => 'local');
     $ada = Customer::join();
     sends('POST', '/portal/orders', ['X-Inertia' => 'true', 'Sec-Fetch-Site' => 'cross-site'])->assertUnauthorized()->assertExactJson(['message' => 'Unauthenticated.']);
     sends('POST', '/portal/orders', ['X-Customer' => $ada->id, 'Sec-Fetch-Site' => 'cross-site'])->assertForbidden()->assertHeader('X-CSRF-Error', 'token-mismatch');
@@ -120,19 +131,18 @@ it('ends the session with a logout, and leaves a login that is elsewhere', funct
 });
 
 it('confirms a user with their password, or with the login that the application dispatched', function () {
-    $closes = fn (array $headers = []): TestResponse => sends('POST', '/portal/profile/actions/close-orders', ['Accept' => 'application/json', ...$headers]);
     sends('POST', '/login/'.Customer::join()->id);
-    $closes()->assertStatus(423);
+    closesOrders()->assertStatus(423);
     sends('POST', '/portal/confirm-password', ['Accept' => 'application/json'], ['password' => 'wrong'])->assertJsonValidationErrors('password');
     sends('POST', '/portal/confirm-password', input: ['password' => 'secret-password'])->assertRedirect();
-    expect($closes()->status())->not->toBe(423);
+    expect(closesOrders()->status())->not->toBe(423);
 
     Session::flush();
     $eve = Customer::join('eve@example.com');
     Customer::query()->toBase()->where('id', $eve->id)->update(['password' => '']);
-    $closes(['X-Customer' => $eve->id])->assertStatus(423);
+    closesOrders($eve)->assertStatus(423);
     sends('POST', "/login/{$eve->id}");
-    expect($closes()->status())->not->toBe(423);
+    expect(closesOrders()->status())->not->toBe(423);
 });
 
 it('leaves the password and the devices out of the profile', function () {
@@ -148,7 +158,7 @@ it('deletes the account of the guard\'s user, and ends the session', function ()
     $ada = Customer::join();
     sends('POST', "/login/{$ada->id}");
     sends('POST', '/portal/confirm-password', input: ['password' => 'secret-password']);
-    sends('DELETE', '/portal/account')->assertRedirect('/portal');
+    sends('DELETE', '/portal/profile')->assertRedirect('/portal');
     expect($ada->fresh())->toBeNull()->and(Session::has('customer'))->toBeFalse();
     sends('GET', '/portal/orders')->assertRedirect('/login');
 });

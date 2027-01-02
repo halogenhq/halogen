@@ -22,6 +22,6 @@ final class Customers
             throw new HttpException(502, "The identity provider doesn't answer.");
         }
 
-        return Customer::query()->find($request->header('X-Customer') ?? $request->session()->get('customer'));
+        return Customer::query()->whereKey($request->header('X-Customer') ?? $request->session()->get('customer'))->first();
     }
 }
