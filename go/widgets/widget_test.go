@@ -134,7 +134,7 @@ func TestAWidgetsHeadingAndDescriptionReadTheLocaleOfTheirRequest(t *testing.T) 
 	}
 	_, err = New(headedWithoutContext{}).BindWidget(target)
 	for _, method := range []string{"Heading", "Description"} {
-		if want := fmt.Sprintf("the headed-without-context widget has a %s that its page can't call: declare it as %[1]s(ctx context.Context, c *widgets.Context[struct {}, struct {}]) string", method); err == nil || !strings.Contains(err.Error(), want) {
+		if want := fmt.Sprintf("the headed-without-context widget has a %s method that the panel can't call: give it the signature %[1]s(ctx context.Context, c *widgets.Context[struct {}, struct {}]) string", method); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("a %s without the request's context binds with %v", method, err)
 		}
 	}

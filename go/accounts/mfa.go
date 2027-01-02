@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/signature"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
@@ -318,6 +319,10 @@ func (p boundProvider[U]) Prepare(ctx context.Context, challenge accountsession.
 
 func (p boundProvider[U]) Verify(ctx context.Context, challenge accountsession.Challenge, answer string) (bool, error) {
 	return p.MultiFactorAuthenticationProvider.Verify(ctx, challengeOf[U](challenge), answer)
+}
+
+func (p boundProvider[U]) Problem() string {
+	return signature.MismatchOfShared[MultiFactorAuthenticationProviderActions](p.MultiFactorAuthenticationProvider, "Actions() []accounts.PanelAction")
 }
 
 func (p boundProvider[U]) Actions() []accountsession.PanelAction {

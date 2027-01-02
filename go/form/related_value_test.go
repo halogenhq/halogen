@@ -328,3 +328,16 @@ func TestARelatedValueVersionsWhatItsVersionerGives(t *testing.T) {
 		t.Errorf("labels without a versioner version themselves: %v", err)
 	}
 }
+
+type relabelled struct{ labels }
+
+func (relabelled) Abilities() []string { return []string{"relabel"} }
+
+func TestARelatedValuesAbilitiesOfAnotherSignatureStopTheBoot(t *testing.T) {
+	probe, c := bind.NewProbe[clipping]()
+	_, err := form.New(form.NewRelatedCustomField[clipping](&c.Labels, "LabelsInput", relabelled{})).BindForm(probe)
+	want := "its related value has an Abilities method that the panel can't call: give it the signature Abilities() []*form.RelatedAbility[form_test.clipping]"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot fails with %v, without %q", err, want)
+	}
+}

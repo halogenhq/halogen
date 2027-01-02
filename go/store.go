@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/signature"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -100,6 +101,9 @@ type Stored[R any] struct {
 
 // A store as the engine reaches it, each method nil where the store's type has none.
 type recordStore struct {
+	// What is wrong with a Version and an Exists of another signature.
+	unlikeVersioner, unlikeExister string
+
 	name         string
 	key          func(probe *bind.Probe) (bind.Field, error)
 	capabilities func() SourceCapabilities
@@ -152,6 +156,8 @@ func storeOf[R any, U auth.Authenticatable](source TableSource[R, U], key func(p
 	if exister, ok := source.(StoreExister); ok {
 		store.exists = exister.Exists
 	}
+	store.unlikeVersioner = signature.MismatchOfShared[StoreVersioner[R]](source, "Version(record *"+reflect.TypeFor[R]().String()+") string")
+	store.unlikeExister = signature.Mismatch[StoreExister](source, "Exists(ctx context.Context, key string) (bool, error)")
 	if versioner, ok := source.(StoreVersioner[R]); ok {
 		store.version = valueOver(versioner.Version)
 	}
@@ -194,6 +200,9 @@ func (r *resource) storeProblems() []error {
 		{undoing, store.update != nil, "an Undoable action", "Update", "", "StoreUpdater"},
 	}
 	var problems []error
+	if store.unlikeVersioner != "" {
+		problems = append(problems, fmt.Errorf("its store %s has %s", store.name, store.unlikeVersioner))
+	}
 	seen := map[string]bool{}
 	for _, need := range needs {
 		if !need.used || need.can {

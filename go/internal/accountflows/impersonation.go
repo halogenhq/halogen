@@ -122,6 +122,8 @@ func (a *Accounts) CheckImpersonation(owner string, action *bind.Action) []error
 	return nil
 }
 
+type impersonable interface{ CanBeImpersonated() bool }
+
 func (a *Accounts) authorizeSwitch(ctx context.Context, target auth.Authenticatable) error {
 	actor := a.users.Current(ctx)
 	scope := accountsession.From(ctx)
@@ -129,7 +131,7 @@ func (a *Accounts) authorizeSwitch(ctx context.Context, target auth.Authenticata
 		return auth.Deny(a.services.Trans(ctx, "auth.impersonation.denied", nil))
 	}
 	eligible := !target.(accounts.HasImpersonation).CanImpersonate()
-	if policy, ok := target.(interface{ CanBeImpersonated() bool }); ok {
+	if policy, ok := target.(impersonable); ok {
 		eligible = policy.CanBeImpersonated()
 	}
 	if !eligible || actor.AuthIdentifier() == target.AuthIdentifier() {

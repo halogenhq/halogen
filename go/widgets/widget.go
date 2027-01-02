@@ -31,6 +31,7 @@ import (
 	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/signature"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
@@ -192,6 +193,9 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 	}); ok {
 		item.bound.ColumnSpan = new(spanned.columnSpan())
 	}
+	if custom, ok := any(content).(interface{ mismatch() string }); ok {
+		item.refuses(custom.mismatch())
+	}
 	item.bound.Heading = func(context.Context, bind.WidgetRun) string { return "" }
 	if headed, ok := w.(interface {
 		Heading(ctx context.Context, c *Context[U, F]) string
@@ -200,7 +204,9 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 			return headed.Heading(ctx, &Context[U, F]{ctx: ctx, run: run})
 		}
 	} else {
-		item.unlessCalled(w, "Heading")
+		item.refuses(signature.Mismatch[interface {
+			Heading(ctx context.Context, c *Context[U, F]) string
+		}](w, item.words("Heading")))
 	}
 	item.bound.Description = func(context.Context, bind.WidgetRun) string { return "" }
 	if described, ok := w.(interface {
@@ -210,7 +216,9 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 			return described.Description(ctx, &Context[U, F]{ctx: ctx, run: run})
 		}
 	} else {
-		item.unlessCalled(w, "Description")
+		item.refuses(signature.Mismatch[interface {
+			Description(ctx context.Context, c *Context[U, F]) string
+		}](w, item.words("Description")))
 	}
 	item.bound.Content = func(ctx context.Context, run bind.WidgetRun) (any, error) {
 		content, err := w.Content(ctx, &Context[U, F]{ctx: ctx, run: run})
@@ -226,10 +234,13 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 	return item
 }
 
-// A method of another shape, such as one without the request's context, compiles and would show nothing.
-func (i *Item) unlessCalled(w any, method string) {
-	if _, ok := reflect.TypeOf(w).MethodByName(method); ok {
-		i.problems = append(i.problems, fmt.Errorf("the %s widget has a %s that its page can't call: declare it as %[2]s(ctx context.Context, c *widgets.Context[%[3]s, %[4]s]) string, which reads the request's locale", i.bound.Name, method, i.user, i.filters))
+func (i *Item) words(method string) string {
+	return fmt.Sprintf("%s(ctx context.Context, c *widgets.Context[%s, %s]) string", method, i.user, i.filters)
+}
+
+func (i *Item) refuses(mismatch string) {
+	if mismatch != "" {
+		i.problems = append(i.problems, fmt.Errorf("the %s widget has %s", i.bound.Name, mismatch))
 	}
 }
 
