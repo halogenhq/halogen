@@ -195,6 +195,19 @@ func (c *customPage) fixedPath() string {
 	return fixed
 }
 
+// reachable returns path, which the tenant menu cut at a value, or the panel's home where no page answers it.
+func (p *panel) reachable(path string) string {
+	at := strings.Trim(path, "/")
+	if _, _, ok := p.pageAt(at); ok {
+		return path
+	}
+	if slices.ContainsFunc(p.customPages, func(page *customPage) bool { return len(page.values) > 0 && page.fixedPath() == at }) {
+		return ""
+	}
+
+	return path
+}
+
 func (p *panel) pageAt(path string) (title func(context.Context) string, allows func(context.Context) error, ok bool) {
 	for _, page := range p.customPages {
 		if page.slug == path {
