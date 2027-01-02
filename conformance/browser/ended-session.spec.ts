@@ -77,10 +77,13 @@ test.describe('behind a proxy that asks for its own login', () => {
         await page.goto('/admin/forge/posts');
         await page.waitForLoadState('networkidle');
         const open = (name: string) => navigation(page).getByRole('link', { name, exact: true }).click();
+        let refuses = false;
         let asks = true;
         let loads = 0;
         await page.route('**/admin/forge/**', (route) => {
-            if (route.request().headers()['x-inertia']) {
+            // The list may still load its counts when the proxy starts to refuse, which is at the click.
+            refuses ||= new URL(route.request().url()).pathname === '/admin/forge/categories';
+            if (refuses && route.request().headers()['x-inertia']) {
                 return route.fulfill({ status: 401, contentType: 'text/html', body: '<h1>Unauthorized</h1>' });
             }
             if (!route.request().isNavigationRequest()) return route.continue();
