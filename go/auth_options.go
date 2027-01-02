@@ -222,7 +222,7 @@ func (p *panel) accountProblems() []error {
 	logins := p.guardProblems
 	if p.account.guard == nil {
 		logins = func() []error {
-			return slices.Concat(p.loginProblems(), p.passkeyLoginProblems(), p.passwordlessProblems())
+			return slices.Concat(p.loginProblems(), p.passwordlessProblems())
 		}
 	}
 
