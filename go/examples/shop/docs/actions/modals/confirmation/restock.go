@@ -22,7 +22,13 @@ type Restock struct{}
 func (Restock) Definition(d *action.Definition[models.Product, struct{}]) *action.Definition[models.Product, struct{}] {
 	return d.Label("Receive ten units").Icon(schema.IconPackagePlus).AuthorizationTooltip().
 		DisabledFunc(func(p *models.Product) bool { return p.Status == models.ProductStatusArchived }).
-		Tooltip("An archived product takes no stock.")
+		TooltipFunc(func(_ context.Context, p *models.Product) string {
+			if p.Status != models.ProductStatusArchived {
+				return ""
+			}
+
+			return "An archived product takes no stock."
+		})
 }
 
 // Authorize returns the catalog policy's denial to the trigger.

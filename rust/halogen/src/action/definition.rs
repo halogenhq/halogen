@@ -105,6 +105,7 @@ pub(super) struct PerRecord {
     label: Option<RecordFn<Label>>,
     icon: Option<RecordFn<Icon>>,
     color: Option<RecordFn<Color>>,
+    tooltip: Option<RecordFn<Option<Label>>>,
     badge: Option<RecordFn<Option<Badge>>>,
     optimistic: Option<RecordFn<Map<String, Value>>>,
 }
@@ -114,6 +115,7 @@ impl PerRecord {
         self.label.is_some()
             || self.icon.is_some()
             || self.color.is_some()
+            || self.tooltip.is_some()
             || self.badge.is_some()
             || self.optimistic.is_some()
     }
@@ -122,6 +124,14 @@ impl PerRecord {
         state.label = self.label.as_ref().map(|label| label.call(record).text());
         state.icon = self.icon.as_ref().map(|icon| icon.call(record));
         state.color = self.color.as_ref().map(|color| color.call(record));
+        // A denial's message tells why the trigger is off.
+        if state.tooltip.is_none() {
+            state.tooltip = self
+                .tooltip
+                .as_ref()
+                .and_then(|tooltip| tooltip.call(record))
+                .map(|tooltip| tooltip.text());
+        }
         state.badge = self
             .badge
             .as_ref()
@@ -296,6 +306,22 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// has a record to read it from.
     pub fn color_with(mut self, color: impl Fn(&M) -> Color + Send + Sync + 'static) -> Self {
         self.spec.per_record.color = Some(RecordFn::new(color));
+        self
+    }
+
+    /// The trigger's tooltip on each record, in place of [`tooltip`](Self::tooltip), which shows for
+    /// `None`, such as why a record disables the action:
+    ///
+    /// ```ignore
+    /// definition
+    ///     .disabled_with(|post: &Post| post.archived)
+    ///     .tooltip_with(|post: &Post| post.archived.then_some("An archived post stays as it is."))
+    /// ```
+    ///
+    /// The message of a denial that [`authorization_tooltip`](Self::authorization_tooltip) shows comes
+    /// first. Only a record action has a record to read it from.
+    pub fn tooltip_with<L: Into<Label>>(mut self, tooltip: impl Fn(&M) -> Option<L> + Send + Sync + 'static) -> Self {
+        self.spec.per_record.tooltip = Some(RecordFn::new(move |record: &M| tooltip(record).map(Into::into)));
         self
     }
 
@@ -812,7 +838,7 @@ impl ActionSpec {
                 && self.selected_records.is_none(),
             "the action `{name}` has no one record for `fill_with`, `content`, `modal_heading_with`, \
              `modal_description_with`, `extra_footer_action`, `label_with`, `icon_with`, `color_with`, \
-             `badge_with`, `optimistic_with` or `access_selected_records`: only a record action has one",
+             `tooltip_with`, `badge_with`, `optimistic_with` or `access_selected_records`: only a record action has one",
         );
         assert!(
             self.count_badge.is_none(),
@@ -1080,6 +1106,20 @@ mod tests {
             .label_with(|()| "Pin")
             .spec
             .to_schema("pin");
+    }
+
+    #[test]
+    fn a_record_gives_its_trigger_a_tooltip_unless_a_denial_has_one() {
+        let definition = ActionDefinition::<(), ()>::new().tooltip_with(|()| Some("Archived posts stay."));
+        let mut state = schema::RecordActionState::default();
+        definition.spec.per_record.apply(&ErasedRecord::none(), &mut state);
+        assert_eq!(state.tooltip.as_deref(), Some("Archived posts stay."));
+        let mut denied = schema::RecordActionState {
+            tooltip: Some("Only editors archive posts.".to_owned()),
+            ..schema::RecordActionState::default()
+        };
+        definition.spec.per_record.apply(&ErasedRecord::none(), &mut denied);
+        assert_eq!(denied.tooltip.as_deref(), Some("Only editors archive posts."));
     }
 
     struct Status;

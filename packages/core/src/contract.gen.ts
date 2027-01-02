@@ -12956,7 +12956,7 @@ export interface RecordActionState {
         [k: string]: unknown;
     };
     /**
-     * Why the action is disabled, such as the policy's denial.
+     * The trigger's tooltip on the record, in place of the action's: why the action is disabled, such as the policy's denial, or what the record says of the action.
      */
     tooltip?: string;
     /**

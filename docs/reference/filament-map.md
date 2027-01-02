@@ -351,7 +351,7 @@ A view page shows these entries:
 | `fillForm` | :rust[`fill_with`]:go[`FillFunc`]:php[`fillUsing`] |
 | Entries in the `schema` of a modal | :rust[`content`]:go[`Content`]:php[`content`] |
 | `visible`, `hidden`, `disabled` with a closure | :rust[`visible_with`, `disabled_with`]:go[`VisibleFunc`, `DisabledFunc`]:php[`visibleUsing`, `disabledUsing`] |
-| `label`, `icon`, `color`, `badge` with a closure | :rust[`label_with`, `icon_with`, `color_with`, `badge_with`]:go[`LabelFunc`, `IconFunc`, `ColorFunc`, `BadgeFunc`]:php[`labelUsing`, `iconUsing`, `colorUsing`, `countBadgeUsing`] |
+| `label`, `icon`, `color`, `tooltip`, `badge` with a closure | :rust[`label_with`, `icon_with`, `color_with`, `tooltip_with`, `badge_with`]:go[`LabelFunc`, `IconFunc`, `ColorFunc`, `TooltipFunc`, `BadgeFunc`]:php[`labelUsing`, `iconUsing`, `colorUsing`, `tooltipUsing`, `countBadgeUsing`] |
 | `keyBindings` | :rust[`key_bindings`, `KeyBinding::primary`]:go[`KeyBindings`, `NewKeyBinding`]:php[`keyBindings`, `KeyBinding::make`] |
 | `Notification`, `success` | :rust[`ActionResult::success`]:go[`action.Success`]:php[`ActionResult::success`] |
 | `sendToDatabase` | :rust[`send_to_database`, `queue_to_database`]:go[`SendToDatabase`, `QueueToDatabase`]:php[`sendToDatabase`, `queueToDatabase`] |

@@ -24,6 +24,12 @@ func (feature) Definition(d *Definition[comment, struct{}]) *Definition[comment,
 		}).
 		IconFunc(func(c *comment) schema.Icon { return map[bool]schema.Icon{true: "pin-off", false: "pin"}[c.Pinned] }).
 		ColorFunc(func(c *comment) schema.Color { return map[bool]schema.Color{true: "gray", false: "warning"}[c.Pinned] }).
+		TooltipFunc(func(_ context.Context, c *comment) string {
+			if c.Pinned {
+				return "It stays at the top."
+			}
+			return ""
+		}).
 		BadgeFunc(func(_ context.Context, c *comment) *schema.NavigationBadge {
 			if c.Status != "flagged" {
 				return nil
@@ -110,11 +116,11 @@ func TestARecordActionStylesItsTriggerOnEachRecord(t *testing.T) {
 		t.Fatalf("the action binds no style or no fallback message: %+v", action)
 	}
 	pinned := action.Style(t.Context(), &comment{Pinned: true, Status: "flagged"})
-	if *pinned.Label != "Unpin" || pinned.Icon != "pin-off" || pinned.Color != "gray" || pinned.Badge == nil || pinned.Badge.Label != "!" {
+	if *pinned.Label != "Unpin" || pinned.Icon != "pin-off" || pinned.Color != "gray" || pinned.Badge == nil || pinned.Badge.Label != "!" || *pinned.Tooltip != "It stays at the top." {
 		t.Errorf("a pinned, flagged comment shows %+v", pinned)
 	}
 	unpinned := action.Style(t.Context(), &comment{})
-	if *unpinned.Label != "Pin" || unpinned.Icon != "pin" || unpinned.Color != "warning" || unpinned.Badge != nil {
+	if *unpinned.Label != "Pin" || unpinned.Icon != "pin" || unpinned.Color != "warning" || unpinned.Badge != nil || unpinned.Tooltip != nil {
 		t.Errorf("an unpinned comment shows %+v", unpinned)
 	}
 }

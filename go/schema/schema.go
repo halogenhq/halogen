@@ -1426,7 +1426,9 @@ type RecordActionState struct {
 	// runs, until the server answers: what the action writes, for an optimistic action. A refused run
 	// puts the row back.
 	Optimistic map[string]jsontext.Value `json:"optimistic,omitzero"`
-	// Tooltip is why the action is disabled, such as the policy's denial.
+	// Tooltip is the trigger's tooltip on the record, in place of the
+	// action's: why the action is disabled, such as the policy's denial, or
+	// what the record says of the action.
 	Tooltip *string `json:"tooltip,omitzero"`
 	// URL is the page that a URL action opens for the record.
 	URL *string `json:"url,omitzero"`

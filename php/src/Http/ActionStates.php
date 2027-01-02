@@ -143,6 +143,8 @@ final readonly class ActionStates
             'color' => $own?->colorOf === null ? null : ($own->colorOf)($record),
             'icon' => $own?->iconOf === null ? null : ($own->iconOf)($record),
             'label' => $own?->labelOf === null ? null : ($own->labelOf)($record),
+            // A denial's message tells why the trigger is off.
+            'tooltip' => $state['tooltip'] ?? ($own?->tooltipOf === null ? null : ($own->tooltipOf)($record)),
         ], fn (mixed $value): bool => $value !== null)]);
     }
 }

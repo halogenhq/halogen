@@ -30,6 +30,7 @@ final class Publish extends Action
             ->authorizationTooltip()
             ->visibleUsing(fn (Post $post): bool => $post->status !== Status::Published)
             ->disabledUsing(fn (Post $post): bool => $post->title === 'Locked')
+            ->tooltipUsing(fn (Post $post): ?string => $post->title === 'Locked' ? 'The title is locked.' : null)
             ->modalHeadingUsing(fn (Post $post): string => "Publish {$post->title}")
             ->modalDescriptionUsing(fn (Post $post): string => "Readers will see “{$post->title}”.")
             ->fillUsing(fn (Post $post): PublishInput => new PublishInput(null, $post->title))
