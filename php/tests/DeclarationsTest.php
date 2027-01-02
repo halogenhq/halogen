@@ -106,9 +106,12 @@ use Halogen\Tests\Fixtures\Newsroom\StaffResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
+use Halogen\Tests\Fixtures\Portal\Customer;
+use Halogen\Tests\Fixtures\Vault\Keeper;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Parity\Actions\ShortenTitle;
 use Halogen\Tests\TestCase;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -120,6 +123,9 @@ use function Halogen\Form\field;
 use function Halogen\Form\outerField;
 
 uses(TestCase::class);
+
+// The policies of the fixtures take users of several classes.
+beforeEach(fn () => config()->set('auth.providers.users.model'));
 
 /**
  * @param  Closure(Declarations): void  $check
@@ -500,6 +506,78 @@ it('reports a model without a policy, and a policy that leaves out what the page
         }
     })::class);
     expect($check())->toHaveCount(1)->and($check()[0])->toEndWith('lacks create(), update(), delete(). Add the methods.');
+});
+
+it('reports a policy that refuses the users of the panel\'s guard', function () {
+    config()->set(['auth.providers.users.model' => Keeper::class, 'auth.guards.customers' => ['driver' => 'session', 'provider' => 'customers'], 'auth.providers.customers' => ['driver' => 'eloquent', 'model' => Customer::class]]);
+    $comments = new /** @extends Halogen\Resource<Comment> */ class extends Resource
+    {
+        protected string $model = Comment::class;
+
+        public function form(Columns $comment): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $comment): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $check = fn (object $policy, string $guard): array => problems(function (Declarations $declarations) use ($comments, $policy, $guard): void {
+        Gate::policy(Comment::class, $policy::class);
+        $declarations->check([$comments], Panel::make('desk')->renderer(PlainRenderer::class)->accessFor('open-desk')->guard($guard)->definition());
+    });
+    $ofKeepers = new class
+    {
+        public function viewAny(Keeper $user): bool
+        {
+            return true;
+        }
+
+        public function create(Keeper $user): bool
+        {
+            return true;
+        }
+
+        public function update(Keeper $user): bool
+        {
+            return true;
+        }
+
+        public function delete(Keeper $user): bool
+        {
+            return true;
+        }
+    };
+    $ofBoth = new class
+    {
+        public function viewAny(Keeper|Customer $user): bool
+        {
+            return true;
+        }
+
+        public function create(?Customer $user): bool
+        {
+            return true;
+        }
+
+        public function update(Authenticatable $user): bool
+        {
+            return true;
+        }
+
+        /** @param Customer $user */
+        public function delete($user): bool
+        {
+            return true;
+        }
+    };
+
+    expect($check($ofKeepers, 'customers'))->toHaveCount(1)
+        ->and($check($ofKeepers, 'customers')[0])->toEndWith('::viewAny() takes ['.Keeper::class."], and the panel's guard logs in [".Customer::class.'], so the ability answers an error. Type its user as ['.Customer::class.'], or as both if the rest of your application uses the policy too.')
+        ->and($check($ofKeepers, 'web'))->toBe([])
+        ->and($check($ofBoth, 'customers'))->toBe([]);
 });
 
 it('reports what a field asks for that its column cannot give', function () {

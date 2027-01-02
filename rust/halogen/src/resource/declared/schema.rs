@@ -16,6 +16,7 @@ use crate::macro_support::{
     FormActionEntry, create_access, field_access, fill_access, form_access, form_for, record_form_access,
     resource_table, table_for,
 };
+use crate::model_database::lacks_unaccent;
 use crate::model_type::ModelType;
 use crate::panel::AbilityList;
 use crate::records::{ExposedActions, ExposedSchema, exposed_schema};
@@ -29,6 +30,7 @@ use crate::resource::{
 };
 use crate::schema::{self, BuiltinActionName};
 use crate::site::{Site, place};
+use crate::table::SearchMode;
 use crate::table::board::BoardSpec;
 use crate::table::columns::image_column::ListedImages;
 use crate::table::spec::TableSpec;
@@ -197,6 +199,23 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             match self.parts.model {
                 Some(model) => model.holds_rows(rows).await,
                 None => Ok(false),
+            }
+        })
+    }
+
+    fn lacks_unaccent(&self) -> BoxFuture<'_, bool> {
+        let table = &self.parts.table;
+        // An engine searches nothing in the database, and the application's own function folds the text of a trigram
+        // index.
+        let is_called = !matches!(table.matching_search_mode(), SearchMode::Engine | SearchMode::Trigram)
+            && table
+                .searchable_columns()
+                .into_iter()
+                .any(|name| table.is_search_folded(name));
+        Box::pin(async move {
+            match self.parts.model {
+                Some(model) if is_called => lacks_unaccent(&model.connection()?).await,
+                _ => Ok(false),
             }
         })
     }

@@ -57,8 +57,8 @@ func TestEachEngineFoldsCaseAndAccentsOrMatchesTheExactText(t *testing.T) {
 	}{
 		{db.Postgres, true, `unaccent(cast("title" as text)) ilike unaccent(?) escape '!'`, "%pho!_%"},
 		{db.Postgres, false, `cast("title" as text) like ? escape '!'`, "%pho!_%"},
-		{db.MySQL, true, "`title` collate utf8mb4_0900_ai_ci like ? escape '!'", "%pho!_%"},
-		{db.MariaDB, true, "`title` collate utf8mb4_uca1400_ai_ci like ? escape '!'", "%pho!_%"},
+		{db.MySQL, true, "convert(`title` using utf8mb4) collate utf8mb4_0900_ai_ci like ? escape '!'", "%pho!_%"},
+		{db.MariaDB, true, "convert(`title` using utf8mb4) collate utf8mb4_uca1400_ai_ci like ? escape '!'", "%pho!_%"},
 		{db.MySQL, false, "`title` like ? collate utf8mb4_bin escape '!'", "%pho!_%"},
 		{db.MariaDB, false, "`title` like ? collate utf8mb4_bin escape '!'", "%pho!_%"},
 		{db.SQLite, true, `"title" like ? escape '!'`, "%pho!_%"},
@@ -110,8 +110,8 @@ func TestEachEngineSortsTextInItsCollation(t *testing.T) {
 		{db.Postgres, false, `"title"`},
 		{db.Postgres, true, `"title" collate "C"`},
 		{db.MySQL, false, "`title`"},
-		{db.MySQL, true, "`title` collate utf8mb4_bin"},
-		{db.MariaDB, true, "`title` collate utf8mb4_bin"},
+		{db.MySQL, true, "convert(`title` using utf8mb4) collate utf8mb4_bin"},
+		{db.MariaDB, true, "convert(`title` using utf8mb4) collate utf8mb4_bin"},
 		{db.SQLite, false, `"title" collate nocase`},
 		{db.SQLite, true, `"title"`},
 	} {
@@ -187,7 +187,7 @@ func TestAMatchAtItsPlaceEscapesTheTermAsAContainedOneDoes(t *testing.T) {
 		value   any
 	}{
 		{db.Postgres, true, dialect.Entirely, `unaccent(cast("name" as text)) ilike unaccent(?) escape '!'`, "50!%"},
-		{db.MariaDB, true, dialect.AtStart, "`name` collate utf8mb4_uca1400_ai_ci like ? escape '!'", "50!%%"},
+		{db.MariaDB, true, dialect.AtStart, "convert(`name` using utf8mb4) collate utf8mb4_uca1400_ai_ci like ? escape '!'", "50!%%"},
 		{db.SQLite, false, dialect.AtStart, `instr("name", ?) = 1`, "50%"},
 		{db.SQLite, false, dialect.Entirely, `cast("name" as text) = ? collate binary`, "50%"},
 	} {

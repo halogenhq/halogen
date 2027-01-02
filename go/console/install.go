@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/console"
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/schema"
 
 	"halogenhq.dev/halogen/internal/safeurl"
@@ -287,8 +288,12 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 			agents += " --dir " + i.dir
 		}
 	}
-	c.Successf("Your panel is ready. Next:\n\n%s\n\nThen open %s\nDocs: https://halogenhq.dev/go/docs/0.x/getting-started/quickstart%s",
-		strings.Join(steps, "\n"), safeurl.Address(config.From(ctx).App.URL, "", "/"+i.dir), agents)
+	extension := ""
+	if db.From(ctx).Dialect() == db.Postgres {
+		extension = "\nThe search needs an extension of PostgreSQL: https://halogenhq.dev/go/docs/0.x/reference/databases#turning-on-accents-in-postgresql"
+	}
+	c.Successf("Your panel is ready. Next:\n\n%s\n\nThen open %s\nDocs: https://halogenhq.dev/go/docs/0.x/getting-started/quickstart%s%s",
+		strings.Join(steps, "\n"), safeurl.Address(config.From(ctx).App.URL, "", "/"+i.dir), extension, agents)
 
 	return nil
 }

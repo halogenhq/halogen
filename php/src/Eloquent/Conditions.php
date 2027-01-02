@@ -69,6 +69,6 @@ final class Conditions
         $isNumber = $column === $model->getKeyName() && in_array($model->getKeyType(), ['int', 'integer'], true);
 
         // "+1" and " 1" would name the record a second time.
-        return ! $isNumber || (string) (int) $key === (string) $key;
+        return $isNumber ? (string) (int) $key === (string) $key : Str::isUuid($key) || ! TableColumns::isUuid($model, $column);
     }
 }

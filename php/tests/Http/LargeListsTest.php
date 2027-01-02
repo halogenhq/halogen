@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use Halogen\Doctor\Checkup;
 use Halogen\Doctor\Finding;
 use Halogen\Doctor\OrderIndexes;
 use Halogen\Doctor\TableInspection;
 use Halogen\Eloquent\Columns;
 use Halogen\Http\ListSearch;
+use Halogen\Panels;
 use Halogen\Schema\SearchMode;
 use Halogen\Table\Board;
 use Halogen\Table\Column;
@@ -373,6 +375,34 @@ it('searches a select\'s records through the indexes of their table', function (
     mechanics(fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name)->searchable()])->searchMode(SearchMode::Trigram));
     expect($search())->toContain('immutable_unaccent("mechanics"."name") ilike');
 })->skip(fn (): bool => DB::getDriverName() !== 'pgsql', 'Only PostgreSQL has a trigram index.');
+
+it('names the extension that a search needs and the database lacks', function () {
+    $lacking = fn (): array => array_values(array_filter(
+        array_merge(...array_column(app(Checkup::class)->reports()['panels'], 'findings')),
+        fn (Finding $finding): bool => str_contains($finding->text, '`unaccent`'),
+    ));
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()]));
+    mechanics(fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name)->searchable()->withoutSearchFolding()]));
+    expect($lacking())->toBe([]);
+
+    DB::beginTransaction();
+    DB::statement('create schema extensions');
+    DB::statement('alter extension unaccent set schema extensions');
+    $elsewhere = $lacking();
+    DB::statement('drop extension unaccent');
+    $missing = $lacking();
+    $isReady = app(Checkup::class)->isReady(app(Panels::class)->get('workshop'));
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()->withoutSearchFolding()]));
+    $exact = $lacking();
+    DB::rollBack();
+
+    expect($elsewhere)->toHaveCount(1)
+        ->and($missing)->toHaveCount(1)
+        ->and($missing[0]->text)->toStartWith("The search of the [repairs] list needs PostgreSQL's `unaccent` extension")
+        ->and($missing[0]->isBlocker)->toBeFalse()
+        ->and($isReady)->toBeTrue()
+        ->and($exact)->toBe([]);
+})->skip(fn (): bool => DB::getDriverName() !== 'pgsql', 'Only PostgreSQL has the extension.');
 
 it('searches a column that no trigram index covers as text', function () {
     $repair = new Columns(Repair::class);

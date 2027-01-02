@@ -134,7 +134,7 @@ You may give each store its own address, such as `audio.shop.example.com`, inste
 
 ::include[../../php/examples/shop/docs/app/Tenancy/Snippets.php#users-and-access/tenant-pages/domains-1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The pattern is a host with at least two parts, without `https://` or a port. One whole part must be `{tenant}`, so `shop-{tenant}.example.com` doesn't work. Halogen replaces it with the store's route key, so you can't also use :rust[`tenant_slug_attribute` or `tenant_route_prefix`]:go[`TenantSlugAttribute` or `TenantRoutePrefix`]:php[`tenantRoutePrefix` or choose another column for the address].
+The pattern is a host with at least two parts, without `https://` or a port. One whole part must be `{tenant}`, so `shop-{tenant}.example.com` doesn't work. A store can't have a domain of its own, such as `audio.com`. Halogen replaces `{tenant}` with the store's route key, so you can't also use :rust[`tenant_slug_attribute` or `tenant_route_prefix`]:go[`TenantSlugAttribute` or `TenantRoutePrefix`]:php[`tenantRoutePrefix` or choose another column for the address].
 
 Write each store's route key in lowercase letters, digits and hyphens, since it becomes part of a host.:php[ A store with another key, such as `Audio`, has no address, so nobody can open it in the panel.]
 

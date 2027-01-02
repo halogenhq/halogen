@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust and Go, a save that replaces or removes a file leaves it on the disk when Halogen didn't give the file its name.
+time: 2027-01-02T13:55:30.000000+07:00
