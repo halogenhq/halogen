@@ -64,13 +64,38 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
         Ok(can)
     }
 
-    /// Refuses `user`, or a guest, whom the policy's `view_any` doesn't let list the records, or for a relation
-    /// manager the related resource.
+    // What the policy's `view_any` says of `user`, or of a guest, and for the list of a lens its own `visible_for`.
+    async fn view_any_access(&self, user: Option<&U>) -> laravel::Result<Access> {
+        let access = self.policy()?.view_any(user).await?;
+        match self.shown_lens() {
+            Some(lens) if access.allowed() => lens.access(user).await,
+            _ => Ok(access),
+        }
+    }
+
+    /// What the policy says of `ability` for `user`, and for the list and the export of a lens its own `visible_for`.
+    pub(super) async fn resource_access(
+        &self,
+        user: &U,
+        ability: ResourceAbility,
+        is_update_only: bool,
+    ) -> laravel::Result<Access> {
+        let access = self.policy()?.resource_access(user, ability, is_update_only).await?;
+        match (ability, self.shown_lens()) {
+            (ResourceAbility::ViewAny | ResourceAbility::Export, Some(lens)) if access.allowed() => {
+                lens.access(Some(user)).await
+            }
+            _ => Ok(access),
+        }
+    }
+
+    /// Refuses `user`, or a guest, whom the policy's `view_any` doesn't let list the records, or the `visible_for` of
+    /// the lens that lists them, or for a relation manager the related resource.
     pub async fn authorize_view_any(&self, trace: Trace<'_>, user: Option<&U>) -> laravel::Result<()> {
         match self.related_resource() {
             Some(related) if trace.authorize(related.authorization().can_view_any(user)).await? => Ok(()),
             Some(_) => Err(laravel::abort(403)),
-            None => trace.authorize(self.policy()?.view_any(user)).await?.authorize(),
+            None => trace.authorize(self.view_any_access(user)).await?.authorize(),
         }
     }
 
@@ -99,11 +124,7 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
                     .policy_allows(user, ability, is_update_only)
                     .await
             }
-            None => Ok(self
-                .policy()?
-                .resource_access(user, ability, is_update_only)
-                .await?
-                .allowed()),
+            None => Ok(self.resource_access(user, ability, is_update_only).await?.allowed()),
         }
     }
 }
@@ -113,7 +134,7 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         if let Some(related) = self.related_resource() {
             return related.authorization().can_view_any(user);
         }
-        Box::pin(async move { Ok(self.policy()?.view_any(user).await?.allowed()) })
+        Box::pin(async move { Ok(self.view_any_access(user).await?.allowed()) })
     }
 
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
@@ -166,13 +187,7 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         if self.related_resource().is_some() {
             return self.can(user, ability);
         }
-        Box::pin(async move {
-            Ok(self
-                .policy()?
-                .resource_access(user, ability, is_update_only)
-                .await?
-                .allowed())
-        })
+        Box::pin(async move { Ok(self.resource_access(user, ability, is_update_only).await?.allowed()) })
     }
 
     fn policy_ability(&self, ability: ResourceAbility) -> Option<PolicyAbility> {

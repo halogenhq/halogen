@@ -695,6 +695,40 @@ func TestQueryBuilderAndGroupsRespectColumnVisibility(t *testing.T) {
 	}
 }
 
+func TestAFilterAndATabShowOnlyToTheUsersWhomTheyAreFor(t *testing.T) {
+	admins := func() auth.Ability[member] {
+		return func(_ context.Context, user *member) error { return auth.Allow(user.Admin) }
+	}
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).
+			Filters(table.NewTernaryFilter(&s.Featured).VisibleFor(admins), table.NewTernaryFilter(&s.PublishedAt)).
+			Tabs(table.NewTab("drafts").Filter(&s.Status, "draft").VisibleFor(admins), table.NewTab("all")).
+			DefaultTab("drafts")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, admin := range []bool{false, true} {
+		list, hidden, err := bound.For(auth.WithUser(t.Context(), &member{ID: 1, Admin: admin}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		declared := list.Withheld(hidden).Table(bound.Schema)
+		filters, tabs := len(declared.Filters), len(declared.Tabs)
+		if (filters == 2) != admin || (tabs == 2) != admin || filters == 0 || tabs == 0 || (declared.DefaultTab != nil) != admin {
+			t.Errorf("admin=%v sees the filters %+v and the tabs %+v, opened on %v", admin, declared.Filters, declared.Tabs, declared.DefaultTab)
+		}
+		q := bind.ParseQuery("tab=drafts&filter[featured]=1&filter[published_at]=1", list)
+		if (len(q.Filters) == 2) != admin || len(q.Filters) == 0 {
+			t.Errorf("admin=%v filters by %v", admin, q.Filters)
+		}
+		unread, err := list.Unread(auth.WithUser(t.Context(), &member{ID: 1, Admin: admin}), "tab=drafts&filter[featured]=1")
+		if err != nil || (len(unread) == 0) != admin {
+			t.Errorf("admin=%v: the list doesn't read %v (%v)", admin, unread, err)
+		}
+	}
+}
+
 func TestRelationshipGroupRespectsForeignKeyVisibility(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(

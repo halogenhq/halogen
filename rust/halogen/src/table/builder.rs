@@ -597,13 +597,13 @@ impl TableSpec {
         &self.live_events
     }
 
-    /// The table as `user` sees it, or a guest when `user` is `None`, without the columns whose
-    /// `visible_for` denies them. Check it on each request, and build the page's schema and query
+    /// The table as `user` sees it, or a guest when `user` is `None`, without the columns, the filters
+    /// and the tabs whose `visible_for` denies them. Check it on each request, and build the page's schema and query
     /// from it.
     ///
     /// # Panics
     ///
-    /// When a column's `visible_for` checks another user type than `U`.
+    /// When a `visible_for` checks another user type than `U`.
     pub async fn for_user<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<Self> {
         Ok(self.for_access(&self.access(user).await?))
     }
@@ -616,13 +616,23 @@ impl TableSpec {
     /// As [`for_user`](Self::for_user).
     pub async fn access<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<TableAccess> {
         let (mut hidden, mut filters) = (Vec::new(), Vec::new());
+        let (mut hidden_filters, mut hidden_tabs) = (Vec::new(), Vec::new());
         if !self.visibility_checked {
             for (position, column) in self.columns.iter().chain(&self.unshown).enumerate() {
                 if !column.column().is_visible_for(user).await? {
                     hidden.push(position);
                 }
             }
+            for (position, tab) in self.tabs.iter().enumerate() {
+                if !tab.is_visible_for(user).await? {
+                    hidden_tabs.push(position);
+                }
+            }
             for (position, filter) in self.filters.iter().enumerate() {
+                if !filter.filter().is_visible_for(user).await? {
+                    hidden_filters.push(position);
+                    continue;
+                }
                 let Some(form) = filter.input().and_then(FilterInput::form) else {
                     continue;
                 };
@@ -661,6 +671,8 @@ impl TableSpec {
         Ok(TableAccess {
             hidden,
             filters,
+            hidden_filters,
+            hidden_tabs,
             shows_related_translations,
             read_only,
             expansion,
@@ -688,6 +700,7 @@ impl TableSpec {
             .filters
             .iter()
             .enumerate()
+            .filter(|(position, _)| !access.hidden_filters.contains(position))
             .map(|(position, filter)| {
                 let fields = access.filters.iter().find(|(filter, _)| *filter == position);
                 fields
@@ -698,6 +711,14 @@ impl TableSpec {
                     .unwrap_or_else(|| Arc::clone(filter))
             })
             .collect();
+        if !access.hidden_tabs.is_empty() {
+            let tabs = self.tabs.iter().enumerate();
+            let shown = tabs.filter(|(position, _)| !access.hidden_tabs.contains(position));
+            table.tabs = shown.map(|(_, tab)| tab.clone()).collect();
+            table.default_tab = self
+                .default_tab
+                .filter(|name| table.tabs.iter().any(|tab| tab.name() == *name));
+        }
         table
     }
 

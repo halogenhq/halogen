@@ -519,7 +519,8 @@ class PostResource extends Resource
                 ->filter($post->stage, Stage::InReview)
                 ->filter($post->reviewer_id, null)
                 ->badgeCount()
-                ->badgeColor(Color::Warning),
+                ->badgeColor(Color::Warning)
+                ->visibleFor('assignReviewer'),
             Tab::make('scheduled')
                 ->label(__('Scheduled'))
                 ->icon(Icon::Clock)

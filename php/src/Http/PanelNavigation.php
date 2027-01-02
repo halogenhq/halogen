@@ -145,7 +145,7 @@ final readonly class PanelNavigation
     public function listProps(Resource $resource): array
     {
         $props = $this->clusterProps($resource);
-        if ($props !== [] || $resource->resolveLenses() === []) {
+        if ($props !== [] || $this->access->lenses($resource) === []) {
             return $props;
         }
         $active = $this->resources->url($resource, 'index');
@@ -167,7 +167,7 @@ final readonly class PanelNavigation
             $url = $this->resources->url($resource->through($lens), 'index');
 
             return new SubNavigationItem($lens->shownLabel(), $url, $lens->icon ?? Absent::Property, $url === $active ?: Absent::Property);
-        }, $resource->resolveLenses());
+        }, $this->access->lenses($resource));
     }
 
     /**

@@ -204,6 +204,12 @@
                             "method": "CategoryPolicy::view_any"
                         },
                         {
+                            "component": "tab",
+                            "name": "needs_review",
+                            "decides": "visible",
+                            "method": "PostPolicy::assign_reviewer"
+                        },
+                        {
                             "component": "entry",
                             "name": "fee",
                             "decides": "visible",

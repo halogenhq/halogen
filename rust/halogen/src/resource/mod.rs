@@ -37,7 +37,7 @@ pub(crate) use self::additions::{AiOpening, ResourcesWith, add as add_to_resourc
 pub use self::additions::{ColumnValues, PanelColumn, PanelFilter, PanelFilters, ResourceAdditions};
 pub(crate) use self::answer::{Asker, DeclarationId, PageAnswer, PageForm};
 pub use self::answer::{Revisions, SchemaAnswer, TableActionsAccess, TableAnswer, UserTable};
-pub(crate) use self::box_ability::BoxAbility;
+pub(crate) use self::box_ability::{AnyAbility, BoxAbility};
 #[cfg(feature = "dev-mcp")]
 pub use self::capabilities::ResourceDevelopment;
 pub(crate) use self::capabilities::Sealed;
@@ -60,7 +60,7 @@ pub use self::headers::{PageHeader, PageHeaders, RecordLessPage, TableActions};
 pub(crate) use self::keys::key_segment;
 pub use self::keys::{decode_key, parse_key};
 pub use self::labels::Labels;
-pub(crate) use self::lens::{LENSES, lens_items, lens_path};
+pub(crate) use self::lens::{LENSES, lens_items, lens_path, shown_lenses};
 pub use self::lens::{Lens, LensSpec, build_lenses};
 pub use self::model_resource::{Abilities, ModelResource, RecordAbility, ResourceAbility, ResourcePolicy, SoftDeletes};
 pub(crate) use self::narrowing::Choices;

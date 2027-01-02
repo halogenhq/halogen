@@ -30,6 +30,8 @@ type Filter struct {
 	Choices        []string
 	// Name is the filter's key in the query string.
 	Name string
+	// VisibleFor, when set, decides who sees the filter.
+	VisibleFor *Ability
 	// Column is the model's column that the filter keeps, or "" for a
 	// filter of a relationship or of a query.
 	Column string
@@ -98,6 +100,8 @@ type Tab struct {
 	// Callbacks are the types of the functions that narrow the tab's
 	// records, as [Filter.Callbacks] are.
 	Callbacks []Callback
+	// VisibleFor, when set, decides who sees the tab.
+	VisibleFor *Ability
 }
 
 // Constraint keeps a list to the records whose column passes it.

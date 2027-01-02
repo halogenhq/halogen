@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/internal/callsite"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -37,7 +38,7 @@ const lensesSegment = "lenses"
 //		})
 //
 // Everything but the table and its query stays the resource's: whoever may
-// list its records opens its lenses, a lens reads the records that the
+// list its records opens its lenses, unless VisibleFor asks for more, a lens reads the records that the
 // resource's QueryFunc and the tenant let its user reach, and each record's
 // actions and pages are the resource's, under its policy. A lens shows none
 // of the list's widgets.
@@ -53,6 +54,8 @@ type lens struct {
 	icon     schema.Icon
 	table    func(probe *bind.Probe, title string) (bind.Table, error)
 	narrowed bind.Narrowed
+	// Who opens it of those who list the records, everyone when nil.
+	visibleFor *users.Named
 }
 
 // NewLens returns the lens at {resource}/lenses/{name} of a resource of the
@@ -108,6 +111,20 @@ func (l *Lens[M, U]) Scope(scope func(query *model.Builder[M]) *model.Builder[M]
 // user. With both, the lens keeps the records that both keep.
 func (l *Lens[M, U]) QueryFunc(narrow func(ctx context.Context, query *model.Builder[M], user *U) (*model.Builder[M], error)) *Lens[M, U] {
 	l.engine.narrowed.Query = bind.QueryOf(narrow)
+
+	return l
+}
+
+// VisibleFor opens the lens only to the users whom ability allows, of those
+// who may list the resource's records:
+//
+//	panels.NewLens[models.Order]("unpaid").Table(unpaid).VisibleFor(policies.ViewFinances)
+//
+// It leaves any other user's sub-navigation, its address answers them with a
+// 403, and a program of theirs finds no such lens. It tidies the panel: the
+// policy and the query guard the records.
+func (l *Lens[M, U]) VisibleFor[A ~func() auth.Ability[U]](ability A) *Lens[M, U] {
+	l.engine.visibleFor = users.NamedOf(ability)
 
 	return l
 }
@@ -169,6 +186,22 @@ func (r *resource) lensNamed(name string) *resource {
 	return nil
 }
 
+// The resource's lists through the lenses that the user on ctx opens.
+func (r *resource) lensesFor(ctx context.Context) ([]*resource, error) {
+	var opened []*resource
+	for _, list := range r.resolved.lensLists {
+		allowed, err := list.lens.visibleFor.Allows(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if allowed {
+			opened = append(opened, list)
+		}
+	}
+
+	return opened, nil
+}
+
 func (p *panel) listAt(path string) *resource {
 	if resource := p.resourceBySlug(path); resource != nil {
 		return resource
@@ -205,7 +238,7 @@ func (r *resource) bootLenses(declared resource) []error {
 		if strings.TrimSpace(lens.label) == "" {
 			refuse(errors.New("it has an empty label: give it one with Label, or drop Label to keep its name's"))
 		}
-		if err := lens.narrowed.Problem("its"); err != nil {
+		if err := errors.Join(lens.narrowed.Problem("its"), lens.visibleFor.Problem("its VisibleFor")); err != nil {
 			refuse(err)
 		}
 		list := declared
@@ -275,23 +308,32 @@ func (p *panel) lensProblems(resource *resource, owner string) []error {
 	return problems
 }
 
-func (r *resource) lensItems(ctx context.Context, base, active string) []schema.SubNavigationItem {
-	items := make([]schema.SubNavigationItem, len(r.lenses))
-	for i, lens := range r.lenses {
-		path := lensPath(r.labels.Slug, lens.name)
-		items[i] = schema.SubNavigationItem{Label: message(ctx, lens.label, lens.labelKey), Icon: lens.icon, URL: base + "/" + path}
-		if path == active {
-			items[i].IsActive = new(true)
+func (r *resource) lensItems(ctx context.Context, base, active string) ([]schema.SubNavigationItem, error) {
+	var items []schema.SubNavigationItem
+	for _, lens := range r.lenses {
+		allowed, err := lens.visibleFor.Allows(ctx)
+		if err != nil {
+			return nil, err
 		}
+		if !allowed {
+			continue
+		}
+		path := lensPath(r.labels.Slug, lens.name)
+		item := schema.SubNavigationItem{Label: message(ctx, lens.label, lens.labelKey), Icon: lens.icon, URL: base + "/" + path}
+		if path == active {
+			item.IsActive = new(true)
+		}
+		items = append(items, item)
 	}
 
-	return items
+	return items, nil
 }
 
 // The list and its lenses, which a cluster's sub-navigation has among its own items.
-func (r *resource) listItems(ctx context.Context, base string) []schema.SubNavigationItem {
-	if len(r.lenses) == 0 {
-		return nil
+func (r *resource) listItems(ctx context.Context, base string) ([]schema.SubNavigationItem, error) {
+	lenses, err := r.lensItems(ctx, base, r.listPath())
+	if err != nil || len(lenses) == 0 {
+		return nil, err
 	}
 	own := r.navigationItem(ctx, base)
 	list := schema.SubNavigationItem{Label: own.Label, Icon: own.Icon, URL: own.URL}
@@ -299,7 +341,7 @@ func (r *resource) listItems(ctx context.Context, base string) []schema.SubNavig
 		list.IsActive = new(true)
 	}
 
-	return append([]schema.SubNavigationItem{list}, r.lensItems(ctx, base, r.listPath())...)
+	return append([]schema.SubNavigationItem{list}, lenses...), nil
 }
 
 func (l *lens) heading(ctx context.Context) *schema.PageHeading {

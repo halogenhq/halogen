@@ -7,6 +7,7 @@ import (
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
+	"shop/policies"
 )
 
 //#region tables/saved-views/tabs-badge
@@ -52,3 +53,14 @@ func LargeTab(o *models.Order) *table.Tab {
 }
 
 //#endregion tables/saved-views/tabs-bounds
+
+//#region tables/saved-views/tabs-visible-for
+
+// MissingCostTab keeps the products without a cost, for the admins who see costs.
+func MissingCostTab(p *models.Product) *table.Tab {
+	return table.NewTab("missing_cost").
+		Filter(&p.Cost, nil).
+		VisibleFor(policies.ViewProductCost)
+}
+
+//#endregion tables/saved-views/tabs-visible-for

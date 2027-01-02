@@ -107,6 +107,7 @@ impl<U: Send + Sync + 'static> ResourceParts<U> {
             infolist.list_abilities(list);
         }
         for lens in &self.lenses {
+            list.ability(lens.visible_ability::<U>());
             lens.table.list_abilities(list);
         }
         for actions in [

@@ -228,6 +228,13 @@ return [
         TernaryFilter::make($product->featured)->default(true),
         // #endregion tables/filters/ternary-filter-default
     ]),
+    'tables/filters/visible-for' => Table::make([TextColumn::make($product->name)])->filters([
+        // #region tables/filters/visible-for
+        TernaryFilter::nullable($product->cost)
+            ->label('Has a cost')
+            ->visibleFor('viewCost'),
+        // #endregion tables/filters/visible-for
+    ]),
     'tables/filters/name' => Table::make([TextColumn::make($order->number)])->filters([
         // #region tables/filters/name
         SelectFilter::enum($order->status),

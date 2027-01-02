@@ -848,7 +848,8 @@ impl halogen::ResourceHooks for PostResource {
                         .filter(Post::stage, Stage::InReview)
                         .constraint(Post::reviewer_id, Is::Null)
                         .badge_count()
-                        .badge_color(Color::Warning),
+                        .badge_color(Color::Warning)
+                        .visible_for(ability!(PostPolicy::assign_reviewer)),
                     // A publication time still to come, which no column's value holds.
                     Tab::new("scheduled")
                         .label("Scheduled")

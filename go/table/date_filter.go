@@ -9,6 +9,8 @@ import (
 
 	"go.laravel.com/date"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/codes"
@@ -60,6 +62,14 @@ func (f *DateFilter) AlwaysVisible() *DateFilter {
 // as a select filter's Promoted does.
 func (f *DateFilter) Promoted() *DateFilter {
 	f.promoted = true
+
+	return f
+}
+
+// VisibleFor shows the filter only to the users whom ability allows, as a
+// ternary filter's VisibleFor does.
+func (f *DateFilter) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *DateFilter {
+	f.visibleFor = bind.AbilityOf(ability)
 
 	return f
 }

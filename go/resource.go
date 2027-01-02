@@ -1787,10 +1787,14 @@ func (r *resource) tabCounts(ctx context.Context) (schema.Nullable[map[string]in
 }
 
 func (tableRecords) countTabs(ctx context.Context, r *resource) (map[string]int64, error) {
+	table, err := r.tableFor(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var names []string
 	var kept []*db.Query
 	key := bind.TableOf(r.model.Type()) + "." + r.resolved.keyColumn
-	for _, tab := range r.resolved.list.Tabs {
+	for _, tab := range table.list.Tabs {
 		if !tab.BadgeCount {
 			continue
 		}
@@ -2001,7 +2005,16 @@ func formatStates(inputs []bind.Input, attributes schema.ResourceRecord) error {
 	return nil
 }
 
+// A lens asks the resource's policy, then its own VisibleFor.
 func (r *resource) authorizeViewAny(ctx context.Context) error {
+	if err := r.authorizeList(ctx); err != nil || r.lens == nil || r.lens.visibleFor == nil {
+		return err
+	}
+
+	return r.lens.visibleFor.Check(ctx)
+}
+
+func (r *resource) authorizeList(ctx context.Context) error {
 	if r.policy.guestViewAny != nil {
 		return r.asksAnyone(ctx, "view_any", r.policy.guestViewAny, nil)
 	}

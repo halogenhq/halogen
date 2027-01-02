@@ -8,6 +8,7 @@ import (
 
 	board "shop/docs/tables/board/admin"
 	calendar "shop/docs/tables/calendar/admin"
+	filterbasics "shop/docs/tables/filters/admin"
 	iconcolumn "shop/docs/tables/icon-column/admin"
 	progresscolumn "shop/docs/tables/icon-column/progress-column/admin"
 	tablelayout "shop/docs/tables/layout/admin"
@@ -38,6 +39,12 @@ func TestTableSamplesWithoutPreviewsBoot(t *testing.T) {
 		}),
 		"tables/saved-views/tabs-bounds": orderTable(func(o *models.Order) *table.Table {
 			return table.New(table.NewTextColumn(&o.Number)).Tabs(tabs.MediumTab(o), tabs.LargeTab(o))
+		}),
+		"tables/saved-views/tabs-visible-for": productTable(func(p *models.Product) *table.Table {
+			return table.New(table.NewTextColumn(&p.Name)).Tabs(tabs.MissingCostTab(p))
+		}),
+		"tables/filters/visible-for": productTable(func(p *models.Product) *table.Table {
+			return table.New(table.NewTextColumn(&p.Name)).Filters(filterbasics.CostFilter(p))
 		}),
 	} {
 		t.Run(id, func(t *testing.T) {

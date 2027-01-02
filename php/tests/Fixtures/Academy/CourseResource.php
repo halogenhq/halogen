@@ -37,6 +37,9 @@ class CourseResource extends Resource
     /** @var (Closure(Columns<Course>): Table)|null */
     public static ?Closure $lens = null;
 
+    /** Who opens the lens by length, or null for everyone who lists the courses. */
+    public static ?string $lensAbility = null;
+
     public static bool $checksVersions = true;
 
     protected string $model = Course::class;
@@ -82,6 +85,10 @@ class CourseResource extends Resource
 
     public function lenses(Columns $course): array
     {
+        $byLength = Lens::make('by-length')
+            ->table(fn (): Table => Table::make([TextColumn::make($course->title)]))
+            ->queryUsing(fn (Builder $query) => $query->orderByRaw('length(title)'));
+
         return [
             Lens::make('open-courses')
                 ->table(fn (): Table => self::$lens !== null ? (self::$lens)($course) : Table::make([
@@ -94,9 +101,7 @@ class CourseResource extends Resource
                     ->toolbarActions([DeleteBulkAction::make()]))
                 // Ungrouped, it would reach every tenant's.
                 ->queryUsing(fn (Builder $query) => $query->where('stage', 'open')->orWhere('title', 'Go')),
-            Lens::make('by-length')
-                ->table(fn (): Table => Table::make([TextColumn::make($course->title)]))
-                ->queryUsing(fn (Builder $query) => $query->orderByRaw('length(title)')),
+            self::$lensAbility === null ? $byLength : $byLength->visibleFor(self::$lensAbility),
         ];
     }
 

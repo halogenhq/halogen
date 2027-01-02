@@ -231,6 +231,10 @@ impl<U: PanelUser> DevelopmentPanel for AnyPanel<U> {
         };
         let mut placed = widgets("header", resource.schema().header_widgets());
         placed.extend(widgets("footer", resource.schema().footer_widgets()));
+        let lenses = resource.navigation().lenses().iter().filter_map(|lens| {
+            let ability = lens.visible_ability::<U>()?.ability()?;
+            Some(ComponentAbility::lens(lens.name(), ability))
+        });
         shown(&ResourceDescription {
             panel: self.id.id,
             resource: self.resource_summary(resource, development),
@@ -242,7 +246,7 @@ impl<U: PanelUser> DevelopmentPanel for AnyPanel<U> {
                 view: headers.view,
             },
             widgets: placed,
-            abilities: declaration.abilities,
+            abilities: declaration.abilities.into_iter().chain(lenses).collect(),
             json_schemas: declaration.json_schemas,
         })
     }

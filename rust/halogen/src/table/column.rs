@@ -1,5 +1,4 @@
-use std::any::{Any, TypeId};
-use std::sync::Arc;
+use std::any::TypeId;
 
 use serde::Serialize;
 use serde_json::Value;
@@ -9,7 +8,7 @@ use crate::form::FileStorage;
 use crate::form::translatable::title_locale;
 use crate::i18n::Label;
 use crate::model_column::{RelationKey, RelationSource, RelationValue};
-use crate::resource::BoxAbility;
+use crate::resource::{AnyAbility, BoxAbility};
 use crate::schema::{self, Alignment, CardRole, ContainerSize, VerticalAlignment};
 use crate::site::Site;
 
@@ -37,9 +36,7 @@ pub struct Column {
     grow: bool,
     card: Option<CardRole>,
     hidden: bool,
-    // The table isn't generic over the user, so it is checked against the user type that `Table::visible_for` is called
-    // with.
-    visible_for: Option<Arc<dyn Any + Send + Sync>>,
+    visible_for: Option<AnyAbility>,
     sort_columns: Vec<&'static str>,
     description: Option<&'static str>,
     storage: Option<FileStorage>,
@@ -329,21 +326,15 @@ impl Column {
     }
 
     pub(crate) fn visible_ability<U: Send + Sync + 'static>(&self) -> Option<&BoxAbility<U>> {
-        self.visible_for.as_ref()?.downcast_ref::<BoxAbility<U>>()
+        self.visible_for.as_ref()?.of::<U>()
     }
 
     pub(crate) async fn is_visible_for<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<bool> {
         let Some(ability) = &self.visible_for else {
             return Ok(true);
         };
-        let ability = ability.downcast_ref::<BoxAbility<U>>().unwrap_or_else(|| {
-            panic!(
-                "the `visible_for` of the `{}` column checks another user than the panel's `{}`",
-                self.name,
-                std::any::type_name::<U>()
-            )
-        });
-        Ok(ability.check_viewer(user).await?.allowed())
+        let setter = || format!("the `visible_for` of the `{}` column", self.name);
+        ability.allows(user, setter).await
     }
 
     #[track_caller]
@@ -506,8 +497,8 @@ impl Column {
         self.searches_locale_map = true;
     }
 
-    pub(crate) fn set_visible_for<U: Send + Sync + 'static>(&mut self, ability: BoxAbility<U>) {
-        self.visible_for = Some(Arc::new(ability));
+    pub(crate) fn set_visible_for(&mut self, ability: AnyAbility) {
+        self.visible_for = Some(ability);
     }
 }
 
@@ -551,7 +542,7 @@ macro_rules! column {
                 F: $crate::IntoAbility<U, (), K>,
                 K: 'static,
             {
-                self.spec.column.set_visible_for($crate::resource::BoxAbility::new(ability));
+                self.spec.column.set_visible_for($crate::resource::AnyAbility::new(ability));
                 self
             }
 

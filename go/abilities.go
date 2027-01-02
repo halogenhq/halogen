@@ -288,6 +288,12 @@ func (l *abilityList) table(table bind.Table) {
 	for _, column := range slices.Sorted(maps.Keys(table.VisibleFor)) {
 		l.ability(table.VisibleFor[column])
 	}
+	for _, filter := range table.Filters {
+		l.ability(filter.VisibleFor)
+	}
+	for _, tab := range table.Tabs {
+		l.ability(tab.VisibleFor)
+	}
 	for _, adjustment := range table.Adjustments {
 		l.inputs(adjustment.Fields)
 		l.adjustments(adjustment.Form)
@@ -382,6 +388,10 @@ func (r *resource) listAbilities(list *abilityList) {
 		page.listContent(list)
 	}
 	r.listComponents(list)
+	for _, lens := range r.resolved.lensLists {
+		list.add(lens.lens.visibleFor)
+		list.table(lens.resolved.list)
+	}
 	// A relation page of the sub-navigation is a manager too.
 	for _, managed := range r.relationManagers() {
 		list.relationManager(managed.manager)

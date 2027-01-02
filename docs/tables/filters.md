@@ -341,6 +341,22 @@ If two filters use the same column, they need different names in the URL. You ma
 
 ::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/name]{meta='title="app/Admin/OrderResource.php"'}
 
+## Showing a filter to some users [#visible-for]
+
+If only some users need a filter, pass a policy ability to :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`]. The ability receives the user without a record. Here, only the admins who see what a product costs may look for the ones without a cost:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/mod.rs#tables/filters/visible-for]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/admin/orders.go#tables/filters/visible-for]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/visible-for]{meta='title="app/Admin/ProductResource.php"'}
+
+Halogen checks the ability on every request. For a user who doesn't pass, the list has no such filter. A link or a saved view that sets it changes nothing, its default doesn't apply, and the API and MCP refuse it. A filter on a [column that the user can't see](columns.md#restricting-access-to-a-column) disappears without this method.
+
+:::warning
+This tidies the list, and the same records stay within reach without the filter. To keep records from a user, use the [policy and the query](../users/authorization.md).
+:::
+
 ## Keeping a filter in view
 
 If your table has many filters, use :rust[`always_visible`]:go[`AlwaysVisible`]:php[`alwaysVisible`] on the ones your team needs most. The others wait under **Add filter** until someone adds them or a link turns them on:
@@ -476,6 +492,7 @@ These methods go on a filter:
 |---|---|---|---|---|
 | Label | `label` | `Label` | `label` | Change the filter's name. |
 | URL name | `name` | `Name` | `name` | Tell two filters on one column apart. |
+| Some users | `visible_for` | `VisibleFor` | `visibleFor` | Show the filter only to the users who pass an ability. |
 | In view | `always_visible` | `AlwaysVisible` | `alwaysVisible` | Keep the filter in view and move others under **Add filter**. |
 | Beside the search | `promoted` | `Promoted` | `promoted` | Give the filter a button of its own. |
 | Default | `default` | `Default` | `default` | Turn the filter on when the table opens. |

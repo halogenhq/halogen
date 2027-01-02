@@ -1026,6 +1026,64 @@ fn tabs_parse_from_the_query_string_and_open_the_first_by_default() {
 }
 
 #[test]
+fn a_filter_and_a_tab_show_only_to_the_users_whom_they_are_for() {
+    let table = Table::<Post>::new()
+        .columns((TextColumn::new(Post::TITLE),))
+        .filters((
+            TernaryFilter::new(Post::PUBLISHED)
+                .default(true)
+                .visible_for(view_rating),
+            TernaryFilter::new(Post::FEATURED),
+        ))
+        .tabs([
+            Tab::new("unpublished")
+                .filter(Post::PUBLISHED, false)
+                .visible_for(view_rating),
+            Tab::new("all"),
+        ])
+        .default_tab("unpublished");
+    let seen_by = |is_admin| ready(table.spec.for_user(Some(&Viewer { is_admin }))).unwrap();
+
+    let admin = seen_by(true);
+    assert_eq!(names(&admin.to_schema().filters), ["published", "featured"]);
+    assert_eq!(names(&admin.to_schema().tabs), ["unpublished", "all"]);
+    let asked = on([("published", "1"), ("featured", "1")]);
+    assert_eq!(admin.constraints(Some("all"), asked.clone()).len(), 2);
+
+    let writer = seen_by(false);
+    let schema = writer.to_schema();
+    assert_eq!(names(&schema.filters), ["featured"]);
+    assert_eq!(names(&schema.tabs), ["all"]);
+    assert_eq!(schema.default_tab, None);
+    assert_eq!(
+        writer.constraints(Some("unpublished"), asked),
+        [Constraint::Equals("featured", json!(true))]
+    );
+    let query = TableQuery::parse("tab=unpublished").apply_defaults(&schema, "tab=unpublished");
+    assert_eq!(query.tab.as_deref(), Some("all"));
+    assert!(query.filters.is_empty(), "the hidden filter's default doesn't apply");
+    assert_eq!(
+        writer.unread_filters(&TableQuery::parse("filter[published]=1")),
+        ["published"]
+    );
+
+    let guest = ready(table.spec.for_user(None::<&Viewer>)).unwrap();
+    assert_eq!(names(&guest.to_schema().tabs), ["all"]);
+}
+
+#[test]
+fn a_filter_and_a_tab_for_another_user_type_fail_the_boot() {
+    let table = Table::<Post>::new()
+        .filters((TernaryFilter::new(Post::FEATURED).visible_for(view_rating),))
+        .tabs([Tab::new("rated").visible_for(view_rating)]);
+    let problems = table.spec.callback_problems::<String>("Posts");
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert!(problems[0].starts_with("Posts's `featured` filter's `visible_for` takes a `"));
+    assert!(problems[1].starts_with("Posts's `rated` tab's `visible_for` takes a `"));
+    assert!(table.spec.callback_problems::<Viewer>("Posts").is_empty());
+}
+
+#[test]
 fn two_tabs_of_one_name_fail_the_boot() {
     let twice = tabbed().tabs([Tab::new("published").filter(Post::PUBLISHED, false)]);
     assert_eq!(

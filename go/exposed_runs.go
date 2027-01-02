@@ -641,7 +641,10 @@ func (e exposed) selectedKeys(r *web.Request, action *bind.Action, selected prog
 			asked.Set(name, *text)
 		}
 	}
-	list, asked := e.listFor(asked)
+	list, asked, err := e.listFor(r, asked)
+	if err != nil {
+		return nil, err
+	}
 	most := int(list.resource.declaration().schema.Table.MaxSelectableRecords)
 	if isQueued(action) {
 		most = maxQueuedRecords

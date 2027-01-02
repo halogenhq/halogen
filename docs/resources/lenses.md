@@ -7,7 +7,7 @@ description: Give your team a second list of the same records, with its own URL,
 
 A lens is another list of the same records, with its own columns and query. For example, the Products list shows the whole catalog, while a **To restock** lens shows the active products that are running out, lowest stock first.
 
-The policy is the same on both lists. If your team needs the same columns with one more condition, a [tab](../tables/tabs-and-saved-views.md) or a [filter](../tables/filters.md) on the main list may be enough.
+The policy is the same on both lists, and you may [open a lens to some of its users only](#visible-for). If your team needs the same columns with one more condition, a [tab](../tables/tabs-and-saved-views.md) or a [filter](../tables/filters.md) on the main list may be enough.
 
 ## Adding a lens
 
@@ -41,6 +41,16 @@ You may set the starting order using :rust[`default_sort`]:go[`DefaultSort`]:php
 
 The widgets of the main list don't appear on a lens.
 
+### Opening a lens to some users [#visible-for]
+
+By default, everyone who may open the main list may open its lenses. To ask for more, pass a policy ability to :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`], such as :rust[`.visible_for(ProductPolicy::view_cost)`]:go[`VisibleFor(policies.ViewProductCost)`]:php[`->visibleFor('viewCost')`]. The ability receives the user without a record, and Halogen checks it on every request.
+
+A user who doesn't pass has no link to the lens, and its address answers them with a 403. The API and MCP know no such lens.
+
+:::warning
+This tidies the panel, and the same records stay within reach on the main list. To keep records from a user, use the [policy and the query](../users/authorization.md).
+:::
+
 ## Opening a record from a lens
 
 A product opens at its usual address, `/admin/products/{slug}`, with the resource's form. Once its stock reaches ten, or it isn't active, it leaves this lens but stays in the main list.
@@ -67,3 +77,4 @@ These methods define a lens and add it to its resource.
 | Icon | `icon` | `Icon` | `icon` | Add an icon to the link. |
 | Table | `table` | `Table` | `table` | Choose the columns, filters and order. |
 | Query | `scope`, `query_with` | `Scope`, `QueryFunc` | `queryUsing` | Choose the records. |
+| Some users | `visible_for` | `VisibleFor` | `visibleFor` | Open the lens only to the users who pass an ability. |

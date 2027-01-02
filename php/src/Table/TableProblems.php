@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Table;
 
 use Halogen\Action\InputClass;
+use Halogen\Authorization\AbilityProblems;
 use Halogen\Broadcasting\Channels;
 use Halogen\DeclarationCheck;
 use Halogen\Eloquent\Aggregate;
@@ -88,6 +89,7 @@ final readonly class TableProblems
         }
         foreach ($table->filters as $filter) {
             $this->fieldsFilter($resource, "{$at}: ".class_basename($filter)." [{$filter->name}]", $filter);
+            $this->ability($resource, "{$at}: ".class_basename($filter)." [{$filter->name}]", $filter->ability);
         }
         foreach ($table->searchable as $column) {
             $this->named($resource, "{$at}: searchable()", $column, isSearched: true);
@@ -104,6 +106,7 @@ final readonly class TableProblems
             }
         }
         foreach ($table->tabs as $tab) {
+            $this->ability($resource, "{$at}: the tab [{$tab->name}]", $tab->ability);
             foreach ($tab->filters as [$column]) {
                 $this->named($resource, "{$at}: the tab [{$tab->name}]", $column);
             }
@@ -115,6 +118,14 @@ final readonly class TableProblems
             $this->liveEvent("{$at}: liveOnChannel()", $event, $channel);
         }
         $this->writes($at, $resource, $table);
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function ability(Resource $resource, string $at, ?string $ability): void
+    {
+        if ($ability !== null) {
+            $this->check->abilities->ability($at, AbilityProblems::gated($resource), $ability, takesRecord: false);
+        }
     }
 
     /** @param \Halogen\Resource<Model> $resource */

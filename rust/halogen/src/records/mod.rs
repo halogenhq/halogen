@@ -56,11 +56,11 @@ use crate::offered;
 use crate::panel::AnyPanel;
 use crate::resource::decisions::ReadRecord;
 use crate::resource::engine::aggregates::{Aggregated, Aggregation};
-use crate::resource::pages::refuse_read_only;
+use crate::resource::pages::{refuse_read_only, table_schema};
 use crate::resource::unseen::{Unseen, shows_relation};
 use crate::resource::{
     Conflict, Exposure, Narrowing, PageReader, Preview, ProgramReader, RecordAbility, RunsOn, SavedRecord,
-    SchemaAnswer, Seen, TableQuery, UnreadQuery, Update, Write, WriteKind,
+    SchemaAnswer, Seen, TableQuery, UnreadQuery, Update, Write, WriteKind, shown_lenses,
 };
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{CardRole, EditSuggestion, EditSuggestions, PEEKS, ProposalInput, RECORD_TITLE, RECORD_VERSION};
@@ -373,12 +373,14 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     // The lens that `request` reads, if any, what its list or else the resource's offers, and the query. What that list
     // doesn't offer is invalid.
     async fn asked(&self, mut request: ListQuery) -> laravel::Result<(Option<Arc<dyn Resource<U>>>, Asked)> {
-        let lens = self.lens(&mut request);
+        let lenses = shown_lenses(self.resource(), self.user).await?;
+        let lenses: Vec<&str> = lenses.into_iter().map(|lens| lens.name()).collect();
+        let lens = self.lens(&mut request, &lenses);
         let list = self.over(lens.as_ref());
         let schema = list.described().await?;
         let resource = list.resource();
-        let lenses: Vec<&str> = resource.navigation().lenses().iter().map(|lens| lens.name()).collect();
-        let (query, mut invalid) = table_query(&schema, &resource.schema().declared().table.tabs, &lenses, request);
+        let tabs = table_schema(resource, Some(self.user)).await?.tabs;
+        let (query, mut invalid) = table_query(&schema, &tabs, &lenses, request);
         if !query.filters.is_empty() {
             for name in resource.reads().unread_filters(self.user, &query).await? {
                 refuse_value(&mut invalid, &schema, &name);
@@ -390,11 +392,13 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         Ok((lens, Asked { schema, query }))
     }
 
-    // The lens that `request` names, taken out of it. One that the resource lacks, or that comes with a tab, stays for
-    // `table_query` to refuse.
-    fn lens(&self, request: &mut ListQuery) -> Option<Arc<dyn Resource<U>>> {
+    // The lens that `request` names, taken out of it. One that isn't among the user's `lenses`, or that comes with a
+    // tab, stays for `table_query` to refuse.
+    fn lens(&self, request: &mut ListQuery, lenses: &[&str]) -> Option<Arc<dyn Resource<U>>> {
         let named = request.lens.as_deref().filter(|_| request.tab.is_none());
-        let lens = named.and_then(|name| self.resource().lens(name))?;
+        let lens = named
+            .filter(|name| lenses.contains(name))
+            .and_then(|name| self.resource().lens(name))?;
         request.lens = None;
         Some(lens)
     }

@@ -6,10 +6,11 @@ use serde_json::Value;
 
 use super::callback::{Argument, KeysCallback, QueryCallback, QueryClosure};
 use crate::i18n::Label;
+use crate::resource::{AnyAbility, BoxAbility};
 use crate::schema::{self, Responsive};
 
 /// What every table filter shares: the `filter[name]` key it reads, the column it constrains, its
-/// label, and the closure that `query_with` gives it.
+/// label, who sees it, and the closure that `query_with` gives it.
 #[derive(Debug, Clone)]
 pub struct Filter {
     name: &'static str,
@@ -19,6 +20,7 @@ pub struct Filter {
     always_visible: bool,
     promoted: bool,
     closure: Option<QueryClosure>,
+    visible_for: Option<AnyAbility>,
 }
 
 impl Filter {
@@ -45,6 +47,7 @@ impl Filter {
             always_visible: false,
             promoted: false,
             closure: None,
+            visible_for: None,
         }
     }
 
@@ -107,6 +110,28 @@ impl Filter {
 
     pub(crate) fn set_promoted(&mut self) {
         self.promoted = true;
+    }
+
+    pub(crate) fn set_visible_for(&mut self, ability: AnyAbility) {
+        self.visible_for = Some(ability);
+    }
+
+    pub(crate) fn visible_for(&self) -> Option<&AnyAbility> {
+        self.visible_for.as_ref()
+    }
+
+    pub(crate) fn visible_ability<U: 'static>(&self) -> Option<&BoxAbility<U>> {
+        self.visible_for.as_ref()?.of::<U>()
+    }
+
+    pub(crate) async fn is_visible_for<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<bool> {
+        match &self.visible_for {
+            Some(ability) => {
+                let setter = || format!("the `visible_for` of the `{}` filter", self.name);
+                ability.allows(user, setter).await
+            }
+            None => Ok(true),
+        }
     }
 
     pub(crate) fn closure(&self) -> Option<&QueryClosure> {
@@ -413,6 +438,24 @@ macro_rules! filter_modifiers {
         /// behind the Filters button.
         pub fn promoted(mut self) -> Self {
             self.spec.filter.set_promoted();
+            self
+        }
+
+        /// Shows the filter only to the users whom `ability` allows, a policy method that takes no
+        /// record, as in `OrderPolicy::view_finances`. It is checked on each request. Anyone else's
+        /// list has no such filter: its value in the address, in a saved view and in a program's
+        /// request is one of a filter that the table lacks, and its default doesn't apply.
+        ///
+        /// It tidies the list. The policy and the resource's `query` guard the records.
+        pub fn visible_for<U, F, K>(mut self, ability: F) -> Self
+        where
+            U: Send + Sync + 'static,
+            F: $crate::IntoAbility<U, (), K>,
+            K: 'static,
+        {
+            self.spec
+                .filter
+                .set_visible_for($crate::resource::AnyAbility::new(ability));
             self
         }
     };

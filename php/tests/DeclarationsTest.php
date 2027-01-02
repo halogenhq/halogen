@@ -72,8 +72,10 @@ use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\ColorColumn;
+use Halogen\Table\DateFilter;
 use Halogen\Table\Lens;
 use Halogen\Table\SelectColumn;
+use Halogen\Table\Tab as ListTab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\ToggleColumn;
@@ -197,6 +199,37 @@ it('lists the columns that the tables lack too', function () {
         'table(): two filters are [title]. Give one a name() of its own.',
         'table(): two filters are [heading]. Give one a name() of its own.',
         'table(): defaultSort() [rank]: the table [posts] has no column [rank].',
+    ]);
+});
+
+it('asks the policy for the abilities of a filter, a tab and a lens, which run on no record', function () {
+    $audited = new /** @extends Halogen\Resource<User> */ class extends Resource
+    {
+        protected string $model = User::class;
+
+        public function form(Columns $user): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $user): Table
+        {
+            return Table::make([TextColumn::make($user->name)])
+                ->filters([DateFilter::make($user->created_at)->visibleFor('sing')])
+                ->tabs([ListTab::make('all')->visibleFor('update')]);
+        }
+
+        public function lenses(Columns $user): array
+        {
+            return [Lens::make('recent')->table(fn (): Table => Table::make([TextColumn::make($user->name)]))->visibleFor('sing')];
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$audited, $audited->through($audited->resolveLenses()[0])]));
+
+    expect(array_map(fn (string $problem): string => str_replace($audited::class, 'It', $problem), $problems))->toBe([
+        'It::table(): DateFilter [created_at] asks for the ability [sing], which UserPolicy lacks. Add the method.',
+        'It::table(): the tab [all] runs on no record, and UserPolicy::update() takes one. Drop its record, or ask for another ability.',
+        "It's recent lens asks for the ability [sing], which UserPolicy lacks. Add the method.",
     ]);
 });
 

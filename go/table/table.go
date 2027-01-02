@@ -842,7 +842,7 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			problems = append(problems, declared.declaredAt().At(err))
 			continue
 		}
-		bound.Site = declared.declaredAt()
+		bound.Site, bound.VisibleFor = declared.declaredAt(), declared.ability()
 		isHidden := func(name string) bool { return slices.Contains(hidden, name) }
 		if isHidden(bound.Column) || slices.ContainsFunc(bound.Tells, isHidden) {
 			continue
@@ -853,6 +853,9 @@ func (t *Table) bindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		}
 		if key := declared.key(); key != "" {
 			filter.Name, bound.Name = key, key
+		}
+		if err := bound.VisibleFor.Problem("the " + bound.Name + " filter's VisibleFor"); err != nil {
+			problems = append(problems, bound.Site.At(err))
 		}
 		if slices.ContainsFunc(table.Filters, func(other bind.Filter) bool { return other.Name == bound.Name }) {
 			problems = append(problems, declared.declaredAt().At(fmt.Errorf("the table has two filters named %s: keep one", bound.Name)))

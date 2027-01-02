@@ -131,3 +131,17 @@ pub mod open_another_tab_first {
         //#endregion tables/saved-views/tabs-4
     }
 }
+
+pub mod show_to_some_users {
+    use crate::models::*;
+    use halogen::table::*;
+    fn tabs() -> Vec<Tab<Product>> {
+        vec![
+            //#region tables/saved-views/tabs-visible-for
+            Tab::new("missing_cost")
+                .filter(Product::cost, None)
+                .visible_for(ProductPolicy::view_cost),
+            //#endregion tables/saved-views/tabs-visible-for
+        ]
+    }
+}

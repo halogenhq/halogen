@@ -491,6 +491,11 @@ pub struct TableAccess {
     // What the user may do with the fields of the filters' forms that keep them from some, by the filter's position.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) filters: Vec<(usize, FieldAccess)>,
+    // The positions of the filters and the tabs that the user may not see.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) hidden_filters: Vec<usize>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) hidden_tabs: Vec<usize>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(super) shows_related_translations: bool,
     pub(super) read_only: bool,

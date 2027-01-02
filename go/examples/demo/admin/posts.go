@@ -293,7 +293,8 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 					Filter(&p.Stage, models.StageInReview).
 					Constraint(&p.ReviewerID, table.IsNull()).
 					BadgeCount().
-					BadgeColor(schema.ColorWarning),
+					BadgeColor(schema.ColorWarning).
+					VisibleFor(policies.AssignReviewer),
 				table.NewTab("scheduled").Label("Scheduled").Icon(schema.IconClock).Scope(scheduled).BadgeCount(),
 			).EmptyStateAction[SyncPartnerFeed]()
 		}).
