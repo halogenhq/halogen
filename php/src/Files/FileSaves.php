@@ -277,7 +277,7 @@ final readonly class FileSaves
             $content = $upload->file();
             $path = FileName::stored($field->directoryOfFiles(), $content, $field->nameFor($upload->name));
             $stored[] = [$field->storage(), $path];
-            if ($field->storage()->disk()->putFileAs(dirname($path) === '.' ? '' : dirname($path), $content, basename($path), $field->storage()->visibility()) === false) {
+            if ($field->storage()->disk()->putFileAs(dirname($path) === '.' ? '' : dirname($path), $content, basename($path), $field->storage()->options()) === false) {
                 throw new RuntimeException("A file could not be written to the disk [{$field->storage()->name()}].");
             }
             [$paths[$file], $names[$path]] = [$path, $upload->name];

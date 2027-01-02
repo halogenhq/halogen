@@ -12,6 +12,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Entries\FileEntry;
 use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
+use Halogen\Files\FileVisibility;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Hidden;
@@ -56,7 +57,7 @@ class PaperResource extends Resource
                     FileUpload::make($paper->scans)->disk('local')->directory('scans')->acceptedFileTypes('application/pdf', '.txt', 'image/*')->maxFiles(3)
                         ->storeFileNamesIn($paper->scan_names)->downloadable()->openable(),
                     Hidden::make($paper->scan_names),
-                    FileUpload::make($paper->poster)->disk('public')->directory('posters')->fileNameUsing(fn (string $name): string => $name)->editableFor('publicize'),
+                    FileUpload::make($paper->poster)->disk('public')->visibility(FileVisibility::Public)->directory('posters')->fileNameUsing(fn (string $name): string => $name)->editableFor('publicize'),
                 ]),
             ]),
             Select::relationship($paper->binder->name)->createOptionForm()->editOptionForm()->tableSelect(),
