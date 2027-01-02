@@ -3,6 +3,8 @@
 //! action that only the contributors' panel registers. Newsletter lists a resource's records under
 //! it, for a user who may list them, which no page of the reference app does.
 
+use std::collections::HashMap;
+
 use halogen::action::{PageAction, PageActions};
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, FormState, Select, TextInput};
@@ -85,6 +87,12 @@ impl TableSource<User> for Report {
     }
 }
 
+// Each error's value is how many errors the call reads.
+async fn read_together(urls: Vec<String>) -> laravel::Result<HashMap<String, usize>> {
+    let count = urls.len();
+    Ok(urls.into_iter().map(|url| (url, count)).collect())
+}
+
 /// A page whose heading names its user, with a widget above and below it and the report under it.
 struct Usage;
 
@@ -135,7 +143,11 @@ impl Page for Usage {
         Some(PageTable::source(
             Report,
             Table::new()
-                .columns((TextColumn::new(CrawlError::url), TextColumn::new(CrawlError::clicks)))
+                .columns((
+                    TextColumn::new(CrawlError::url),
+                    TextColumn::new(CrawlError::clicks),
+                    TextColumn::loaded("read_together", |error: &CrawlError| error.url.clone(), read_together),
+                ))
                 .paginated([2]),
         ))
     }
@@ -589,6 +601,7 @@ async fn a_page_has_its_users_heading_its_widgets_and_its_table(app: Application
         .equals("footerWidgets.0.name", "totals")
         .equals("table.records.total", 3)
         .equals("table.records.data.0.url", "/a")
+        .equals("table.records.data.0.read_together", 2)
         .equals("table.records.data.1.url", "/b");
 }
 

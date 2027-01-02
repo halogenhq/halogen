@@ -191,9 +191,8 @@ pub trait CustomColumn: 'static {
     ///
     /// The column is lazy, as [`TextColumn::related`](crate::table::TextColumn::related)'s is: the
     /// cell shows a placeholder until the table shows and asks for its page's values, which one
-    /// [`load`](crate::form::RelatedValue::load) reads. A relation manager's and a table widget's rows,
-    /// which carry their lazy values with them, show none. The column loads the values itself, so give
-    /// it the field's `visible_for`.
+    /// [`load`](crate::form::RelatedValue::load) reads. A relation manager's and a table widget's rows
+    /// carry the values. The column loads them itself, so give it the field's `visible_for`.
     ///
     /// # Panics
     ///

@@ -326,6 +326,9 @@ func (mp *managed) table(r *web.Request) (schema.RelationManagerTable, error) {
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
+	if err := resource.fillLoadedColumns(r, listing); err != nil {
+		return schema.RelationManagerTable{}, err
+	}
 	indicators := listing.FilterIndicators
 	if len(indicators) == 0 {
 		indicators = nil

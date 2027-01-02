@@ -242,8 +242,8 @@ func NewComputedTextColumn[M, V any](name string, state func(ctx context.Context
 //
 // The column is [TextColumn.Lazy]: the cell shows a placeholder until the
 // table shows and asks for its page's values, so the rows don't wait for the
-// service. A relation manager's and a table widget's rows, which carry their
-// lazy values with them, show none. The list can't sort or search it.
+// service. A relation manager's and a table widget's rows carry the values.
+// The list can't sort or search it.
 func NewLoadedTextColumn[M any, K comparable, V any](name string, key func(record *M) K, load func(ctx context.Context, keys []K) (map[K]V, error)) *TextColumn {
 	c := NewComputedTextColumn(name, func(context.Context, *M) *V { return nil }).Lazy()
 	c.computed = reflect.TypeFor[V]()

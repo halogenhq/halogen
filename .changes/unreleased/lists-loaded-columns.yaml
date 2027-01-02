@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust and Go, a column that loads its values for a whole page, such as a plugin's tags or photos, shows them in a relation manager and in a table on a page or a dashboard, where it stayed empty.
+time: 2027-01-02T13:15:00.000000+07:00

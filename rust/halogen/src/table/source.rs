@@ -286,10 +286,15 @@ pub(crate) async fn records_of<R: Row>(
 ) -> laravel::Result<Value> {
     let shown = index_attributes(resource);
     let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
+    let found: Vec<_> = page
+        .rows
+        .iter()
+        .map(|row| ErasedRecord::new(&resource.slug, row))
+        .collect();
     let mut rows = Vec::with_capacity(page.rows.len());
-    for row in &page.rows {
+    for (row, record) in page.rows.iter().zip(&found) {
         let mut values = attributes_of(row, &shown, Map::new())?;
-        values.extend(table.computed_states(&ErasedRecord::new(&resource.slug, row), LazyStates::Inline));
+        values.extend(table.computed_states(record, LazyStates::Inline));
         if let Some(title) = title {
             values.insert(schema::RECORD_TITLE.to_owned(), Value::String(title(row)));
         }
@@ -298,6 +303,7 @@ pub(crate) async fn records_of<R: Row>(
     let mut records = source_page(rows, page.total, asked.page, asked.per_page, page_name)?;
     resolve_image_urls(table, &mut records, R::KEY, can, PrivateFiles::Links).await?;
     table.render_values(&mut records);
+    table.fill_loaded_columns(&mut records, &found).await?;
     Ok(records)
 }
 

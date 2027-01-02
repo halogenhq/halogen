@@ -66,10 +66,9 @@ func NewComputedCustomColumn[M, V any](name, component string, state func(ctx co
 //
 // The column is lazy, as [NewRelatedTextColumn]'s is: the cell shows a
 // placeholder until the table shows and asks for its page's values, which
-// one Load reads. A relation manager's and a table widget's rows, which
-// carry their lazy values with them, show none. Sortable or Searchable on
-// it keeps the panel from booting. The column loads the values itself, so
-// give it the field's VisibleFor.
+// one Load reads. A relation manager's and a table widget's rows carry the
+// values. Sortable or Searchable on it keeps the panel from booting. The
+// column loads the values itself, so give it the field's VisibleFor.
 func NewRelatedCustomColumn[M, V any](name, component string, value RelatedLoader[M, V]) *CustomColumn {
 	c := &CustomColumn{component: component}
 	c.column = newColumn(c, nil)

@@ -475,8 +475,8 @@ impl TableSpec {
     /// what the columns' closures, such as `tooltip_with`, give its cells, by column name, and under
     /// [`MAX_VALUES`](schema::MAX_VALUES) the maximums of its progress columns, by column name. The
     /// [`lazy`](super::TextColumn::lazy) columns' values are among them when `lazy` is
-    /// [`LazyStates::Inline`], where a [`loaded`](super::TextColumn::loaded) column's is `null`, since
-    /// no page asks for it later.
+    /// [`LazyStates::Inline`], where a [`loaded`](super::TextColumn::loaded) column's is `null` until
+    /// the page's [`loaded_states`](Self::loaded_states) take its place.
     pub fn computed_states(&self, record: &ErasedRecord<'_>, lazy: LazyStates) -> Map<String, Value> {
         let mut states: Map<String, Value> = self
             .shown_columns()
@@ -551,6 +551,26 @@ impl TableSpec {
             }
         }
         Ok(states)
+    }
+
+    /// Gives each row of `records`, a paginator of `found`, its [`loaded_states`](Self::loaded_states), for a page that
+    /// asks for none later.
+    pub(crate) async fn fill_loaded_columns(
+        &self,
+        records: &mut Value,
+        found: &[ErasedRecord<'_>],
+    ) -> laravel::Result<()> {
+        if !self.has_lazy_columns() {
+            return Ok(());
+        }
+        let loaded = self.loaded_states(found).await?;
+        let rows = records.get_mut("data").and_then(Value::as_array_mut);
+        for (row, values) in rows.into_iter().flatten().zip(loaded) {
+            if let Value::Object(row) = row {
+                row.extend(values);
+            }
+        }
+        Ok(())
     }
 
     /// Whether a column that the table shows is [`lazy`](super::TextColumn::lazy).

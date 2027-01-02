@@ -326,7 +326,7 @@ impl<M, V> TextColumn<M, V, Loaded> {
     ///
     /// The column is [`lazy`](TextColumn::lazy): the cell shows a placeholder until the table shows
     /// and asks for its page's values, so the rows don't wait for the service. A relation manager's
-    /// and a table widget's rows, which carry their lazy values with them, show none.
+    /// and a table widget's rows carry the values.
     #[track_caller]
     pub fn loaded<K, F, L, Fut>(name: &'static str, key: F, load: L) -> Self
     where
