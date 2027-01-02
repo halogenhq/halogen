@@ -9,13 +9,16 @@ final class Took
 {
     public static function of(int $milliseconds): string
     {
-        $text = match (true) {
+        // A line breaks before a number alone, so that none parts a number from its unit.
+        return (string) preg_replace('/ (?!\d)/', "\u{A0}", self::text($milliseconds));
+    }
+
+    private static function text(int $milliseconds): string
+    {
+        return match (true) {
             $milliseconds < 1_000 => __(':count ms', ['count' => $milliseconds]),
             $milliseconds < 60_000 => __(':count s', ['count' => sprintf('%d.%d', intdiv($milliseconds, 1_000), intdiv($milliseconds, 100) % 10)]),
             default => __(':minutes min :seconds s', ['minutes' => intdiv($milliseconds, 60_000), 'seconds' => intdiv($milliseconds, 1_000) % 60]),
         };
-
-        // A line breaks before a number alone, so that none parts a number from its unit.
-        return (string) preg_replace('/ (?!\d)/', "\u{A0}", $text);
     }
 }
