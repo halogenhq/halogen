@@ -33,6 +33,7 @@ The session provider of these applications finds nobody, so a signed-in request 
 | `discussions_in_panels.rs` | A page's discussion in each panel and tenant |
 | `error_messages.rs` | What a toast and the HTTP API tell a user of an error, on a store whose every write fails |
 | `guest_access.rs` | What a guest may open, and what stays closed |
+| `hidden_columns.rs` | What a save does with a field whose column the model doesn't serialize, on a page and in a repeater's items |
 | `icon_sets.rs` | Icon sets: their order under the panel's own icons, their drawings in a response, and their refusals |
 | `mcp_links.rs` | The link to the panel's page where the user of an AI client that takes no form confirms a run |
 | `modal_forms.rs` | An action's modal fields, live and with options, asking at the action's own address wherever it stands |

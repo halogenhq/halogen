@@ -17,14 +17,17 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $email
  * @property string|null $plan
  * @property string|null $door_code
+ * @property bool $is_guarded
  * @property int|null $band_id
  */
 #[Guarded([])]
-#[Hidden(['door_code'])]
+#[Hidden(['door_code', 'is_guarded'])]
 #[UsePolicy(HallPolicy::class)]
 final class Hall extends Model
 {
     use SoftDeletes;
+
+    protected $casts = ['is_guarded' => 'boolean'];
 
     /** @return BelongsTo<Band, $this> */
     public function band(): BelongsTo

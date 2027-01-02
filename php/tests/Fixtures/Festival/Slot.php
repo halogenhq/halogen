@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Tests\Fixtures\Festival;
 
 use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,11 +17,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $minutes
  * @property string|null $room
  * @property string|null $poster
+ * @property string|null $pin
  * @property bool $confirmed
  * @property bool $secret
  * @property int $position
  */
 #[Guarded([])]
+#[Hidden(['pin'])]
 #[UsePolicy(SlotPolicy::class)]
 final class Slot extends Model
 {

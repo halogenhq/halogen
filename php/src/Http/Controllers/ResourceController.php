@@ -298,7 +298,7 @@ final readonly class ResourceController
     {
         try {
             $edit = $this->resource->isSimple() ? ActionGroup::within($this->resource->resolveTable()->recordActions, EditAction::class)[0] ?? null : null;
-            $saved = $this->writer->update($this->resource, $save->updated(), $request->request->all(), fn (): ?string => $save->version, write: $edit?->write, isWhole: RecordForm::isWhole($request), button: $save->button);
+            $saved = $this->writer->update($this->resource, $save->updated(), $request->request->all(), fn (): ?string => $save->version, write: $edit?->write, as: RecordForm::sentAs($request), button: $save->button);
         } catch (StaleRecord $stale) {
             $stale->flash();
 
