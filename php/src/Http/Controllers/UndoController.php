@@ -38,6 +38,9 @@ use Throwable;
  */
 final readonly class UndoController
 {
+    /** As many as a bulk action's toast gives. */
+    private const int MAX_REASONS = 3;
+
     /** @var \Halogen\Resource<Model> */
     private Resource $resource;
 
@@ -57,17 +60,19 @@ final readonly class UndoController
     public function store(): RedirectResponse
     {
         [$undos, $ends, $call] = $this->undos->claim($this->resource, $this->token);
-        $written = [];
+        $written = $reasons = [];
         $kept = $refused = 0;
         $undone = null;
-        $run = function () use ($undos, $call, &$written, &$kept, &$refused, &$undone): void {
+        $run = function () use ($undos, $call, &$written, &$kept, &$refused, &$reasons, &$undone): void {
             foreach ($undos as $undo) {
                 try {
                     $written[] = $this->writer->undo($this->resource, $undo);
                 } catch (StaleRecord) {
                     $kept++;
                 } catch (Throwable $failure) {
-                    self::isRefusal($failure) ? $refused++ : throw $failure;
+                    self::isRefusal($failure) || throw $failure;
+                    $refused++;
+                    $reasons[] = self::reason($failure);
                 }
             }
             $undone = $call === null ? null : $this->conversations->undid($call, new UndoneRun($kept, $refused, count($written)));
@@ -86,7 +91,7 @@ final readonly class UndoController
         if (count($written) === 1 && count($undos) === 1) {
             $this->saved->told($this->resource, $undos[0]->previous === null ? 'resources.notifications.restored' : 'actions.undo.change_undone', $written[0]);
         } else {
-            $this->summary(count($written), $kept, $refused)->send();
+            $this->summary(count($written), $kept, $refused, array_filter($reasons, is_string(...)))->send();
         }
 
         return redirect()->back(fallback: $this->resources->url($this->resource, 'index'));
@@ -100,8 +105,11 @@ final readonly class UndoController
         return response()->noContent();
     }
 
-    private function summary(int $written, int $kept, int $refused): Notification
+    /** @param array<string> $reasons Those of the refusals that say more than that the user may not. */
+    private function summary(int $written, int $kept, int $refused, array $reasons): Notification
     {
+        $given = array_slice(array_unique($reasons), 0, self::MAX_REASONS);
+        $unexplained = $refused - count(array_intersect($reasons, $given));
         $catalog = Catalog::current();
         $toast = Notification::make($catalog->message($written === 0 ? 'actions.undo.nothing' : 'actions.undo.undone'))->status(match (true) {
             $written === 0 => Status::Danger,
@@ -110,11 +118,17 @@ final readonly class UndoController
         });
         $lines = array_map(
             fn (int $count, string $key): string => $catalog->choice($key, $count, ['label' => $count === 1 ? $this->resource->modelLabel() : $this->resource->pluralModelLabel()]),
-            array_filter([$kept, $refused]),
-            array_intersect_key(['actions.undo.kept', 'actions.undo.refused'], array_filter([$kept, $refused])),
+            array_filter([$kept, $unexplained]),
+            array_intersect_key(['actions.undo.kept', 'actions.undo.refused'], array_filter([$kept, $unexplained])),
         );
+        array_push($lines, ...$given);
 
         return $lines === [] ? $toast : $toast->body(implode(' ', $lines));
+    }
+
+    private static function reason(Throwable $refusal): ?string
+    {
+        return $refusal instanceof HttpExceptionInterface && ! in_array($refusal->getStatusCode(), [403, 404], true) && $refusal->getMessage() !== '' ? $refusal->getMessage() : null;
     }
 
     /** What the user can't change about one record, which leaves the others theirs to take back. */

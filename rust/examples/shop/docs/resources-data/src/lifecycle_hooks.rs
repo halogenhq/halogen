@@ -383,6 +383,48 @@ pub mod add_save_counter_2 {
     //#endregion resources/lifecycle-hooks/stale-saves-2
 }
 
+pub mod trash {
+    use crate::models::{Product, ProductPolicy, User};
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name,
+        soft_deletes = Product::deleted_at
+    )]
+    impl halogen::ResourceHooks for ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components([TextInput::new(Product::name).required().max_length(255)])
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns([TextColumn::new(Product::name).searchable()])
+        }
+
+        //#region resources/lifecycle-hooks/restore
+        async fn before_restore(product: &Product, _user: &User) -> laravel::Result<()> {
+            let taken = Product::query()
+                .filter(Product::name.eq(&product.name))
+                .filter(Product::deleted_at.is_null())
+                .exists()
+                .await?;
+            if taken {
+                return Err(laravel::abort_with(
+                    409,
+                    format!(
+                        "Another product is called {}. Rename it first.",
+                        product.name
+                    ),
+                ));
+            }
+            Ok(())
+        }
+        //#endregion resources/lifecycle-hooks/restore
+    }
+}
+
 pub mod menu {
     use crate::models::{Category, CategoryPolicy, User};
     use halogen::form::{Form, TextInput};

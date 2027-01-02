@@ -92,6 +92,9 @@ pub(crate) struct Undone {
     restored: usize,
     kept: usize,
     refused: usize,
+    // Why, for the refusals that say more than that the user may not.
+    reasons: Vec<String>,
+    explained: usize,
 }
 
 pub(crate) fn collect() {
@@ -412,7 +415,7 @@ pub(crate) async fn restore<U: PanelUser>(
                 undone.title = saved.title;
             }
             Ok(Update::Conflict(_)) => undone.kept += 1,
-            Err(error) if error.status().is_client_error() => undone.refused += 1,
+            Err(error) if error.status().is_client_error() => undone.refuse(&error),
             Err(error) => return Err(error),
         }
     }
@@ -423,14 +426,32 @@ pub(crate) async fn restore<U: PanelUser>(
                 undone.title = title;
                 undone.from_trash = true;
             }
-            Err(error) if error.status().is_client_error() => undone.refused += 1,
+            Err(error) if error.status().is_client_error() => undone.refuse(&error),
             Err(error) => return Err(error),
         }
     }
     Ok(())
 }
 
+// As many as a bulk action's toast gives.
+const MAX_REASONS: usize = 3;
+
 impl Undone {
+    fn refuse(&mut self, error: &laravel::Error) {
+        self.refused += 1;
+        if matches!(error.status(), StatusCode::FORBIDDEN | StatusCode::NOT_FOUND) {
+            return;
+        }
+        let reason = laravel::errors::public_message(error);
+        if !self.reasons.contains(&reason) {
+            if self.reasons.len() == MAX_REASONS {
+                return;
+            }
+            self.reasons.push(reason);
+        }
+        self.explained += 1;
+    }
+
     pub(crate) fn run(&self) -> UndoneRun {
         UndoneRun {
             restored: self.restored as u64,
@@ -464,9 +485,10 @@ impl Undone {
         if self.kept > 0 {
             lines.push(count("actions.undo.kept", self.kept));
         }
-        if self.refused > 0 {
-            lines.push(count("actions.undo.refused", self.refused));
+        if self.refused > self.explained {
+            lines.push(count("actions.undo.refused", self.refused - self.explained));
         }
+        lines.extend(self.reasons);
         let toast = Notification::new(title).status(status);
         if lines.is_empty() {
             toast
@@ -521,6 +543,23 @@ mod tests {
         assert_eq!(undone(2, 1, 0).status(), Status::Warning);
         assert_eq!(undone(2, 0, 1).status(), Status::Warning);
         assert_eq!(undone(0, 1, 1).status(), Status::Danger);
+    }
+
+    #[test]
+    fn a_refusal_counts_without_a_reason_once_three_are_given() {
+        let mut undone = Undone::default();
+        undone.refuse(&laravel::abort(403));
+        for reason in [
+            "The seats are taken.",
+            "The seats are taken.",
+            "Too late.",
+            "Sold.",
+            "Closed.",
+        ] {
+            undone.refuse(&laravel::abort_with(409, reason));
+        }
+        assert_eq!(undone.reasons, ["The seats are taken.", "Too late.", "Sold."]);
+        assert_eq!((undone.refused, undone.explained), (6, 4));
     }
 
     #[tokio::test]
