@@ -526,6 +526,8 @@ fn reversal_key(id: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use laravel::Application;
+
     use super::*;
 
     fn undone(restored: usize, kept: usize, refused: usize) -> Undone {
@@ -545,8 +547,14 @@ mod tests {
         assert_eq!(undone(0, 1, 1).status(), Status::Danger);
     }
 
-    #[test]
-    fn a_refusal_counts_without_a_reason_once_three_are_given() {
+    fn application() -> Application {
+        Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    async fn a_refusal_counts_without_a_reason_once_three_are_given(_app: Application) {
         let mut undone = Undone::default();
         undone.refuse(&laravel::abort(403));
         for reason in [
