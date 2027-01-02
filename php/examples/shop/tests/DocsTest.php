@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductPhoto;
 use App\Models\Redemption;
+use App\Models\Scopes\ActiveScope;
 use App\Models\Store;
 use App\Models\Supplier;
 use App\Models\User;
@@ -47,11 +48,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Testing\PendingCommand;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\artisan;
 
 // The samples of docs/app, which are classes rather than one form or table.
 
@@ -76,17 +80,21 @@ beforeEach(function () {
 
 $classes = [
     Authorization\CustomerResource::class,
+    Authorization\EveryProduct\ProductResource::class,
     Authorization\OrderResource::class,
     Authorization\ProductResource::class,
     Docs\Databases\OrderResource::class,
     Hooks\CategoryResource::class,
     Hooks\CustomerResource::class,
     Hooks\Extra\OrderResource::class,
+    Hooks\Featured\ProductResource::class,
     Hooks\Fill\OrderResource::class,
     Hooks\OrderResource::class,
     Hooks\ProductResource::class,
+    Hooks\Trash\ProductResource::class,
     Lenses\ProductResource::class,
     Trash\ProductResource::class,
+    Labels\Filtered\CategoryResource::class,
     Labels\Heading\OrderResource::class,
     Labels\UserResource::class,
     Pages\Cancel\OrderResource::class,
@@ -230,6 +238,15 @@ it('waits for the menu to publish, and reloads it', function () {
     expect(fn () => $categories->beforeSave(new Category))->toThrow(ConflictHttpException::class);
 });
 
+it('keeps one product on the home page', function () {
+    [$old, $next] = Product::query()->limit(2)->get()->all();
+    $old->forceFill(['featured' => true])->save();
+    $next->forceFill(['featured' => true])->save();
+    (new Hooks\Featured\ProductResource)->afterSave($next);
+
+    expect(Product::query()->where('featured', true)->pluck('id')->all())->toBe([$next->id]);
+});
+
 it('keeps the archived products from the staff', function (Role $role, bool $isSeen) {
     Product::query()->firstOrFail()->forceFill(['status' => ProductStatus::Archived, 'stock' => 3])->save();
     $archived = fn (): bool => (new Authorization\ProductResource)->scopedQuery()->where('status', ProductStatus::Archived)->exists();
@@ -241,6 +258,19 @@ it('keeps the archived products from the staff', function (Role $role, bool $isS
         ->and((new Policies\ViewsProduct)->view(member($role), Product::query()->where('status', ProductStatus::Archived)->firstOrFail()))->toBe($isSeen)
         ->and((new Authorization\Stock(new Authorization\ProductResource))->runningOut())->toBe($low->count());
 })->with([[Role::Admin, true], [Role::Staff, false]]);
+
+it('lists the products that the store hides', function () {
+    $archived = Product::query()->firstOrFail()->forceFill(['status' => ProductStatus::Archived]);
+    $archived->save();
+    Product::addGlobalScope(new ActiveScope);
+
+    try {
+        expect(Product::query()->whereKey($archived->id)->exists())->toBeFalse()
+            ->and((new Authorization\EveryProduct\ProductResource)->scopedQuery()->whereKey($archived->id)->exists())->toBeTrue();
+    } finally {
+        Product::clearBootedModels();
+    }
+});
 
 it('decides who opens the panel', function (string $provider, bool $admin, bool $staff) {
     /** @var class-string<ServiceProvider> $provider */
@@ -306,4 +336,15 @@ it('cancels an open order', function () {
 
     expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
         ->and(Gate::forUser(member(Role::Staff))->inspect('cancel', $order)->message())->toBe('Only a pending or processing order is cancelled.');
+});
+
+it('sets a password from the server', function () {
+    require dirname(__DIR__).'/docs/routes/password.php';
+    $user = member(Role::Staff);
+    $set = artisan('user:password', ['email' => $user->email]);
+    assert($set instanceof PendingCommand);
+    $set->expectsQuestion('New password', 'replacement-password')->assertSuccessful();
+    $set->run();
+
+    expect(Hash::check('replacement-password', $user->refresh()->password))->toBeTrue();
 });

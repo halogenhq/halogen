@@ -326,6 +326,8 @@ When your page has checked who the user is, log them in with `Auth::login`. Then
 
 If your application doesn't log users in to Laravel's session, [give the panel your own guard](index.md#using-another-guard) too.
 
+The [activity log](../resources/activity-log.md#logins) has the logins of your page too, each written when the user opens the panel.
+
 Your access rule, [email verification](registration.md#email-verification) and second factors still apply. [Social login](social-login.md) and logging in with a passkey need the panel's own login page.
 
 ## Listening for logins
@@ -333,19 +335,17 @@ Your access rule, [email verification](registration.md#email-verification) and s
 You may keep a record of logins, or warn a user about one, by listening for an event. :rust[Halogen's own are in `halogen::events`:]:go[Halogen's own are in the `halogen` package:]:php[The panel logs users in through your application's guard, so you listen for Laravel's own, in `Illuminate\Auth\Events`:]
 
 :::rust
-- `LoggedIn` after a login, once the user has passed any second factor. Its `remembered` field says whether "Remember me" brought the user back.
+- `LoggedIn` after a login, once the user has passed any second factor. Its `remembered` field says whether "Remember me" brought the user back. If they logged in [on a page of your application](#using-your-applications-login-page), it comes when they first open a panel.
 - `LoggedOut` after they leave.
 - `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout), and `LoginExpired` after it ended [a login that lasted too long](#login-lifetime).
 - `LoginFailed` when the login form or a [social login](social-login.md) refuses someone.
 - `Lockout` when one of these two is over a limit.
 
-If a login ends on your application's [challenge page](multi-factor-authentication.md#logging-in-with-a-second-factor), listen for Laravel's `LoggedIn` instead.
-
 Signing up also logs the user in, but dispatches [`Registered`](registration.md#testing-registration) instead of `LoggedIn`. The [events reference](../reference/events.md) lists what each one holds.
 :::
 
 :::go
-- `LoggedIn` after a login, once the user has passed any second factor. Its `Remembered` field says whether "Remember me" brought the user back.
+- `LoggedIn` after a login, once the user has passed any second factor. Its `Remembered` field says whether "Remember me" brought the user back. If they logged in [on a page of your application](#using-your-applications-login-page), it comes when they first open a panel.
 - `LoggedOut` after they leave.
 - `LoggedOutForInactivity` after the panel [logged out an idle user](#idle-timeout), and `LoginExpired` after it ended [a login that lasted too long](#login-lifetime).
 - `LoginFailed` when the login form or a [social login](social-login.md) refuses someone.

@@ -1,0 +1,3 @@
+kind: Fixed
+body: The activity log has a login on the application's own page, such as Fortify's or a starter kit's, and one through the panel's own guard, written when the user first opens a panel. `LoggedIn` is dispatched then too in Rust and Go.
+time: 2027-01-02T13:40:00.000000+07:00

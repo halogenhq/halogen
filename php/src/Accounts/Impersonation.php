@@ -82,6 +82,7 @@ final readonly class Impersonation
         $this->switchTo($other);
         $this->factors->forgetPassed($request);
         $request->session()->put(self::name($this->panel->guard), $held);
+        LoginTrail::keep($request->session(), $this->panel->guard, self::key($user));
     }
 
     /** @return array{panel: string, user: string, by: string, password: string, passed: bool} */

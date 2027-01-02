@@ -164,8 +164,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
     /// Keeps the [`activity_log`](Self::activity_log)'s entries for `retention`, as in
     /// `.activity_log_retention(1.year())`, rather than forever: `halogen:prune`, which the
-    /// application schedules, deletes the panel's older entries. A length of months or years counts
-    /// back from the moment of the prune on the calendar.
+    /// panel schedules, deletes its older entries. A length of months or years counts back from the
+    /// moment of the prune on the calendar.
     ///
     /// # Panics
     ///
@@ -331,8 +331,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
     /// Keeps a [`collaboration_drafts`](Self::collaboration_drafts) draft that no edit changed for
     /// `retention`, as in `.collaboration_draft_retention(7.days())`, rather than 30 days:
-    /// `halogen:prune`, which the application schedules, deletes the drafts left idle longer, and the
-    /// next user to open the record's form starts from the field's saved value.
+    /// `halogen:prune`, which the panel schedules, deletes the drafts left idle longer, and the next
+    /// user to open the record's form starts from the field's saved value.
     ///
     /// # Panics
     ///

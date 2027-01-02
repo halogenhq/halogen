@@ -47,6 +47,26 @@ A [relation manager](managing-relationships.md) works the same way. When someone
 
 The history covers relationships with a join table. If the related records hold the key of their owner, as an order's payments do, associating one changes that record, so the entry is in its own history. The history doesn't tell the values of the join table's other columns.
 
+### Logins [#logins]
+
+A login on the panel's own page is in the log as the user signs in. If they sign in [on a page of your application](../users/login.md#using-your-applications-login-page), or through [your own guard](../users/index.md#using-another-guard), the entry is written when they first open the panel. It holds the IP address of that visit.
+
+Each login has one entry, in the panel that the user opens first. If two of your panels share their users, opening the second one adds nothing. A user whom your [access rule](../users/index.md#panel-access) refuses has no entry for a login, and one who still has to pass a second factor has none until they do.
+
+The log can't tell everything that happens outside the panel:
+
+- A login by someone who never opens a panel isn't in it.
+- A wrong password on your application's page isn't in it, and neither is a logout there. To keep those, listen for :rust[`LoginFailed` and `LoggedOut` in `laravel::auth::events`]:go[Laravel's `auth.LoginFailed` and `auth.LoggedOut`]:php[Laravel's `Failed` and `Logout` events].
+- A guard that reads a token or a header on each request logs nobody in, so Laravel has no event for it. The entry says when the browser's session first showed that user. A client that keeps no cookies has a session, and so an entry, for each request.
+
+:::rust
+If someone signs in again without signing out first, the log only knows when your page calls `record_login`.
+:::
+
+:::go
+If someone signs in again without signing out first, the log only knows when your page calls `accounts.RecordLogin`.
+:::
+
 ### Changes to an account [#changes-to-an-account]
 
 Someone who takes over an account often changes its password or adds a passkey of their own. The log tells you what changed, when and from which IP address, so an admin can answer "who turned off my second factor?":
@@ -329,21 +349,7 @@ You may link to the page with a filter for one person using :rust[`ActivityUrl`]
 
 By default, the log keeps every entry. You may set how long to keep them using :rust[`activity_log_retention`]:go[`ActivityLogRetention`]:php[`activityLogRetention`], as in the setup above. :rust[The length of time must be more than zero.]:go[The length of time must be more than zero.]:php[It takes a number of days.] The [`halogen:prune`](../production/queues-and-files.md#schedule-halogenprune) command then deletes older ones.
 
-:::rust
-Run the command every hour from your application's schedule:
-:::
-
-:::go
-The panel adds this command to your schedule and runs it every hour. You only need to run the scheduler.
-:::
-
-:::php
-Run the command every hour from your application's schedule:
-:::
-
-::include[../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/8]{meta='title="src/schedule.rs"'}
-
-::include[../../php/examples/shop/docs/routes/prune.php#resources/activity-log/8]{meta='title="routes/console.php"'}
+The panel puts this command on your schedule and runs it every hour. You only need to run the [scheduler](../production/queues-and-files.md#running-the-scheduler).
 
 ## Testing the log
 

@@ -13,8 +13,7 @@ use Spatie\WebhookClient\Models\WebhookCall;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(web: __DIR__.'/../routes/web.php', health: '/up')
     ->withSchedule(function (Schedule $schedule): void {
-        // Covers that writers dropped and never saved, and the workbooks of the readers' addresses, leave the disk once stale.
-        $schedule->command('halogen:prune')->hourly();
+        // The panels prune their stale files on a schedule of their own.
         $schedule->command(RunHealthChecksCommand::class)->everyMinute();
         $schedule->command('backup:clean')->daily()->at('01:00');
         $schedule->command('backup:run --isolated')->daily()->at('01:30');

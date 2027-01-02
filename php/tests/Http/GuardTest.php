@@ -21,6 +21,7 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -128,6 +129,18 @@ it('ends the session with a logout, and leaves a login that is elsewhere', funct
 
     sends('POST', '/portal/logout', ['X-Customer' => $ada->id])->assertRedirect('/portal');
     sends('GET', '/portal/orders', ['X-Customer' => $ada->id])->assertOk();
+});
+
+it('logs a user whom the guard lets in once a session', function () {
+    $log = Log::spy();
+    [$ada, $eve] = [Customer::join(), Customer::join('eve@example.com')];
+    foreach ([$ada, $ada, $eve, $eve] as $customer) {
+        sends('GET', '/portal/orders', ['X-Customer' => $customer->id])->assertOk();
+    }
+
+    foreach ([$ada, $eve] as $customer) {
+        $log->shouldHaveReceived('info')->with('Panel login', ['panel' => 'portal', 'actor' => $customer->id, 'ip' => '127.0.0.1'])->once();
+    }
 });
 
 it('confirms a user with their password, or with the login that the application dispatched', function () {

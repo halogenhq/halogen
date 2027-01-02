@@ -397,6 +397,26 @@ abstract class Resource
         return [...($this->hasViewPage() && ! $this->hasTab(Page::View) ? [ViewAction::make()] : []), ...($this->deletes() ? [DeleteAction::make()] : [])];
     }
 
+    /**
+     * Runs before a record leaves the trash. An exception leaves it there.
+     *
+     * @param  TModel  $record
+     */
+    public function beforeRestore(Model $record): void {}
+
+    /** @param TModel $record */
+    public function afterRestore(Model $record): void {}
+
+    /**
+     * Runs before a record of the trash is deleted for good. `beforeDelete()` ran as it went there.
+     *
+     * @param  TModel  $record
+     */
+    public function beforeForceDelete(Model $record): void {}
+
+    /** @param TModel $record */
+    public function afterForceDelete(Model $record): void {}
+
     /** @param list<TModel> $records Every record of the list, or of a tree those under the one parent, in their new order. The positions aren't written yet. */
     public function beforeReorder(array $records): void {}
 

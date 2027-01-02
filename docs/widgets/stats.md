@@ -297,7 +297,7 @@ You may turn a card into a link using the :rust[`url`]:go[`URL`]:php[`url`] meth
 
 ::include[../../php/examples/shop/docs/widgets/stats.php#widgets/stats/14]
 
-You don't need to write the address by hand. :rust[`ListUrl`]:go[`widgets.NewListURL`]:php[`ListUrl`] builds the URL of a resource's list with a tab or filter already selected:
+You don't need to write the address by hand. :rust[`ListUrl`]:go[`widgets.NewListURL`]:php[`ListUrl`] builds the [address of a list](../resources/labels-and-urls.md#filtered-list) with a tab or filter already selected:
 
 ::include[../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/15]
 

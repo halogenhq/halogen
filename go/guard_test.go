@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -190,6 +191,22 @@ func TestAGuardsGuestLogsInOnTheApplicationsPageAndComesBack(t *testing.T) {
 	browser.Post("/login/7", nil).AssertRedirectContains("/portal/orders")
 	browser.Get("/portal/orders").AssertOK().AssertSee("Orders of 7")
 	browser.WithHeader("X-Shopper", strconv.Itoa(blockedShopper)).Get("/portal/orders").AssertForbidden()
+}
+
+func TestAUserWhomTheGuardLetsInIsOnTheTrailOnceASession(t *testing.T) {
+	client, _ := portalClient(t, asItIs)
+	events := eventtest.New(client)
+	browser := client.Client.NewBrowser().WithoutRedirects()
+	for _, id := range []string{"7", "7", strconv.Itoa(blockedShopper), "6", "6"} {
+		browser.WithHeader("X-Shopper", id).Get("/portal/orders")
+	}
+	var actors []string
+	for _, login := range events.Dispatched[halogen.LoggedIn]() {
+		actors = append(actors, login.Panel+" "+login.Actor)
+	}
+	if want := []string{"/portal 7", "/portal 6"}; !slices.Equal(actors, want) {
+		t.Errorf("the logins are %v, want %v", actors, want)
+	}
 }
 
 func TestAUserOfTheSessionGuardIsAGuestToAGuard(t *testing.T) {

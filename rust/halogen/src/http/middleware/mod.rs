@@ -13,7 +13,6 @@ mod maintenance;
 mod page_expired;
 mod page_response;
 mod read_session;
-mod record_remembered_login;
 mod redirect_if_authenticated;
 mod request_context;
 mod require_tenant_subscription;

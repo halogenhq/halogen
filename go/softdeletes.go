@@ -33,6 +33,45 @@ func (r *Resource[M, U]) SoftDeletes(field func(*M) **time.Time) *Resource[M, U]
 	return r
 }
 
+// BeforeRestore sets the hook that runs before the resource takes record out
+// of the trash. An error leaves it there, and the user reads the message of
+// a web.Errorf. It needs SoftDeletes.
+func (r *Resource[M, U]) BeforeRestore(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
+	r.engine.lifecycle.beforeRestore = hookOver(hook)
+
+	return r
+}
+
+// AfterRestore sets the hook that runs once the resource took record out of
+// the trash. An error puts it back. It needs SoftDeletes.
+func (r *Resource[M, U]) AfterRestore(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
+	r.engine.lifecycle.afterRestore = hookOver(hook)
+
+	return r
+}
+
+// BeforeForceDelete sets the hook that runs before the resource deletes
+// record, which is in the trash, for good. An error leaves it there. It needs
+// SoftDeletes, and BeforeDelete ran as the record went to the trash.
+func (r *Resource[M, U]) BeforeForceDelete(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
+	r.engine.lifecycle.beforeForceDelete = hookOver(hook)
+
+	return r
+}
+
+// AfterForceDelete sets the hook that runs once the resource deleted record
+// for good, with the record as it was. An error keeps it in the trash. It
+// needs SoftDeletes.
+func (r *Resource[M, U]) AfterForceDelete(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
+	r.engine.lifecycle.afterForceDelete = hookOver(hook)
+
+	return r
+}
+
+func (l *resourceLifecycle) hasTrashHook() bool {
+	return l.beforeRestore != nil || l.afterRestore != nil || l.beforeForceDelete != nil || l.afterForceDelete != nil
+}
+
 func (r *resource) bootTrash(probe *bind.Probe) []error {
 	var problems []error
 	if r.hasSoftDeletes() {
@@ -52,6 +91,9 @@ func (r *resource) bootTrash(probe *bind.Probe) []error {
 		if len(missing) > 0 {
 			problems = append(problems, fmt.Errorf("SoftDeletes needs Restore and ForceDelete on its policy, which lacks %s: add what is missing", andList(missing)))
 		}
+	}
+	if !r.hasSoftDeletes() && r.lifecycle.hasTrashHook() {
+		problems = append(problems, errors.New("it has a hook of its trash, but keeps none: add SoftDeletes, or drop BeforeRestore, AfterRestore, BeforeForceDelete and AfterForceDelete"))
 	}
 	for _, filter := range r.resolved.list.Schema.Filters {
 		if filter.Component == "TrashedFilter" {
@@ -227,8 +269,18 @@ func (r *resource) restore(ctx context.Context, record any) error {
 	if err != nil {
 		return err
 	}
+	if r.lifecycle.beforeRestore != nil {
+		if err := r.lifecycle.beforeRestore(ctx, record); err != nil {
+			return err
+		}
+	}
 	if err = r.model.Update(ctx, record, db.Values{r.trash.column: nil}); err != nil {
 		return cmp.Or(rejection(ctx, err), err)
+	}
+	if r.lifecycle.afterRestore != nil {
+		if err := r.lifecycle.afterRestore(ctx, record); err != nil {
+			return err
+		}
 	}
 	title, err := r.reportedTitle(ctx, record)
 	if err != nil {
@@ -245,12 +297,22 @@ func (r *resource) forceDelete(ctx context.Context, record any) error {
 	if err != nil {
 		return err
 	}
+	if r.lifecycle.beforeForceDelete != nil {
+		if err := r.lifecycle.beforeForceDelete(ctx, record); err != nil {
+			return err
+		}
+	}
 	deleted, err := r.deletedEvent(ctx, record)
 	if err != nil {
 		return err
 	}
 	if err = inUse(ctx, r.model.Delete(ctx, record)); err != nil {
 		return err
+	}
+	if r.lifecycle.afterForceDelete != nil {
+		if err := r.lifecycle.afterForceDelete(ctx, record); err != nil {
+			return err
+		}
 	}
 	if err = files.deleteAfterCommit(r.logged(ctx), deleted); err != nil {
 		return err

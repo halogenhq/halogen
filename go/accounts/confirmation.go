@@ -51,8 +51,10 @@ func RequirePasswordConfirmation(ctx context.Context) error {
 // confirmation when the panel forces the user to set up their first second
 // factor, and for a user who has neither a password nor a second factor to
 // confirm with. A panel with an IdleTimeout or a LoginLifetime counts from
-// it, and refuses a login without one.
+// it, and refuses a login without one. The first panel that the user opens
+// then dispatches a LoggedIn.
 func RecordLogin(r *web.Request, user auth.Authenticatable) {
 	accountsession.ForgetEnd(r.Session())
+	accountsession.ForgetTold(r.Session(), user)
 	accountsession.PutConfirmed(r.Session(), accountsession.LoggedInKey, user, date.Now(r))
 }

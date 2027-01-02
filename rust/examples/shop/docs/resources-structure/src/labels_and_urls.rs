@@ -410,6 +410,30 @@ pub mod prefill_creation {
     //#endregion resources/labels-and-urls/linking-5
 }
 
+pub mod link_filtered_list {
+    //#region resources/labels-and-urls/filtered-list
+    use halogen::table::{Table, TextColumn};
+    use halogen::widgets::ListUrl;
+
+    use crate::admin::resources::ProductResource;
+    use crate::models::Category;
+
+    pub fn table(table: Table<Category>) -> Table<Category> {
+        table.columns((
+            TextColumn::new(Category::name).sortable().searchable(),
+            TextColumn::count(Category::products)
+                .label("Products")
+                .url_with(|category: &Category| {
+                    ListUrl::<ProductResource>::new()
+                        .filter_named("category", category.id.to_string().as_str())
+                        .url()
+                        .ok()
+                }),
+        ))
+    }
+    //#endregion resources/labels-and-urls/filtered-list
+}
+
 pub mod middleware_stack {
     //#region resources/labels-and-urls/routes-1
     use laravel::Application;
