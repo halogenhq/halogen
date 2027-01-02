@@ -303,6 +303,7 @@ test('the assistant takes the focus from its shortcut, closes from it, and reads
     await page.keyboard.type('What waits for a review?');
     await page.keyboard.press('Enter');
     await expect(answers(panel, en)).toHaveCount(1);
+    await expect(panel.getByRole('button', { name: en['assistant.stop'], exact: true })).toHaveCount(0);
     const answer = en['assistant.answer'].replace(':answer', closing('What waits for a review?', 'en'));
     await expect.poll(announced, 'the answer is read as it ends').toContain(answer);
     await expect(composer, 'the focus stays where the user put it').toBeFocused();
