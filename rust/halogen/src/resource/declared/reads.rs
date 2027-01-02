@@ -146,7 +146,12 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
                 Some(user) if narrowing.is_of_page() && self.moves_in_tree(user).await? => narrowing.moving_in_tree(),
                 _ => narrowing,
             };
-            let mut index = index(self.engine(user), query, narrowing).await?;
+            let engine = if narrowing.names_no_parent() {
+                self.relating_engine(user)
+            } else {
+                self.engine(user)
+            };
+            let mut index = index(engine, query, narrowing).await?;
             self.add_to_index(user, &mut index).await?;
             self.link_to_pages(&mut index)?;
             Ok(index)
@@ -352,7 +357,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         if self.parts.model.is_none() {
             return Box::pin(async { Ok(None) });
         }
-        find_key(self.engine(Some(user)), column, value)
+        find_key(self.relating_engine(Some(user)), column, value)
     }
 
     fn existing_keys<'a>(&'a self, keys: &'a [String]) -> BoxFuture<'a, Vec<String>> {
@@ -398,7 +403,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
             let page = Paginator::new(Vec::new(), 0, options.limit(), options.page());
             return Box::pin(async move { Ok(page) });
         }
-        record_options(self.engine(Some(user)), options)
+        record_options(self.relating_engine(Some(user)), options)
     }
 
     fn record_options_for<'a>(
@@ -410,14 +415,14 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         if self.parts.model.is_none() {
             return Box::pin(async move { Ok(vec![None; keys.len()]) });
         }
-        record_options_for(self.engine(user), options, keys)
+        record_options_for(self.relating_engine(user), options, keys)
     }
 
     fn reported_titles<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<schema::SelectOption>> {
         if self.parts.model.is_none() {
             return Box::pin(async { Ok(Vec::new()) });
         }
-        reported_titles(self.engine(Some(user)), keys)
+        reported_titles(self.relating_engine(Some(user)), keys)
     }
 
     fn missing_keys<'a>(&'a self, keys: &'a [Value]) -> BoxFuture<'a, Vec<String>> {
@@ -431,7 +436,7 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
         if self.parts.model.is_none() {
             return Box::pin(async { Ok(false) });
         }
-        can_choose(self.engine(Some(user)), options, keys)
+        can_choose(self.relating_engine(Some(user)), options, keys)
     }
 
     fn record_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {

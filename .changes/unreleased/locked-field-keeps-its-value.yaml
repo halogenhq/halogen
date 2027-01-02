@@ -1,0 +1,3 @@
+kind: Fixed
+body: A disabled or read-only field on the edit page keeps its saved value, where one that derives its value from another field showed a value that no save keeps.
+time: 2027-01-02T06:40:00.000000+07:00

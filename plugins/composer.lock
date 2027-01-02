@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7e45471861af94b0047fb66e76c19a7b",
+    "content-hash": "e6fd29e24c457ef94bc806df952fb94e",
     "packages": [
         {
             "name": "brick/math",
@@ -1455,7 +1455,7 @@
                 "pestphp/pest": "^5.4",
                 "pestphp/pest-plugin-laravel": "^5.0",
                 "phpstan/extension-installer": "^1.4.4",
-                "phpstan/phpstan": "2.4.0",
+                "phpstan/phpstan": "2.4.1",
                 "pusher/pusher-php-server": "^7.3",
                 "web-auth/webauthn-lib": "^5.3.18"
             },
@@ -10943,11 +10943,11 @@
         },
         {
             "name": "phpstan/phpstan",
-            "version": "2.4.0",
+            "version": "2.4.1",
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/ea68c21b4f16a6969196a8c663dcf58e7bae5504",
-                "reference": "ea68c21b4f16a6969196a8c663dcf58e7bae5504",
+                "url": "https://api.github.com/repos/phpstan/phpstan/zipball/bbf7021779e4d878e07921175373886dc8464944",
+                "reference": "bbf7021779e4d878e07921175373886dc8464944",
                 "shasum": ""
             },
             "require": {
@@ -11003,7 +11003,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-04T09:27:29+00:00"
+            "time": "2026-12-21T22:18:31+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",

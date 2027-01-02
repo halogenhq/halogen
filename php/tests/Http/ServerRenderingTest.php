@@ -161,7 +161,8 @@ it('writes the server of every panel with ssr()', function () {
     // A page names its messages and its version as the server knows them.
     foreach (['/drawn', 'http://write.example.com/'] as $at => $url) {
         get($url)->assertOk()->assertSee('Drawn on the server');
-        $page = asked()[$at] ?? [];
+        $asked = asked();
+        $page = $asked[$at] ?? [];
         $messages = data_get($page, 'props.panel.catalogUrl');
         assert(is_string($messages));
         expect(serverFiles()['messages'][$messages]['layout.direction'])->toBe('ltr')->and(serverFiles()['versions'])->toContain($page['version']);

@@ -88,6 +88,7 @@ pub use crate::resource::engine::relations::{
     ReadsRelatedTitle, ReadsTitleAlone, RelatedPeek, RelatedTitle, RelatesOne, RelatesSeveral, RelationColumn,
     RelationFact, related_links, related_peeks,
 };
+pub use crate::resource::engine::required::{RelationField, RequiresNoRecord, RequiresRecord, load_related};
 pub use crate::resource::engine::source::{ModelSource, RecordSource};
 pub use crate::resource::engine::viewer::Viewer;
 pub use crate::resource::engine::writer::{ChildAccess, Writer, Writing};

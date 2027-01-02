@@ -384,7 +384,12 @@ test.describe('on a phone', () => {
 
 test('a page that goes with the focus in a field leaves no warning', async ({ page }) => {
     const warnings: string[] = [];
-    page.on('console', (message) => message.type() === 'warning' && warnings.push(message.text()));
+    page.on('console', (message) => {
+        // WebKit warns of a chunk that was preloaded for a page which the user left before it ran.
+        if (message.type() === 'warning' && !message.text().includes('preloaded using link preload')) {
+            warnings.push(message.text());
+        }
+    });
     await page.goto('/admin/forge/posts');
     await navigation(page).getByRole('link', { name: 'New post', exact: true }).click();
     await page.getByLabel('Title', { exact: true }).focus();

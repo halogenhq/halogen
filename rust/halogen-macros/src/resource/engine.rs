@@ -116,7 +116,8 @@ pub(super) fn model_facts(
                 ColumnFact, ColumnType, DateColumn as _, DescribedColumn as _, GroupedColumn as _, Named,
                 NullableColumn as _, NumberColumn as _, OtherColumn as _, ReadsRelatedTitle as _,
                 ReadsTitleAlone as _, RelatedTitle, RelatesOne as _, RelatesSeveral as _, RelationColumn,
-                RelationFact, RequiredColumn as _, TextColumnType as _, TypedColumn as _,
+                RelationFact, RelationField, RequiredColumn as _, RequiresNoRecord as _, RequiresRecord as _,
+                TextColumnType as _, TypedColumn as _,
                 UndescribedColumn as _, UnsearchedColumnType as _, UntypedColumn as _, ValueColumnType as _,
             };
             #kept

@@ -170,7 +170,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const fieldsOf = () => shown(options.components, options.operation);
 
     const start = initialValues(fieldsOf(), options.record);
-    let values = options.draft ? drafted(fieldsOf(), start, options.draft) : start;
+    let values = options.draft ? drafted(fieldsOf(), start, options.draft, options.operation) : start;
     // Inertia's form keeps `defaults` for `isDirty`, and the form its own `base` to merge from, which a save that lands
     // on another page leaves behind.
     let defaults = start;
@@ -216,7 +216,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // The moves of lists' items since the oldest request in flight, a save among them, each after the edit it counts as:
     // an answer to a request sent before names the items by where they were.
     let moves: { edit: number; list: string; from: number[] }[] = [];
-    let following = followers(fieldsOf(), values);
+    let following = followers(fieldsOf(), values, options.operation);
     // A save that waits for the save it merged, or for the live changes, validations, actions and visits before it.
     let resubmit: Submission | null = null;
     // The run of a modal that its user submitted while the page was saving, until the save lands.
@@ -403,7 +403,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
     const startFrom = (start: FormValues, kept: FormValues) => {
         base = start;
-        following = followers(fieldsOf(), kept);
+        following = followers(fieldsOf(), kept, options.operation);
         // An answer to a request about the values before is stale.
         latest++;
         setDefaults(start);
@@ -1341,8 +1341,8 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
 
 // The draft's values, as if the user had typed them: a field that follows the one it derives from takes its derived
 // value, unless the draft holds a value of its own.
-function drafted(fields: FormField[], initial: FormValues, draft: FormValues): FormValues {
-    const following = followers(fields, initial);
+function drafted(fields: FormField[], initial: FormValues, draft: FormValues, operation: Operation): FormValues {
+    const following = followers(fields, initial, operation);
     return Object.keys(draft).reduce(
         (values, name) => ({ ...values, ...derivedValues(fields, following, name, values), ...draft }),
         { ...initial, ...draft },
