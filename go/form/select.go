@@ -797,7 +797,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		if optionsFrom, err = s.parents(probe); err != nil {
 			problems = append(problems, err)
 		}
-		source.options = s.dependentOptions.find
+		source.options = s.find
 	}
 	if s.searchResults != nil {
 		if s.resultLabels == nil {
