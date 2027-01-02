@@ -376,7 +376,7 @@ Its `Handle` method receives the user and the input, and what it returns goes ba
 
 The handler's name is part of its address, so this one is at `/admin/scan-to-ship/ship`. Write the name in lowercase, with hyphens between words, and use it once on the page. You can't use `actions`, because the header actions have that address.
 
-Halogen checks that the user may open the page before the handler runs. If the input isn't valid, it answers with a `422`. A handler may also have an `Authorize` method, for users who may open the page but not run this handler.
+Halogen checks that the user may open the page before the handler runs. If the input isn't valid, it answers with a `422`. A handler may also have an `Authorize(ctx context.Context, user *models.User) error` method, for users who may open the page but not run this handler.
 :::
 
 :::php

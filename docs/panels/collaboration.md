@@ -59,7 +59,7 @@ Run :rust[`laravel migrate`]:go[`laravel migrate`]:php[`php artisan migrate`], t
 
 ::include[../../php/examples/shop/docs/app/Collaboration/Snippets.php#panels/collaboration/2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-If a field is collaborative and the panel has no table for it, :rust[the application doesn't start]:go[the application doesn't start]:php[the panel shows an error while `APP_DEBUG` is on]. If there is no socket server, users get an ordinary editor.
+If a field is collaborative and the panel has no table for it or no broadcasting, :rust[the application doesn't start]:go[the application doesn't start]:php[the panel shows an error while `APP_DEBUG` is on]. If there is no socket server, users get an ordinary editor.
 
 ### How the text is saved
 

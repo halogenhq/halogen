@@ -87,7 +87,7 @@ To see it work, open the panel in two tabs and ship an order in one of them. You
 
 ::include[../../php/examples/shop/docs/app/Realtime/ShippingNews.php#panels/realtime/set-up-5]{meta='title="app/Admin/ShippingNews.php"'}
 
-If nothing arrives, check that the worker is running, then read about the connection in :rust[[Laravel's documentation](https://laravel.com/rust/docs/0.x/broadcasting)]:go[[Laravel's documentation](https://laravel.com/go/docs/0.x/broadcasting)]:php[[Laravel's documentation](https://laravel.com/docs/broadcasting)].
+If nothing arrives, run :rust[`laravel halogen:doctor`]:go[`laravel halogen:doctor`]:php[`php artisan halogen:doctor`] with the settings of that server. Outside `local` and `testing`, it says when the broadcast connection names no Reverb server, and Halogen works with no other kind. Then check that the worker is running, and read about the connection in :rust[[Laravel's documentation](https://laravel.com/rust/docs/0.x/broadcasting)]:go[[Laravel's documentation](https://laravel.com/go/docs/0.x/broadcasting)]:php[[Laravel's documentation](https://laravel.com/docs/broadcasting)].
 
 ## Going to production [#production]
 
@@ -122,6 +122,8 @@ By default, the user decides when a list reloads, so rows don't move while they 
 ::include[../../php/examples/shop/docs/app/Realtime/OrderResource.php#panels/realtime/live-data-1]{meta='title="app/Admin/OrderResource.php"'}
 
 The list keeps its search, filters, order and page.
+
+The panel doesn't start if a list uses this method and the panel has no [broadcasting](#set-up). The same is true for a list that [follows your own events](#following-changes-outside-the-panel).
 
 ### Following changes outside the panel
 

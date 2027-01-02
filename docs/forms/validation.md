@@ -225,6 +225,10 @@ You may refuse a value that another record already has using :rust[`unique`]:go[
 
 When your team edits a product, it may keep its own code.
 
+:::php
+If the field may stay empty, make its column nullable and call `nullable` on the field too. Each empty one is then saved as `null`. Otherwise it is saved as an empty text, which a unique index takes only once, so the panel doesn't start.
+:::
+
 :::warning
 Also add a unique index to the column. Two people may save the same value at the same moment, and only the database can refuse the second one. The form then shows the error under the field, as if the first save had come earlier.
 :::

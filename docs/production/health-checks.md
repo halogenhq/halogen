@@ -162,6 +162,7 @@ Some settings are fine while you develop but not in production. The command repo
 - The cache store is `discard`, which keeps nothing. Failed logins aren't counted, and a queued action says that it didn't run, even when it did. Set `CACHE_STORE` to a store that your servers share, such as `database`.
 - The mailer is `log`, so nobody gets the panel's emails, such as a link to reset a password. The command only reports this if your panel sends emails.
 - The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
+- `broadcasting` is on, and the broadcast connection isn't a [Reverb server](../panels/realtime.md#set-up). Lists then ask every 15 seconds, and no page gets a broadcast notification. Set `BROADCAST_CONNECTION` and the `REVERB_*` settings.
 - The queue uses `sync`, or the session is kept in a cookie. [Choose others](deployment.md#setting-the-environment).
 - A language of the panel has no messages, so the panel is in English. [Add the translations](../panels/languages.md#translations).
 - A translation of one of Halogen's messages lost a placeholder, such as `:count`, so your team doesn't see the value. [Write it back](../panels/languages.md#translations).
@@ -173,6 +174,7 @@ Some settings are fine while you develop but not in production. The command repo
 - The cache store is `discard`, which keeps nothing. Failed logins aren't counted, and a queued action says that it didn't run, even when it did. Set `CACHE_STORE` to a store that your servers share, such as `database`.
 - The mailer is `log`, so nobody gets the panel's emails, such as a link to reset a password. The command only reports this if your panel sends emails.
 - The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
+- `Broadcasting` is on, and the broadcast connection isn't a [Reverb server](../panels/realtime.md#set-up). Lists then ask every 15 seconds, and no page gets a broadcast notification. Set `BROADCAST_CONNECTION` and the `REVERB_*` settings.
 - The queue uses `sync`, or the session is kept in a cookie. [Choose others](deployment.md#setting-the-environment).
 - The application is built with another minor of Laravel than Halogen runs on. [Upgrade the two together](../prologue/upgrade/index.md).
 - A language of the panel has no messages, so the panel is in English. [Add the translations](../panels/languages.md#translations).
@@ -185,6 +187,8 @@ Some settings are fine while you develop but not in production. The command repo
 - The cache store is `array` or `null`, which keeps nothing. Failed logins aren't counted, and a queued action says that it didn't run, even when it did. Set `CACHE_STORE` to a store that your servers share, such as `database`.
 - The mailer is `log` or `array`, so nobody gets the panel's emails, such as a link to reset a password. The command only reports this if your panel sends emails.
 - The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
+- `broadcasting` is on, and the broadcast connection isn't a [Reverb server](../panels/realtime.md#set-up). Lists then ask every 15 seconds, and no page gets a broadcast notification. Set `BROADCAST_CONNECTION` and the `REVERB_*` settings.
+- A field, a column or an entry keeps its files on a disk that Laravel serves from `public`, and the link is missing, so the images are broken. Run `php artisan storage:link`.
 - The queue uses `sync`, or the session is kept in a cookie. [Choose others](deployment.md#setting-the-environment).
 - The application has no cache of its configuration, events, routes or panels, so each request builds them again. Run `php artisan optimize` [in each release](deployment.md#building-the-application).
 - The scripts in `public/vendor` belong to another release. Run `php artisan vendor:publish --tag=halogen-assets --force`.
@@ -198,7 +202,7 @@ If your application has a `phpstan.neon`, the command also says on your own mach
 
 ### Your own choices
 
-Some methods turn off a protection because your code says so. The command reports each one that you call, so that your team doesn't forget it. Since you chose it, `--strict` still succeeds:
+Some methods turn off a protection because your code says so.:go[ Others only look like one that Halogen calls.]:php[ Others only look like one that Halogen calls.] The command reports each one, so that your team doesn't forget it. Since you chose it, `--strict` still succeeds:
 
 :::rust
 - `without_history_encryption`: the browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
@@ -211,11 +215,13 @@ Some methods turn off a protection because your code says so. The command report
 - `WithoutHistoryEncryption`: the browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
 - `AllowPublicFilesDisk`: the disk of your private files may be public. Read about [private files](queues-and-files.md#files).
 - `WithoutProjection`: a resource sends [whole records](security.md#sending-whole-records).
+- An `Exists` method of a record store that the panel doesn't call, because its signature is another one. A helper of your own may stay.
 :::
 
 :::php
 - `withoutHistoryEncryption`: the browser's history isn't encrypted. Read about [the history](security.md#protecting-the-browsers-history).
 - `allowPublicFilesDisk`: the disk of your private files may be public. Read about [private files](queues-and-files.md#files).
+- A method of a resource or a relation manager looks like a [hook](../resources/lifecycle-hooks.md) and isn't one. A helper of your own may keep its name.
 :::
 
 ### Tables of a feature
@@ -299,7 +305,7 @@ Laravel answers `/up` as soon as the application runs. If your load balancer sho
 
 It also answers `503` during [maintenance](deployment.md#pausing-the-panel). Other findings, such as a missing index, don't change the status. A slow list therefore never takes your servers out of the load balancer.
 
-The route needs no login, and its answer doesn't say what is wrong. Run the command to see that.
+The route needs no login, and its answer doesn't say what is wrong. Your application's log does, once when a server stops being ready and again when the reasons change. You may also run the command to see them.
 
 Your load balancer may ask as often as it likes. The checks read the structure of your tables, never their rows, and write a small file. Each server runs them at most once every ten seconds, and answers with the last result in between. After you fix a problem, the route may therefore need ten seconds to notice. Maintenance is checked on every request.
 
