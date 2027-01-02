@@ -12,6 +12,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Page as HeaderPage;
+use Halogen\Action\TransferAction;
 use Halogen\Authorization\AbilityProblems;
 use Halogen\Eloquent\MisplacedColumn;
 use Halogen\Eloquent\RelatedColumn;
@@ -67,7 +68,10 @@ final readonly class PageProblems
             $this->check->problems[] = "{$places}: ".MisplacedColumn::reason($error);
         }
         foreach ($bound as $action) {
-            $this->check->actions->action($resource, "{$places}: [{$action->name}]", $action, in_array($action->kind, [ActionKind::Resource, ActionKind::PageUrl], true));
+            $this->check->actions->action($holder ?? $resource, "{$places}: [{$action->name}]", $action, in_array($action->kind, $holder === null ? [ActionKind::Resource, ActionKind::PageUrl] : [ActionKind::Record, ActionKind::Resource, ActionKind::Url], true));
+            if ($holder !== null && $action->definition instanceof TransferAction) {
+                $this->check->problems[] = "{$places}: [{$action->name}] opens the dialog of a list, which the page has none of. Place it on the table or in indexHeaderActions().";
+            }
         }
         foreach (DeclarationCheck::twice(array_map(fn (BoundAction $action): string => $action->name, $bound)) as $name) {
             $this->check->problems[] = "{$places}: two actions are [{$name}]. Give one a name() of its own.";

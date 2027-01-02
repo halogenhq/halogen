@@ -93,6 +93,7 @@ final readonly class ActionProblems
         if (array_any($deletes, fn (?Closure $write): bool => $write != $deletes[0])) {
             $this->check->problems[] = DeclarationCheck::at($resource).': its Delete buttons share one URL, and deleteUsing() differs between them. Give each the same closure, or the resource a deleteRecord().';
         }
+        $this->namesOfRecord($resource);
         $save = ['mod+s' => 'saves the form'];
         $handlers = array_map(fn (BoundAction $action): ?string => $action->handler === null ? null : $action->handler::class, $bound['indexHeaderActions()'] ?? []);
         foreach (isset($bound['table() recordActions']) ? array_diff($resource->resolveTable()->emptyStateActions, $handlers) : [] as $class) {
@@ -110,6 +111,34 @@ final readonly class ActionProblems
         $neighbours = $resource->hasRecordNavigation() && $resource->recordStore() === null ? ['j' => 'opens the next record', 'k' => 'opens the previous record'] : [];
         $this->keys(DeclarationCheck::at($resource).": the View page's", $bound['viewHeaderActions()'] ?? [], $neighbours);
         $this->keys(DeclarationCheck::at($resource).": the edit page's", $bound['editHeaderActions()'] ?? [], [...$save, ...$neighbours]);
+    }
+
+    /**
+     * A request names an action and no place, so one name on the record is one action.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private function namesOfRecord(Resource $resource): void
+    {
+        $classes = [];
+        foreach ([fn (): BoundActions => $this->check->boundActions->ofRows($resource), ...$this->check->boundActions->recordPages($resource)] as $place) {
+            try {
+                $actions = $place()->all();
+            } catch (LogicException|TypeError|BindingResolutionException) {
+                // Its place tells of it.
+                continue;
+            }
+            foreach ($actions as $action) {
+                if ($action->handler !== null && $action->kind === ActionKind::Record) {
+                    $classes[$action->name][$action->handler::class] = true;
+                }
+            }
+        }
+        foreach ($classes as $name => $of) {
+            if (count($of) > 1) {
+                $this->check->problems[] = DeclarationCheck::at($resource).": two actions of its records are [{$name}], ".implode(' and ', array_keys($of)).'. Give one a name() of its own.';
+            }
+        }
     }
 
     /** @param \Halogen\Resource<Model> $resource */

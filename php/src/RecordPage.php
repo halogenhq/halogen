@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Action\Action;
 use Halogen\Action\Input;
+use Halogen\Action\Item;
+use Halogen\Action\ResourceAction;
 use Halogen\Attributes\ClassAttributes;
 use Halogen\Attributes\Navigation;
 use Halogen\Attributes\Slug;
@@ -71,6 +74,17 @@ abstract class RecordPage
     public function maxContentWidth(): ?Width
     {
         return null;
+    }
+
+    /**
+     * The actions over the page, which run on the record as those of its View page do. Each asks its own policy, whatever
+     * `ability()` asks.
+     *
+     * @return list<Item|class-string<Action<*, *>|ResourceAction<*, *>>>
+     */
+    public function headerActions(): array
+    {
+        return [];
     }
 
     /**

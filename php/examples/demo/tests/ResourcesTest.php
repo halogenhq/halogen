@@ -314,6 +314,20 @@ it("shows a post's pages as tabs, and its header without them", function () {
     get("/admin/forge/posts/{$post->id}/edit")->assertInertia($tabs('edit'));
 });
 
+it('shares a preview from the page that shows how search engines list the post', function () {
+    $post = Post::query()->where('published', false)->firstOrFail();
+    actingAs(persona(Role::Editor));
+
+    get("/admin/forge/posts/{$post->id}/seo-preview")->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('page.headerActions', fn (Collection $actions) => $actions->pluck('name')->all() === ['edit', 'share-preview'])
+        ->where('actionRecord.key', (string) $post->id)
+        ->has('actionStates.share-preview')
+        ->etc());
+
+    $post->forceFill(['published' => true])->save();
+    get("/admin/forge/posts/{$post->id}/seo-preview")->assertInertia(fn (AssertableInertia $page) => $page->missing('actionStates.share-preview')->etc());
+});
+
 it('puts the stage and the own posts beside the search of the posts', function () {
     actingAs(persona(Role::Editor));
 

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Admin\Pages;
 
+use App\Admin\Actions\SharePreview;
 use App\Models\Post;
+use Halogen\Action\EditAction;
 use Halogen\Attributes\Navigation;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -27,6 +29,11 @@ final class SeoPreviewPage extends RecordPage
     public function title(): string
     {
         return __('SEO preview');
+    }
+
+    public function headerActions(): array
+    {
+        return [EditAction::make(), SharePreview::class];
     }
 
     public function form(Columns $listing): Form

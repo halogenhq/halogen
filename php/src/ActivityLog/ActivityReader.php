@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\ActivityLog;
 
+use Closure;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
@@ -309,11 +310,12 @@ final readonly class ActivityReader
     {
         $form = $resource->resolveForm();
         $items = array_merge([], ...array_map(fn (Field|Layout $part): array => $part->actions(), [...$form->fields, ...$form->layouts()]));
-        $pages = $resource instanceof PageResource ? [Page::Index] : Page::cases();
+        $pages = $resource instanceof PageResource ? [Page::Index] : [Page::Index, Page::Create];
         $places = [
             $this->actions->ofRows($resource),
             $this->actions->ofToolbar($resource),
             ...array_map(fn (Page $page): BoundActions => $this->actions->ofHeader($resource, $page), $pages),
+            ...array_map(fn (Closure $header): BoundActions => $header(), $resource instanceof PageResource ? [] : $this->actions->recordPages($resource)),
             $this->actions->inLayout($resource, $items),
         ];
         $actions = [];

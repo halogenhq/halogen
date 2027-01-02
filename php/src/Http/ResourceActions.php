@@ -24,7 +24,10 @@ use Halogen\Action\UrlAction;
 use Halogen\Form\Field;
 use Halogen\Form\Layout;
 use Halogen\Form\ShownForm;
+use Halogen\Http\Pages\OfRecord;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Page as PanelPage;
+use Halogen\RecordPage;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
@@ -60,9 +63,22 @@ final readonly class ResourceActions
     /** @param \Halogen\Resource<*> $resource */
     public function ofHeader(Resource $resource, Page $page): BoundActions
     {
+        $holder = $resource->parentResource();
+        if ($resource instanceof PageResource && $resource->page instanceof OfRecord && $holder !== null) {
+            return $this->ofRecordPage($holder, $resource->page->declared());
+        }
         $actions = $resource->resolveHeaderActions($page);
 
         return BoundActions::of($page === Page::Index ? [...$actions, ...self::transfers($resource, $actions)] : $actions, $resource->model(), $this->container, isOfRecords: $page === Page::View || $page === Page::Edit);
+    }
+
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  RecordPage<*, *>  $page
+     */
+    private function ofRecordPage(Resource $resource, RecordPage $page): BoundActions
+    {
+        return BoundActions::of($page->headerActions(), $resource->model(), $this->container);
     }
 
     /**
@@ -245,14 +261,24 @@ final readonly class ResourceActions
     }
 
     /**
+     * The headers of the pages that a record has.
+     *
      * @param  \Halogen\Resource<*>  $resource
      * @return list<Closure(): BoundActions>
      */
-    private function recordPages(Resource $resource): array
+    public function recordPages(Resource $resource): array
     {
+        $own = array_filter(array_map(fn (SubNavigationPage $page): ?string => $page->own, $resource->recordSubNavigation()));
+
         return [
             ...($resource->isSimple() || ! $resource->hasEditPage() ? [] : [fn (): BoundActions => $this->ofHeader($resource, Page::Edit)]),
             ...($resource->hasViewPage() ? [fn (): BoundActions => $this->ofHeader($resource, Page::View)] : []),
+            ...array_map(fn (string $class): Closure => function () use ($resource, $class): BoundActions {
+                /** @var RecordPage<Model, Input> $page */
+                $page = $this->container->make($class);
+
+                return $this->ofRecordPage($resource, $page);
+            }, array_values($own)),
         ];
     }
 
