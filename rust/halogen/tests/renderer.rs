@@ -186,7 +186,7 @@ async fn the_import_map_has_halogens_specifiers_and_the_renderers_alone(app: App
     let mut specifiers: Vec<&str> = imports
         .keys()
         .map(String::as_str)
-        .filter(|specifier| !specifier.starts_with("http://"))
+        .filter(|specifier| !specifier.starts_with('/'))
         .collect();
     specifiers.sort_unstable();
     assert_eq!(
