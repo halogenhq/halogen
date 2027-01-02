@@ -137,13 +137,19 @@
                                                             "$etc": true
                                                         },
                                                         {
-                                                            "name": "published",
-                                                            "component": "Checkbox",
-                                                            "$etc": true
-                                                        },
-                                                        {
-                                                            "name": "published_at",
-                                                            "component": "DateTimePicker",
+                                                            "component": "Group",
+                                                            "children": [
+                                                                {
+                                                                    "name": "published",
+                                                                    "component": "Checkbox",
+                                                                    "$etc": true
+                                                                },
+                                                                {
+                                                                    "name": "published_at",
+                                                                    "component": "DateTimePicker",
+                                                                    "$etc": true
+                                                                }
+                                                            ],
                                                             "$etc": true
                                                         },
                                                         {
