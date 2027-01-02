@@ -9,8 +9,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use halogen::action::{PageAction, PageActions};
 use halogen::form::Form;
 use halogen::i18n::Label;
+use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, Page, Panel, PanelPage, any_user};
 use laravel::auth::Access;
+use laravel::http::{Next, Request, Response, middleware};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -116,4 +118,28 @@ async fn a_panel_at_the_root_without_tenants_has_no_path_before_its_pages(app: A
     let page = app.get("/newsletter").acting_as(&EDITOR).await;
     page.assert_ok();
     assert_eq!(page.assert_inertia().page().props["panel"]["path"], "");
+}
+
+#[middleware]
+async fn share_organization(request: Request, next: Next) -> laravel::Result<Response> {
+    laravel::inertia::share("organization", json!({ "name": "Acme" }))?;
+    Ok(next.run(request).await)
+}
+
+fn create_sharing() -> Application {
+    support::create(
+        Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .page::<Newsletter>()
+            .middleware(share_organization),
+    )
+}
+
+#[laravel::test(app = create_sharing)]
+async fn a_page_passes_with_a_prop_that_the_host_shares(app: Application) {
+    app.get("/admin/newsletter")
+        .acting_as(&EDITOR)
+        .await
+        .assert_halogen()
+        .equals("organization.name", "Acme");
 }

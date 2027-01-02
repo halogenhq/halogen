@@ -353,3 +353,56 @@ pub mod write_session {
     }
     //#endregion panels/index/session-read-only
 }
+
+pub mod keep_for_the_request {
+    //#region panels/index/hidden-context
+    use laravel::context;
+    use laravel::http::{Next, Request, Response, middleware};
+
+    /// Each packing table ships to one country, which its browser's session holds.
+    #[middleware]
+    pub async fn set_packing_country(
+        request: Request,
+        next: Next,
+    ) -> laravel::Result<Response> {
+        if let Some(country) = request.session()?.get::<String>("packing_country") {
+            context::add_hidden("packing_country", country);
+        }
+        Ok(next.run(request).await)
+    }
+    //#endregion panels/index/hidden-context
+}
+
+pub mod read_for_the_request {
+    use halogen::Badge;
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+    use laravel::context;
+
+    use crate::models::{Order, OrderPolicy, OrderStatus, User};
+
+    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    impl halogen::ResourceHooks for OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components([TextInput::new(Order::number).required()])
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns([TextColumn::new(Order::number)])
+        }
+
+        //#region panels/index/hidden-context-badge
+        async fn navigation_badge(user: &User, _: &()) -> laravel::Result<Option<Badge>> {
+            let Some(country) = context::get_hidden::<String>("packing_country") else {
+                return Ok(None);
+            };
+            let to_pack = OrderResource::scoped_query(user)?
+                .filter(Order::status.eq(OrderStatus::Processing))
+                .filter(Order::shipping_country.eq(country))
+                .count()
+                .await?;
+            Ok(Some(Badge::new(to_pack)))
+        }
+        //#endregion panels/index/hidden-context-badge
+    }
+}

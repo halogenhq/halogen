@@ -3,6 +3,7 @@ package contract
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"slices"
 	"testing"
 )
 
@@ -47,5 +48,28 @@ func TestAPageIsCheckedWithoutTheFrameworksProps(t *testing.T) {
 	}
 	if problems := CheckPage(reload(`{"canCreate": true, "errors": {"name": 1}}`), true); len(problems) == 0 {
 		t.Error("the errors pass with a number as a message")
+	}
+}
+
+func TestAPropThatTheHostSharesPasses(t *testing.T) {
+	sharing := func(shared []string, props string) *Page {
+		var decoded map[string]jsontext.Value
+		if err := json.Unmarshal([]byte(props), &decoded); err != nil {
+			t.Fatal(err)
+		}
+		return &Page{Component: "Halogen/Resources/Index", Props: decoded, SharedProps: shared}
+	}
+	page := sharing([]string{"auth", "errors", "organization"}, `{"auth": {"user": null}, "canCreate": true, "organization": {"name": "Acme"}}`)
+	if problems := CheckPage(page, true); len(problems) > 0 {
+		t.Errorf("got %q, want the host's prop left to it", problems)
+	}
+	if names, err := HostProps(page); err != nil || !slices.Equal(names, []string{"organization"}) {
+		t.Errorf("got the host's props %q and %v", names, err)
+	}
+	if problems := CheckPage(sharing([]string{"organization"}, `{"organization": {}, "canCraete": true}`), true); len(problems) == 0 {
+		t.Error("a misspelled prop of the page passes beside a shared one")
+	}
+	if problems := CheckPage(sharing([]string{"auth"}, `{"auth": {"user": null, "can": {}}}`), true); len(problems) == 0 {
+		t.Error("a shared prop passes unchecked under a name of the contract's")
 	}
 }

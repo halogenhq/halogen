@@ -235,6 +235,24 @@ class ShelfTag extends HTMLElement {
 customElements.define('app-shelf-tag', ShelfTag);
 ```
 
+The panel's stylesheet doesn't reach into a shadow root, so give the layout its own styles. The panel's [content security policy](../production/security.md#csp) applies there too, and refuses a `<style>` element without the page's nonce. A constructed stylesheet needs no nonce. Create one above the class:
+
+```js {title="public/halogen/components/shelf-tag.js"}
+const sheet = new CSSStyleSheet();
+sheet.replaceSync(':host { display: grid; gap: 1rem; border: 1px solid var(--border); }');
+```
+
+Then give it to the shadow root in the constructor of `ShelfTag`:
+
+```js {title="public/halogen/components/shelf-tag.js"}
+constructor() {
+    super();
+    this.#root.adoptedStyleSheets = [sheet];
+}
+```
+
+Every tag on the page shares this stylesheet. If you write a `<style>` element instead, [copy the nonce](../production/security.md#adding-a-script-or-style-of-your-own) to it first.
+
 ## Using a library
 
 A larger element, such as one with a list and a dialog, has many parts to keep up to date. A library such as [Lit](https://lit.dev) does that for you: you describe the whole element once, and Lit changes only the parts that differ. The element is still a custom element, so it works with every renderer.

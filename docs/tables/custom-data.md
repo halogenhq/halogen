@@ -9,7 +9,7 @@ A table usually reads its rows from one of your models. If they come from anothe
 
 You write three things: a type for one row, a source that reads the rows and a page with the table.
 
-If you also want to view, edit or delete such records, use a [resource with its own data source](../resources/custom-data-sources.md) instead.
+If you also want to view, edit or delete such records, or run actions on them, use a [resource with its own data source](../resources/custom-data-sources.md) instead.
 
 ## Describing a row
 
@@ -109,7 +109,9 @@ Return up to `$query->limit()` rows, which is one more than the page holds. If t
 The second argument of `NewSourceTable` chooses the key.
 :::
 
-Anyone who may open the page sees the table. Its rows have no pages or actions of their own. A source table can't use tabs, groups, reordering, cursor pagination, expanded rows or a summary you wrote yourself.
+Anyone who may open the page sees the table. Its rows have no pages or actions of their own, because a source has no policy and can't find a single row again. If the rows need actions, write a [resource with its own data source](../resources/custom-data-sources.md) and [show its table on your page](../panels/custom-pages.md#tables). The actions then ask the policy of that resource.
+
+A source table can't use tabs, groups, reordering, cursor pagination, expanded rows or a summary you wrote yourself.
 
 A [built-in summary](summaries.md) covers only the rows on the page. If one page holds every row, that is the whole list.
 
