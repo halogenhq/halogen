@@ -91,6 +91,7 @@ $classes = [
     Hooks\Fill\OrderResource::class,
     Hooks\OrderResource::class,
     Hooks\ProductResource::class,
+    Hooks\Trash\ProductResource::class,
     Lenses\ProductResource::class,
     Trash\ProductResource::class,
     Labels\Filtered\CategoryResource::class,

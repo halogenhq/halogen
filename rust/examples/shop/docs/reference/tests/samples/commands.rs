@@ -12,14 +12,3 @@ mod halogendoctor {
     }
     //#endregion reference/commands/17
 }
-
-mod halogenprune {
-    //#region reference/commands/19
-    use laravel::schedule::{self, Schedule};
-
-    #[schedule::tasks]
-    fn schedule(schedule: &mut Schedule) {
-        schedule.command("halogen:prune").hourly();
-    }
-    //#endregion reference/commands/19
-}

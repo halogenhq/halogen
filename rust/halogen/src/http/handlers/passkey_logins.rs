@@ -6,11 +6,11 @@ use laravel::rate_limit;
 use laravel::session::Session;
 use laravel::validation::InvalidInput;
 
-use crate::accounts::confirmation;
 use crate::accounts::multi_factor_authentication::{self as mfa, PasskeyManagement};
 use crate::accounts::timebox::Timebox;
+use crate::accounts::{confirmation, logins};
 use crate::cache_lock::locked;
-use crate::events::{Lockout, LoggedIn, LoginFailed, LoginFailure, dispatch_security};
+use crate::events::{Lockout, LoginFailed, LoginFailure, dispatch_security};
 use crate::http::handlers::auth::{TURN_SECONDS, throttled};
 use crate::http::handlers::dashboard;
 use crate::panel::AnyPanel;
@@ -104,13 +104,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     confirmation::record_login(session, &user)?;
     // The passkey proved the device and its biometric or PIN, which the second factor asks for.
     mfa::pass(session, &user).await?;
-    dispatch_security(LoggedIn {
-        panel: panel.path.to_string(),
-        actor: serde_json::to_value(user.auth_id())?,
-        ip: request.ip().to_string(),
-        remembered: false,
-    })
-    .await;
+    logins::tell(&panel, &request, &user).await?;
     Ok(Redirect::intended(dashboard::show::<U, I>, ()))
 }
 

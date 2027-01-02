@@ -19,5 +19,6 @@ mod related_trash;
 mod saved_views;
 mod section_comments;
 mod trash;
+mod trash_hooks;
 mod undo;
 mod website;

@@ -782,6 +782,47 @@ func TestARememberCookieOfAColleagueWhomThePanelDeniesIsNoLoginToIt(t *testing.T
 	events.AssertDispatchedTimes[halogen.AuthorizationDenied](1)
 }
 
+func TestALoginOnTheApplicationsPageIsOnTheTrailOfThePanelItOpensOnce(t *testing.T) {
+	client := twoPanels(t)
+	events := eventtest.New(client)
+	browser := client.Client.NewBrowser().WithoutRedirects()
+	browser.Get("/sso/callback").AssertRedirect("/admin")
+	events.AssertNotDispatched[halogen.LoggedIn]()
+	for _, path := range []string{"/admin", "/admin", "/site"} {
+		browser.Get(path).AssertOK()
+	}
+	loggedIn := events.Dispatched[halogen.LoggedIn]()
+	if len(loggedIn) != 1 || loggedIn[0].Panel != "/admin" || loggedIn[0].Actor != "3" || loggedIn[0].Remembered {
+		t.Errorf("the logins are %+v", loggedIn)
+	}
+
+	// The application notes another login over the same session.
+	browser.Get("/sso/callback")
+	browser.Get("/admin").AssertOK()
+	events.AssertDispatchedTimes[halogen.LoggedIn](2)
+}
+
+func TestALoginOnTheApplicationsPageIsNoLoginToAPanelThatDeniesTheColleague(t *testing.T) {
+	client := twoPanels(t)
+	events := eventtest.New(client)
+	browser := client.Client.NewBrowser().WithoutRedirects()
+	browser.PostJSON("/login", map[string]any{"username": "eve", "password": "password"}).AssertRedirect("/")
+	browser.Get("/admin").AssertForbidden()
+	events.AssertNotDispatched[halogen.LoggedIn]()
+
+	browser.Get("/site").AssertOK()
+	if loggedIn := events.Dispatched[halogen.LoggedIn](); len(loggedIn) != 1 || loggedIn[0].Panel != "/site" {
+		t.Errorf("the logins are %+v", loggedIn)
+	}
+}
+
+func TestAColleagueWhomATestActsAsLogsInNowhere(t *testing.T) {
+	client := twoPanels(t)
+	events := eventtest.New(client)
+	client.ActingAs(newColleague(1, "ada")).Get("/admin").AssertOK()
+	events.AssertNotDispatched[halogen.LoggedIn]()
+}
+
 func TestThePanelsRememberCookieLastsAsLongAsTheApplicationSays(t *testing.T) {
 	cookie := logIn(twoPanels(t).Client.NewBrowser(), "admin", "ada", "password", true).Cookie("remember_web")
 	if cookie == nil || cookie.MaxAge != 30*24*60*60 {

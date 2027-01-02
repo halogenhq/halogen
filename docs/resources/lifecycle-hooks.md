@@ -15,7 +15,7 @@ The :rust[`before_delete`]:go[`BeforeDelete`]:php[`beforeDelete`] hook can check
 
 ::include[../../php/examples/shop/docs/app/Hooks/CustomerResource.php#resources/lifecycle-hooks/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-The [policy](../users/policies.md) decides who may delete a customer at all. The hook then decides whether this customer can go.:rust[ It runs whether a delete [moves the customer to the trash](deleting-records.md) or removes them for good.]:go[ It runs whether a delete [moves the customer to the trash](deleting-records.md) or removes them for good.]:php[ It runs whether a delete [moves the customer to the trash](deleting-records.md) or removes them for good. A `409` keeps the user on the page and shows them your message.]
+The [policy](../users/policies.md) decides who may delete a customer at all. The hook then decides whether this customer can go. On a resource that [keeps deleted records](deleting-records.md), it runs as a record goes to the trash, and [hooks of its own](#trash) run around a restore and a permanent delete.:php[ A `409` keeps the user on the page and shows them your message.]
 
 :::php
 Put `#[\Override]` above each hook, as the examples here do. If you misspell its name, PHP stops with an error. Without it, Halogen never runs the method and nothing tells you.
@@ -166,6 +166,22 @@ The :rust[`after_delete`]:go[`AfterDelete`]:php[`afterDelete`] hook receives the
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/products.go#resources/lifecycle-hooks/2]{meta='title="admin/products.go"'}
 
 ::include[../../php/examples/shop/docs/app/Hooks/ProductResource.php#resources/lifecycle-hooks/2]{meta='title="app/Admin/ProductResource.php"'}
+
+## Restoring and permanently deleting a record [#trash]
+
+On a resource that [keeps deleted records](deleting-records.md), you may check a record before it leaves the trash using the :rust[`before_restore`]:go[`BeforeRestore`]:php[`beforeRestore`] hook. For example, while a product was in the trash, your team may have given its name to another one:
+
+::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/restore]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/resources/lifecycle-hooks/admin/trash.go#resources/lifecycle-hooks/restore]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/app/Hooks/Trash/ProductResource.php#resources/lifecycle-hooks/restore]{meta='title="app/Admin/ProductResource.php"'}
+
+The product stays in the trash, and the user sees your message. The hook runs for every restore: from the row, a record's page, a selection, the toast after a delete, the API, MCP and the assistant. If someone restores several records together, each one is checked on its own, and the message says why some of them stayed.
+
+Once the record is out of the trash, Halogen runs :rust[`after_restore`]:go[`AfterRestore`]:php[`afterRestore`]. :rust[`before_force_delete` and `after_force_delete`]:go[`BeforeForceDelete` and `AfterForceDelete`]:php[`beforeForceDelete` and `afterForceDelete`] run around a permanent delete. All four share a transaction with the write, so :rust[an error]:go[an error]:php[an exception] in any of them leaves the record in the trash.
+
+:rust[If the resource has no `soft_deletes`, a resource with one of these hooks doesn't compile.]:go[If the resource has no `SoftDeletes`, the panel refuses to boot with one of these hooks.]:php[If the model doesn't use `SoftDeletes`, the panel's test fails for a resource with one of these hooks.]
 
 ## Rolling back a failed write
 
@@ -337,6 +353,8 @@ Choose the hook for the operation and the values you need.
 | Create | `before_create`, `after_create` | `BeforeCreate`, `AfterCreate` | `beforeCreate`, `afterCreate` | Check creation or use the created record. |
 | Save | `before_save`, `after_save` | `BeforeSave`, `AfterSave` | `beforeSave`, `afterSave` | Work with the stored or saved record. |
 | Delete | `before_delete`, `after_delete` | `BeforeDelete`, `AfterDelete` | `beforeDelete`, `afterDelete` | Run before or after deletion. |
+| Restore | `before_restore`, `after_restore` | `BeforeRestore`, `AfterRestore` | `beforeRestore`, `afterRestore` | Run around a restore from the trash. |
+| Permanent deletion | `before_force_delete`, `after_force_delete` | `BeforeForceDelete`, `AfterForceDelete` | `beforeForceDelete`, `afterForceDelete` | Run around a delete from the trash. |
 | Order | `before_reorder`, `after_reorder` | `BeforeReorder`, `AfterReorder` | `beforeReorder`, `afterReorder` | Check the requested order or read saved positions. |
 | Transactions | `database_transactions` | `DatabaseTransactions`, `WithoutDatabaseTransactions` | | Set the panel default or opt out. |
 | Commit | `db::after_commit` | `db.AfterCommit` | `DB::afterCommit` | Wait for a successful commit. |

@@ -46,7 +46,7 @@ halogen.NewPanel("admin", viewPanel).
 	Plugins(webhooks.New[models.User]().Event[events.PostPublished]())
 ```
 
-Run `laravel migrate`, which creates the plugin's three tables. Schedule [`halogen:prune`](https://halogenhq.dev/go/docs/0.x/production/queues-and-files#schedule-halogenprune), which deletes the old deliveries, and run a queue worker.
+Run `laravel migrate`, which creates the plugin's three tables. Run a queue worker and the [scheduler](https://halogenhq.dev/go/docs/0.x/production/queues-and-files#running-the-scheduler), whose `halogen:prune` deletes the old deliveries.
 
 Dispatch the event where the post is published, as any other:
 
