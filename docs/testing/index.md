@@ -101,6 +101,10 @@ The `@var` line tells your editor and PHPStan the type of `$this`. Your tests ru
 If a page isn't part of a resource, open it by its path in the panel, as in `$this->panel()->get('settings')`. You may also read any response of Laravel's with `HalogenPage::from`.
 :::
 
+### Sharing props of your own
+
+Your application may share a prop of its own with every page of the panel, such as the open project, :rust[from a middleware with `laravel::inertia::share`]:go[from a middleware with `inertia.Share`]:php[with `Inertia::share`]. The helpers don't check such a prop, unless it has the name of one of Halogen's. A misspelled prop of Halogen's still fails.
+
 ### Running the tests
 
 :::rust

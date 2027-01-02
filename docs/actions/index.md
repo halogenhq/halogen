@@ -492,6 +492,22 @@ An action on a record runs in a transaction. Halogen locks the record and checks
 An action without a record runs in no transaction, so open one yourself if it writes several rows. The same goes for an action that [downloads a file](results-and-undo.md#downloading-a-file).
 :::
 
+### Running outside a page
+
+The panel isn't the only place that runs an action. A script may run it through the [HTTP API](../ai-and-api/http-api.md), an AI client through the [MCP server](../ai-and-api/mcp-server.md), and a [queued action](queued-actions.md) runs after the request has ended.
+
+:::rust
+Your handler therefore receives the user, and not the request or its session. If it needs something else, [ask for it in the modal](modals.md#collecting-input) or save it with the user.
+:::
+
+:::go
+Your handler therefore receives the user, and not the request or its session. The `ctx` only has the values of your [panel's middleware](../panels/index.md#middleware) while the action runs from the panel. If the handler needs something else, [ask for it in the modal](modals.md#collecting-input) or save it with the user.
+:::
+
+:::php
+`Auth::user()` returns the user in all of these places. Don't read `request()` or the session in your handler, because they only belong to the page while the action runs from the panel. If it needs something else, [ask for it in the modal](modals.md#collecting-input) or save it with the user.
+:::
+
 ### Calling another service [#call-a-service]
 
 A call to a payment provider or carrier can take seconds. Inside a transaction, the record stays locked all that time, and a rollback can't undo what the service did.

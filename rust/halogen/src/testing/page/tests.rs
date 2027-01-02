@@ -856,3 +856,32 @@ fn a_full_visit_without_the_shared_props_fails_the_contract() {
 fn a_partial_reload_carries_the_props_it_asked_for() {
     visit("Halogen/Dashboard", json!({ "filterErrors": {} }), true);
 }
+
+fn visit_sharing(shared: &[&str], props: Value) -> AssertableHalogenPage {
+    let body = json!({
+        "component": "Halogen/Dashboard", "props": props, "url": "/admin", "version": "1", "sharedProps": shared,
+    });
+    AssertableHalogenPage::new(AssertablePage::from_body(&body.to_string()), StatusCode::OK, true)
+}
+
+#[test]
+fn a_prop_that_the_host_shares_passes_and_is_named() {
+    let page = visit_sharing(
+        &["errors", "auth", "organization"],
+        json!({ "auth": { "user": null }, "organization": { "name": "Acme" }, "filterErrors": {} }),
+    );
+    page.has("organization.name");
+    assert_eq!(page.host_props(), ["organization"]);
+}
+
+#[test]
+#[should_panic(expected = "'filterErors' was unexpected")]
+fn a_misspelled_prop_of_the_page_fails_beside_a_shared_one() {
+    visit_sharing(&["organization"], json!({ "organization": {}, "filterErors": {} }));
+}
+
+#[test]
+#[should_panic(expected = "at `/auth`")]
+fn a_shared_prop_with_a_name_of_the_contracts_is_checked_as_halogens() {
+    visit_sharing(&["auth"], json!({ "auth": { "user": null, "can": {} } }));
+}

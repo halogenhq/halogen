@@ -383,6 +383,9 @@ final class HttpCase
     private function checkPage(HalogenPage $page, stdClass $expected, bool $isPartial): array
     {
         $problems = [...ContractValidator::page($page, $isPartial), ...self::undrawn([$page->props, $page->flash], 'page')];
+        foreach (ContractValidator::hostProps($page) as $name) {
+            $problems[] = "the page shares the prop {$name}, which the contract doesn't name";
+        }
         if (isset($expected->component) && $page->component !== $expected->component) {
             $problems[] = "the component is {$page->component}, not ".$this->text($expected->component);
         }

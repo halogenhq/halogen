@@ -297,6 +297,36 @@ In a panel with [tenants](../users/tenancy.md), use :rust[`tenant_middleware`]:g
 None of these run for the [HTTP API](../ai-and-api/http-api.md) or the [MCP server](../ai-and-api/mcp-server.md). Put a rule that they share in a [policy](../users/authorization.md).
 :::
 
+### Keeping a value for the whole request
+
+Your middleware may find something that other parts of the panel need too. For example, each packing table in the warehouse ships to one country, and the badge in the sidebar counts the orders to that country.
+
+::::rust
+Halogen reads some parts of a page after your middleware has ended: the sidebar and its badges, the props of a [custom page](custom-pages.md#custom-pages) and the error pages. The policies that they ask run then too. A value that your middleware only sets around `next`, such as one in a Tokio task-local, is gone by then.
+
+Laravel's [hidden context](https://laravel.com/rust/docs/0.x/context#hidden-values) lasts until the request ends, so keep the value there:
+
+::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/hidden-context]{meta='title="src/http/middleware/set_packing_country.rs"'}
+
+Then read it where you need it:
+
+::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/hidden-context-badge]{meta='title="src/admin/resources/orders.rs"'}
+
+The rule that opens the panel runs before your middleware too, so it can't rely on the value.
+::::
+
+:::go
+Add the value to the [request's context](https://laravel.com/go/docs/0.x/context#adding-values-of-your-own) and pass that request to `next`. The sidebar, its badges, your pages and the policies that they ask receive a context with the value.
+
+An error page is drawn outside your middleware, so its sidebar doesn't have the value. The rule that opens the panel doesn't have it either, because it also runs before your middleware.
+:::
+
+:::php
+Keep the value in Laravel's [hidden context](https://laravel.com/docs/context#hidden-context) with `Context::addHidden`. The sidebar, its badges and the policies that they ask run before your middleware ends, so they can read it there.
+
+Only an error page is drawn after your middleware has ended. Don't remove the value after `$next`, because the sidebar of that page needs it too.
+:::
+
 ### Writing to the session
 
 The page itself sends some requests, such as the ones that refresh a list. They only read the session, and anything you write there is lost. Ask :rust[`is_session_read_only`]:go[`IsSessionReadOnly`]:php[`SessionUse::isReadOnly`] before you write:

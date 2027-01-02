@@ -8,6 +8,7 @@
 use app::{events, models};
 
 mod collaboration;
+mod index;
 mod notifications;
 mod pages;
 mod realtime;

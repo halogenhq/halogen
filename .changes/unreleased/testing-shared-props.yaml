@@ -1,0 +1,3 @@
+kind: Fixed
+body: "A page passes the test kit in Rust, Go and PHP when the application shares a prop of its own through Inertia. A misspelled prop of Halogen's still fails."
+time: 2027-01-02T09:58:00+07:00

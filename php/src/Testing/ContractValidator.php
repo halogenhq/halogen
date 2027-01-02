@@ -25,6 +25,9 @@ final class ContractValidator
 
     private static ?CompliantValidator $validator = null;
 
+    /** @var array<string, mixed> */
+    private static array $files = [];
+
     /** Whether the application has the package that reads a JSON Schema, which most tests of a panel do without. */
     public static function isInstalled(): bool
     {
@@ -35,17 +38,34 @@ final class ContractValidator
     public static function page(HalogenPage $page, bool $isPartial = false): array
     {
         $props = clone $page->props;
-        foreach (self::FRAMEWORK_PROPS as $name) {
+        foreach ([...self::FRAMEWORK_PROPS, ...self::hostProps($page)] as $name) {
             unset($props->{$name});
         }
-        $definition = PageComponent::tryFrom($page->component) === null
-            ? 'HostPageProps'
-            : str_replace(['Halogen/', '/', 'OAuth'], ['', '', 'Oauth'], $page->component).'Props';
+        $definition = self::definition($page);
         $problems = $isPartial
             ? self::partial($definition, $props)
             : self::problems("pages.schema.json#/\$defs/{$definition}", $props, 'props');
 
         return [...$problems, ...self::problems('flash.schema.json#/$defs/Flash', $page->flash, 'flash')];
+    }
+
+    /**
+     * The props that Inertia lists as shared and the contract doesn't name. One that takes a name of the contract's is checked as Halogen's.
+     *
+     * @return list<string>
+     */
+    public static function hostProps(HalogenPage $page): array
+    {
+        $known = self::properties(self::parts('pages.schema.json', '/$defs/'.self::definition($page)));
+
+        return array_values(array_filter($page->sharedProps, fn (string $name): bool => ! isset($known[$name]) && ! in_array($name, self::FRAMEWORK_PROPS, true)));
+    }
+
+    private static function definition(HalogenPage $page): string
+    {
+        return PageComponent::tryFrom($page->component) === null
+            ? 'HostPageProps'
+            : str_replace(['Halogen/', '/', 'OAuth'], ['', '', 'Oauth'], $page->component).'Props';
     }
 
     /** @return list<string> */
@@ -82,35 +102,53 @@ final class ContractValidator
      */
     private static function partial(string $definition, stdClass $props): array
     {
-        $known = self::properties('pages.schema.json', "/\$defs/{$definition}");
+        $parts = self::parts('pages.schema.json', "/\$defs/{$definition}");
+        $known = self::properties($parts);
+        $patterns = array_merge([], ...array_map(fn (mixed $part): array => array_keys((array) data_get($part, 'patternProperties', [])), array_values($parts)));
         $problems = [];
         foreach ((array) $props as $name => $value) {
             if (isset($known[$name])) {
                 $problems = [...$problems, ...self::problems($known[$name], $value, "props.{$name}")];
+            } elseif (! array_any($patterns, fn (string $pattern): bool => preg_match("~{$pattern}~", (string) $name) === 1)) {
+                $problems[] = "the contract refuses props.{$name}: the page has no such prop.";
             }
         }
 
         return $problems;
     }
 
-    /** @return array<string, string> Where each property of an object is, through what it is composed of. */
-    private static function properties(string $file, string $pointer): array
+    /**
+     * @param  array<string, mixed>  $parts
+     * @return array<string, string> Where each property of an object is.
+     */
+    private static function properties(array $parts): array
     {
-        $node = data_get(json_decode((string) file_get_contents(self::directory()."/{$file}")), explode('/', ltrim($pointer, '/')));
         $found = [];
-        foreach (array_keys((array) data_get($node, 'properties', [])) as $name) {
-            $found[(string) $name] = "{$file}#{$pointer}/properties/{$name}";
-        }
-        $ref = data_get($node, '$ref');
-        if (is_string($ref)) {
-            [$other, $at] = explode('#', $ref) + [1 => ''];
-            $found += self::properties($other === '' ? $file : basename($other), $at);
-        }
-        foreach (array_keys((array) data_get($node, 'allOf', [])) as $at) {
-            $found += self::properties($file, "{$pointer}/allOf/{$at}");
+        foreach ($parts as $at => $part) {
+            foreach (array_keys((array) data_get($part, 'properties', [])) as $name) {
+                $found[(string) $name] = "{$at}/properties/{$name}";
+            }
         }
 
         return $found;
+    }
+
+    /** @return array<string, mixed> An object and what it is composed of, by where each is. */
+    private static function parts(string $file, string $pointer): array
+    {
+        self::$files[$file] ??= json_decode((string) file_get_contents(self::directory()."/{$file}"));
+        $node = data_get(self::$files[$file], explode('/', ltrim($pointer, '/')));
+        $parts = ["{$file}#{$pointer}" => $node];
+        $ref = data_get($node, '$ref');
+        if (is_string($ref)) {
+            [$other, $at] = explode('#', $ref) + [1 => ''];
+            $parts += self::parts($other === '' ? $file : basename($other), $at);
+        }
+        foreach (array_keys((array) data_get($node, 'allOf', [])) as $at) {
+            $parts += self::parts($file, "{$pointer}/allOf/{$at}");
+        }
+
+        return $parts;
     }
 
     private static function validator(): CompliantValidator
