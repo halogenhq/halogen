@@ -4439,6 +4439,11 @@ export type PagesShowProps = SharedProps & {
         [k: string]: NavigationBadge;
     };
     /**
+     * The record that the header's actions run on, when a record page shows any. Without it they run on no
+     * record, at the page's own URL.
+     */
+    actionRecord?: ActionRecord;
+    /**
      * What each action in the page's header is for the user, by name: the header hides an action
      * without a state, and shows a disabled one with its tooltip.
      */
@@ -5306,6 +5311,30 @@ export interface AccountDeletionState {
      * the login page.
      */
     url: string;
+}
+/**
+ * The record that the actions of a record page's header run on, at its resource's own URLs.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ActionRecord".
+ */
+export interface ActionRecord {
+    /**
+     * The record's route key.
+     */
+    key: string;
+    /**
+     * What one record of the resource is called, which Delete's confirmation names.
+     */
+    modelLabel: string;
+    /**
+     * The resource's slug, which a nested resource's starts with its parent record's path.
+     */
+    resource: string;
+    /**
+     * The record's title.
+     */
+    title: string;
 }
 /**
  * A field that an entry changed, as the viewer may see it now, what a relation manager attached and detached, or what an action reported that it changed beyond the record's columns.
@@ -15090,7 +15119,8 @@ export interface Page {
      */
     form: Form;
     /**
-     * The actions in the page's header that the user sees, which run on no record.
+     * The actions in the page's header that the user sees, which run on no record, or on the record of a record page
+     * as `actionRecord` names it.
      */
     headerActions?: ActionItem[];
     /**

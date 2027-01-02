@@ -64,6 +64,35 @@
             ],
             "type": "object"
         },
+        "ActionRecord": {
+            "additionalProperties": false,
+            "description": "The record that the actions of a record page's header run on, at its resource's own URLs.",
+            "properties": {
+                "key": {
+                    "description": "The record's route key.",
+                    "type": "string"
+                },
+                "modelLabel": {
+                    "description": "What one record of the resource is called, which Delete's confirmation names.",
+                    "type": "string"
+                },
+                "resource": {
+                    "description": "The resource's slug, which a nested resource's starts with its parent record's path.",
+                    "type": "string"
+                },
+                "title": {
+                    "description": "The record's title.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "resource",
+                "key",
+                "title",
+                "modelLabel"
+            ],
+            "type": "object"
+        },
         "ActivityChange": {
             "additionalProperties": false,
             "description": "A field that an entry changed, as the viewer may see it now, what a relation manager attached and detached, or what an action reported that it changed beyond the record's columns.",
@@ -2515,6 +2544,10 @@
                             },
                             "description": "The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it\nshows: an action with nothing to show has none. Absent when no action that the user sees has such a\nbadge.",
                             "type": "object"
+                        },
+                        "actionRecord": {
+                            "$ref": "#/$defs/ActionRecord",
+                            "description": "The record that the header's actions run on, when a record page shows any. Without it they run on no\nrecord, at the page's own URL."
                         },
                         "actionStates": {
                             "additionalProperties": {
