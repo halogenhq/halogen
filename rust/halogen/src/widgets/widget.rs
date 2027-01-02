@@ -16,6 +16,7 @@ use serde_json::{Map, Value};
 use super::chart::{ChartFilter, ChartWidget, filter_value};
 use super::table::{self, TableDefaults};
 use crate::action::Input;
+use crate::errors::debug_detail;
 use crate::hash::cache_key;
 use crate::panel::{AbilityList, AnyPanel};
 use crate::relation_manager::scoped_query;
@@ -1033,7 +1034,10 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
         let (filters, location) = (Arc::clone(&filters), location.clone());
         let url = (path.to_owned(), query_string.to_owned());
         let resource = resource.cloned();
-        let prop = inertia::lazy(async move || widget_.data(panel, user, filters, location, resource, url).await);
+        let prop = inertia::lazy(async move || {
+            let data = widget_.data(panel, user, filters, location, resource, url).await;
+            shown_in_debug(data)
+        });
         let prop = match (widget.options.eager, widget.loads_when_visible()) {
             (true, _) => prop,
             (false, true) => prop.optional(),
@@ -1047,6 +1051,17 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
         props.insert(prop_name(&widget.name), prop.rescue());
     }
     Ok((schemas, props))
+}
+
+// In debug mode the page says why a widget failed, in place of its data.
+fn shown_in_debug(data: laravel::Result<Value>) -> laravel::Result<Value> {
+    data.or_else(|error| match debug_detail(&error, laravel::config().app.debug) {
+        Some(widget_error) => {
+            laravel::report(error);
+            Ok(serde_json::to_value(schema::WidgetFailure { widget_error })?)
+        }
+        None => Err(error),
+    })
 }
 
 pub(crate) fn hidden_by_default_problems<'a, U: 'a, F: 'a>(

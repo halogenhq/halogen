@@ -2,7 +2,9 @@
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { draw } from '@/test/draw.svelte';
+import { screen } from '@testing-library/svelte';
+import { draw, showPage } from '@/test/draw.svelte';
+import { page } from '@/test/page.svelte';
 import { part } from '@/test/parts';
 import { tick, type Component } from 'svelte';
 import { Widgets } from '@/components/widgets/widget';
@@ -64,4 +66,25 @@ describe('Widgets', () => {
         await fire('finish', 'patch');
         expect(poll.start).toHaveBeenCalledTimes(2);
     });
+
+    it('leaves a widget that the open socket feeds without a poll', async () => {
+        const poll = { start: vi.fn(), stop: vi.fn(), destroy: vi.fn() };
+        vi.spyOn(router, 'poll').mockReturnValue(poll as unknown as ReturnType<typeof router.poll>);
+        Object.assign(page, { liveProps: { 'widget:posts': {} } });
+        await render(Widgets, {
+            widgets: [{ name: 'posts', component: 'StatsOverviewWidget', pollingInterval: 5000 }],
+        });
+        expect(poll.start).not.toHaveBeenCalled();
+        Object.assign(page, { liveProps: {} });
+    });
+
+    it.each(['StatsOverviewWidget', 'ChartWidget'])(
+        'shows the error that a %s holds in debug mode',
+        async (component) => {
+            showPage('/admin', { 'widget:posts': { widgetError: 'no such column: views' } });
+            await render(Widgets, { widgets: [{ name: 'posts', component }] });
+            expect(screen.getByRole('alert').textContent).toContain('no such column: views');
+            expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+        },
+    );
 });

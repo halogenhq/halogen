@@ -8,6 +8,7 @@ use Halogen\Tests\Fixtures\Desk\LatestStories;
 use Halogen\Tests\Fixtures\Desk\StoryFigures;
 use Halogen\Tests\Fixtures\Models\Post;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Session;
 
@@ -95,6 +96,17 @@ it('shows the page without the data of a widget that fails', function () {
     $page = pageOf(get("/desk/stories/{$broken->id}")->assertOk());
 
     expect(data_get($page, 'rescuedProps'))->toBe(['widget:byline'])->and(data_get($page, 'props.headerWidgets.0.name'))->toBe('byline');
+});
+
+it('says why a widget fails in debug mode', function () {
+    config(['app.debug' => true]);
+    Exceptions::fake();
+    actingAs(user('admin'));
+    $broken = article(['title' => 'Broken']);
+    $page = pageOf(get("/desk/stories/{$broken->id}")->assertOk());
+
+    Exceptions::assertReported(fn (RuntimeException $failure): bool => $failure->getMessage() === 'No byline.');
+    expect($page)->not->toHaveKey('rescuedProps')->and(data_get($page, 'props.widget:byline'))->toBe(['widgetError' => 'No byline.']);
 });
 
 it('lists the records of a resource, within its query and as its policy lets', function () {

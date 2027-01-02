@@ -9,6 +9,7 @@ import {
     type TableWidgetData,
     type Widget,
     type Breakpoint,
+    widgetError,
     widgetNames,
     widgetProp,
     showsTable,
@@ -144,23 +145,19 @@ export function WidgetCard({
     const prop = widgetProp(widget.name);
     // A stats overview and a table draw their own card, with the widget's heading in it.
     const framed = widget.component !== 'StatsOverviewWidget' && !showsTable(widget);
+    const failed = (error?: string) =>
+        framed ? (
+            <Failed prop={prop} error={error} />
+        ) : (
+            <SectionCard>
+                <SectionBody>
+                    <Failed prop={prop} heading={widget.heading} error={error} />
+                </SectionBody>
+            </SectionCard>
+        );
     const content = (
-        <Deferred
-            data={prop}
-            fallback={<Loading widget={widget} chartSize={chartSize} />}
-            rescue={
-                framed ? (
-                    <Failed prop={prop} />
-                ) : (
-                    <SectionCard>
-                        <SectionBody>
-                            <Failed prop={prop} heading={widget.heading} />
-                        </SectionBody>
-                    </SectionCard>
-                )
-            }
-        >
-            <Content widget={widget} prop={prop} chartSize={chartSize} withData={withData} />
+        <Deferred data={prop} fallback={<Loading widget={widget} chartSize={chartSize} />} rescue={failed()}>
+            <Content widget={widget} prop={prop} chartSize={chartSize} withData={withData} failed={failed} />
         </Deferred>
     );
     const body = (
@@ -220,7 +217,7 @@ function HeaderTools({
     onWithData: (withData: boolean) => void;
 }) {
     const data = usePage().props[prop] as Chart | undefined;
-    if (!data) return null;
+    if (!data || widgetError(data) !== undefined) return null;
     return (
         <Suspense fallback={null}>
             <ChartTools
@@ -290,14 +287,19 @@ export function Loading({ widget, chartSize = 'regular' }: { widget: Widget; cha
     );
 }
 
-// A table's card has no heading but the table's own, which didn't come.
-export function Failed({ prop, heading }: { prop: string; heading?: string | null }) {
+// A table's card has no heading but the table's own, which didn't come. `error` comes in debug mode alone.
+export function Failed({ prop, heading, error }: { prop: string; heading?: string | null; error?: string }) {
     const t = useTranslator();
     return (
         <div className="flex flex-col gap-4">
             {heading && <h2 className="text-sm font-medium">{heading}</h2>}
             <Alert>
-                <AlertDescription>{t('widgets.failed')}</AlertDescription>
+                <AlertDescription>
+                    {t('widgets.failed')}
+                    {error && (
+                        <code className="mt-1 block font-mono text-xs wrap-anywhere whitespace-pre-wrap">{error}</code>
+                    )}
+                </AlertDescription>
                 <AlertAction>
                     <Button variant="outline" size="xs" onClick={() => router.reload({ only: [prop] })}>
                         {t('widgets.retry')}
@@ -312,14 +314,18 @@ export function Failed({ prop, heading }: { prop: string; heading?: string | nul
 function Content({
     widget,
     prop,
+    failed,
     ...shown
 }: {
     widget: Widget;
     prop: string;
     chartSize: ChartSize;
     withData: boolean;
+    failed: (error: string) => ReactNode;
 }) {
-    return <Body widget={widget} prop={prop} data={usePage().props[prop]} {...shown} />;
+    const data = usePage().props[prop];
+    const error = widgetError(data);
+    return error === undefined ? <Body widget={widget} prop={prop} data={data} {...shown} /> : failed(error);
 }
 
 const Body = memo(function Body({

@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import type { Widget } from '@halogenhq/core';
+import { widgetError, type Widget } from '@halogenhq/core';
 import type { ChartSize } from '@halogenhq/core/chart';
 import { Deferred, usePage } from '@inertiajs/vue3';
-import Failed from './failed.vue';
+import { computed } from 'vue';
 import Loading from './loading.vue';
 import WidgetContent from './widget-content.vue';
-import { SectionBody, SectionCard } from '@/components/patterns/section';
+import WidgetFailed from './widget-failed.vue';
 
-defineProps<{
+const { prop } = defineProps<{
     widget: Widget;
     prop: string;
     chartSize: ChartSize;
@@ -15,11 +15,14 @@ defineProps<{
     framed?: boolean;
 }>();
 const page = usePage();
+const error = computed(() => widgetError(page.props[prop]));
 </script>
 
 <template>
     <Deferred :data="prop">
+        <WidgetFailed v-if="error !== undefined" :widget="widget" :prop="prop" :framed="framed" :error="error" />
         <WidgetContent
+            v-else
             :widget="widget"
             :prop="prop"
             :data="page.props[prop]"
@@ -28,10 +31,7 @@ const page = usePage();
         />
         <template #fallback><Loading :widget="widget" :chart-size="chartSize" /></template>
         <template #rescue>
-            <Failed v-if="framed" :prop="prop" />
-            <SectionCard v-else>
-                <SectionBody><Failed :prop="prop" :heading="widget.heading" /></SectionBody>
-            </SectionCard>
+            <WidgetFailed :widget="widget" :prop="prop" :framed="framed" />
         </template>
     </Deferred>
 </template>

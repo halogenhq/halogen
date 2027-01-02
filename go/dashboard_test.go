@@ -2,12 +2,14 @@ package halogen_test
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
@@ -178,6 +180,33 @@ func homeClient(t *testing.T, panel *halogen.Panel[staffer], renderer *halogente
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel.Renderer(renderer)}})
 
 	return client, client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
+}
+
+type broken struct{}
+
+func (broken) Content(context.Context, *widgets.Context[staffer, struct{}]) (*widgets.StatsOverview, error) {
+	return nil, errors.New("no such column: views")
+}
+
+func TestAWidgetThatFailsSaysWhyInDebugModeAlone(t *testing.T) {
+	for _, isDebug := range []bool{true, false} {
+		reports := halogen.For[staffer]().NewDashboard[struct{}]("reports").Title("Reports").Widgets(widgets.New(broken{}))
+		panel := halogen.NewPanel("admin", anyStaffer).Dashboards(reports).Renderer(halogentest.NewFixtureRenderer())
+		member := laraveltest.New(t, laravel.Options{
+			Packages:  []laravel.Package{panel},
+			Configure: func(cfg *config.Config, _ *config.Env) { cfg.App.Debug = isDebug },
+		}).ActingAs(&staffer{ID: 1})
+
+		page := member.Get("/admin/reports").AssertOK().ReloadOnly("widget:broken").AssertOK()
+		if isDebug {
+			page.AssertProp("widget:broken", map[string]any{"widgetError": "no such column: views"})
+		} else {
+			page.AssertPropMissing("widget:broken")
+			if strings.Contains(page.Body, "no such column") {
+				t.Errorf("the page tells the error:\n%s", page.Body)
+			}
+		}
+	}
 }
 
 func TestAPanelWhoseHomeIsAnotherPageLeadsThereAndItsLogoToo(t *testing.T) {

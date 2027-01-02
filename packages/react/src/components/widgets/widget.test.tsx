@@ -1,18 +1,26 @@
 // @vitest-environment jsdom
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Widgets } from '@/components/widgets/widget';
 import { english } from '@/test/catalog';
 
-// `<Deferred>` shows its fallback for a widget whose data hasn't come.
+const page = vi.hoisted(() => ({ props: {} as Record<string, unknown>, rescuedProps: [], liveProps: {} }));
+
+// `<Deferred>` shows its fallback for a widget whose data hasn't come, as all but the one that `page` holds.
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: () => ({ props: { panel: { locale: 'en', catalogUrl: english } }, rescuedProps: [] }),
-    Deferred: ({ fallback }: { fallback: ReactNode }) => fallback,
+    usePage: () => page,
+    Deferred: ({ data, fallback, children }: { data: string; fallback: ReactNode; children: ReactNode }) =>
+        data in page.props ? children : fallback,
 }));
+
+beforeEach(() => {
+    page.props = { panel: { locale: 'en', catalogUrl: english } };
+    page.liveProps = {};
+});
 
 afterEach(() => {
     cleanup();
@@ -47,5 +55,20 @@ describe('Widgets', () => {
 
         fire('finish', 'patch');
         expect(poll.start).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves a widget that the open socket feeds without a poll', () => {
+        const poll = { start: vi.fn(), stop: vi.fn(), destroy: vi.fn() };
+        vi.spyOn(router, 'poll').mockReturnValue(poll as unknown as ReturnType<typeof router.poll>);
+        page.liveProps = { 'widget:posts': {} };
+        render(<Widgets widgets={[{ name: 'posts', component: 'StatsOverviewWidget', pollingInterval: 5000 }]} />);
+        expect(poll.start).not.toHaveBeenCalled();
+    });
+
+    it.each(['StatsOverviewWidget', 'ChartWidget'])('shows the error that a %s holds in debug mode', (component) => {
+        page.props['widget:posts'] = { widgetError: 'no such column: views' };
+        render(<Widgets widgets={[{ name: 'posts', component }]} />);
+        expect(screen.getByRole('alert').textContent).toContain('no such column: views');
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     });
 });

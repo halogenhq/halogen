@@ -20,6 +20,7 @@ use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Map;
 use Halogen\Schema\Widget as Schema;
+use Halogen\Schema\WidgetFailure;
 use Halogen\Support\StoredName;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Foundation\Application;
@@ -30,6 +31,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Traits\Localizable;
 use Inertia\DeferProp;
 use Inertia\Inertia;
+use Throwable;
 
 /**
  * The widgets of a page that its user sees, and the props that their data loads as.
@@ -106,7 +108,7 @@ final readonly class WidgetProps
             $asked = $context->picking(self::filter($widget, $own['filter'] ?? null), is_string($own['range'] ?? null) ? $own['range'] : null);
             $listeners = $this->live->ofWidget($placed, $widget);
             $schemas[] = self::schema($placed, $widget, $asked, span: $spans[$widget->name()] ?? null);
-            $props["widget:{$widget->name()}"] = LivePages::live(self::prop($placed, $widget, fn (): mixed => $this->data($request, $placed, $widget, $asked)), $listeners);
+            $props["widget:{$widget->name()}"] = LivePages::live(self::prop($placed, $widget, fn (): mixed => self::explained(fn (): mixed => $this->data($request, $placed, $widget, $asked))), $listeners);
         }
 
         return [$schemas, $props];
@@ -205,6 +207,25 @@ final readonly class WidgetProps
             // A slow widget keeps no other waiting.
             default => Inertia::defer($data, $widget->name(), rescue: true),
         };
+    }
+
+    /**
+     * In debug mode the page says why a widget failed, in place of its data.
+     *
+     * @param  Closure(): mixed  $data
+     */
+    private static function explained(Closure $data): mixed
+    {
+        try {
+            return $data();
+        } catch (Throwable $failure) {
+            if (! config()->boolean('app.debug')) {
+                throw $failure;
+            }
+            report($failure);
+
+            return new WidgetFailure($failure->getMessage() ?: $failure::class);
+        }
     }
 
     /**

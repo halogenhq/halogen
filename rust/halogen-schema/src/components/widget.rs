@@ -116,6 +116,16 @@ pub struct Widget {
     pub placeholder_height: Option<u32>,
 }
 
+/// What the prop of a widget holds in place of its data where that failed, for the developer: only
+/// while the application runs in its framework's debug mode. Everywhere else, Inertia's
+/// `rescuedProps` names the prop and no error is sent.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WidgetFailure {
+    /// The error's message.
+    pub widget_error: String,
+}
+
 /// What a widget shows when it has nothing to show: a heading, with a description, an icon and a
 /// link to where its data comes from.
 #[serde_with::skip_serializing_none]

@@ -10,8 +10,10 @@ import (
 	"slices"
 	"strings"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
+	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -158,7 +160,8 @@ func (pg *resourcePages) scopeWidgetQuery(ctx context.Context, query rows.Rows) 
 	return pg.panel.scopeWidgetQuery(ctx, query)
 }
 
-// A widget whose data fails is left out of the page, which says so, rather than failing it.
+// A widget whose data fails is left out of the page, which says so, rather than failing it. In debug mode the page says
+// why.
 func (p *panel) widgetProps(r *web.Request, widgets []bind.Widget, run bind.WidgetRun, props inertia.Props) ([]schema.Widget, error) {
 	schemas := []schema.Widget{}
 	run.Path, run.CanList = r.URL.Path, p.canLists
@@ -183,7 +186,14 @@ func (p *panel) widgetProps(r *web.Request, widgets []bind.Widget, run bind.Widg
 			return nil, err
 		}
 		schemas = append(schemas, widgetSchema(r, widget, run))
-		data := func(ctx context.Context) (jsontext.Value, error) { return p.widgetData(ctx, widget, run) }
+		data := func(ctx context.Context) (jsontext.Value, error) {
+			data, err := p.widgetData(ctx, widget, run)
+			if err == nil || !config.From(ctx).App.Debug {
+				return data, err
+			}
+			laravel.Report(ctx, err)
+			return json.Marshal(schema.WidgetFailure{WidgetError: err.Error()})
+		}
 		var prop *inertia.Prop
 		switch {
 		case widget.Eager:

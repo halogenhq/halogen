@@ -229,3 +229,72 @@ fn the_boot_refuses_a_dashboard_that_claims_what_another_place_has() {
         "{report}"
     );
 }
+
+/// A widget whose content fails.
+#[derive(Widget)]
+struct Broken;
+
+impl Widget for Broken {
+    type User = User;
+    type Filters = ();
+    type Content = StatsOverviewWidget;
+
+    async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+        Err(laravel::Error::msg("no such column: views"))
+    }
+}
+
+/// A dashboard of a widget that fails.
+struct Failing;
+
+impl PanelPage for Failing {
+    type User = User;
+    const SLUG: &'static str = "failing";
+
+    fn title() -> Label {
+        "Failing".into()
+    }
+}
+
+impl Dashboard for Failing {
+    type Filters = ();
+
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add::<Broken>()
+    }
+}
+
+fn failing(debug: &str) -> Application {
+    let panel = Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .dashboard::<Failing>()
+        .home_url("/admin/failing");
+    support::configure(panel).with_env("APP_DEBUG", debug).create()
+}
+
+fn failing_in_debug() -> Application {
+    failing("true")
+}
+
+fn failing_in_production() -> Application {
+    failing("false")
+}
+
+#[laravel::test(app = failing_in_debug)]
+async fn a_widget_that_fails_says_why_in_debug_mode(app: Application) {
+    let page = app.halogen().page::<Failing>().acting_as(&USER).await.assert_halogen();
+    let widget = page.reload_only(&["widget:broken"]).await;
+    let error = widget
+        .prop("widget:broken.widgetError")
+        .and_then(serde_json::Value::as_str);
+    assert!(
+        error.is_some_and(|error| error.contains("no such column: views")),
+        "{error:?}"
+    );
+}
+
+#[laravel::test(app = failing_in_production)]
+async fn a_widget_that_fails_keeps_its_error_to_the_log_elsewhere(app: Application) {
+    let page = app.halogen().page::<Failing>().acting_as(&USER).await.assert_halogen();
+    page.reload_only(&["widget:broken"]).await.missing("widget:broken");
+}

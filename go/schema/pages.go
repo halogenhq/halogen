@@ -1490,3 +1490,11 @@ type ScreensShowProps struct {
 	// View is the screen, as the viewer sees it.
 	View ScreenView `json:"view"`
 }
+
+// WidgetFailure is what the prop of a widget holds in place of its data where that failed, for the
+// developer: only while the application runs in its framework's debug mode. Everywhere else,
+// Inertia's `rescuedProps` names the prop and no error is sent.
+type WidgetFailure struct {
+	// WidgetError is the error's message.
+	WidgetError string `json:"widgetError"`
+}
