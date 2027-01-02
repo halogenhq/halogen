@@ -178,7 +178,7 @@ A size above 16 MB also [raises Laravel's own limit](../production/queues-and-fi
 :::
 
 :::go
-The upload also has to fit your server's own limit on the size of a request.
+A size above 16 MB also raises Laravel's own limit on an upload.
 :::
 
 :::php
