@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"

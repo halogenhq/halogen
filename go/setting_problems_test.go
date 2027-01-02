@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/halogentest"
-	databasenotifications "halogenhq.dev/halogen/notifications"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )

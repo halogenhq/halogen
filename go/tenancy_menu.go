@@ -72,7 +72,7 @@ func (p *panel) shareTenant(r *web.Request, panel, props inertia.Props, member a
 	if member == nil || r.PathValue("tenant") == "" || p.tenantOptions.withoutMenu || p.tenantOptions.withoutSwitcher {
 		return
 	}
-	switchPath := p.reachable(tenant.SwitchPath(r.Route().URI, r.URL.Path, p.path, p.tenantOptions.domain != ""))
+	switchPath := p.switchablePath(tenant.SwitchPath(r.Route().URI, r.URL.Path, p.path, p.tenantOptions.domain != ""))
 	props["tenants"] = inertia.Optional(func(ctx context.Context) ([]schema.TenantItem, error) {
 		ctx, _, err := p.openPage(ctx, r, member)
 		if err != nil {

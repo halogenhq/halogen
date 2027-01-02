@@ -195,8 +195,8 @@ func (c *customPage) fixedPath() string {
 	return fixed
 }
 
-// reachable returns path, which the tenant menu cut at a value, or the panel's home where no page answers it.
-func (p *panel) reachable(path string) string {
+// switchablePath returns path, which the tenant menu cut at a value, or the panel's home where no page answers it.
+func (p *panel) switchablePath(path string) string {
 	at := strings.Trim(path, "/")
 	if _, _, ok := p.pageAt(at); ok {
 		return path

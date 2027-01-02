@@ -38,8 +38,8 @@ impl halogen::ResourceHooks for ColleagueResource {
 }
 
 #[derive(Input, Serialize, Deserialize)]
-struct Duties {
-    name: String,
+pub struct Duties {
+    pub name: String,
 }
 
 #[halogen::page(resource = ColleagueResource, title = "Duties")]
