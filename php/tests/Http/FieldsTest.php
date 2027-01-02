@@ -240,8 +240,17 @@ it('keeps the choice that the record holds though its option is disabled or gone
     'an option of a list that is gone' => ['topics', ['cobol'], ['rust', 'cobol'], ['cobol', 'go']],
     'an option that is gone' => ['seats', 30, '30', '31'],
     'an icon that is gone' => ['icon', 'newspaper', 'newspaper', 'bell'],
+    'a number of a list that is gone' => ['rooms', [3], ['3'], ['4']],
     'a code that the field offers no more' => ['languages', ['vi'], ['en', 'vi'], ['vi', 'fr']],
 ]);
+
+it('keeps the type of a number whose option is gone from a list', function () {
+    $meetup = stored();
+    DB::table('meetups')->update(['rooms' => '[3]']);
+
+    patchJson("/community/meetups/{$meetup->id}", ['rooms' => ['3']])->assertValid()->assertRedirect();
+    expect(row()['rooms'])->toBe('[3]');
+});
 
 it('decides on each request which options are disabled', function () {
     config(['meetups.without_php' => true]);

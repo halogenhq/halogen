@@ -118,8 +118,8 @@ trait TakesOptions
     }
 
     /**
-     * A list keeps each value as its option declares it, so that the numbers of a list stay numbers. Options found on a
-     * request have texts.
+     * A list keeps each value as the key of its option, which PHP makes a number of a text that is one, though the option
+     * is gone. Options found on a request have texts.
      *
      * @internal
      */
@@ -131,9 +131,8 @@ trait TakesOptions
         if ($this->findsOptions()) {
             return array_values(array_unique(array_map(self::text(...), $value)));
         }
-        $declared = array_combine($this->values(), $this->values());
 
-        return array_map(fn (mixed $one): string|int => $declared[self::text($one)] ?? self::text($one), array_values($value));
+        return array_map(fn (mixed $one): mixed => array_key_first([self::text($one) => true]), array_values($value));
     }
 
     public function problems(): array
