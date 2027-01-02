@@ -263,6 +263,13 @@ impl FormSpec {
         self.components.iter().flat_map(|component| component.entries())
     }
 
+    /// Whether a layout or what stands in one asks a policy who sees it.
+    pub(crate) fn asks_policy(&self) -> bool {
+        self.components
+            .iter()
+            .any(|component| !component.restrictions().is_empty())
+    }
+
     /// Whether the `visible_for` of a layout of the field or the entry `name` keeps it from some users.
     pub(crate) fn is_restricted(&self, name: &str) -> bool {
         self.components
