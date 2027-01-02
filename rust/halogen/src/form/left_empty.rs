@@ -1,8 +1,9 @@
 use serde_json::{Map, Value};
 
-use super::fields::repeater::item_fields;
+use super::fields::repeater::{ItemField, item_fields};
 use super::translatable::is_blank;
 use super::{Field, FormSpec, ItemKeys};
+use crate::table::option_text;
 
 // A page shows a field whose value its record doesn't serialize, such as one of a `#[serde(skip)]` column, as empty. Like a
 // password's, it keeps its value unless the user fills it.
@@ -19,7 +20,7 @@ impl FormSpec {
             .collect()
     }
 
-    /// The paths of those of the related records that `stored` holds, whose keys are `keys`.
+    /// The paths of those of the related records that `stored` holds, whose keys are `keys`, and of their join rows.
     pub(crate) fn left_empty_in_items(
         &self,
         sent: &Map<String, Value>,
@@ -30,10 +31,25 @@ impl FormSpec {
             .into_iter()
             .filter(|at| {
                 keys.stored(self, &at.item, stored)
+                    .or_else(|| self.join_row(at, stored))
                     .is_some_and(|held| is_left_empty(at.field, at.values, held))
             })
-            .map(|at| at.path)
+            .map(|at| format!("{}.{}", at.item, at.field.name()))
             .collect()
+    }
+
+    // The join row that `stored` holds of the record that an item of a repeater over join rows links.
+    fn join_row<'r>(&self, at: &ItemField<'_>, stored: &'r Map<String, Value>) -> Option<&'r Map<String, Value>> {
+        let (list, _) = at.item.split_once('.').filter(|(_, index)| !index.contains('.'))?;
+        let items = self.fields().find(|field| field.name() == list)?.items()?;
+        let key = items.key().filter(|_| items.has_many().is_none())?;
+        let linked = at.values.get(key).and_then(option_text)?;
+        stored
+            .get(list)?
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_object)
+            .find(|row| row.get(key).and_then(option_text).as_ref() == Some(&linked))
     }
 }
 

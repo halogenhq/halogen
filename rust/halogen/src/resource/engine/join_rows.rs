@@ -86,6 +86,10 @@ impl RelatedValue for JoinRowValue {
         })
     }
 
+    fn pairs_items(&self) -> bool {
+        true
+    }
+
     fn take(&self, edit: &EditForm<'_>, form: &mut FormInput, _: &ItemKeys) -> Option<Taken> {
         edit.form.has_many(JOIN_ROW)?;
         form.take::<RecordValues>(JOIN_ROW)

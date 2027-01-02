@@ -9,8 +9,11 @@ use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
 use Halogen\Tests\FestivalTestCase;
+use Halogen\Tests\Fixtures\Festival\Band;
+use Halogen\Tests\Fixtures\Festival\Festival;
 use Halogen\Tests\Fixtures\Festival\Gig;
 use Halogen\Tests\Fixtures\Festival\Hall;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -70,6 +73,24 @@ it('keeps it in a layout over a related record', function () {
 
     expect($gig->refresh()->title)->toBe('Closing night')->and($hall->refresh()->door_code)->toBe('9041');
 });
+
+it('keeps it in the items of related records, at any depth, and in a join row', function (string $query) {
+    $festival = Festival::query()->create(['title' => 'Winter', 'speakers' => [], 'sections' => [], 'contracts' => []]);
+    $slot = $festival->slots()->create(['title' => 'Doors', 'pin' => '1234']);
+    $cue = $slot->cues()->create(['name' => 'Lights', 'pin' => '5678']);
+    $band = Band::query()->create(['name' => 'Ada']);
+    $festival->bands()->attach($band, ['fee' => 100, 'pass' => 'AAA']);
+
+    patchJson("/festival/festivals/{$festival->id}{$query}", [
+        'title' => 'Winter',
+        'slots' => [['id' => $slot->id, 'title' => 'Opening', 'minutes' => 30, 'pin' => '', 'cues' => [['name' => 'Sound'], ['id' => $cue->id, 'name' => 'Fog', 'pin' => '']]]],
+        'bands' => [['id' => $band->id, 'fee' => 200, 'pass' => '']],
+    ], ['If-Match' => '*'])->assertValid()->assertRedirect();
+
+    expect($slot->refresh()->only('title', 'pin'))->toBe(['title' => 'Opening', 'pin' => '1234'])
+        ->and($cue->refresh()->only('name', 'pin'))->toBe(['name' => 'Fog', 'pin' => '5678'])
+        ->and(DB::table('band_festival')->get(['fee', 'pass'])->map(fn (object $row): array => (array) $row)->all())->toBe([['fee' => 200, 'pass' => 'AAA']]);
+})->with(['the whole form' => '', 'a section' => '?_section=1']);
 
 it('tells a field that is as empty as its page showed it', function () {
     /** @var Column<Hall, mixed> $column */
