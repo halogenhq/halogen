@@ -106,3 +106,46 @@ pub mod keep_development_admission_explicit_2 {
     }
     //#endregion users-and-access/index/panel-access-5
 }
+
+pub mod sign_on_guard {
+    //#region users-and-access/index/guard-1
+    use laravel::auth::RequestGuard;
+    use laravel::container::singleton;
+    use laravel::prelude::*;
+
+    use crate::models::User;
+
+    #[singleton]
+    pub struct SignOnGuard;
+
+    impl RequestGuard for SignOnGuard {
+        type User = User;
+
+        async fn user(&self, request: &mut Request) -> laravel::Result<Option<User>> {
+            let Some(id) = request.session()?.get::<i64>("employee") else {
+                return Ok(None);
+            };
+
+            User::find(id).await
+        }
+    }
+    //#endregion users-and-access/index/guard-1
+}
+
+pub mod use_another_guard {
+    use halogen::Panel;
+    use halogen_react::React;
+
+    use super::sign_on_guard::SignOnGuard;
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            //#region users-and-access/index/guard-2
+            .guard::<SignOnGuard>()
+            .without_login()
+        //#endregion users-and-access/index/guard-2
+    }
+}

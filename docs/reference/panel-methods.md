@@ -127,6 +127,7 @@ These methods change the login page and the pages around it:
 |---|---|---|---|---|
 | [Login form](../users/login.md#changing-the-login-form) | `login` | `Login` | `login` | Use a login page of your own. |
 | [No login page](../users/login.md#using-your-applications-login-page) | `without_login` | `WithoutLogin` | `withoutLogin` | Send users to your application's login page. |
+| [Guard](../users/index.md#using-another-guard) | `guard` | `Guard` | `guard` | Log users in with a guard of your application's. |
 | [No password](../users/login.md#logging-in-without-a-password) | `without_password_login` | `WithoutPasswordLogin` | `withoutPasswordLogin` | Leave out the password form. |
 | [Username](../users/login.md#logging-in-with-a-username) | The user model | `LoginField` | `loginField` | Log in with something else than an email address. |
 | [Failed logins](../users/login.md#limit-failed-logins) | `login_rate_limit` | `LoginRateLimit` | `loginRateLimit` | Limit the attempts. |
@@ -422,6 +423,7 @@ The panel comes from `halogen::panel::<User>().await?`, as in [knowing which pan
 | Renderer | `renderer` | Read the ID of the package that draws the pages. |
 | Resources | `resources`, `has_resource` | List the resources, or look for one by its type, as in `has_resource::<OrderResource>()`. |
 | Plugins | `plugin_ids`, `has_plugin` | List the plugins, or look for one by its type, as in `has_plugin::<StockAlerts>()`. |
+| Guard | `has_guard` | Tell whether your application's [own guard](../users/index.md#using-another-guard) logs the users in. |
 | Tenants | `has_tenancy`, `tenant_model` | Tell whether the panel has tenants, and of which model. |
 | [Permissions](../users/authorization.md#listing-the-names) | `abilities`, `allows` | List what the panel checks, and ask about one user. |
 
