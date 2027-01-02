@@ -11,6 +11,7 @@ use Halogen\Accounts\MultiFactorChallenge;
 use Halogen\Http\Catalog;
 use Halogen\I18n\Catalogs;
 use Halogen\PanelDefinition;
+use Halogen\Support\KeyedHash;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Contracts\Translation\HasLocalePreference;
@@ -69,7 +70,7 @@ final readonly class EmailFactor implements BuiltinFactor
         }
         $code = str_pad((string) random_int(0, 10 ** self::CODE_LENGTH - 1), self::CODE_LENGTH, '0', STR_PAD_LEFT);
         $key = $challenge->key('email-code');
-        Cache::lock("{$key}:lock", self::LOCK_SECONDS)->block(self::LOCK_SECONDS, fn (): bool => Cache::put($key, self::hash($code), $this->settings->codeExpiry));
+        Cache::lock("{$key}:lock", self::LOCK_SECONDS)->block(self::LOCK_SECONDS, fn (): bool => Cache::put($key, KeyedHash::of($code), $this->settings->codeExpiry));
 
         $locale = ($challenge->user instanceof HasLocalePreference ? $challenge->user->preferredLocale() : null) ?? app()->getLocale();
         $catalog = $this->catalogs->of($this->panel, $locale);
@@ -90,7 +91,7 @@ final readonly class EmailFactor implements BuiltinFactor
         return (bool) Cache::lock("{$key}:lock", self::LOCK_SECONDS)->block(self::LOCK_SECONDS, function () use ($key, $answer): bool {
             $held = Cache::get($key);
 
-            return is_string($held) && hash_equals($held, self::hash($answer)) && Cache::forget($key);
+            return is_string($held) && hash_equals($held, KeyedHash::of($answer)) && Cache::forget($key);
         });
     }
 
@@ -101,11 +102,5 @@ final readonly class EmailFactor implements BuiltinFactor
 
             return true;
         });
-    }
-
-    // Six digits are few enough to try each one against a plain hash.
-    private static function hash(#[SensitiveParameter] string $code): string
-    {
-        return hash_hmac('sha256', $code, config()->string('app.key'));
     }
 }
