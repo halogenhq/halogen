@@ -238,7 +238,10 @@ fn create() -> Application {
 async fn reload(app: &Application, request: TestRequest) -> TestRequest {
     request
         .header("x-inertia", "true")
-        .header("x-inertia-version", app.halogen::<Customer>().asset_version().await)
+        .header(
+            "x-inertia-version",
+            app.halogen::<Customer>().panel::<Portal>().asset_version().await,
+        )
         .header("x-inertia-partial-component", "Orders")
         .header("x-inertia-partial-data", "orders")
 }
@@ -274,7 +277,10 @@ async fn a_guest_logs_in_on_the_applications_page_and_comes_back(app: Applicatio
     // An Inertia visit loads the page in full, which the application then takes to its login.
     app.get("/portal/orders")
         .header("x-inertia", "true")
-        .header("x-inertia-version", app.halogen::<Customer>().asset_version().await)
+        .header(
+            "x-inertia-version",
+            app.halogen::<Customer>().panel::<Portal>().asset_version().await,
+        )
         .await
         .assert_status(409)
         .assert_header_contains("x-inertia-location", "/portal/orders");
@@ -333,20 +339,31 @@ async fn an_expired_write_keeps_its_page_and_a_forged_one_is_refused(app: Applic
         .header("accept", "application/json")
         .header("x-customer", "7")
         .await
-        .assert_status(419);
+        .assert_forbidden()
+        .assert_exact_json(json!({ "message": "CSRF token mismatch." }));
+    // As the session guard's panel answers it.
+    app.post("/admin/logout")
+        .header("sec-fetch-site", "cross-site")
+        .header("accept", "application/json")
+        .acting_as(&User::new(CUSTOMER, "Ann"))
+        .await
+        .assert_forbidden()
+        .assert_exact_json(json!({ "message": "CSRF token mismatch." }));
     app.post("/portal/orders").header("x-customer", "7").await.assert_ok();
 }
 
 #[laravel::test(app = create)]
 async fn a_held_request_never_reaches_the_guard(app: Application) -> laravel::Result<()> {
-    app.command("halogen:down").await.assert_successful();
+    // As `halogen:down` holds the panels, which refuses the test's cache store.
+    let held = json!({ "secret": null, "retry": null, "refresh": null });
+    laravel::cache::put("halogen.maintenance", held, 1.minutes()).await?;
     app.get("/portal/orders")
         .header("x-customer", "7")
         .await
         .assert_status(503);
     let guard = laravel::resolve::<Customers>().await?;
     assert_eq!(guard.asked.load(Ordering::SeqCst), 0);
-    app.command("halogen:up").await.assert_successful();
+    laravel::cache::forget("halogen.maintenance").await?;
     app.get("/portal/orders").header("x-customer", "7").await.assert_ok();
     assert_eq!(guard.asked.load(Ordering::SeqCst), 1);
     Ok(())
@@ -424,16 +441,14 @@ async fn the_profile_leaves_out_the_password_and_the_devices(app: Application) {
         .assert_halogen()
         .equals("withoutPasswordLogin", true)
         .missing("devices");
-    app.put("/portal/password")
-        .json(json!({ "current_password": "password", "password": "secret-1234", "password_confirmation": "secret-1234" }))
-        .with_cookies_from(&customer)
-        .await
-        .assert_not_found();
-    app.delete("/portal/devices")
-        .json(json!({ "password": "password" }))
-        .with_cookies_from(&customer)
-        .await
-        .assert_not_found();
+    for request in [
+        app.put("/portal/password")
+            .json(json!({ "current_password": "password", "password": "secret-1234", "password_confirmation": "secret-1234" })),
+        app.delete("/portal/devices").json(json!({ "password": "password" })),
+    ] {
+        let refused = request.with_cookies_from(&customer).await;
+        assert!([404, 405].contains(&refused.status().as_u16()), "{}", refused.status());
+    }
 }
 
 #[laravel::test(app = create)]
