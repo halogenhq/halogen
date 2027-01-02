@@ -121,7 +121,7 @@ jobs:
           cache: tests
           save: false
       - if: matrix.language == 'rust'
-        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
@@ -281,7 +281,7 @@ jobs:
       - if: matrix.language == 'rust'
         uses: ./.github/actions/setup-rust
       - if: matrix.language == 'rust'
-        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
@@ -456,7 +456,7 @@ jobs:
       - if: matrix.api == 'rust'
         uses: ./.github/actions/setup-rust
       - if: matrix.api == 'rust'
-        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-semver-checks@0.52.0
           fallback: none
@@ -548,7 +548,7 @@ jobs:
         with:
           name: nightly-copies
       - uses: ./.github/actions/setup-go
-      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version-file: .golangci-lint-version
           install-only: true
@@ -570,7 +570,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-rust
-      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-hack@0.6.48,cargo-deny@0.22.3
           fallback: none
