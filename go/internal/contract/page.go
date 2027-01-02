@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 
 	"go.laravel.com/webtest"
 )
@@ -16,11 +17,12 @@ var PageScript = regexp.MustCompile(`(?is)<script\s(?:[^>]*\s)?data-page(?:[\s=]
 
 // Page is an Inertia page as a response carries it.
 type Page struct {
-	Component string                    `json:"component"`
-	Props     map[string]jsontext.Value `json:"props"`
-	Version   string                    `json:"version"`
-	Flash     jsontext.Value            `json:"flash"`
-	OnceProps map[string]jsontext.Value `json:"onceProps"`
+	Component   string                    `json:"component"`
+	Props       map[string]jsontext.Value `json:"props"`
+	Version     string                    `json:"version"`
+	Flash       jsontext.Value            `json:"flash"`
+	OnceProps   map[string]jsontext.Value `json:"onceProps"`
+	SharedProps []string                  `json:"sharedProps"`
 }
 
 // ReadPage reads the page of response, a visit's or a first load's.
@@ -48,12 +50,44 @@ func ReadPage(response *webtest.Response) (*Page, error) {
 // contract describes the errors on their own.
 var FrameworkProps = []string{"errors", "head"}
 
+// HostProps returns the names of the props of p that Inertia lists as shared
+// and the contract doesn't name, which the host shares. A shared prop that
+// takes a name of the contract's isn't among them.
+func HostProps(p *Page) ([]string, error) {
+	definition, err := PageDefinition(p.Component)
+	if err != nil {
+		return nil, err
+	}
+	contract, err := loadContract()
+	if err != nil {
+		return nil, err
+	}
+	parts, err := contract.pageParts(definition)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, name := range p.SharedProps {
+		isNamed := slices.ContainsFunc(parts, func(part pagePart) bool { return Dig(part.props, "properties", name) != nil })
+		if !isNamed && !slices.Contains(FrameworkProps, name) {
+			names = append(names, name)
+		}
+	}
+
+	return names, nil
+}
+
 // CheckPage returns where the props, the flash and the errors of p aren't
-// what the contract describes, or a partial reload's props.
+// what the contract describes, or a partial reload's props. It leaves out
+// the HostProps.
 func CheckPage(p *Page, isPartial bool) []string {
 	var problems []string
+	host, err := HostProps(p)
+	if err != nil {
+		return []string{err.Error()}
+	}
 	own := maps.Clone(p.Props)
-	for _, name := range FrameworkProps {
+	for _, name := range slices.Concat(FrameworkProps, host) {
 		delete(own, name)
 	}
 	props, err := json.Marshal(own, json.Deterministic(true))

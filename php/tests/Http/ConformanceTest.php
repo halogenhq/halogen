@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use Halogen\Testing\CaseMatcher;
+use Halogen\Testing\ContractValidator;
 use Halogen\Testing\HalogenPage;
 use Halogen\Testing\HttpCases;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\PanelTestCase;
 use Illuminate\Support\Sleep;
+use Illuminate\Testing\TestResponse;
+use Inertia\Inertia;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\SkippedTest;
 
@@ -81,6 +84,29 @@ it('checks a page that the test reads', function () {
     expect(fn () => $page->assertInvalid('title'))->toThrow(AssertionFailedError::class)
         ->and(fn () => HalogenPage::from(get('/vendor/halogen-plain/app.css')))->toThrow(AssertionFailedError::class);
 });
+
+it('lets the host share a prop of its own, and refuses a misspelled one of the page', function () {
+    Inertia::share('organization', ['name' => 'Acme']);
+    actingAs(persona('editor'));
+    $response = get('/admin/posts');
+    $page = HalogenPage::from($response)->assertProp('organization.name', 'Acme');
+    $misspelled = TestResponse::fromBaseResponse(response(str_replace('"canCreate":', '"canCraete":', (string) $response->getContent())));
+
+    expect(ContractValidator::hostProps($page))->toBe(['organization'])
+        ->and(fn () => HalogenPage::from($misspelled))->toThrow(AssertionFailedError::class, 'breaks the contract')
+        ->and(fn () => HttpCases::read(CASES)->run('blog/writes', app(), persona(...)))->toThrow(AssertionFailedError::class, 'the page shares the prop organization');
+});
+
+it('checks the props of a partial reload alike', function (array $shared, string $props, int $problems) {
+    $page = HalogenPage::read((string) json_encode(['component' => 'Halogen/Resources/Index', 'props' => json_decode($props), 'sharedProps' => $shared]));
+
+    expect($page)->not->toBeNull()->and(ContractValidator::page($page, isPartial: true))->toHaveCount($problems);
+})->with([
+    'the page\'s' => [[], '{"canCreate":true,"widget:stats":{}}', 0],
+    'the host\'s' => [['organization'], '{"organization":{"name":"Acme"}}', 0],
+    'misspelled' => [['organization'], '{"organization":{},"canCraete":true}', 1],
+    'shared under a name of the contract\'s' => [['auth'], '{"auth":{"user":null,"can":{}}}', 1],
+]);
 
 it('checks the declarations of a panel against its database', function () {
     PanelTestCase::assertPanelBoots();
