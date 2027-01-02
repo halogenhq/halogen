@@ -176,6 +176,33 @@ fn a_missing_record_names_the_records_there_are() {
         .assert_can_see_table_records([1, 2]);
 }
 
+fn cells() -> AssertableHalogenPage<Posts> {
+    posts(page(json!({
+        "resource": resource("id"),
+        "records": { "data": [{ "id": 1, "$cells": { "name": { "label": "Ann" } } }, { "id": 2, "$cells": { "name": { "disabled": true } } }] },
+    })))
+}
+
+#[test]
+fn a_cell_is_read_by_its_record_and_column() {
+    cells()
+        .assert_cell_enabled(1, Post::NAME)
+        .assert_cell_disabled(2, Post::NAME)
+        .assert_cell_label(1, Post::NAME, "Ann");
+}
+
+#[test]
+#[should_panic(expected = "expected the `name` cell of the record `2` to be editable, but it is read-only")]
+fn a_disabled_cell_is_not_editable() {
+    cells().assert_cell_enabled(2, Post::NAME);
+}
+
+#[test]
+#[should_panic(expected = "expected the table to have the column `title`, but it has [\"name\"]")]
+fn a_cell_of_no_column_is_not_editable() {
+    cells().assert_cell_enabled(1, Post::TITLE);
+}
+
 #[test]
 #[should_panic(expected = "expected the table to have 2 records, but it has 3")]
 fn a_wrong_count_names_the_total() {
