@@ -1,7 +1,8 @@
 import { hasLiveProp, isSocketLost, subscribeToSocket, yieldToWrites } from '@halogenhq/core';
 import type { ReloadOptions } from '@inertiajs/core';
-import { usePage, usePoll } from '@inertiajs/react';
+import { usePoll } from '@inertiajs/react';
 import { useEffect, useSyncExternalStore } from 'react';
+import { useLiveProps } from '@/lib/panel-context';
 import { useIsWriting } from '@/lib/writes';
 
 // Reloads the page's props that `options` names, `interval` milliseconds after the last reload ended, so that slow ones
@@ -19,5 +20,5 @@ export function usePolling(interval: number, options: () => ReloadOptions, isPol
 // Whether the panel's socket reloads `props`, which then need no polling.
 export function useIsLive(props: readonly string[]): boolean {
     const isLost = useSyncExternalStore(subscribeToSocket, isSocketLost, () => false);
-    return hasLiveProp(usePage(), props) && !isLost;
+    return hasLiveProp({ liveProps: useLiveProps() }, props) && !isLost;
 }
