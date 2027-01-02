@@ -174,6 +174,8 @@ Each place is a case of `Halogen\Schema\RenderHook`. For example, `loginFormAfte
 | `topbarStart`, `topbarEnd` | At both ends of the bar at the top |
 | `globalSearchBefore`, `globalSearchAfter` | Beside the search field |
 
+The four places in the top bar scroll sideways when the screen is too narrow for them, so the bar cuts off anything that hangs below it. Open a menu in the browser's top layer, which nothing cuts off. In a custom element, use the [`popover` attribute](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API). In a component of the panel's renderer, use the package's [`DropdownMenu` or `Popover`](panel-controls.md), which open there by themselves.
+
 ### Login and password pages
 
 | Place | Where |

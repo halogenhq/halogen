@@ -368,6 +368,8 @@ A plugin in a :rust[crate]:go[module]:php[package] of its own may also bring mig
 :::rust
 Laravel registers each type of provider once, even if several panels use the plugin.
 
+Halogen builds the forms of your resources and actions together with the panel, before any provider registers its services. A form can't wait for a service, so keep what it reads, such as a list of carriers, in a `static` with [`LazyLock`](https://doc.rust-lang.org/std/sync/struct.LazyLock.html). The options of a select may come from a service, because the function that you pass to [`options_with`](../forms/select.md#options-that-depend-on-another-field) runs during the request.
+
 If your plugin adds another plugin only when a setting is on, always add the other plugin's providers in `providers`. Halogen looks for them with your default settings, so it can't find them in `register`.
 :::
 
