@@ -469,7 +469,8 @@ async fn the_settings_that_break_a_production_panel_are_flagged(app: Application
         .assert_error_output_contains("`APP_DEBUG` is on")
         .assert_error_output_contains("The default cache store `discard` keeps nothing")
         .assert_error_output_contains("The default mailer `log` sends nothing")
-        .assert_error_output_contains("`APP_URL` is `http://forge.example.com`");
+        .assert_error_output_contains("`APP_URL` is `http://forge.example.com`")
+        .assert_error_output_contains("names no Reverb server");
     Ok(())
 }
 
@@ -505,7 +506,10 @@ async fn a_missing_table_of_notifications_is_flagged(app: Application) -> larave
     app.command("halogen:doctor")
         .await
         .assert_successful()
-        .assert_error_output_contains("The database has no table of notifications");
+        .assert_error_output_contains(
+            "The database has no table of notifications, which the bell reads: run `halogen:install --notifications` \
+             and migrate.",
+        );
     app.get("/admin/ready").await.assert_status(503);
     Ok(())
 }

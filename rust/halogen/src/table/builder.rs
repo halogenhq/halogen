@@ -393,8 +393,8 @@ impl<M: 'static> Table<M> {
     }
 
     /// Refreshes the list at once when its records change in another browser, rather than offering
-    /// a "N updated · Refresh" pill, as a moderation queue does whose moderators work it together. It
-    /// takes effect in a panel that [broadcasts](crate::Panel::broadcasting) its writes.
+    /// a "N updated · Refresh" pill, as a moderation queue does whose moderators work it together. The
+    /// panel fails to boot unless it [broadcasts](crate::Panel::broadcasting) its writes.
     pub fn auto_refresh(mut self) -> Self {
         self.spec.live_auto = true;
         self
@@ -406,7 +406,7 @@ impl<M: 'static> Table<M> {
     /// takes its records' writes in the panel, behind the refresh pill unless it
     /// [refreshes at once](Self::auto_refresh), and so do the resource's navigation badge and the
     /// widgets that follow its records. It listens under the name that `#[derive(Event)]` gives the
-    /// event, and in a panel that [broadcasts](crate::Panel::broadcasting).
+    /// event. The panel fails to boot unless it [broadcasts](crate::Panel::broadcasting).
     ///
     /// In a panel with tenants, the channel's `{tenant}` segment is the list's tenant's, as the panel's
     /// URLs name it, so that a tenant's lists hear their own tenant's events alone. The panel's

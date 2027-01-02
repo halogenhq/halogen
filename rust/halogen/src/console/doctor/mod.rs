@@ -423,14 +423,15 @@ struct LocaleReport {
 }
 
 impl Report {
-    /// Whether the panel can serve: no finding of its own or of its resources is a blocker.
-    fn is_ready(&self) -> bool {
-        !self
-            .resources
+    /// What keeps the panel from serving, of its own and of its resources.
+    fn blockers(&self) -> Vec<String> {
+        self.resources
             .iter()
             .flat_map(|resource| &resource.findings)
             .chain(&self.panel)
-            .any(|finding| matches!(finding, Finding::Blocker(_)))
+            .filter(|finding| matches!(finding, Finding::Blocker(_)))
+            .map(|finding| finding.text().to_owned())
+            .collect()
     }
 
     fn count(&self) -> usize {
@@ -595,7 +596,13 @@ fn production_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
             .features
             .discussions
             .as_ref()
-            .is_some_and(|discussions| discussions.mail.is_some());
+            .is_some_and(|discussions| discussions.mail.is_some())
+        || panel.auth.email_change.is_some()
+        || panel
+            .auth
+            .multi_factor_authentication
+            .as_ref()
+            .is_some_and(|multi_factor| multi_factor.email.is_some());
     let mut findings = Vec::new();
     if config.app.debug {
         findings.push(Finding::Advice(
@@ -620,6 +627,13 @@ fn production_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
         findings.push(Finding::Advice(format!(
             "`APP_URL` is `{url}`, and apps connect to the panel's servers at that address alone: set it to the \
              public one, with `https`."
+        )));
+    }
+    if panel.http.broadcasting && !crate::broadcast::is_connected(panel) {
+        findings.push(Finding::Advice(format!(
+            "`broadcasting()` is on, and the default broadcast connection `{}` names no Reverb server, so lists poll \
+             and no page gets a broadcast notification: set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` settings.",
+            config.broadcasting.default
         )));
     }
     findings
@@ -652,7 +666,8 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
     let queue = &config.queue;
     if !is_development && matches!(queue.connections.get(&queue.default), Some(ConnectionConfig::Sync)) {
         findings.push(Finding::Advice(format!(
-            "The default queue `{}` is `sync`, so queued exports, imports and notifications run inside the request.",
+            "The default queue `{}` is `sync`, so queued actions, exports, imports and notifications run inside the \
+             request.",
             queue.default
         )));
     }
@@ -682,7 +697,9 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
         match store.has_table().await {
             Ok(true) => {}
             Ok(false) => findings.push(Finding::Blocker(
-                "The database has no table of notifications, which the bell reads: run its migration.".to_owned(),
+                "The database has no table of notifications, which the bell reads: run `halogen:install \
+                 --notifications` and migrate."
+                    .to_owned(),
             )),
             Err(error) => findings.push(failed("The table of notifications can't be read", &error)),
         }
@@ -691,7 +708,8 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
         match tokens.has_table().await {
             Ok(true) => {}
             Ok(false) => findings.push(Finding::Blocker(
-                "The database has no table of personal access tokens, which the MCP server checks: run its migration."
+                "The database has no table of personal access tokens, which the MCP server checks: run \
+                 `halogen:install --ai` and migrate."
                     .to_owned(),
             )),
             Err(error) => findings.push(failed("The table of personal access tokens can't be read", &error)),
@@ -726,7 +744,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
         match has_table.await {
             Ok(true) => {}
             Ok(false) => findings.push(Finding::Blocker(format!(
-                "The database has no table of {what}, which {why}: run its migration."
+                "The database has no table of {what}, which {why}: run `halogen:install --assistant` and migrate."
             ))),
             Err(error) => findings.push(failed(&format!("The table of {what} can't be read"), &error)),
         }
@@ -735,7 +753,8 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
         match store.has_table().await {
             Ok(true) => {}
             Ok(false) => findings.push(Finding::Blocker(
-                "The database has no table of saved views, which the lists' Views menus read: run its migration."
+                "The database has no table of saved views, which the lists' Views menus read: run `halogen:install \
+                 --saved-views` and migrate."
                     .to_owned(),
             )),
             Err(error) => findings.push(failed("The table of saved views can't be read", &error)),
@@ -745,7 +764,8 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
         match store.has_table().await {
             Ok(true) => {}
             Ok(false) => findings.push(Finding::Blocker(
-                "The database has no table of dashboard layouts, which the dashboards read: run its migration."
+                "The database has no table of dashboard layouts, which the dashboards read: run `halogen:install \
+                 --dashboard-layouts` and migrate."
                     .to_owned(),
             )),
             Err(error) => findings.push(failed("The table of dashboard layouts can't be read", &error)),
@@ -763,7 +783,8 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
                 Err(error) => findings.push(failed("The activity log's columns can't be read", &error)),
             },
             Ok(false) => findings.push(Finding::Blocker(
-                "The database has no activity log table, which the panel records its writes in: run its migration."
+                "The database has no activity log table, which the panel records its writes in: run \
+                 `halogen:install --activity-log` and migrate."
                     .to_owned(),
             )),
             Err(error) => findings.push(failed("The activity log's table can't be read", &error)),
@@ -781,7 +802,8 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
                 Err(error) => findings.push(failed("The discussions' columns can't be read", &error)),
             },
             Ok(false) => findings.push(Finding::Blocker(
-                "The database has no table of discussion messages, which the discussions keep: run its migration."
+                "The database has no table of discussion messages, which the discussions keep: run `halogen:install \
+                 --discussions` and migrate."
                     .to_owned(),
             )),
             Err(error) => findings.push(failed("The table of discussion messages can't be read", &error)),
@@ -791,7 +813,8 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<Finding> {
         match mutes.has_table().await {
             Ok(true) => {}
             Ok(false) => findings.push(Finding::Blocker(
-                "The database has no table of muted discussions, which every discussion reads: run its migration."
+                "The database has no table of muted discussions, which every discussion reads: run `halogen:install \
+                 --discussions` and migrate."
                     .to_owned(),
             )),
             Err(error) => findings.push(failed("The table of muted discussions can't be read", &error)),
@@ -1465,7 +1488,8 @@ mod tests {
                 resources: vec![resource],
                 ..Report::default()
             }
-            .is_ready()
+            .blockers()
+            .is_empty()
         };
         let mut posts = inspection();
         posts.is_projected = false;

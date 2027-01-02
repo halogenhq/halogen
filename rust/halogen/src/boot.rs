@@ -261,6 +261,19 @@ impl BootChecks {
         self.problems.push(problem);
     }
 
+    // A setting of the host's that no plugin's conflicts with.
+    pub(crate) fn sets_beside(&mut self, setting: &'static str) {
+        if self.plugin.is_none() && !self.is_set_by_host(setting) {
+            self.settings.push((setting, None));
+        }
+    }
+
+    pub(crate) fn is_set_by_host(&self, setting: &str) -> bool {
+        self.settings
+            .iter()
+            .any(|(other, plugin)| *other == setting && plugin.is_none())
+    }
+
     pub(crate) fn plugin_id(&self) -> Option<&'static str> {
         self.plugin.as_ref().map(|plugin| plugin.id)
     }
