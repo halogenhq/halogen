@@ -227,7 +227,7 @@ pub(crate) async fn bind_on<'a, U: PanelUser>(
         .await?;
     let related = related_for(panel, user, manager.related_model()).await?;
     let bound = manager.bind(&owner, related)?;
-    if !bound.is_visible() {
+    if !bound.is_visible(user) {
         return Err(laravel::abort(404));
     }
     Ok(bound)

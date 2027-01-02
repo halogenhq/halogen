@@ -30,7 +30,7 @@ import (
 func programmes() *halogen.Panel[models.User] {
 	titles := func(a *models.AgendaItem) *table.Table { return table.New(table.NewTextColumn(&a.Title)) }
 	slots := panels.NewRelationManager(func(m *models.Meetup) *[]models.AgendaItem { return &m.AgendaItems }).Table(titles).RecordActions(action.NewDeleteAction()).
-		VisibleFunc(func(m *models.Meetup) bool { return m.Kind != models.MeetupKindSocial })
+		VisibleFunc(func(m *models.Meetup, _ *models.User) bool { return m.Kind != models.MeetupKindSocial })
 	meetups := panels.NewResource[models.Meetup]().WithoutCreatePage().WithoutViewPage().WithoutTenantScope().
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Policy(Policy[models.Meetup]{

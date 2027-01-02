@@ -50,6 +50,21 @@ describe('the summaries of the records that a client-side table holds', () => {
         });
     });
 
+    it("order a bar's and an input's decimals by value, though they come as text", () => {
+        const stock = column('stock', { component: 'ProgressColumn', summarizers: [{ kind: 'range' }] });
+        const price = column('price', {
+            component: 'TextInputColumn',
+            inputMode: 'decimal',
+            summarizers: [{ kind: 'range' }],
+        });
+        const records = [
+            { stock: '9.50', price: '9.50' },
+            { stock: '80.00', price: '80.00' },
+        ];
+        const range = { min: '9.50', max: '80.00' };
+        expect(summarizeRecords([stock, price], records)).toEqual({ stock: { range }, price: { range } });
+    });
+
     it("count an icon column's records of each value that it draws an icon for", () => {
         const where = {
             ...base,

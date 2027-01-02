@@ -646,7 +646,10 @@ pub mod show_denied_user_may {
                 .disabled_with(|product: &Product| {
                     product.status == ProductStatus::Archived
                 })
-                .tooltip("An archived product takes no stock.")
+                .tooltip_with(|product: &Product| {
+                    (product.status == ProductStatus::Archived)
+                        .then_some("An archived product takes no stock.")
+                })
         }
         async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
             Ok(ProductPolicy::update(user, product))

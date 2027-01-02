@@ -293,7 +293,8 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 					Filter(&p.Stage, models.StageInReview).
 					Constraint(&p.ReviewerID, table.IsNull()).
 					BadgeCount().
-					BadgeColor(schema.ColorWarning),
+					BadgeColor(schema.ColorWarning).
+					VisibleFor(policies.AssignReviewer),
 				table.NewTab("scheduled").Label("Scheduled").Icon(schema.IconClock).Scope(scheduled).BadgeCount(),
 			).EmptyStateAction[SyncPartnerFeed]()
 		}).
@@ -415,7 +416,8 @@ func postsTable(p *models.Post) *table.Table {
 			}),
 		table.NewRelationshipSelectFilter(&p.Category, &p.Category.Name).Label("Category").
 			Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
-		table.NewQueryFilter("mine").Label("My posts").Toggle().Promoted().QueryFunc(mine),
+		// A moderator writes none.
+		table.NewQueryFilter("mine").Label("My posts").Toggle().Promoted().VisibleFor(policies.CreatePost).QueryFunc(mine),
 		// The desk finds the posts that have waited in review since
 		// before a day.
 		table.NewDateFilter(&p.SubmittedAt).Label("Submitted for review"),

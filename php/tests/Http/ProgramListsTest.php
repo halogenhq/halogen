@@ -16,9 +16,12 @@ use Halogen\Table\CustomFilter;
 use Halogen\Table\DateConstraint;
 use Halogen\Table\FormFilter;
 use Halogen\Table\Group;
+use Halogen\Table\Lens;
 use Halogen\Table\QueryBuilder;
 use Halogen\Table\RelationshipConstraint;
 use Halogen\Table\SelectConstraint;
+use Halogen\Table\SelectFilter;
+use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\TextConstraint;
@@ -51,6 +54,8 @@ class ShelfResource extends ArticleResource
 
     public static bool $represents = false;
 
+    public static bool $hasLens = false;
+
     public function table(Columns $article): Table
     {
         $table = Table::make([
@@ -59,6 +64,11 @@ class ShelfResource extends ArticleResource
         ])->defaultSort($article->title);
 
         return self::$table === null ? $table : (self::$table)($table, $article);
+    }
+
+    public function lenses(Columns $article): array
+    {
+        return self::$hasLens ? [Lens::make('audit')->table(fn (): Table => Table::make([TextColumn::make($article->title)]))->visibleFor('audit')] : [];
     }
 
     public function api(Columns $article): ApiAccess
@@ -93,9 +103,9 @@ class ShelfPolicy
 /**
  * @param  (Closure(Table, Columns<Article>): Table)|null  $table
  */
-function shelf(?Closure $table = null, bool $withholds = false, bool $represents = false): void
+function shelf(?Closure $table = null, bool $withholds = false, bool $represents = false, bool $hasLens = false): void
 {
-    [ShelfResource::$table, ShelfResource::$withholds, ShelfResource::$represents] = [$table, $withholds, $represents];
+    [ShelfResource::$table, ShelfResource::$withholds, ShelfResource::$represents, ShelfResource::$hasLens] = [$table, $withholds, $represents, $hasLens];
     app()->instance(WiredArticleResource::class, new ShelfResource);
 }
 
@@ -140,6 +150,26 @@ function shelfLayouts(Table $table, Columns $article): Table
         ->groups([Group::make($article->section), Group::relationship($article->issue->title), Group::date($article->printed_at)])->defaultGroup($article->section)
         ->board(Board::make($article->section)->columns(['news' => 'News', 'culture' => 'Culture']))->calendar(Calendar::make($article->printed_at));
 }
+
+it('keeps the filters, tabs and lenses that the user does not see from programs', function () {
+    $desk = new Desk;
+    $token = WireTestCase::token($desk->ada);
+    shelf(fn (Table $table, Columns $article): Table => $table
+        ->filters([SelectFilter::make($article->section)->options(['news' => 'News'])->visibleFor('audit')])
+        ->tabs([Tab::make('all'), Tab::make('news')->filter($article->section, 'news')->visibleFor('audit')]), hasLens: true);
+    $described = fn (): mixed => tool($token, 'describe-resources', ['resource' => 'articles'])->json('result.structuredContent.resources.0');
+
+    Gate::define('audit', fn (): bool => true);
+    shelfOf($token, ['filter' => ['section' => 'news'], 'tab' => 'news'])->assertOk();
+    shelfOf($token, ['lens' => 'audit'])->assertOk();
+    expect($described())->toHaveKeys(['filters', 'lenses'])->and(json_encode($described()))->toContain('"news"');
+
+    Gate::define('audit', fn (): bool => false);
+    shelfOf($token, ['filter' => ['section' => 'news']])->assertUnprocessable();
+    shelfOf($token, ['tab' => 'news'])->assertUnprocessable()->assertJsonPath('errors.0.detail', "`tab`: These records' list has no tab `news`. The tabs are `all`.");
+    shelfOf($token, ['lens' => 'audit'])->assertUnprocessable();
+    expect(json_encode($described()))->not->toContain('"news"', 'lenses');
+});
 
 it('filters by an object of values, and refuses one that the filter reads in part', function () {
     $desk = new Desk;

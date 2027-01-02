@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Alignment, ColumnSpan, Responsive, is_false};
-use crate::{Action, IconNodes, Operation, RecordActionState};
+use crate::{Action, Color, Icon, IconNodes, Operation, RecordActionState};
 
 /// The props every built-in entry has. An entry shows a value of the record and writes nothing: the
 /// record carries the value under its `name`, and [`EntryStates`] its URL.
@@ -60,18 +60,32 @@ pub struct EntryAction {
     pub state: Option<RecordActionState>,
 }
 
+/// What an entry's closures, such as `tooltip_with`, give one record's value. The record carries it under
+/// [`ENTRY_STATES`](crate::ENTRY_STATES), and it wins over the entry's own props.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct EntryState {
+    /// The color of the value, in place of the entry's colors by value.
+    pub color: Option<Color>,
+    /// The icon of the value, in place of the entry's icons by value.
+    pub icon: Option<Icon>,
+    /// The text shown on hover or focus of the value.
+    pub tooltip: Option<String>,
+}
+
 /// What a record's entries show: their values, and the URLs that those with one link to, by entry
 /// name. A lazy section of an infolist loads its entries' states as one prop.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EntryStates {
-    /// The entries' values, by entry name, with their content locales, maximums, currencies and
-    /// peeks, under [`RECORD_LOCALES`](crate::RECORD_LOCALES), [`MAX_VALUES`](crate::MAX_VALUES),
-    /// [`CURRENCIES`](crate::CURRENCIES) and [`PEEKS`](crate::PEEKS).
+    /// The entries' values, by entry name, with their content locales, maximums, currencies, peeks
+    /// and states, under [`RECORD_LOCALES`](crate::RECORD_LOCALES), [`MAX_VALUES`](crate::MAX_VALUES),
+    /// [`CURRENCIES`](crate::CURRENCIES), [`PEEKS`](crate::PEEKS) and [`ENTRY_STATES`](crate::ENTRY_STATES).
     pub values: Map<String, Value>,
     /// The URLs that the entries link to, by entry name.
     pub urls: BTreeMap<String, String>,
-    /// The drawings of the icons that the values of the icon entries name.
+    /// The drawings of the icons that the values of the icon entries name, and of those that the entries have on the
+    /// record.
     #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
     pub icon_nodes: IconNodes,
 }

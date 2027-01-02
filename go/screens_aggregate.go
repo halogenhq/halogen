@@ -58,7 +58,10 @@ type aggregated struct {
 // A relation's groups are named by the related records that the user may see, which relate reaches through the gates of
 // get-record.
 func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation, relate func(r *web.Request, model reflect.Type) (exposed, error)) (func(r *web.Request) (aggregated, error), validation.Errors, error) {
-	list, query := e.listFor(query)
+	list, query, err := e.listFor(r, query)
+	if err != nil {
+		return nil, nil, err
+	}
 	res := list.resource
 	if res.isStored() {
 		return nil, nil, web.Errorf(http.StatusNotAcceptable, "These records come from a store, which can't add them up.")

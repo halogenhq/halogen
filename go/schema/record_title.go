@@ -35,3 +35,8 @@ const Currencies = "$currencies"
 // the URL that answers the [RecordPeek] of the related record of each entry
 // that peeks at it, by name.
 const Peeks = "$peeks"
+
+// EntryStatesKey is the key under which a record or an infolist's entry states
+// carry the [EntryState] of each entry whose functions give the record one, by
+// name.
+const EntryStatesKey = "$entries"

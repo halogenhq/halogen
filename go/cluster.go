@@ -222,7 +222,11 @@ func (p *panel) subNavigation(ctx context.Context, c *Cluster, base, active stri
 		}
 		items = append(items, subNavigationItem{item: item, sort: entry.item.Sort, badge: entry.badge, resource: badged})
 		if resource, ok := member.(*resource); ok {
-			for _, lens := range resource.lensItems(ctx, base, active) {
+			lenses, err := resource.lensItems(ctx, base, active)
+			if err != nil {
+				return nil, err
+			}
+			for _, lens := range lenses {
 				items = append(items, subNavigationItem{item: lens, sort: entry.item.Sort})
 			}
 		}

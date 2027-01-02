@@ -401,6 +401,17 @@ func (r *resource) componentAbilities() []development.ComponentAbility {
 			abilities = append(abilities, abilitiesOf("column", name, "visible", r.resolved.list.VisibleFor[name])...)
 		}
 	}
+	for _, filter := range r.resolved.list.Filters {
+		abilities = append(abilities, abilitiesOf("filter", filter.Name, "visible", filter.VisibleFor)...)
+	}
+	for _, tab := range r.resolved.list.Tabs {
+		abilities = append(abilities, abilitiesOf("tab", tab.Name, "visible", tab.VisibleFor)...)
+	}
+	for _, lens := range r.lenses {
+		if lens.visibleFor != nil && lens.visibleFor.Name != "" {
+			abilities = append(abilities, development.ComponentAbility{Component: "lens", Name: lens.name, Decides: "visible", Method: lens.visibleFor.Name})
+		}
+	}
 	if r.resolved.entries.infolist != nil {
 		for _, entry := range r.resolved.entries.infolist.Entries {
 			abilities = append(abilities, abilitiesOf("entry", entry.Name, "visible", entry.VisibleFor)...)

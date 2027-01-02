@@ -40,6 +40,21 @@ pub mod several {
     }
 }
 
+pub mod inputs {
+    use crate::models::*;
+    use halogen::table::{Sum, Table, TextColumn, TextInputColumn};
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        //#region tables/summaries/inputs
+        table.columns((
+            TextColumn::new(Product::name),
+            TextInputColumn::new(Product::stock)
+                .suffix("units")
+                .summarize(Sum::new()),
+        ))
+        //#endregion tables/summaries/inputs
+    }
+}
+
 pub mod pick_summaries {
     use crate::models::*;
     use halogen::table::{Count, Range, Table, TextColumn};

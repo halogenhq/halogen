@@ -277,6 +277,9 @@ func (pg *schemaPage) tableData(r *web.Request) (schema.TableWidgetData, error) 
 	if err != nil {
 		return schema.TableWidgetData{}, err
 	}
+	if err := fillLoadedColumns(r, seen.list, listing); err != nil {
+		return schema.TableWidgetData{}, err
+	}
 	if err := imageURLs(r, seen.list.Images, pg.table.key, &listing.Records, nil); err != nil {
 		return schema.TableWidgetData{}, err
 	}

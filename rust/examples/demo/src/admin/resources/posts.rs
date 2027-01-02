@@ -724,10 +724,12 @@ impl halogen::ResourceHooks for PostResource {
                     .preload()
                     .empty_option()
                     .empty_option_label("Uncategorized"),
+                // A moderator writes none.
                 QueryFilter::new("mine")
                     .label("My posts")
                     .toggle()
                     .promoted()
+                    .visible_for(ability!(PostPolicy::create))
                     .query_with(|query: Builder<Post>, user: &User| query.filter(Post::user_id.eq(user.id))),
                 // The desk finds the posts that have waited in review since before a day.
                 DateFilter::new(Post::submitted_at).label("Submitted for review"),
@@ -848,7 +850,8 @@ impl halogen::ResourceHooks for PostResource {
                         .filter(Post::stage, Stage::InReview)
                         .constraint(Post::reviewer_id, Is::Null)
                         .badge_count()
-                        .badge_color(Color::Warning),
+                        .badge_color(Color::Warning)
+                        .visible_for(ability!(PostPolicy::assign_reviewer)),
                     // A publication time still to come, which no column's value holds.
                     Tab::new("scheduled")
                         .label("Scheduled")

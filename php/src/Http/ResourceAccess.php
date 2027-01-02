@@ -43,6 +43,9 @@ use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
+use Halogen\Table\Filter;
+use Halogen\Table\Lens;
+use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Subscription;
@@ -104,12 +107,18 @@ final readonly class ResourceAccess
     }
 
     /**
-     * The policy's method that answers, which `update` does for a policy without `view`.
+     * The policy's method that answers, which `update` does for a policy without `view`, and a lens's own for a user who
+     * lists the records.
      *
      * @param  Resource<*>  $resource
      */
     private function deciding(Resource $resource, string $ability): string
     {
+        $own = $ability === 'viewAny' ? $resource->lens()?->ability : null;
+        if ($own !== null && $this->answers->inspect($ability, $resource->model())->allowed()) {
+            return $own;
+        }
+
         return $ability === 'view' && ! $this->declaresView($resource) ? 'update' : $ability;
     }
 
@@ -262,6 +271,27 @@ final readonly class ResourceAccess
     public function shows(Resource $resource, Field|Column $item, ?Model $record): bool
     {
         return ! $resource->withholds($item->name(), $item->column) && array_all(self::abilities($item), fn (string $ability): bool => $this->lets($resource, $ability, $record));
+    }
+
+    /**
+     * Whether the user sees the filter or the tab, whose ability takes no record.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function offers(Resource $resource, Filter|Tab $part): bool
+    {
+        return $this->lets($resource, $part->ability, null);
+    }
+
+    /**
+     * The lenses that the user opens.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<Lens>
+     */
+    public function lenses(Resource $resource): array
+    {
+        return array_values(array_filter($resource->resolveLenses(), fn (Lens $lens): bool => $lens->ability === null || $this->allows($resource->through($lens), 'viewAny')));
     }
 
     /**

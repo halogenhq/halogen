@@ -26,7 +26,7 @@ final class Restock extends Action
             ->icon(Icon::PackagePlus)
             ->authorizationTooltip()
             ->disabledUsing(fn (Product $product): bool => $product->status === ProductStatus::Archived)
-            ->tooltip('An archived product takes no stock.');
+            ->tooltipUsing(fn (Product $product): ?string => $product->status === ProductStatus::Archived ? 'An archived product takes no stock.' : null);
     }
     // #endregion actions/modals/confirmation-5
 

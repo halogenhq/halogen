@@ -46,7 +46,10 @@ func (e exposed) listPage(r *web.Request, query url.Values, cursor *string, summ
 		return nil, nil, err
 	}
 	answer := &RecordList{Records: []ListedRecord{}, Groups: listed.page.Groups, Summaries: listed.page.Summaries}
-	list, _ := e.listFor(reads)
+	list, _, err := e.listFor(r, reads)
+	if err != nil {
+		return nil, nil, err
+	}
 	if err := answer.count(listed.page.Page, list.resource.resolved.list.CountLimit); err != nil {
 		return nil, nil, err
 	}

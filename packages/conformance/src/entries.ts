@@ -131,6 +131,32 @@ export function runEntries({ mount }: EntriesOptions): void {
                 expect(await icon({ badge: true }, 'review')).toBe(eye);
             });
 
+            it("shows its record's color, icon and tooltip in place of its own", async () => {
+                const own = (state: object) => ({ $entries: { views: state } });
+                const drawn = async (component: object, value: unknown, state: object = {}) => {
+                    const shown = await entry(component, value, own(state));
+                    await waitFor(() => expect(shown.querySelectorAll('svg')).toHaveLength(1));
+                    return shown.querySelector('svg')!.innerHTML;
+                };
+                const eye = await drawn({ icon: 'eye' }, 'review');
+                const icons = [{ value: 'review', icon: 'circle' }];
+                expect(await drawn({ icons }, 'review', { icon: 'eye' })).toBe(eye);
+                expect(await drawn({ badge: true, icons }, 'review', { icon: 'eye' })).toBe(eye);
+                const flag = { component: 'IconEntry', boolean: true };
+                expect(await drawn(flag, false, { icon: 'eye' })).toBe(eye);
+                expect(await drawn({ component: 'IconEntry', icons }, 'review', { icon: 'eye' })).toBe(eye);
+
+                const badge = { badge: true, colors: [{ value: 'review', color: 'warning' }] };
+                const color = async (state: object) =>
+                    (await entry(badge, 'review', own(state))).querySelector<HTMLElement>('[data-halogen-badge]')!
+                        .dataset.halogenColor;
+                expect([await color({}), await color({ color: 'danger' })]).toEqual(['warning', 'danger']);
+
+                await entry({ tooltip: 'Since launch' }, 42, own({ tooltip: 'Since May' }));
+                expect(described(await get('button', '42'))).toBe('Since May');
+                await scene.audit();
+            });
+
             it('runs the action after its value, where the record has a state for it', async () => {
                 const action = { name: 'recount', label: 'Recount', requiresConfirmation: false };
                 const page = async (suffixAction: object) => {

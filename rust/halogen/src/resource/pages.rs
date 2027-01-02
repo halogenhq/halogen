@@ -193,6 +193,9 @@ pub(super) fn without_related_filters(table: &mut schema::Table) {
     table
         .filters
         .retain(|filter| !filter.props.contains_key("relationship"));
+    let parts = std::mem::take(&mut table.filters_form_schema);
+    table.filters_form_schema =
+        crate::table::shown_parts(parts, |name| table.filters.iter().any(|filter| filter.name == name));
 }
 
 pub(crate) async fn refuse_read_only<U: PanelUser>(

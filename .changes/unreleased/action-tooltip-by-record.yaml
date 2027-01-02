@@ -1,0 +1,3 @@
+kind: Added
+body: An action takes its tooltip from its record with `tooltip_with`, `TooltipFunc` or `tooltipUsing`, such as why an archived product takes no stock.
+time: 2027-01-02T13:40:00.000000+07:00

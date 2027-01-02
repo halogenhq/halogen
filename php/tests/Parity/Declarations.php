@@ -837,6 +837,11 @@ final class Declarations
                     TextColumn::make($post->title)->summarize(CustomSummary::make('first_title', DB::raw('min(title)'))->plain())->cardTitle(),
                     TextColumn::make($post->fee)->money('USD')->summarize(CustomSummary::make('unpaid', DB::raw('sum(case when published then 0 else fee end)')))->cardMeta(),
                 ]),
+                self::footed(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->cardTitle(),
+                    TextInputColumn::make($post->reading_time)->nullable()->suffix('min')->summarize(Sum::make(), Range::make())->cardMeta(),
+                    ProgressColumn::make($post->fee)->maxValue(2000)->summarize(Sum::make()->label('Total fees'))->cardMeta(),
+                ]),
             ],
             'icon-counts' => [
                 self::footed(fn (Columns $post): array => [
@@ -922,6 +927,10 @@ final class Declarations
                 self::columns(fn (Columns $post): array => [
                     TextColumn::make($post->title),
                     TextColumn::make($post->status)->urlUsing(fn (Post $post): string => "https://status.example.com/{$post->status}")->openUrlInNewTab(),
+                ]),
+                self::columns(fn (Columns $post): array => [
+                    TextColumn::make($post->title),
+                    ImageColumn::make($post->cover)->alt('The post\'s cover')->urlUsing(fn (Post $post): string => "https://example.com/covers/{$post->id}")->openUrlInNewTab(),
                 ]),
             ],
             'table-chrome' => [

@@ -30,6 +30,9 @@ final class Tab
     /** @internal */
     public private(set) bool $countsRecords = false;
 
+    /** @internal */
+    public private(set) ?string $ability = null;
+
     private ?string $label = null;
 
     private Icon|CustomIcon|null $icon = null;
@@ -96,6 +99,17 @@ final class Tab
     public function queryUsing(Closure $query): self
     {
         $this->query = $query;
+
+        return $this;
+    }
+
+    /**
+     * Shows the tab to a user whom the policy's method allows. Anyone else's `?tab=` of it opens the first of theirs. The
+     * records themselves are the policy's and the query's to guard.
+     */
+    public function visibleFor(string $ability): self
+    {
+        $this->ability = $ability;
 
         return $this;
     }

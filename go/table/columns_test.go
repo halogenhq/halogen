@@ -695,6 +695,47 @@ func TestQueryBuilderAndGroupsRespectColumnVisibility(t *testing.T) {
 	}
 }
 
+func TestAFilterAndATabShowOnlyToTheUsersWhomTheyAreFor(t *testing.T) {
+	admins := func() auth.Ability[member] {
+		return func(_ context.Context, user *member) error { return auth.Allow(user.Admin) }
+	}
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).
+			Filters(table.NewTernaryFilter(&s.Featured).VisibleFor(admins), table.NewTernaryFilter(&s.PublishedAt)).
+			FiltersFormSchema(
+				table.NewFiltersSection("Home page").Filters("featured"),
+				table.NewFiltersGrid(2).Filters("published_at"),
+			).
+			Tabs(table.NewTab("drafts").Filter(&s.Status, "draft").VisibleFor(admins), table.NewTab("all")).
+			DefaultTab("drafts")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, admin := range []bool{false, true} {
+		list, hidden, err := bound.For(auth.WithUser(t.Context(), &member{ID: 1, Admin: admin}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		declared := list.Withheld(hidden).Table(bound.Schema)
+		filters, tabs := len(declared.Filters), len(declared.Tabs)
+		if (filters == 2) != admin || (tabs == 2) != admin || filters == 0 || tabs == 0 || (declared.DefaultTab != nil) != admin {
+			t.Errorf("admin=%v sees the filters %+v and the tabs %+v, opened on %v", admin, declared.Filters, declared.Tabs, declared.DefaultTab)
+		}
+		if laid := declared.FiltersFormSchema; (len(laid) == 2) != admin || !slices.Equal(laid[len(laid)-1].Filters, []string{"published_at"}) {
+			t.Errorf("admin=%v reads the filters laid out in %+v", admin, laid)
+		}
+		q := bind.ParseQuery("tab=drafts&filter[featured]=1&filter[published_at]=1", list)
+		if (len(q.Filters) == 2) != admin || len(q.Filters) == 0 {
+			t.Errorf("admin=%v filters by %v", admin, q.Filters)
+		}
+		unread, err := list.Unread(auth.WithUser(t.Context(), &member{ID: 1, Admin: admin}), "tab=drafts&filter[featured]=1")
+		if err != nil || (len(unread) == 0) != admin {
+			t.Errorf("admin=%v: the list doesn't read %v (%v)", admin, unread, err)
+		}
+	}
+}
+
 func TestRelationshipGroupRespectsForeignKeyVisibility(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(
@@ -914,6 +955,37 @@ func TestACellLinksOnlyToASafeURL(t *testing.T) {
 		}
 		if got := state != nil && state.URL != nil && *state.URL == url; got != linked {
 			t.Errorf("a cell links to %q: %v, not %v", url, got, linked)
+		}
+	}
+}
+
+func TestAnImageLinksToTheURLOfItsRecord(t *testing.T) {
+	title := func(_ context.Context, s *story) (string, error) { return s.Title, nil }
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewImageColumn(&s.Title).Alt("Cover").URLFunc(title).OpenURLInNewTab())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for url, linked := range map[string]bool{"https://example.com/cover": true, "javascript:alert(1)": false, "": false} {
+		state, err := bound.Cells[0].State(t.Context(), &story{Title: url})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := state != nil && state.URL != nil && *state.URL == url; got != linked {
+			t.Errorf("an image links to %q: %v, not %v", url, got, linked)
+		}
+	}
+	for problem, build := range map[string]func(s *story) *table.ImageColumn{
+		"drop Openable or URLFunc": func(s *story) *table.ImageColumn {
+			return table.NewImageColumn(&s.Title).Alt("Cover").Disk("public").Openable().URLFunc(title)
+		},
+		"call Alt in place of Decorative": func(s *story) *table.ImageColumn {
+			return table.NewImageColumn(&s.Title).Decorative().URLFunc(title)
+		},
+	} {
+		if _, err := bindTable(t, func(s *story) *table.Table { return table.New(build(s)) }); err == nil || !strings.Contains(err.Error(), problem) {
+			t.Errorf("the table binds with %v, which doesn't say %q", err, problem)
 		}
 	}
 }

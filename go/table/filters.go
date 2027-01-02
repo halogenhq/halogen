@@ -35,6 +35,7 @@ type Filter interface {
 	// "" for the default.
 	key() string
 	declaredAt() callsite.Site
+	ability() *bind.Ability
 }
 
 type filter struct {
@@ -45,10 +46,11 @@ type filter struct {
 	labelKey *i18n.Label
 	// The column whose name labels a filter that sets no label, which the
 	// panel's attribute map may word, as the filter binds it.
-	attribute string
-	texts     texts
-	alwaysOn  bool
-	promoted  bool
+	attribute  string
+	texts      texts
+	alwaysOn   bool
+	promoted   bool
+	visibleFor *bind.Ability
 }
 
 func newFilter(name string) filter { return filter{site: callsite.Here(), name: name} }
@@ -58,6 +60,8 @@ func newFieldFilter(ptr any) filter { return filter{site: callsite.Here(), ptr: 
 func (f *filter) declaredAt() callsite.Site { return f.site }
 
 func (f *filter) key() string { return f.name }
+
+func (f *filter) ability() *bind.Ability { return f.visibleFor }
 
 func (f *filter) adjustment() bind.TableAdjustment {
 	label := bind.MessageOf(f.labelKey)
@@ -163,6 +167,18 @@ func (f *TernaryFilter) AlwaysVisible() *TernaryFilter {
 // whose layout opens the others behind the Filters button.
 func (f *TernaryFilter) Promoted() *TernaryFilter {
 	f.promoted = true
+
+	return f
+}
+
+// VisibleFor shows the filter only to the users whom ability allows, a
+// policy's function without a record, which the panel asks on each request.
+// Any other user's list has no such filter, whatever its address says. It
+// tidies the list: the policy and QueryFunc guard the records.
+//
+//	table.NewTernaryFilter(&p.Featured).VisibleFor(policies.ViewFee)
+func (f *TernaryFilter) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *TernaryFilter {
+	f.visibleFor = bind.AbilityOf(ability)
 
 	return f
 }
@@ -432,6 +448,14 @@ func (f *SelectFilter) AlwaysVisible() *SelectFilter {
 // whose layout opens the others behind the Filters button.
 func (f *SelectFilter) Promoted() *SelectFilter {
 	f.promoted = true
+
+	return f
+}
+
+// VisibleFor shows the filter only to the users whom ability allows, as a
+// ternary filter's VisibleFor does.
+func (f *SelectFilter) VisibleFor[U any, A ~func() auth.Ability[U]](ability A) *SelectFilter {
+	f.visibleFor = bind.AbilityOf(ability)
 
 	return f
 }

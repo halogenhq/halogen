@@ -5,7 +5,8 @@ use serde_json::{Map, Value, json};
 use super::{Answer, Refusal, Toolbox, allowed, run_action, unknown_resource};
 use crate::ai::{Operation, Tool};
 use crate::records::{ActionTarget, Interface};
-use crate::resource::TableAnswer;
+use crate::resource::pages::table_schema;
+use crate::resource::{TableAnswer, shown_lenses};
 use crate::schema::TableGroup;
 use crate::{PanelUser, Resource};
 
@@ -179,14 +180,14 @@ async fn describe<U: PanelUser>(toolbox: &Toolbox<'_, U>, resource: &dyn Resourc
             })
         })
         .collect();
-    let tabs: Vec<Value> = declared
-        .table
+    let tabs: Vec<Value> = table_schema(resource, Some(toolbox.user))
+        .await?
         .tabs
         .iter()
         .map(|tab| json!({ "name": tab.name, "label": tab.label }))
         .collect();
     let mut lenses = Vec::new();
-    for lens in resource.navigation().lenses() {
+    for lens in shown_lenses(resource, toolbox.user).await? {
         if let Some(shown) = resource.lens(lens.name()) {
             let mut schema = toolbox.records(&*shown).schema().await?;
             tell_related(toolbox, &*shown, &mut schema.filters).await?;

@@ -170,7 +170,7 @@ final readonly class ProgramRecords
      */
     public function asked(Exposed $at, array $asked, string $list): array
     {
-        $lenses = $at->resource->resolveLenses();
+        $lenses = $this->access->lenses($at->resource);
         $lens = isset($asked['tab']) ? null : array_find($lenses, fn (Lens $lens): bool => $lens->name === ($asked['lens'] ?? null));
         if ($lens !== null) {
             unset($asked['lens']);

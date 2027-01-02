@@ -8,7 +8,7 @@ use super::{Resource, TableAnswer, field_name};
 use crate::PanelUser;
 use crate::macro_support::table_for;
 use crate::panel::AnyPanel;
-use crate::schema::MAX_VALUES;
+use crate::schema::{ENTRY_STATES, MAX_VALUES};
 use crate::table::spec::TableAccess;
 
 /// What a reader doesn't see of a record, which every part that leaves something out of one gives: the form, the
@@ -185,6 +185,9 @@ impl Unseen {
         attributes.retain(|name, _| !self.holds(name));
         if let Some(Value::Object(max_values)) = attributes.get_mut(MAX_VALUES) {
             max_values.retain(|entry, _| !self.max_values.contains(entry));
+        }
+        if let Some(Value::Object(states)) = attributes.get_mut(ENTRY_STATES) {
+            states.retain(|entry, _| !self.holds(entry));
         }
         self.leave_out_of_items(attributes);
     }

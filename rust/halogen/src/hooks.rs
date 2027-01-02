@@ -573,9 +573,9 @@ pub trait RelationManagerHooks: ModelResource + Sized {
         async { Ok(None) }
     }
 
-    /// Whether the tab, or the relation's page, shows for `owner`. Always by default.
-    fn is_visible(owner: &Self::Owner) -> bool {
-        let _ = owner;
+    /// Whether the tab, or the relation's page, shows to `user` for `owner`. Always by default.
+    fn is_visible(owner: &Self::Owner, user: &Self::User) -> bool {
+        let _ = (owner, user);
         true
     }
 

@@ -1,7 +1,7 @@
 /** @module @internal */
 
 import type { Column, ColumnSummaries, IconColumn, TextColumn } from './contract.gen';
-import { summarizers } from './table-summary';
+import { holdsNumbers, summarizers } from './table-summary';
 
 type Summary = ColumnSummaries[string];
 
@@ -114,7 +114,7 @@ function average(values: unknown[]): number | string | null {
 function range(column: Column, values: unknown[]): { min: number | string | null; max: number | string | null } {
     if (values.length === 0) return { min: null, max: null };
     const text = column as TextColumn;
-    const numbers = (text.numeric || values.every((value) => typeof value === 'number')) && exactAll(values);
+    const numbers = (holdsNumbers(column) || values.every((value) => typeof value === 'number')) && exactAll(values);
     const compare = (a: unknown, b: unknown): number => {
         if (numbers) {
             const [x, y] = [exact(a), exact(b)] as [Exact, Exact];

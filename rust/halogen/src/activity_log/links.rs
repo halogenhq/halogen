@@ -116,9 +116,10 @@ pub(super) async fn shown_managers<U: PanelUser>(
     Ok(shown)
 }
 
-/// The props of the managers with an `is_visible` of their own that show on `record`.
+/// The props of the managers with an `is_visible` of their own that show to `user` on `record`.
 pub(super) async fn visible_managers<U: PanelUser>(
     resource: &dyn Resource<U>,
+    user: &U,
     record: &ErasedRecord<'_>,
 ) -> laravel::Result<Vec<String>> {
     let managers = resource.schema().relation_managers();
@@ -134,7 +135,7 @@ pub(super) async fn visible_managers<U: PanelUser>(
         let manager = registered.manager();
         if depends_on_record(manager)
             && let Some(related) = panel.managed_resource_of(manager.related_model())
-            && manager.bind(record, related)?.is_visible()
+            && manager.bind(record, related)?.is_visible(user)
         {
             visible.push(prop_name(manager.relationship()));
         }

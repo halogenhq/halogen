@@ -13,7 +13,7 @@ use crate::i18n::Label;
 use crate::model_column::RelationValue;
 use crate::panel::AbilityList;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
-use crate::schema::{self, Alignment, ColumnSpan, Operation, Responsive, Visibility};
+use crate::schema::{self, Alignment, Color, ColumnSpan, Icon, Operation, Responsive, Visibility};
 use crate::site::Site;
 use crate::sparkline::RelatedTrend;
 use crate::url::is_safe_url;
@@ -270,6 +270,7 @@ pub(crate) fn entry_states(
 ) -> laravel::Result<schema::EntryStates> {
     let mut states = schema::EntryStates::default();
     let (mut max_values, mut currencies, mut peeks) = (Map::new(), Map::new(), Map::new());
+    let mut on_record = Map::new();
     for entry in entries {
         let (base, name) = (entry.base(), entry.base().name());
         if base.is_hidden_on(operation) || access.is_hidden(name) {
@@ -287,6 +288,9 @@ pub(crate) fn entry_states(
         if let Some(url) = record.peek(name) {
             peeks.insert(name.to_owned(), url.into());
         }
+        if let Some(state) = base.on_record.of(record) {
+            on_record.insert(name.to_owned(), serde_json::to_value(state)?);
+        }
         let shown = html_entry(all, name, operation).unwrap_or(*entry);
         let state = shown.state_for(record, attributes, access.items(name))?;
         states.values.insert(name.to_owned(), state);
@@ -303,6 +307,11 @@ pub(crate) fn entry_states(
     }
     if !peeks.is_empty() {
         states.values.insert(schema::PEEKS.to_owned(), Value::Object(peeks));
+    }
+    if !on_record.is_empty() {
+        states
+            .values
+            .insert(schema::ENTRY_STATES.to_owned(), Value::Object(on_record));
     }
     Ok(states)
 }
@@ -476,6 +485,25 @@ impl ShownAction {
     }
 }
 
+/// What an entry's closures give a record in place of the entry's own props.
+#[derive(Default)]
+struct OnRecord {
+    color: Option<RecordFn<Option<Color>>>,
+    icon: Option<RecordFn<Option<Icon>>>,
+    tooltip: Option<RecordFn<Option<String>>>,
+}
+
+impl OnRecord {
+    fn of(&self, record: &ErasedRecord<'_>) -> Option<schema::EntryState> {
+        let state = schema::EntryState {
+            color: self.color.as_ref().and_then(|color| color.call(record)),
+            icon: self.icon.as_ref().and_then(|icon| icon.call(record)),
+            tooltip: self.tooltip.as_ref().and_then(|tooltip| tooltip.call(record)),
+        };
+        (state != schema::EntryState::default()).then_some(state)
+    }
+}
+
 /// What every entry has: its name, its words, where and to whom it shows, and its place.
 pub struct EntryBase {
     name: &'static str,
@@ -490,6 +518,7 @@ pub struct EntryBase {
     placeholder: Option<Label>,
     helper_text: Option<Label>,
     tooltip: Option<Label>,
+    on_record: OnRecord,
     alignment: Option<Alignment>,
     url: Option<RecordFn<Option<String>>>,
     open_url_in_new_tab: bool,
@@ -531,6 +560,7 @@ impl EntryBase {
             placeholder: None,
             helper_text: None,
             tooltip: None,
+            on_record: OnRecord::default(),
             alignment: None,
             url: None,
             open_url_in_new_tab: false,
@@ -639,6 +669,18 @@ impl EntryBase {
         self.tooltip = Some(tooltip);
     }
 
+    pub(crate) fn set_record_tooltip(&mut self, tooltip: RecordFn<Option<String>>) {
+        self.on_record.tooltip = Some(tooltip);
+    }
+
+    pub(crate) fn set_record_color(&mut self, color: RecordFn<Option<Color>>) {
+        self.on_record.color = Some(color);
+    }
+
+    pub(crate) fn set_record_icon(&mut self, icon: RecordFn<Option<Icon>>) {
+        self.on_record.icon = Some(icon);
+    }
+
     pub(crate) fn set_alignment(&mut self, alignment: Alignment) {
         self.alignment = Some(alignment);
     }
@@ -731,6 +773,12 @@ impl EntryBase {
             self.visible_for.is_none() && self.visible.is_none() && self.suffix.is_none(),
             "the `{}` entry's `visible_for`, `visible_with` and suffix action apply on the View page: put it in the \
              resource's `infolist()`, or hide it from a form with a layout's `visible_for`",
+            self.name
+        );
+        assert!(
+            self.on_record.icon.is_none(),
+            "the `{}` entry's `icon_with` applies on the View page: put it in the resource's `infolist()`, or name each \
+             value's icon with `icons`",
             self.name
         );
     }

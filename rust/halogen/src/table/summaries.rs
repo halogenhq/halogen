@@ -360,6 +360,24 @@ pub trait IntoSummarizers<V> {
     fn into_summaries(self) -> Vec<Summary>;
 }
 
+#[track_caller]
+pub(crate) fn add_summaries<V>(known: &mut Vec<Summary>, summaries: impl IntoSummarizers<V>, column: &str) {
+    for summary in summaries.into_summaries() {
+        assert!(
+            !summary.counts_icons(),
+            "the `{column}` column counts its icons, which only an `IconColumn` draws: drop `Count::icons`"
+        );
+        assert!(
+            !known
+                .iter()
+                .any(|one| one.kind() == summary.kind() && one.name() == summary.name()),
+            "the `{column}` column summarizes its values with two {} summaries",
+            summary.name().unwrap_or(summary.kind().as_str())
+        );
+        known.push(summary);
+    }
+}
+
 macro_rules! one_summarizer {
     ($($name:ident),*) => {
         $(impl<V> IntoSummarizers<V> for $name

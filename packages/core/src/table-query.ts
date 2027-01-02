@@ -12,7 +12,8 @@ export type ListParams = Record<string, FilterValue | number | undefined>;
 export const LIST_PROPS = [...RECORD_PROPS, 'tabCounts', 'actionBadges', 'allSummaries'];
 
 // What a cell's write reloads on a list that scrolls infinitely: the written row alone, which the server reads as the
-// redirect's `row` names it and the page matches by route key, with the counts of the tabs and of the header's actions.
+// redirect's `row` names it and the page matches by route key, with the counts of the tabs and of the header's actions
+// and the summaries that the written value changes.
 export const ROW_PROPS = [
     'records',
     'can',
@@ -23,6 +24,7 @@ export const ROW_PROPS = [
     'recordIconNodes',
     'tabCounts',
     'actionBadges',
+    'allSummaries',
 ];
 
 // An empty value turns a default group off.

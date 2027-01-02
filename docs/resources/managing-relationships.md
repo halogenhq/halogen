@@ -188,9 +188,9 @@ You may show a count beside the title using :rust[`badge`]:go[`BadgeFunc`]:php[`
 
 Halogen doesn't apply the related resource's scope to this query. If the scope hides some orders from the user, add the same condition to the count. If the query fails, the tab shows no badge and Laravel reports the error.
 
-### Hiding a manager for some owners
+### Hiding a manager
 
-To show a manager for only some owners, return a boolean from :rust[`is_visible`]:go[`VisibleFunc`]:php[`isVisible`]. It receives the owner:
+To show a manager only for some owners or to some users, return a boolean from :rust[`is_visible`]:go[`VisibleFunc`]:php[`isVisible`]. :rust[It receives the owner and the user]:go[It receives the owner and the user]:php[It receives the owner, and `Auth::user()` is the user]. Here, only an admin still sees the orders of a deleted customer:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/managing-relationships/visible]{meta='title="src/admin/relation_managers/orders.rs"'}
 
@@ -198,7 +198,7 @@ To show a manager for only some owners, return a boolean from :rust[`is_visible`
 
 ::include[../../php/examples/shop/docs/app/Relations/Tabs/CustomerOrders.php#resources/managing-relationships/visible]{meta='title="app/Admin/RelationManagers/CustomerOrders.php"'}
 
-A hidden manager also refuses requests sent to it directly.
+A hidden manager also refuses requests sent to it directly. The resource of its records stays open to the same user, so keep the records themselves with the [policy and the query](../users/authorization.md).
 
 ## Attaching existing records
 
@@ -458,7 +458,7 @@ These methods build a relation manager and place it on its owner's pages.
 | Fields and columns | `form`, `table` | `Form`, `FormWithExtra`, `Table` | `form`, `table` | Build the manager's form and table. |
 | Tab | `title`, `icon` | `Title`, `Icon` | `title`, `icon` | Change the title and icon. |
 | Count | `badge` | `BadgeFunc` | `badge` | Show a badge beside the title. |
-| Visibility | `is_visible`, `hidden_on` | `VisibleFunc`, `HiddenOn` | `isVisible`, `hiddenOn` | Hide the manager for some owners or on one page. |
+| Visibility | `is_visible`, `hidden_on` | `VisibleFunc`, `HiddenOn` | `isVisible`, `hiddenOn` | Hide the manager for some owners, from some users or on one page. |
 | View page | `without_read_only` | `WithoutReadOnly` | `isReadOnly`, `withoutReadOnly` | Let your team create, edit and delete from the owner's View page. |
 | Loading | `eager` | `Eager` | `isEager` | Send the table with the page. |
 | Group | `group`, `RelationGroup` | `NewRelationGroup` | `RelationGroup` | Place several managers in one tab. |

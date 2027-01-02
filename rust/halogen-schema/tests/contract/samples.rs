@@ -568,6 +568,7 @@ fn types() -> Vec<(&'static str, Write)> {
         EmptyStateComponent,
         EntryAction,
         EntryBase,
+        EntryState,
         EntryStates,
         EnvironmentIndicator,
         ErrorDenial,

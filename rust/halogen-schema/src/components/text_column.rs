@@ -115,9 +115,8 @@ pub struct TextColumn {
 
 builtin_column!(TextColumn);
 
-/// A summary of a [`TextColumn`]'s or an [`IconColumn`](super::IconColumn)'s values, whose value a
-/// list's summaries carry under its `kind`, for the page, for all the matching records and for each
-/// group.
+/// A summary of a column's values, whose value a list's summaries carry under its `kind`, for the
+/// page, for all the matching records and for each group.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

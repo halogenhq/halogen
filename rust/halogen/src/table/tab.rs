@@ -6,6 +6,7 @@ use serde_json::Value;
 use super::callback::{Argument, QueryClosure};
 use crate::i18n::Label;
 use crate::model_column::{HasQuery, ModelColumn, label_for};
+use crate::resource::{AnyAbility, BoxAbility};
 use crate::schema::{self, Color, Icon};
 use crate::table::Constraint;
 
@@ -34,6 +35,7 @@ pub(super) struct TabSpec {
     closure: Option<QueryClosure>,
     badge_count: bool,
     badge_color: Option<Color>,
+    visible_for: Option<AnyAbility>,
 }
 
 impl<M> std::fmt::Debug for Tab<M> {
@@ -78,6 +80,7 @@ impl<M> Tab<M> {
                 closure: None,
                 badge_count: false,
                 badge_color: None,
+                visible_for: None,
             },
             model: PhantomData,
         }
@@ -158,6 +161,21 @@ impl<M> Tab<M> {
         self.spec.badge_color = Some(color);
         self
     }
+
+    /// Shows the tab only to the users whom `ability` allows, a policy method that takes no record, as
+    /// in `OrderPolicy::view_finances`. It is checked on each request. Anyone else's list has no such
+    /// tab and opens on the first of theirs when it is the default.
+    ///
+    /// It tidies the list. The policy and the resource's `query` guard the records.
+    pub fn visible_for<U, F, K>(mut self, ability: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: crate::IntoAbility<U, (), K>,
+        K: 'static,
+    {
+        self.spec.visible_for = Some(AnyAbility::new(ability));
+        self
+    }
 }
 
 impl<M: HasQuery> Tab<M> {
@@ -203,6 +221,24 @@ impl TabSpec {
     /// The tab's value in the `tab` query string.
     pub fn name(&self) -> &'static str {
         self.name
+    }
+
+    pub(super) fn visible_for(&self) -> Option<&AnyAbility> {
+        self.visible_for.as_ref()
+    }
+
+    pub(super) fn visible_ability<U: 'static>(&self) -> Option<&BoxAbility<U>> {
+        self.visible_for.as_ref()?.of::<U>()
+    }
+
+    pub(super) async fn is_visible_for<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<bool> {
+        match &self.visible_for {
+            Some(ability) => {
+                let setter = || format!("the `visible_for` of the `{}` tab", self.name);
+                ability.allows(user, setter).await
+            }
+            None => Ok(true),
+        }
     }
 
     pub(super) fn constraints(&self) -> Vec<Constraint> {

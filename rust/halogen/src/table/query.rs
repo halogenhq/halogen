@@ -41,8 +41,8 @@ impl TableSpec {
         }
     }
 
-    /// Lists in `list` the `visible_for` of the table's columns, the abilities of the infolist that expands a row and of
-    /// its filters' forms.
+    /// Lists in `list` the `visible_for` of the table's columns, filters and tabs, and the abilities of the infolist that
+    /// expands a row and of its filters' forms.
     pub(crate) fn list_abilities<'p, U: Send + Sync + 'static>(&'p self, list: &mut AbilityList<'p, U>) {
         for column in self.columns.iter().chain(&self.unshown) {
             list.ability(column.column().visible_ability::<U>());
@@ -51,9 +51,13 @@ impl TableSpec {
             infolist.list_abilities(list);
         }
         for filter in &self.filters {
+            list.ability(filter.filter().visible_ability::<U>());
             if let Some(form) = filter.input().and_then(FilterInput::form) {
                 form.list_abilities(list);
             }
+        }
+        for tab in &self.tabs {
+            list.ability(tab.visible_ability::<U>());
         }
     }
 
@@ -66,8 +70,21 @@ impl TableSpec {
                 column.visible_ability::<U>()?.ability()?,
             ))
         });
+        let filters = self.filters.iter().filter_map(|filter| {
+            let filter = filter.filter();
+            Some(ComponentAbility::filter(
+                filter.name(),
+                filter.visible_ability::<U>()?.ability()?,
+            ))
+        });
+        let tabs = self.tabs.iter().filter_map(|tab| {
+            Some(ComponentAbility::tab(
+                tab.name(),
+                tab.visible_ability::<U>()?.ability()?,
+            ))
+        });
         let entries = self.expansion.iter().flat_map(|infolist| infolist.abilities());
-        columns.chain(entries).collect()
+        columns.chain(filters).chain(tabs).chain(entries).collect()
     }
 
     // Those whose cells link their related record, whether a user sees them or not.
@@ -475,8 +492,8 @@ impl TableSpec {
     /// what the columns' closures, such as `tooltip_with`, give its cells, by column name, and under
     /// [`MAX_VALUES`](schema::MAX_VALUES) the maximums of its progress columns, by column name. The
     /// [`lazy`](super::TextColumn::lazy) columns' values are among them when `lazy` is
-    /// [`LazyStates::Inline`], where a [`loaded`](super::TextColumn::loaded) column's is `null`, since
-    /// no page asks for it later.
+    /// [`LazyStates::Inline`], where a [`loaded`](super::TextColumn::loaded) column's is `null` until
+    /// the page's [`loaded_states`](Self::loaded_states) take its place.
     pub fn computed_states(&self, record: &ErasedRecord<'_>, lazy: LazyStates) -> Map<String, Value> {
         let mut states: Map<String, Value> = self
             .shown_columns()
@@ -551,6 +568,26 @@ impl TableSpec {
             }
         }
         Ok(states)
+    }
+
+    /// Gives each row of `records`, a paginator of `found`, its [`loaded_states`](Self::loaded_states), for a page that
+    /// asks for none later.
+    pub(crate) async fn fill_loaded_columns(
+        &self,
+        records: &mut Value,
+        found: &[ErasedRecord<'_>],
+    ) -> laravel::Result<()> {
+        if !self.has_lazy_columns() {
+            return Ok(());
+        }
+        let loaded = self.loaded_states(found).await?;
+        let rows = records.get_mut("data").and_then(Value::as_array_mut);
+        for (row, values) in rows.into_iter().flatten().zip(loaded) {
+            if let Value::Object(row) = row {
+                row.extend(values);
+            }
+        }
+        Ok(())
     }
 
     /// Whether a column that the table shows is [`lazy`](super::TextColumn::lazy).
@@ -761,6 +798,16 @@ impl TableSpec {
             tab.closure()?
                 .user_problem::<U>(&format!("{owner}'s `{}` tab's `query_with`", tab.name()))
         });
+        let visible_filters = self.filters.iter().filter_map(|filter| {
+            let filter = filter.filter();
+            filter
+                .visible_for()?
+                .user_problem::<U>(&format!("{owner}'s `{}` filter's `visible_for`", filter.name()))
+        });
+        let visible_tabs = self.tabs.iter().filter_map(|tab| {
+            tab.visible_for()?
+                .user_problem::<U>(&format!("{owner}'s `{}` tab's `visible_for`", tab.name()))
+        });
         let search = self
             .search_callback
             .as_ref()
@@ -773,6 +820,8 @@ impl TableSpec {
         options
             .chain(filters)
             .chain(tabs)
+            .chain(visible_filters)
+            .chain(visible_tabs)
             .chain(search)
             .chain(lens)
             .chain(board)

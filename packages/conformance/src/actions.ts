@@ -339,6 +339,10 @@ export function runActions({ mount }: ActionsOptions): void {
             it('is worded by the state of the record', async () => {
                 await onRow([feature], { feature: { label: 'Unfeature', badge: { label: '1' } } });
                 expect(said(await get('button', /^Unfeature/))).toMatch(/^Unfeature ?1$/);
+                await scene.clear();
+                await onRow([{ ...feature, tooltip: 'Puts it first' }], { feature: { tooltip: 'It leads the page' } });
+                await tabTo(await get('button', 'Feature'));
+                expect(said(await get('tooltip'))).toBe('It leads the page');
             });
 
             it('sits in a menu, in sections headed by their labels, where a URL opens as a link', async () => {

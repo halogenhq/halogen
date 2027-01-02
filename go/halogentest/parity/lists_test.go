@@ -297,10 +297,16 @@ func summaries(t testing.TB) []conformance.Parts {
 			table.NewTextColumn(&p.Title).Summarize(table.NewCustomSummary[string]("first_title", db.Raw("min(title)")).Label("First title")),
 			table.NewTextColumn(&p.Fee).Money("USD").Summarize(table.NewCustomSummary[float64]("unpaid", db.Raw("sum(fee)")).Label("Unpaid")))
 	}))}
+	inputsAndBars := conformance.Parts{Resource: new(listOf(t, func(p *post) *table.Table {
+		return table.New(table.NewTextColumn(&p.Title),
+			table.NewTextInputColumn(&p.ReadingTime).Suffix("min").Summarize(table.NewSum(), table.NewRange()),
+			table.NewProgressColumn(&p.Fee).MaxValue(2000).Summarize(table.NewSum().Label("Total fees")))
+	}))}
 	return []conformance.Parts{
 		footer,
 		grouped,
 		custom,
+		inputsAndBars,
 	}
 }
 

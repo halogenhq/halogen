@@ -145,7 +145,7 @@ mod board {
 
     #[halogen::relation_manager(relationship = Board::notices, title = "On this board", record_title_attribute = Notice::title)]
     impl<U: BoardUser> halogen::RelationManagerHooks for NoticesRelationManager<U> {
-        fn is_visible(_owner: &Board) -> bool {
+        fn is_visible(_owner: &Board, _user: &U) -> bool {
             true
         }
 

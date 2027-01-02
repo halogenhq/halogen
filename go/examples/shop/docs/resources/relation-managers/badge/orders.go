@@ -39,7 +39,9 @@ func OrdersManager() *halogen.RelationManager[models.Customer, models.Order, mod
 		}).
 		//#endregion resources/relation-managers/8
 		//#region resources/managing-relationships/visible
-		VisibleFunc(func(c *models.Customer) bool { return c.DeletedAt == nil }).
+		VisibleFunc(func(c *models.Customer, user *models.User) bool {
+			return c.DeletedAt == nil || user.Role == models.RoleAdmin
+		}).
 		//#endregion resources/managing-relationships/visible
 		//#region resources/managing-relationships/rules
 		RulesFunc(func(o *models.Order) *string { return &o.Number },

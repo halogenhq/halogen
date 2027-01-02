@@ -18,7 +18,7 @@ use crate::action::undo::keep_version;
 use crate::action::{
     ActionResult, BulkCheck, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Replica, Skip, is_downloading,
 };
-use crate::activity_log::runs::Written;
+use crate::activity_log::runs::{self, Written};
 use crate::events::{ActionRan, BulkActionRan, Origin};
 use crate::form::{FieldAccess, StoredFiles, UploadTarget, detach_files};
 use crate::http::precognition::Precognition;
@@ -576,6 +576,7 @@ impl Running<'_> {
                 action: action.to_owned(),
                 changes: engine.reported_changes(before, record)?,
                 action_changes: changes::reported(),
+                batch: runs::batch().unwrap_or_default(),
             }))
             .await
     }

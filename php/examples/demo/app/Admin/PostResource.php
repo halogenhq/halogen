@@ -489,7 +489,8 @@ class PostResource extends Resource
                 ->preload()
                 ->emptyOption()
                 ->emptyOptionLabel(__('Uncategorized')),
-            QueryFilter::make('mine')->label(__('My posts'))->toggle()->promoted()->queryUsing(fn (Builder $query) => $query->where('user_id', Auth::id())),
+            // A moderator writes none.
+            QueryFilter::make('mine')->label(__('My posts'))->toggle()->promoted()->visibleFor('create')->queryUsing(fn (Builder $query) => $query->where('user_id', Auth::id())),
             DateFilter::make($post->submitted_at)->label(__('Submitted for review')),
             TernaryFilter::query('has_comments')
                 ->label(__('Has comments'))
@@ -519,7 +520,8 @@ class PostResource extends Resource
                 ->filter($post->stage, Stage::InReview)
                 ->filter($post->reviewer_id, null)
                 ->badgeCount()
-                ->badgeColor(Color::Warning),
+                ->badgeColor(Color::Warning)
+                ->visibleFor('assignReviewer'),
             Tab::make('scheduled')
                 ->label(__('Scheduled'))
                 ->icon(Icon::Clock)

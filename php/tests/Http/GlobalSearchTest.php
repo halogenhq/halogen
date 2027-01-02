@@ -78,6 +78,12 @@ it('leaves out a record that the user can\'t open, and an action that they can\'
         ->and(data_get(palette('rust'), '0.results.0.url'))->toBe("http://localhost/finder/posts/{$post->id}");
 });
 
+it('leads a result to a filtered list', function () {
+    article(['title' => 'Gathered']);
+    actingAs(user());
+    expect(data_get(palette('Gathered'), '0.results.0.url'))->toBe('http://localhost/finder/posts?'.http_build_query(['filter' => ['title' => 'Gathered']]));
+});
+
 it('drops and reports a result that leads to a script', function () {
     Exceptions::fake();
     article(['title' => 'Trapped']);

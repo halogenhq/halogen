@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 
-use super::{ColumnBase, EntryBase};
+use super::{ColumnBase, EntryBase, Summarizer};
 use crate::Color;
 
 /// A column that shows a number as a bar that fills as the value nears its maximum, beside both as
@@ -27,6 +27,9 @@ pub struct ProgressColumn {
     pub thresholds: Vec<ProgressThreshold>,
     /// The text shown for a blank value.
     pub placeholder: Option<String>,
+    /// The summaries of the column that the table's footer and its group rows show, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub summarizers: Vec<Summarizer>,
 }
 
 builtin_column!(ProgressColumn);

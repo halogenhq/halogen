@@ -48,6 +48,15 @@ func (a *Ability) Problem(what string) error {
 	return a.asked.Problem(what)
 }
 
+// A nil ability allows everyone.
+func (a *Ability) isAllowed(ctx context.Context) (bool, error) {
+	if a == nil {
+		return true, nil
+	}
+
+	return a.Allows(ctx)
+}
+
 // AllOf returns the ability that a user has who has every one of abilities,
 // whose nil ones allow everyone, or nil when each is.
 func AllOf(abilities ...*Ability) *Ability {

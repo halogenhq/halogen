@@ -161,4 +161,5 @@ A progress column also has the [methods that columns share](columns.md).
 | Warning | `lower_is_better` | `LowerIsBetter` | `lowerIsBetter` | Warn at 75% and show danger at 100%. |
 | Missing value | `placeholder` | `Placeholder` | `placeholder` | Show text when the number is missing. |
 | Context | `description_with`, `tooltip_with` | `DescriptionFunc`, `TooltipFunc` | `descriptionUsing`, `tooltipUsing` | Explain the bar below it or on hover and focus. |
+| [Summaries](summaries.md#summarizing-inputs-and-bars) | `summarize` | `Summarize` | `summarize` | Show a total or an average below the column. |
 | Related records | `ProgressColumn::count`, `ProgressColumn::sum` | `NewCountProgressColumn`, `NewSumProgressColumn` | `ProgressColumn::count`, `ProgressColumn::sum` | Measure a count or sum against a target. |

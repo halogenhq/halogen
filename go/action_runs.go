@@ -231,6 +231,10 @@ func (pg *resourcePages) actionState(r *web.Request, action *bind.Action, record
 	if action.Style != nil && record != nil {
 		style := action.Style(r, record)
 		state.Label, state.Icon, state.Color, state.Badge = style.Label, style.Icon, style.Color, style.Badge
+		// A denial's message tells why the trigger is off.
+		if state.Tooltip == nil {
+			state.Tooltip = style.Tooltip
+		}
 	}
 
 	return state, nil

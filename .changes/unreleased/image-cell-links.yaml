@@ -1,0 +1,3 @@
+kind: Added
+body: '`url_with` on `ImageColumn` in Rust, `URLFunc` in Go and `urlUsing` in PHP. The photos of a row link to an address of its own, and may open it in a new tab.'
+time: 2027-01-02T14:22:00+07:00

@@ -40,12 +40,14 @@ final class ArchiveResource extends Resource
             TextColumn::count($post->comments)->sortable(),
             IconColumn::exists($post->comments)->sortable(),
             ImageColumn::make($post->fee),
-            ImageColumn::make($post->id)->alt('Cover')->decorative()->limit(0), // @phpstan-ignore argument.type
-            ImageColumn::loaded('photos', fn (): array => [])->disk('public'),
+            ImageColumn::make($post->id)->alt('Cover')->decorative()->limit(0)->urlUsing(fn (Post $post): string => "/blog/{$post->id}"), // @phpstan-ignore argument.type
+            ImageColumn::loaded('photos', fn (): array => [])->disk('public')->openable()->urlUsing(fn (Post $post): string => "/blog/{$post->id}"),
             TextColumn::make($post->published_at)->sortable(),
         ])->filters([
             DateFilter::make($post->title), // @phpstan-ignore argument.type
             DateFilter::make($post->published_at)->name(''),
+            DateFilter::query('joined'),
+            DateFilter::make($post->published_at)->name('read')->queryUsing(fn () => null),
             QueryFilter::make('mine'),
             TernaryFilter::query('long'),
             TernaryFilter::make($post->featured)->queryUsing(fn () => null),

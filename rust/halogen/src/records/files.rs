@@ -13,7 +13,7 @@ use crate::entries::{EntrySpec, ShownFiles, reading_every_path};
 use crate::file_details::all_file_details;
 use crate::form::{Field, FileStorage, RelatedKey, ViewableFiles};
 use crate::resource::decisions::ReadRecord;
-use crate::resource::{Exposure, Resource, ResourceSchema, key_segment};
+use crate::resource::{Exposure, Resource, ResourceSchema, key_segment, shown_lenses};
 use crate::table::option_text;
 use crate::{ErasedRecord, PanelUser};
 
@@ -402,14 +402,14 @@ impl<U: PanelUser> UserRecords<'_, U> {
         Ok(own.remove(column))
     }
 
-    // The file at `place` in an image column of the list, or of one of its lenses, which the user sees.
+    // The file at `place` in an image column of the list, or of one of its lenses that the user opens, which they see.
     async fn listed_file(&self, record: &ErasedRecord<'_>, place: &str) -> laravel::Result<Option<HeldFile>> {
         let name = place.split('.').next().unwrap_or(place);
         if self.exposure().excluded_fields().contains(&name) {
             return Ok(None);
         }
         let resource = self.resource();
-        let lenses = resource.navigation().lenses().iter();
+        let lenses = shown_lenses(resource, self.user).await?.into_iter();
         let lenses: Vec<_> = lenses.filter_map(|lens| resource.lens(lens.name())).collect();
         for list in std::iter::once(resource).chain(lenses.iter().map(|lens| &**lens)) {
             let schema = list.schema();

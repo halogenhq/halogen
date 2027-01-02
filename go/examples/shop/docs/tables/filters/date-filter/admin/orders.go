@@ -3,6 +3,10 @@
 package admin
 
 import (
+	"context"
+
+	"go.laravel.com/model"
+
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -35,3 +39,17 @@ func OpenOnLastWeek(o *models.Order) *table.DateFilter {
 }
 
 //#endregion tables/filters/date-filter-default
+
+//#region tables/filters/date-filter-customer-since
+
+// CustomerSinceFilter keeps the orders of the customers who joined in the
+// chosen period.
+func CustomerSinceFilter() *table.DateFilter {
+	return table.NewQueryDateFilter("customer_since").
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Order], _ *models.User, period table.ChosenPeriod) (*model.Builder[models.Order], error) {
+			customers := period.Filter(model.Query[models.Customer](), "created_at").Select("id")
+			return query.WhereIn("customer_id", customers), nil
+		})
+}
+
+//#endregion tables/filters/date-filter-customer-since

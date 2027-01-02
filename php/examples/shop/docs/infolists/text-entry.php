@@ -58,6 +58,21 @@ return [
         TextEntry::make($product->name)->color(Color::Success),
         // #endregion infolists/text-entry/15
     ]),
+    'infolists/text-entry/color-of-record' => Infolist::make([
+        // #region infolists/text-entry/color-of-record
+        TextEntry::make($product->stock)->numeric(0)->colorUsing(fn (Product $product): ?Color => match (true) {
+            $product->stock === 0 => Color::Danger,
+            $product->stock < 10 => Color::Warning,
+            default => null,
+        }),
+        // #endregion infolists/text-entry/color-of-record
+    ]),
+    'infolists/text-entry/icon-of-record' => Infolist::make([
+        // #region infolists/text-entry/icon-of-record
+        TextEntry::make($order->number)
+            ->iconUsing(fn (Order $order): ?Icon => $order->notes === null ? null : Icon::MessageSquare),
+        // #endregion infolists/text-entry/icon-of-record
+    ]),
     'infolists/text-entry/11' => Infolist::make([
         // #region infolists/text-entry/11
         TextEntry::make($order->shipping_country)->label('Ships to')->icon(Icon::MapPin),
@@ -77,6 +92,11 @@ return [
         // #region infolists/text-entry/24
         TextEntry::make($product->price)->numeric(2),
         // #endregion infolists/text-entry/24
+    ]),
+    'infolists/text-entry/divided' => Infolist::make([
+        // #region infolists/text-entry/divided
+        TextEntry::make($product->stock)->numeric(1)->divideBy(12)->suffix(' dozen'),
+        // #endregion infolists/text-entry/divided
     ]),
     'infolists/text-entry/25' => Infolist::make([
         // #region infolists/text-entry/25

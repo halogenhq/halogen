@@ -57,6 +57,18 @@ To show the lowest and the highest value, use :rust[`Range`]:go[`NewRange`]:php[
 
 A range works on numbers, dates and text.
 
+## Summarizing inputs and bars
+
+A [text input column](editable-columns.md#text-input-column) and a [progress column](progress-column.md) take the same summaries as a text column. Here, your team corrects the stock in the list and sees the total below it:
+
+::include[../../rust/examples/shop/docs/tables/src/grouping/summaries.rs#tables/summaries/inputs]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/tables/grouping/summaries/admin/orders.go#tables/summaries/inputs]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/summaries.php#tables/summaries/inputs]{meta='title="app/Admin/ProductResource.php"'}
+
+The total changes once the cell is saved. On a progress column, the summaries cover the values, not the maximums.
+
 ## Counting each icon
 
 On an [icon column](icon-column.md), a count may show how many records have each icon. Add the :rust[`icons`]:go[`Icons`]:php[`icons`] method:

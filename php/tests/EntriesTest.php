@@ -103,6 +103,7 @@ it('takes the labels of the enum that a list holds, by its cases\' names', funct
         ->and(array_intersect_key($column, ['colors' => true, 'icons' => true]))->toBe([])
         ->and(IconColumn::enum($levels)->problems())->toBe(['shows an enum whose cases have no icon: implement Halogen\HasIcon on it, or call icons().'])
         ->and(IconEntry::enum($levels)->problems())->toBe(['shows an enum whose cases have no icon: implement Halogen\HasIcon on it, or call icons().'])
+        ->and(IconEntry::enum($levels)->iconUsing(fn (): Icon => Icon::Sprout)->problems())->toBe([])
         ->and(IconEntry::enum($levels)->icons([1 => Icon::Sprout])->problems())->toBe([]);
 });
 

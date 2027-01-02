@@ -195,6 +195,18 @@ macro_rules! entry {
                 self
             }
 
+            /// Shows the text that `tooltip` gives the record on hover or focus of the value, or none for
+            /// `None`, in place of [`tooltip`](Self::tooltip)'s.
+            pub fn tooltip_with<T: Into<Option<String>>>(
+                mut self,
+                tooltip: impl Fn(&M) -> T + Send + Sync + 'static,
+            ) -> Self {
+                self.spec.entry.set_record_tooltip($crate::resource::RecordFn::new(move |record: &M| {
+                    tooltip(record).into()
+                }));
+                self
+            }
+
             /// Aligns the value, as in `Alignment::End`. It sits at the start by default.
             pub fn alignment(mut self, alignment: $crate::schema::Alignment) -> Self {
                 self.spec.entry.set_alignment(alignment);

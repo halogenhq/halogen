@@ -100,14 +100,14 @@ func Named(icons ...schema.Icon) schema.IconNodes {
 }
 
 // Entry is an icon entry whose value names its icon, or a repeated entry
-// with the entries of its items that hold any.
+// with the entries of its items.
 type Entry struct {
 	name  string
 	items []Entry
 }
 
 // Entries returns the icon entries of components, an infolist's, that map no
-// value to an icon.
+// value to an icon, and the repeated ones.
 func Entries(components []schema.Component) []Entry {
 	var tree any
 	if encoded, err := json.Marshal(components); err != nil || json.Unmarshal(encoded, &tree) != nil {
@@ -132,9 +132,7 @@ func entriesIn(node any) []Entry {
 				found = append(found, Entry{name: name})
 			}
 		case "RepeatableEntry":
-			if items := entriesIn(node["children"]); items != nil {
-				found = append(found, Entry{name: name, items: items})
-			}
+			found = append(found, Entry{name: name, items: append([]Entry{}, entriesIn(node["children"])...)})
 		default:
 			for _, child := range node {
 				found = append(found, entriesIn(child)...)
@@ -146,14 +144,25 @@ func entriesIn(node any) []Entry {
 }
 
 // OfRecord returns the drawings of the icons that values, a record's by
-// entry name, name in entries, or nil when they name none.
+// entry name, name in entries, and of those that the entries have on the
+// record, or nil for none.
 func OfRecord(entries []Entry, values map[string]jsontext.Value) schema.IconNodes {
 	var nodes schema.IconNodes
-	for _, entry := range entries {
-		addValue(&nodes, entry, values[entry.name])
-	}
+	addValues(&nodes, entries, values)
 
 	return nodes
+}
+
+func addValues(nodes *schema.IconNodes, entries []Entry, values map[string]jsontext.Value) {
+	var states map[string]schema.EntryState
+	if encoded := values[schema.EntryStatesKey]; len(encoded) > 0 && json.Unmarshal(encoded, &states) == nil {
+		for _, state := range states {
+			add(nodes, state.Icon)
+		}
+	}
+	for _, entry := range entries {
+		addValue(nodes, entry, values[entry.name])
+	}
 }
 
 func addValue(nodes *schema.IconNodes, entry Entry, encoded jsontext.Value) {
@@ -168,9 +177,7 @@ func addValue(nodes *schema.IconNodes, entry Entry, encoded jsontext.Value) {
 		return
 	}
 	for _, item := range items {
-		for _, entry := range entry.items {
-			addValue(nodes, entry, item.Values[entry.name])
-		}
+		addValues(nodes, entry.items, item.Values)
 	}
 }
 

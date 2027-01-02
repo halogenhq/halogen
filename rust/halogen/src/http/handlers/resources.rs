@@ -28,8 +28,8 @@ use crate::panel::AnyPanel;
 use crate::render_hook;
 use crate::resource::pages::{list_query, offer_related, saved_toast, saved_url, summarizes, table_schema};
 use crate::resource::{
-    IndexRecords, Narrowing, PageAnswer, PageForm, PageHeader, PageReader, RecordLessPage, SavedRecord, Seen,
-    TableQuery, Update, Write, WriteKind, default_labels, guest_record_view, key_segment, lens_items,
+    BoxAbility, IndexRecords, Narrowing, PageAnswer, PageForm, PageHeader, PageReader, RecordLessPage, SavedRecord,
+    Seen, TableQuery, Update, Write, WriteKind, default_labels, guest_record_view, key_segment, lens_items,
     member_record_view, option_labels, schema_form, value_icons,
 };
 use crate::resource_url::bracketed;
@@ -104,7 +104,7 @@ pub(super) async fn list<U: PanelUser>(
         let (resource, user) = (Arc::clone(&resource), user.clone());
         inertia::defer(async move || resource.reads().tab_counts(Some(&user), counted).await)
     };
-    let (sub_navigation, sub_navigation_icon_nodes) = match list_navigation(panel, &*resource) {
+    let (sub_navigation, sub_navigation_icon_nodes) = match list_navigation(panel, &*resource, &user).await? {
         Some(items) => {
             let nodes = icon_nodes::of(&items);
             (Props::new().with("subNavigation", items), nodes)
@@ -237,14 +237,19 @@ pub(super) async fn list<U: PanelUser>(
     Ok(inertia::render(PageComponent::ResourcesIndex, props).into_response())
 }
 
-// The list and its lenses, which a cluster's sub-navigation has among its own items.
-fn list_navigation<U: PanelUser>(
+// The list and the lenses that the user opens, which a cluster's sub-navigation has among its own items.
+async fn list_navigation<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
-) -> Option<Vec<schema::SubNavigationItem>> {
+    user: &U,
+) -> laravel::Result<Option<Vec<schema::SubNavigationItem>>> {
     let (identity, navigation) = (resource.identity(), resource.navigation());
-    if navigation.lenses().is_empty() || identity.cluster().is_some() {
-        return None;
+    if identity.cluster().is_some() {
+        return Ok(None);
+    }
+    let lenses = lens_items(panel, resource, user, Some(&identity.list_path())).await?;
+    if lenses.is_empty() {
+        return Ok(None);
     }
     let list = schema::SubNavigationItem {
         label: navigation.navigation_label(),
@@ -252,12 +257,7 @@ fn list_navigation<U: PanelUser>(
         url: panel.link(&format!("/{}", identity.slug())),
         is_active: navigation.lens().is_none(),
     };
-    let active = identity.list_path();
-    Some(
-        iter::once(list)
-            .chain(lens_items(panel, resource, Some(&active)))
-            .collect(),
-    )
+    Ok(Some(iter::once(list).chain(lenses).collect()))
 }
 
 // Listing the records fails with the policy's denial and its message.
@@ -268,21 +268,37 @@ async fn authorize_list<U: PanelUser>(
     row: Option<&str>,
 ) -> laravel::Result<()> {
     if !resource.authorization().can_view_any(Some(user)).await? {
-        records(resource, Some(user), query, row)
-            .await
-            .map_err(|denial| naming_refusal(&**resource, "view_any", denial))?;
+        let Err(denial) = records(resource, Some(user), query, row).await else {
+            return Ok(());
+        };
+        return Err(match resource.navigation().lens() {
+            Some(lens) if !lens.access(Some(user)).await?.allowed() => {
+                let ability = lens.visible_ability::<U>().and_then(BoxAbility::ability);
+                refused_by(&**resource, "view_any", ability.map(|ability| ability.name()), denial)
+            }
+            _ => naming_refusal(&**resource, "view_any", denial),
+        });
     }
     Ok(())
 }
 
 // In debug, the error page of a `403` names the resource and the policy's `method` that its page asked.
 fn naming_refusal<U: PanelUser>(resource: &dyn Resource<U>, method: &str, denial: laravel::Error) -> laravel::Error {
+    refused_by(resource, method, policy_method(resource, method), denial)
+}
+
+fn refused_by<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    method: &str,
+    policy_method: Option<String>,
+    denial: laravel::Error,
+) -> laravel::Error {
     if denial.status() != StatusCode::FORBIDDEN || !laravel::config().app.debug {
         return denial;
     }
     let named = schema::props::ErrorDenial {
         label: (method == "view_any").then(|| resource.navigation().navigation_label()),
-        policy_method: policy_method(resource, method),
+        policy_method,
     };
     match inertia::share("denial", named) {
         Ok(()) => denial,

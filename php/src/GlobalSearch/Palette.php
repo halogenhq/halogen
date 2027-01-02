@@ -289,7 +289,7 @@ final readonly class Palette
             $declared->title !== null ? ($declared->title)($record)
                 : ($title === null || $this->tables->open($resource, [$title]) === [] ? null : $this->values->title($resource, $record))
                 ?? Words::text($resource->modelLabel()).' '.RecordKey::of($record->getKey()),
-            $url,
+            (string) $url,
             $this->actions($resource, $declared, $record) ?: Absent::Property,
             array_map(fn (string $label, string $value): GlobalSearchResultDetail => new GlobalSearchResultDetail($label, $value), array_keys($details), $details) ?: Absent::Property,
         )]);

@@ -78,10 +78,10 @@ it('shows each record the actions that it offers', function () {
     expect(array_keys(stateOf($post)))->toBe(['assign', 'retitle', 'export', 'visit', 'copy-author', 'view', 'edit']);
 });
 
-it('explains a denial where the action says so', function () {
+it('explains a denial where the action says so, in place of what the record gives', function () {
     $post = article(['title' => 'Locked']);
     actingAs(user('admin'));
-    expect(stateOf($post)['publish'])->toBe(['disabled' => true]);
+    expect(stateOf($post)['publish'])->toBe(['disabled' => true, 'tooltip' => 'The title is locked.']);
 
     Session::flush();
     actingAs(user('proofreader', 'proof@example.com'));

@@ -315,7 +315,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                 let allowed = can_view
                     && match panel.managed_resource_of(manager.related_model()) {
                         Some(related) => {
-                            (!manager.has_visibility() || manager.bind(record, related)?.is_visible())
+                            (!manager.has_visibility() || manager.bind(record, related)?.is_visible(user))
                                 && related.resource.authorization().can_view_any(Some(user)).await?
                         }
                         None => false,

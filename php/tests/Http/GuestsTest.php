@@ -136,8 +136,9 @@ it('lists in the sidebar of a guest what they may open', function () {
     foreach (['/programme/login', '/programme/posts'] as $page) {
         expect(openNow($page))->toBe(['Posts', 'Comments', 'Website', 'Newsletter']);
     }
-    actingAs(user('admin'));
-    expect(openNow('/programme/posts'))->toBe(['Posts', 'Users', 'Comments', 'Flyers', 'Website', 'Newsletter', 'Handbook', 'My page', 'Screens']);
+    actingAs($user = user('admin'));
+    expect(openNow('/programme/posts'))->toBe(['Posts', 'Users', 'Comments', 'Flyers', 'Website', 'Newsletter', 'Handbook', 'My page', 'My posts', 'Screens'])
+        ->and(data_get(get('/programme/posts')->inertiaProps('panel.navigation'), '*.items.*.url'))->toContain('http://localhost/programme/posts?'.http_build_query(['filter' => ['author' => $user->id]]));
 });
 
 it('asks every guest of another panel to log in, and has no sidebar for them', function () {

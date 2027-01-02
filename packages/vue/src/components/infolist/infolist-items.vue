@@ -78,6 +78,7 @@ const items = computed(() =>
                 :component="item.component"
                 :value="context.values[item.component.name]"
                 :url="context.urls[item.component.name]"
+                :values="context.values"
                 :id-prefix="context.idPrefix"
             />
         </div>

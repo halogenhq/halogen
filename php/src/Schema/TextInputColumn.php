@@ -11,6 +11,7 @@ final readonly class TextInputColumn extends WireObject implements BuiltinColumn
 
     protected const array SPREADS = ['columnBase'];
 
+    /** @param  list<Summarizer>|Absent  $summarizers */
     public function __construct(
         public ColumnBase $columnBase,
         public InputMode|Absent $inputMode = Absent::Property,
@@ -23,6 +24,7 @@ final readonly class TextInputColumn extends WireObject implements BuiltinColumn
         public string|Absent $suffix = Absent::Property,
         public CustomIcon|Icon|Absent $suffixIcon = Absent::Property,
         public Color|CustomColor|Absent $suffixIconColor = Absent::Property,
+        public array|Absent $summarizers = Absent::Property,
         public TextInputType|Absent $type = Absent::Property,
         public bool|Absent $withoutOptimistic = Absent::Property,
     ) {}
