@@ -171,7 +171,10 @@ it('files a new order under the user who added it', function () {
     expect([$order->customer_id, $order->user_id])->toBe([$customer->id, member(Role::Admin)->id]);
 
     $customer->forceFill(['deleted_at' => now()])->save();
-    $this->get("/admin/customers/{$customer->id}/relations/orders/{$order->number}")->assertNotFound();
+    $page = "/admin/customers/{$customer->id}/relations/orders/{$order->number}";
+    $this->get($page)->assertOk();
+    ServesPanel::signIn(Role::Staff);
+    $this->get($page)->assertNotFound();
 });
 
 it('attaches a product with its terms, once', function () {
