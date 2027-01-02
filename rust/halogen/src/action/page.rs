@@ -11,6 +11,7 @@ use super::badges::ActionBadges;
 use super::record_less::{RecordLessAction, Runner};
 use super::run::{RunInput, assert_no_option_forms, ran_on_page};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
+use super::url::PageUrlAction;
 use super::{
     ActionDefinition, ActionName, ActionResult, Input, assert_not_builtin, assert_same_panel, overlaps, shows_in,
 };
@@ -126,6 +127,20 @@ impl<P: PanelPage> PageActions<P> {
         configure: impl FnOnce(ActionDefinition<(), A::Input>) -> ActionDefinition<(), A::Input>,
     ) -> Self {
         let action = typed::<A, P>(configure);
+        assert_new(self.actions_in(None), &action);
+        self.entries.push((None, Entry::Action(Box::new(action))));
+        self
+    }
+
+    /// Adds `action`, which opens a URL rather than running on the server:
+    /// `actions.add_url(PageUrlAction::new("API documentation").url_with(|_| ..))`.
+    ///
+    /// # Panics
+    ///
+    /// When the page has an action of the same name, when `action` takes the name of a built-in
+    /// action, or when it has no URL.
+    pub fn add_url(mut self, action: PageUrlAction<P>) -> Self {
+        let action = RecordLessAction::page_url(action);
         assert_new(self.actions_in(None), &action);
         self.entries.push((None, Entry::Action(Box::new(action))));
         self
@@ -336,6 +351,18 @@ impl<P: PanelPage> PageActionGroup<P> {
         configure: impl FnOnce(ActionDefinition<(), A::Input>) -> ActionDefinition<(), A::Input>,
     ) -> Self {
         let action = typed::<A, P>(configure);
+        assert_new(self.actions(), &action);
+        self.entries.push(Entry::Action(Box::new(action)));
+        self
+    }
+
+    /// Adds `action`, which opens a URL, to the menu.
+    ///
+    /// # Panics
+    ///
+    /// As [`PageActions::add_url`] does.
+    pub fn add_url(mut self, action: PageUrlAction<P>) -> Self {
+        let action = RecordLessAction::page_url(action);
         assert_new(self.actions(), &action);
         self.entries.push(Entry::Action(Box::new(action)));
         self

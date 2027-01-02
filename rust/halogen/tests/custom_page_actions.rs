@@ -6,7 +6,7 @@
 use std::future::Future;
 use std::sync::Mutex;
 
-use halogen::action::{PageAction, PageActions};
+use halogen::action::{PageAction, PageActionGroup, PageActions, PageUrlAction};
 use halogen::custom::CustomPage;
 use halogen::form::{FormState, Step, TextInput, Wizard};
 use halogen::testing::prelude::*;
@@ -105,6 +105,29 @@ fn header<P: PanelPage<User = User>>(actions: PageActions<P>) -> PageActions<P> 
         .add::<Retired>()
         .add::<Locked>()
         .add::<Relocate>()
+        .add_url(
+            PageUrlAction::new("Handbook")
+                .url_with(|user: &User| Ok(format!("https://example.com/handbook?user={}", user.id)))
+                .open_url_in_new_tab(),
+        )
+        .group(
+            PageActionGroup::new()
+                .label("More")
+                .add_url(
+                    PageUrlAction::new("Minutes")
+                        .url_with(|_: &User| Ok("/minutes".to_owned()))
+                        .visible_for(only_editors),
+                )
+                .add_url(PageUrlAction::new("Unsafe").url_with(|_: &User| Ok("javascript:alert(1)".to_owned()))),
+        )
+}
+
+fn only_editors(user: &User) -> Access {
+    if user.is_editor {
+        Access::allow()
+    } else {
+        Access::deny("Only editors read the minutes.")
+    }
 }
 
 #[derive(Input, Serialize, Deserialize)]
@@ -313,6 +336,41 @@ async fn the_header_shows_only_the_actions_that_the_user_may_run(app: Applicatio
     page.load_deferred_props()
         .await
         .equals("actionBadges.share.label", "20");
+}
+
+#[laravel::test(app = create)]
+async fn a_link_opens_its_url_for_the_users_who_may_see_it_and_runs_nothing(app: Application) {
+    for path in ["board", "reports"] {
+        let page = app
+            .get(format!("/admin/{path}"))
+            .acting_as(&EDITOR)
+            .await
+            .assert_ok()
+            .assert_halogen();
+        page.equals("headerActions.3.name", "relocate")
+            .equals("headerActions.4.name", "handbook")
+            .equals("headerActions.4.openUrlInNewTab", true)
+            .missing("headerActions.4.resourceAction")
+            .equals("actionStates.handbook.url", "https://example.com/handbook?user=1")
+            .equals("headerActions.5.group.0.name", "minutes")
+            .missing("headerActions.5.group.1")
+            .equals("actionStates.minutes.url", "/minutes")
+            .missing("actionStates.unsafe");
+        app.post(format!("/admin/{path}/actions/handbook"))
+            .json(json!({}))
+            .acting_as(&EDITOR)
+            .await
+            .assert_not_found();
+    }
+    // A menu whose links are all hidden doesn't show.
+    app.get("/admin/board")
+        .acting_as(&VIEWER)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("actionStates.handbook.url", "https://example.com/handbook?user=2")
+        .missing("headerActions.5")
+        .missing("actionStates.minutes");
 }
 
 #[laravel::test(app = create)]

@@ -201,7 +201,7 @@ impl<R: ModelResource> Actions<R> {
     ///
     /// When the resource has an action of the same name, or when `action` has no URL.
     pub fn add_resource_url(self, action: ResourceUrlAction<R>) -> Self {
-        self.add_record_less(RecordLessAction::url(action))
+        self.add_record_less(RecordLessAction::resource_url(action))
     }
 
     /// Adds the export that the resource's `fn export` configures, which downloads the records that

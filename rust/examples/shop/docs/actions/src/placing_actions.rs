@@ -189,6 +189,27 @@ pub mod page_dashboard_2 {
     //#endregion actions/placing-actions/4
 }
 
+pub mod page_link {
+    use super::page_dashboard::ArchiveSoldOut;
+
+    //#region actions/placing-actions/page-link
+    use halogen::Icon;
+    use halogen::action::{PageActions, PageUrlAction};
+
+    use crate::admin::dashboard::ShopDashboard;
+    use crate::models::User;
+
+    fn header_actions(actions: PageActions<ShopDashboard>) -> PageActions<ShopDashboard> {
+        actions.add::<ArchiveSoldOut>().add_url(
+            PageUrlAction::new("Open the store")
+                .icon(Icon::ExternalLink)
+                .url_with(|_user: &User| Ok("https://shop.example.com".to_owned()))
+                .open_url_in_new_tab(),
+        )
+    }
+    //#endregion actions/placing-actions/page-link
+}
+
 pub mod user_menu {
     //#region actions/placing-actions/5
     use halogen::action::PanelAction;

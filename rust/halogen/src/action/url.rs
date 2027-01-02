@@ -8,6 +8,7 @@ use laravel::auth::{Ability, Access};
 use super::definition::{UserBadgeFn, Words};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use crate::i18n::Label;
+use crate::page::PanelPage;
 use crate::panel::{AbilityList, Decider};
 use crate::resource::{BoxAbility, BoxFuture, ErasedRecord, ModelResource, RecordFn};
 use crate::schema::{self, names};
@@ -258,37 +259,53 @@ impl UrlAbility {
 /// user whom its [`visible_for`](Self::visible_for) ability denies. Its name is its label in kebab
 /// case, as a [`UrlAction`]'s is.
 pub struct ResourceUrlAction<R: ModelResource> {
-    pub(crate) name: String,
-    trigger: Trigger,
-    url: Option<Box<UserUrlFn<R::User>>>,
-    open_url_in_new_tab: bool,
-    ability: Option<BoxAbility<R::User>>,
-    count_badge: Option<Arc<UserBadgeFn<R::User>>>,
+    spec: UserUrlSpec<R::User>,
+}
+
+/// A URL action in the header of the page `P`, a schema [`Page`](crate::Page), a
+/// [`CustomPage`](crate::custom::CustomPage) or a [`Dashboard`](crate::Dashboard), such as
+/// "Documentation" on a settings page. It opens a page rather than running on the server, as a
+/// [`ResourceUrlAction`] does:
+///
+/// ```ignore
+/// actions.add::<RegenerateApiToken>().add_url(
+///     PageUrlAction::new("API documentation")
+///         .icon(Icon::BookOpen)
+///         .url_with(|_user: &User| Ok("https://example.com/docs/api".to_owned()))
+///         .open_url_in_new_tab(),
+/// )
+/// ```
+///
+/// A URL whose scheme is other than `http`, `https`, `mailto` or `tel` hides the action, and so does a
+/// user whom its [`visible_for`](Self::visible_for) ability denies. Its name is its label in kebab
+/// case, as a [`UrlAction`]'s is.
+pub struct PageUrlAction<P: PanelPage> {
+    spec: UserUrlSpec<P::User>,
 }
 
 impl<R: ModelResource> std::fmt::Debug for ResourceUrlAction<R> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("ResourceUrlAction")
-            .field("name", &self.name)
-            .field("open_url_in_new_tab", &self.open_url_in_new_tab)
-            .finish_non_exhaustive()
+        self.spec.debug("ResourceUrlAction", formatter)
     }
 }
 
-pub(super) struct ResourceUrlParts<U> {
-    pub(super) schema: schema::Action,
-    pub(super) words: Words,
+impl<P: PanelPage> std::fmt::Debug for PageUrlAction<P> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.spec.debug("PageUrlAction", formatter)
+    }
+}
+
+pub(super) struct UserUrlSpec<U> {
+    pub(super) name: String,
+    trigger: Trigger,
     pub(super) url: Option<Box<UserUrlFn<U>>>,
+    open_url_in_new_tab: bool,
     pub(super) ability: Option<BoxAbility<U>>,
     pub(super) count_badge: Option<Arc<UserBadgeFn<U>>>,
 }
 
-impl<R: ModelResource> ResourceUrlAction<R> {
-    /// An action labelled `label`, that
-    /// opens the URL that `url_with` gives the user.
-    pub fn new(label: impl Into<Label>) -> Self {
-        let label: Label = label.into();
+impl<U> UserUrlSpec<U> {
+    fn new(label: Label) -> Self {
         Self {
             name: names::kebab(&label.english()),
             trigger: Trigger {
@@ -302,60 +319,89 @@ impl<R: ModelResource> ResourceUrlAction<R> {
         }
     }
 
-    trigger_methods!();
-
-    trigger_style_methods!();
-
-    /// The URL that the action opens for the user, relative to the panel's page or absolute, from a
-    /// typed target such as `ListUrl::<CommentResource>::new().tab("pending").url()`.
-    pub fn url_with(mut self, url: impl Fn(&R::User) -> laravel::Result<String> + Send + Sync + 'static) -> Self {
-        self.url = Some(Box::new(url));
-        self
+    fn debug(&self, name: &str, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct(name)
+            .field("name", &self.name)
+            .field("open_url_in_new_tab", &self.open_url_in_new_tab)
+            .finish_non_exhaustive()
     }
 
-    /// Opens the URL in a new tab, which keeps the panel's page open.
-    pub fn open_url_in_new_tab(mut self) -> Self {
-        self.open_url_in_new_tab = true;
-        self
+    pub(super) fn words(&self) -> Words {
+        self.trigger.words()
     }
 
-    /// Shows the action only to the users whom `ability`, a policy method without a record such as
-    /// `CommentPolicy::create`, allows.
-    pub fn visible_for<Mk: 'static>(mut self, ability: impl crate::IntoAbility<R::User, (), Mk>) -> Self {
-        self.ability = Some(BoxAbility::new(ability));
-        self
+    pub(super) fn source(&self, kind: &str) -> String {
+        source(kind, &self.trigger)
     }
 
-    /// The badge on the trigger's corner for the page's user, in place of
-    /// [`count_badge`](Self::count_badge), or none, which the page reads after it shows, as
-    /// [`ActionDefinition::count_badge_with`](super::ActionDefinition::count_badge_with) reads an
-    /// action's.
-    pub fn count_badge_with<F, Fut>(mut self, badge: F) -> Self
-    where
-        R::User: Clone,
-        F: Fn(R::User) -> Fut + Send + Sync + 'static,
-        Fut: Future<Output = laravel::Result<Option<Badge>>> + Send + 'static,
-    {
-        self.count_badge = Some(Arc::new(move |user| Box::pin(badge(user.clone()))));
-        self
-    }
-
-    pub(super) fn source(&self) -> String {
-        source("ResourceUrlAction", &self.trigger)
-    }
-
-    pub(super) fn into_parts(self) -> ResourceUrlParts<R::User> {
+    pub(super) fn to_schema(&self) -> schema::Action {
         let mut schema = url_schema(&self.name, &self.trigger, self.open_url_in_new_tab);
-        schema.resource_action = true;
         schema.count_badge = self.count_badge.is_some();
-        ResourceUrlParts {
-            words: self.trigger.words(),
-            schema,
-            url: self.url,
-            ability: self.ability,
-            count_badge: self.count_badge,
-        }
+        schema
     }
+}
+
+macro_rules! user_url_methods {
+    ($user:ty) => {
+        /// An action labelled `label`, that
+        /// opens the URL that `url_with` gives the user.
+        pub fn new(label: impl Into<Label>) -> Self {
+            Self {
+                spec: UserUrlSpec::new(label.into()),
+            }
+        }
+
+        trigger_methods!(spec.trigger);
+
+        trigger_style_methods!(spec.trigger);
+
+        /// The URL that the action opens for the user, relative to the panel's page or absolute, from a
+        /// typed target such as `ListUrl::<CommentResource>::new().tab("pending").url()`.
+        pub fn url_with(mut self, url: impl Fn(&$user) -> laravel::Result<String> + Send + Sync + 'static) -> Self {
+            self.spec.url = Some(Box::new(url));
+            self
+        }
+
+        /// Opens the URL in a new tab, which keeps the panel's page open.
+        pub fn open_url_in_new_tab(mut self) -> Self {
+            self.spec.open_url_in_new_tab = true;
+            self
+        }
+
+        /// Shows the action only to the users whom `ability`, a policy method without a record such as
+        /// `CommentPolicy::create`, allows.
+        pub fn visible_for<Mk: 'static>(mut self, ability: impl crate::IntoAbility<$user, (), Mk>) -> Self {
+            self.spec.ability = Some(BoxAbility::new(ability));
+            self
+        }
+
+        /// The badge on the trigger's corner for the page's user, in place of
+        /// [`count_badge`](Self::count_badge), or none, which the page reads after it shows, as
+        /// [`ActionDefinition::count_badge_with`](super::ActionDefinition::count_badge_with) reads an
+        /// action's.
+        pub fn count_badge_with<F, Fut>(mut self, badge: F) -> Self
+        where
+            $user: Clone,
+            F: Fn($user) -> Fut + Send + Sync + 'static,
+            Fut: Future<Output = laravel::Result<Option<Badge>>> + Send + 'static,
+        {
+            self.spec.count_badge = Some(Arc::new(move |user| Box::pin(badge(user.clone()))));
+            self
+        }
+
+        pub(super) fn into_spec(self) -> UserUrlSpec<$user> {
+            self.spec
+        }
+    };
+}
+
+impl<R: ModelResource> ResourceUrlAction<R> {
+    user_url_methods!(R::User);
+}
+
+impl<P: PanelPage> PageUrlAction<P> {
+    user_url_methods!(P::User);
 }
 
 fn source(kind: &str, trigger: &Trigger) -> String {
