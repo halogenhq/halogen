@@ -1,0 +1,3 @@
+kind: Fixed
+body: In PHP on PostgreSQL, an address whose key isn't a UUID answers `404` for a model that holds UUIDs without `HasUuids`. It answered `500`.
+time: 2027-01-02T13:56:30.000000+07:00
