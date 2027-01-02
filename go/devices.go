@@ -11,7 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
@@ -47,7 +47,7 @@ func (p *Panel[U]) WithoutDevices() *Panel[U] {
 }
 
 func (p *panel) profileDevices(r *web.Request, props *pages.PagesShow) error {
-	if !props.IsProfile || p.withoutDevices || isImpersonating(r) {
+	if !props.IsProfile || p.withoutDevices || p.account.guard != nil || accountflows.IsImpersonated(r) {
 		return nil
 	}
 	var state schema.DevicesState
@@ -113,12 +113,8 @@ func device(agent, ip string, activeAt time.Time, isCurrent bool) schema.Device 
 	}
 }
 
-func isImpersonating(r *web.Request) bool {
-	return r.HasSession() && r.Session().Has(accountsession.ImpersonatorKey)
-}
-
 func (p *panel) logOutOtherDevices(r *web.Request) *web.Response {
-	if isImpersonating(r) {
+	if accountflows.IsImpersonated(r) {
 		return web.Fail(web.Errorf(http.StatusForbidden, "%s", p.trans(r, "auth.devices.impersonating", nil)))
 	}
 	if !p.accounts.HasPassword(p.users.Current(r)) {

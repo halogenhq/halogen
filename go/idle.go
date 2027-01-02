@@ -100,7 +100,8 @@ func (p *panel) remembers(asked bool) bool {
 
 // Whether a panel that the login opens has a limit, which the user's work in this one counts for.
 func (p *panel) countsActivity(ctx context.Context) bool {
-	return slices.ContainsFunc(registry.From(ctx).All(), func(registered registry.Panel) bool {
+	// A guard of the host's opens the panel, and no login of the session's.
+	return p.account.guard == nil && slices.ContainsFunc(registry.From(ctx).All(), func(registered registry.Panel) bool {
 		other, ok := registered.(*panel)
 
 		return ok && other.account.idleTimeout > 0 && other.users.Type() == p.users.Type()

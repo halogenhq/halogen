@@ -227,7 +227,7 @@ func wholeSeconds(wait time.Duration) int64 {
 
 func (p *panel) logout(r *web.Request) *web.Response {
 	actor := auth.ID(r)
-	if err := auth.Logout(r); err != nil {
+	if err := p.endLogin(r, auth.Logout); err != nil {
 		return web.Fail(err)
 	}
 	dispatch(r, LoggedOut{Panel: p.path, Actor: actor})
@@ -271,7 +271,7 @@ func (p *panel) ownRoutes(route *routing.Router) {
 }
 
 func (p *panel) passwordRoutes(route *routing.Router) {
-	if p.profile != nil && !p.accounts.WithoutPasswordLogin {
+	if p.profile != nil && p.changesPassword() {
 		route.Put("/password", p.updatePassword)
 		if !p.withoutDevices {
 			route.Delete("/devices", p.logOutOtherDevices)

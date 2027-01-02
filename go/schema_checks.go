@@ -424,7 +424,11 @@ func (p *panel) partProblems(booted map[*resource]bool) []error {
 		}
 		var unlabeled []string
 		for _, action := range bind.Actions(part.actions) {
-			problems = append(problems, p.accounts.CheckImpersonation(part.owner, action)...)
+			if p.account.guard != nil && action.Impersonates {
+				problems = append(problems, fmt.Errorf("halogen: %s offers ImpersonateAction, which needs Laravel's session guard: drop it, since the panel has Guard", part.owner))
+			} else {
+				problems = append(problems, p.accounts.CheckImpersonation(part.owner, action)...)
+			}
 			owner := "the action " + action.Schema.Name
 			for _, component := range action.Schema.Schema {
 				unlabeled = append(unlabeled, unlabeledFields(component, owner+"'s modal")...)

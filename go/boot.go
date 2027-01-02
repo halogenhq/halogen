@@ -66,7 +66,6 @@ func (p *panel) check() error {
 	problems = append(problems, p.pageProblems()...)
 	problems = append(problems, p.accountProblems()...)
 	problems = append(problems, p.factorProblems()...)
-	problems = append(problems, p.passkeyLoginProblems()...)
 	problems = append(problems, p.accountDeletionProblems()...)
 	problems = append(problems, p.accounts.Problems(p.tenancy != nil, p.loginField)...)
 	problems = append(problems, p.extensionProblems()...)
