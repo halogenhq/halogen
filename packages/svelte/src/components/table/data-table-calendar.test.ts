@@ -82,10 +82,10 @@ describe('DataTableCalendar', () => {
         const press = async (key: string) => fireEvent.keyDown(await event(), { key });
         const hour = async () => textOf(await event());
         const at = await hour();
-        expect(at).toBe('6:00 – 9:00pmAsync Rust in anger');
+        expect(at).toBe('6:00 – 9:00pm Async Rust in anger');
         await press(' ');
         await press('ArrowDown');
-        await waitFor(async () => expect(await hour()).toBe('6:15 – 9:15pmAsync Rust in anger'));
+        await waitFor(async () => expect(await hour()).toBe('6:15 – 9:15pm Async Rust in anger'));
         await press('Escape');
         await waitFor(async () => expect(await hour()).toBe(at));
         await act(() => (shown.current = 'agenda'));

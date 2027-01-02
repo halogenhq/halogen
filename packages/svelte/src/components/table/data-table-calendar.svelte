@@ -20,7 +20,14 @@
     import { router } from '@inertiajs/svelte';
     import { announce } from '@ui-sdk/core';
     import { firstDayOfWeek } from '@ui-sdk/core/date';
-    import type { CalendarOptions, DayCellInfo, DayHeaderInfo, EventInput, ListDayHeaderInnerInfo } from 'fullcalendar';
+    import type {
+        CalendarOptions,
+        DayCellInfo,
+        DayHeaderInfo,
+        EventDisplayInfo,
+        EventInput,
+        ListDayHeaderInnerInfo,
+    } from 'fullcalendar';
     import { useRows } from '@/components/table/data-table-cells';
     import { useIsOnCard } from '@/components/table/list-frame';
     import PeriodBar from '@/components/table/period-bar.svelte';
@@ -277,6 +284,10 @@
                     {:else}
                         <span>{day.text}</span>
                     {/if}
+                {/snippet}
+                {#snippet eventContent({ event, timeText, timeClass, titleClass }: EventDisplayInfo)}
+                    {#if timeText}<bdi class={timeClass}>{timeText}</bdi>{/if}
+                    <bdi class={titleClass}>{event.title || '\u00a0'}</bdi>
                 {/snippet}
             </FullCalendar>
         {/key}

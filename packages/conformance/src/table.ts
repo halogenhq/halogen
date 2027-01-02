@@ -1038,6 +1038,14 @@ export function runTable({ mount }: TableOptions): void {
                 await scene.audit();
             });
 
+            it('shows the start alone of a record without an end, in its own direction as its title is', async () => {
+                await calendar('agenda', 1100, [{ ...meetups[0], ends_at: null }]);
+                for (const text of ['6:00pm', 'Async Rust']) {
+                    await find({ text });
+                    expect(screen.getByText(text).tagName).toBe('BDI');
+                }
+            });
+
             it('draws a record in the color that the calendar gives it, and marks it in the agenda', async () => {
                 const [workshop, talk] = meetups;
                 const colored: ResourceRecord[] = [{ ...workshop, $layoutColor: 'warning' }, talk];

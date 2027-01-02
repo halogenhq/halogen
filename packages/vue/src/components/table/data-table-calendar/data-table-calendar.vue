@@ -267,6 +267,10 @@ const options = computed((): CalendarOptions => ({
                     </template>
                     <span v-else>{{ day.text }}</span>
                 </template>
+                <template #eventContent="{ event, timeText, timeClass, titleClass }">
+                    <bdi v-if="timeText" :class="timeClass">{{ timeText }}</bdi>{{ ' '
+                    }}<bdi :class="titleClass">{{ event.title || '\u00a0' }}</bdi>
+                </template>
             </FullCalendar>
         </div>
         <p v-if="total > records.data.length" role="status" class="text-sm text-muted-foreground">

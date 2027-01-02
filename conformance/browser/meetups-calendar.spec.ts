@@ -2,7 +2,7 @@
 // its week and back, moves it and makes it longer from the keyboard, and selects a day to plan one. The meetup ends
 // each scenario where the seed put it.
 import type { Locator, Page } from '@playwright/test';
-import { audit, expect, nextMeetup, staff, test } from './support';
+import { audit, expect, gotoRightToLeft, nextMeetup, staff, test } from './support';
 
 const TITLE = 'WebAssembly beyond the browser';
 
@@ -43,6 +43,21 @@ const isOn = async (page: Page, date: string) => {
     const [cell, event] = [await day(page, date).boundingBox(), await meetup(page).boundingBox()];
     return !!cell && !!event && event.x >= cell.x - 1 && event.x < cell.x + cell.width;
 };
+
+// Whether the text shows from its first character, which comes before its last as in the text's own language.
+const readsFromItsStart = (text: Locator) =>
+    text.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const characters = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode() as Text;
+        const at = (index: number) => {
+            const range = document.createRange();
+            range.setStart(characters, index);
+            range.setEnd(characters, index + 1);
+            return range.getBoundingClientRect();
+        };
+        const [first, last] = [at(0), at(characters.length - 1)];
+        return first.left >= box.left - 1 && (first.bottom <= last.top || first.left < last.left);
+    });
 
 test.describe('an organiser', () => {
     test.use({ storageState: staff('admin') });
@@ -122,6 +137,21 @@ test.describe('an organiser', () => {
         await page.getByRole('button', { name: 'Next', exact: true }).click();
         await expect(page).toHaveURL(/calendar=month/);
         await expect(pressed).toHaveText('Month');
+    });
+
+    test('reads a title and a time from their start in a right-to-left language', async ({ page }, info) => {
+        for (const [view, width, height] of [
+            ['agenda', 1280, 800],
+            ['week', 1280, 800],
+            ['week', 390, 844],
+        ] as const) {
+            await page.setViewportSize({ width, height });
+            await gotoRightToLeft(page, `/admin/forge/meetups?layout=calendar&calendar=${view}&date=${nextMeetup()}`);
+            await meetup(page).scrollIntoViewIfNeeded();
+            for (const text of [TITLE, /^6:00/])
+                expect(await readsFromItsStart(meetup(page).getByText(text)), `${text} in the ${view}`).toBe(true);
+            await info.attach(`${view}-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+        }
     });
 
     test('tells the open view apart in forced colours', async ({ page }) => {
