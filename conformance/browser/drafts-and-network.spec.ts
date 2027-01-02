@@ -34,6 +34,8 @@ const discard = (page: Page) =>
 
 /** Deletes the post whose edit page is open, from the header's "More" menu, where destructive actions go apart. */
 async function deletePost(page: Page) {
+    // What the page still loads of the post would answer a 404.
+    await page.waitForLoadState('networkidle');
     await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'More' }).click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete post', exact: true }).click();
