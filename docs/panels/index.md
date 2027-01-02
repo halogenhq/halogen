@@ -371,6 +371,8 @@ Pass a status that means an error. You can't change `422`, because validation er
 
 If the session has expired, the message includes a **Log in** button. The user may log in and save again. If no answer comes, such as while your application restarts behind a proxy, a message says so and the user may try again.
 
+Something in front of your application, such as a firewall, may refuse a request too. The user then sees a message with its status instead of the firewall's own page, or the message that you set for that status.
+
 If you prefer a full error page when a save fails, use :rust[`without_error_notifications`]:go[`WithoutErrorNotifications`]:php[`withoutErrorNotifications`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/without-error-notifications]{meta='title="src/admin/mod.rs"'}

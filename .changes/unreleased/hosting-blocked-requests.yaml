@@ -1,0 +1,3 @@
+kind: Fixed
+body: A request that a firewall refuses tells the user so in a message with the status, and the firewall's own page no longer covers the panel.
+time: 2027-01-02T13:25:15.000000+07:00
