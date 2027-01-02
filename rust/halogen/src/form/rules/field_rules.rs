@@ -653,6 +653,7 @@ impl std::fmt::Debug for StoredRule {
         match self {
             Self::Built(rule) | Self::Compared(_, rule) => rule.fmt(f),
             Self::Scoped(_) => f.write_str("Scoped"),
+            Self::Choice(one_of) => one_of.fmt(f),
         }
     }
 }
