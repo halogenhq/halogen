@@ -135,6 +135,26 @@ it('serves the bundle compressed, tagged and kept', function () {
         ->and($keeps('/vendor/halogen-plain/assets/shell-A1.js'))->toBeTrue();
 });
 
+it('compresses its pages, unless the application is debugged', function () {
+    $page = get('/admin/login', ['Accept-Encoding' => 'gzip'])->assertOk()->assertHeader('Content-Encoding', 'gzip');
+    expect(gzdecode((string) $page->getContent()))->toContain('<html lang="en"');
+
+    config(['app.debug' => true]);
+    get('/admin/login', ['Accept-Encoding' => 'gzip'])->assertOk()->assertHeaderMissing('Content-Encoding')->assertSee('<html lang="en"', escape: false);
+});
+
+it('has Vapor encode what it compresses', function (string $path) {
+    $header = 'X-Vapor-Base64-Encode';
+    get($path, ['Accept-Encoding' => 'gzip'])->assertHeader('Content-Encoding', 'gzip')->assertHeaderMissing($header);
+    $_ENV['VAPOR_SSM_PATH'] = '/shop-production';
+    try {
+        get($path, ['Accept-Encoding' => 'gzip'])->assertHeader('Content-Encoding', 'gzip')->assertHeader($header, 'True');
+        get($path)->assertHeaderMissing('Content-Encoding')->assertHeaderMissing($header);
+    } finally {
+        unset($_ENV['VAPOR_SSM_PATH']);
+    }
+})->with(['/admin/login', '/admin/lang/vi.js']);
+
 it("serves nothing but the bundle's files", function (string $file) {
     get("/vendor/halogen-plain/{$file}")->assertNotFound();
 })->with(['missing.css', 'app.css.br', 'assets', '', '../Models/Post.php', '../../../composer.json', '%2e%2e/%2e%2e/%2e%2e/composer.json', "app.css\0.js"]);
