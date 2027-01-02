@@ -662,7 +662,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             view: self.parts.view_actions.to_schema(),
             others: self
                 .parts
-                .lists_of_pages()
+                .placed_lists()
                 .map(|(place, actions)| (place, actions.to_schema()))
                 .collect(),
         };

@@ -5,7 +5,7 @@ use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use super::relation_managers::manager_page;
+use super::relation_managers::{OwnerHeader, manager_page};
 use super::resources::{self, list_answer, schema_prop};
 use crate::form::options::{FieldOptions, OptionsQuery};
 use crate::http::partial;
@@ -181,13 +181,20 @@ async fn relation_page<U: PanelUser>(
     }
     let query_string = request.uri().query().unwrap_or_default().to_owned();
     let (table_panel, table_user, registered_manager) = (Arc::clone(panel), user.clone(), registered.clone());
+    let owner_resource = Arc::clone(resource);
     let table = inertia::lazy(async move || {
         let manager = registered_manager.manager();
         let related = related_for(&table_panel, &table_user, manager.related_model()).await?;
         let bound = manager.bind(&owner, related)?;
+        let header = OwnerHeader {
+            resource: &*owner_resource,
+            record: &owner,
+            manager,
+        };
         manager_page(
             &table_panel,
             &table_user,
+            header,
             &*bound,
             &scoped_query(&query_string, name),
             false,

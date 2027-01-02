@@ -12,7 +12,7 @@ use super::record::{Kind, RecordAction};
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::run::ActionsAccess;
 use super::url::{ResourceUrlAction, UrlAction};
-use super::{ActionDefinition, ActionOf, Definition, Replica};
+use super::{Action, ActionDefinition, ActionOf, Definition, Replica};
 use crate::form::FormSpec;
 use crate::panel::AbilityList;
 use crate::panel_id::PanelKey;
@@ -265,6 +265,25 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         for (_, entry) in &self.entries {
             entry.list_abilities(list);
         }
+    }
+
+    /// Adds the action `A`, whatever the resource whose record it runs on.
+    pub(crate) fn add_action<A: Action<User = U>>(&mut self) {
+        let action = RecordAction::new::<A, ()>(|definition| definition);
+        self.add(None, Entry::Action(Box::new(action)));
+    }
+
+    pub(crate) fn add_url<M>(&mut self, action: UrlAction<M>) {
+        let action = RecordAction::from_url(action.into_spec());
+        self.add(None, Entry::Action(Box::new(action)));
+    }
+
+    /// The names of the actions, in every panel.
+    pub(crate) fn names(&self) -> impl Iterator<Item = &str> {
+        self.entries
+            .iter()
+            .flat_map(|(_, entry)| entry.ids())
+            .map(|(name, _)| name)
     }
 
     fn add(&mut self, panel: Option<PanelKey>, entry: Entry<U>) {

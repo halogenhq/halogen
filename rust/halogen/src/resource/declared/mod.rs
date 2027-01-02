@@ -540,7 +540,7 @@ fn delete_problem<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Option<
         (pages.view, &parts.view_actions),
     ]
     .into_iter()
-    .chain(parts.lists_of_pages().map(|(_, actions)| (true, actions)))
+    .chain(parts.placed_lists().map(|(_, actions)| (true, actions)))
     .filter(|(is_shown, _)| *is_shown)
     .filter_map(|(_, actions)| actions.find(BuiltinActionName::Delete.as_str()).ok())
     .map(RecordAction::replaced_delete);

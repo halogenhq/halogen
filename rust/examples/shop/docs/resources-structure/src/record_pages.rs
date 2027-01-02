@@ -104,12 +104,36 @@ pub mod register_destinations {
 }
 
 pub mod name_page {
+    use halogen::action::{Actions, EditAction, UrlAction};
     use halogen::form::{Form, TextInput};
+    use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget, Widgets};
     use halogen::{Icon, Input, Width};
     use serde::{Deserialize, Serialize};
 
     use super::register_destinations::ProductResource;
-    use crate::models::{Product, ProductPolicy, User};
+    use crate::models::{OrderItem, Product, ProductPolicy, User};
+
+    #[derive(Widget)]
+    pub struct UnitsSold;
+
+    impl Widget for UnitsSold {
+        type User = User;
+        type Filters = ();
+        type Content = StatsOverviewWidget;
+
+        async fn content(
+            context: &Context<'_, Self>,
+        ) -> laravel::Result<StatsOverviewWidget> {
+            let slug = context.record_key().unwrap_or_default().to_owned();
+            let items = OrderItem::query().where_has(OrderItem::product, |product| {
+                product.filter(Product::slug.eq(slug))
+            });
+            Ok(StatsOverviewWidget::new([Stat::of(items)
+                .label("Units sold")
+                .sum(OrderItem::quantity)
+                .await?]))
+        }
+    }
 
     #[derive(Input, Serialize, Deserialize)]
     pub struct SearchText {
@@ -143,6 +167,30 @@ pub mod name_page {
             format!("{} on search engines", product.name)
         }
         //#endregion resources/record-pages/heading
+
+        //#region resources/record-pages/header
+        fn header_actions(actions: Actions<ProductResource>) -> Actions<ProductResource> {
+            actions.add::<EditAction>().add_url(
+                UrlAction::new("Open in the store")
+                    .url_with(|product: &Product| {
+                        format!("https://shop.example.com/products/{}", product.slug)
+                    })
+                    .open_url_in_new_tab(),
+            )
+        }
+
+        fn subheading(
+            _user: &User,
+            _product: &Product,
+            _data: &SearchText,
+        ) -> Option<String> {
+            Some("What people read about the product before they open it.".to_owned())
+        }
+
+        fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
+            widgets.add::<UnitsSold>()
+        }
+        //#endregion resources/record-pages/header
     }
 }
 

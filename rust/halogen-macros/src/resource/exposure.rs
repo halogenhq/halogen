@@ -25,6 +25,7 @@ pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
                 let runs = [&record_actions, &index_actions, &create_actions, &edit_actions, &view_actions]
                     .into_iter()
                     .chain(sub_navigation.iter().filter_map(::halogen::SubNavigationPage::header_actions))
+                    .chain(relation_managers.iter().filter_map(|registered| registered.manager().owner_actions()))
                     .any(|actions| actions.find(name).is_ok() || actions.find_record_less(name).is_ok())
                     || toolbar_actions.find_record_less(name).is_ok();
                 if !runs {

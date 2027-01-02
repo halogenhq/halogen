@@ -128,11 +128,11 @@ impl<U: Send + Sync + 'static> ResourceParts<U> {
     }
 
     /// The lists of the actions that show on a record: a row's, those of the headers of its edit and View pages, and
-    /// those that its other pages show.
+    /// those that its other pages and its relation managers' headers show.
     pub(crate) fn lists_on_record(&self) -> impl Iterator<Item = &ActionsSpec<U>> {
         [&self.record_actions, &self.edit_actions, &self.view_actions]
             .into_iter()
-            .chain(self.lists_of_pages().map(|(_, actions)| actions))
+            .chain(self.placed_lists().map(|(_, actions)| actions))
     }
 
     /// The lists of the actions that it shows, but the toolbar's.
@@ -145,17 +145,25 @@ impl<U: Send + Sync + 'static> ResourceParts<U> {
             &self.view_actions,
         ]
         .into_iter()
-        .chain(self.lists_of_pages().map(|(_, actions)| actions))
+        .chain(self.placed_lists().map(|(_, actions)| actions))
     }
 
-    /// The header actions of its record pages, each with what its boot problems call the place.
-    pub(crate) fn lists_of_pages(&self) -> impl Iterator<Item = (String, &ActionsSpec<U>)> {
-        self.sub_navigation.iter().filter_map(|page| {
+    /// The actions in the headers of its record pages and its relation managers, each with what its boot problems call
+    /// the place.
+    pub(crate) fn placed_lists(&self) -> impl Iterator<Item = (String, &ActionsSpec<U>)> {
+        let pages = self.sub_navigation.iter().filter_map(|page| {
             Some((
                 format!("record page `{}`", page.record_page()?.slug()),
                 page.header_actions()?,
             ))
-        })
+        });
+        pages.chain(self.relation_managers.iter().filter_map(|registered| {
+            let manager = registered.manager();
+            Some((
+                format!("relation manager `{}`", manager.relationship()),
+                manager.owner_actions()?,
+            ))
+        }))
     }
 
     /// The forms of the modals of the actions that it places, their footer actions' included, by the

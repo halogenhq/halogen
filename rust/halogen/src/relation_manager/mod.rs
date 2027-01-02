@@ -50,7 +50,8 @@ use std::sync::Arc;
 use laravel::str::Str;
 use serde::{Deserialize, Serialize};
 
-use crate::action::{ActionName, RecordLessAction, ReplicateAction};
+use crate::action::actions::ActionsSpec;
+use crate::action::{Action, ActionName, RecordLessAction, ReplicateAction, UrlAction};
 use crate::form::{OPTIONS_LIMIT, Operation};
 use crate::i18n::Label;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
@@ -930,26 +931,86 @@ impl ManagerHeaderAction for AssociateAction {
 /// it, the header has `CreateAction`, and the export and the import that the manager configures. The rows'
 /// actions are an [`Actions<M>`](crate::action::Actions) and the toolbar's a
 /// [`BulkActions<M>`](crate::action::BulkActions), as a resource's are.
-pub struct HeaderActions<M>(Vec<HeaderAction>, PhantomData<fn() -> M>);
+///
+/// The header may also show actions of the owner, the record whose page shows the manager, with
+/// [`add_owner_action`](Self::add_owner_action) and [`add_owner_url`](Self::add_owner_url).
+pub struct HeaderActions<M: ModelResource> {
+    entries: Vec<HeaderAction>,
+    owner: ActionsSpec<M::User>,
+    // The names of both kinds, as declared.
+    order: Vec<String>,
+}
 
-impl<M> HeaderActions<M> {
+impl<M: ModelResource> HeaderActions<M> {
     /// No header actions.
     pub fn new() -> Self {
-        Self(Vec::new(), PhantomData)
+        Self {
+            entries: Vec::new(),
+            owner: ActionsSpec::default(),
+            order: Vec::new(),
+        }
     }
 
     /// Whether the header offers `action`.
     pub fn contains(&self, action: ManagerAction) -> bool {
-        self.0.iter().any(|entry| entry.action == action)
+        self.entries.iter().any(|entry| entry.action == action)
     }
 
-    /// The header's actions, in order.
+    /// The header's actions on the related records, in order.
     pub fn iter(&self) -> impl Iterator<Item = &HeaderAction> + '_ {
-        self.0.iter()
+        self.entries.iter()
     }
-}
 
-impl<M: ModelResource> HeaderActions<M> {
+    /// The header's actions on the owner.
+    pub fn owner_actions(&self) -> &ActionsSpec<M::User> {
+        &self.owner
+    }
+
+    /// The names of the header's actions, in the order they show.
+    pub fn order(&self) -> &[String] {
+        &self.order
+    }
+
+    /// Adds the action `A` of the owner, such as one that emails a customer the list of their orders
+    /// from the header of their orders. It runs on the owner as an action of its View page does, under
+    /// its own policy, which decides on a read-only manager too.
+    ///
+    /// # Panics
+    ///
+    /// When the header has an action of the same name already, and as
+    /// [`Actions::add`](crate::action::Actions::add) does.
+    pub fn add_owner_action<A>(mut self) -> Self
+    where
+        A: Action<User = M::User>,
+        M: OwnedBy<A::Model>,
+    {
+        self.owner.add_action::<A>();
+        self.ordered(A::NAME)
+    }
+
+    /// Adds the URL action `action`, which opens a page for the owner.
+    ///
+    /// # Panics
+    ///
+    /// When the header has an action of the same name already, or when `action` has no URL.
+    pub fn add_owner_url<O>(mut self, action: UrlAction<O>) -> Self
+    where
+        M: OwnedBy<O>,
+    {
+        self.owner.add_url(action);
+        let name = self.owner.names().last().map(str::to_owned);
+        self.ordered(&name.unwrap_or_default())
+    }
+
+    fn ordered(mut self, name: &str) -> Self {
+        assert!(
+            !self.order.iter().any(|other| other == name),
+            "the action `{name}` is added twice"
+        );
+        self.order.push(name.to_owned());
+        self
+    }
+
     /// Adds the action `A`.
     ///
     /// # Panics
@@ -1010,27 +1071,24 @@ impl<M: ModelResource> HeaderActions<M> {
     }
 
     fn push(mut self, action: ManagerAction, modal: Modal) -> Self {
-        assert!(!self.contains(action), "the action `{}` is added twice", action.name());
-        self.0.push(HeaderAction { action, modal });
-        self
+        self.entries.push(HeaderAction { action, modal });
+        self.ordered(action.name())
     }
 }
 
-impl<M> Default for HeaderActions<M> {
+impl<M: ModelResource> Default for HeaderActions<M> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<M> Clone for HeaderActions<M> {
-    fn clone(&self) -> Self {
-        Self(self.0.clone(), PhantomData)
-    }
-}
-
-impl<M> fmt::Debug for HeaderActions<M> {
+impl<M: ModelResource> fmt::Debug for HeaderActions<M> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_tuple("HeaderActions").field(&self.0).finish()
+        formatter
+            .debug_struct("HeaderActions")
+            .field("entries", &self.entries)
+            .field("order", &self.order)
+            .finish_non_exhaustive()
     }
 }
 
