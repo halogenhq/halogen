@@ -1,13 +1,17 @@
 package table
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"go.laravel.com/auth"
 
@@ -16,16 +20,19 @@ import (
 	"halogenhq.dev/halogen/internal/codes"
 	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
 // DateFilter keeps the records whose date or instant column falls in a
 // range of days, ?filter[name]=from..until, either end of which may be
 // open, or with Time, a range of minutes, as 2026-01-01T09:00.., or in a
-// schema.DateRange, ?filter[name]=last_7_days, whose days move with today.
+// schema.DateRange, ?filter[name]=last_7_days, whose days move with today. One
+// that [NewQueryDateFilter] returns keeps the records of a query of its own.
 type DateFilter struct {
 	filter
 
+	query  *bind.ValuedNarrowing[ChosenPeriod]
 	time   bool
 	opened schema.DateRange
 }
@@ -40,6 +47,29 @@ type DateFilter struct {
 // of its first day to the last of its last.
 func NewDateFilter[V any](field *V) *DateFilter {
 	return &DateFilter{filter: newFieldFilter(field)}
+}
+
+// NewQueryDateFilter returns a filter named name, its key in
+// ?filter[name]=, labelled from the name unless Label sets another, which
+// keeps the records of the query that QueryFunc returns for the chosen
+// period, such as the orders of the customers who joined in it:
+//
+//	table.NewQueryDateFilter("customer_since").QueryFunc(ofCustomersSince)
+//
+// The panel refuses to boot a filter without QueryFunc.
+func NewQueryDateFilter(name string) *DateFilter {
+	return &DateFilter{filter: newFilter(name)}
+}
+
+// QueryFunc sets the query of a filter that NewQueryDateFilter returns: what
+// narrow returns from the list's query for the request's context, the user
+// and the period that they chose. While the filter has no period, it keeps
+// every record and narrow isn't called. It keeps no record for a guest. The
+// resource checks M and U against its own when the panel registers.
+func (f *DateFilter) QueryFunc[M any, U any](narrow func(ctx context.Context, query *model.Builder[M], user *U, period ChosenPeriod) (*model.Builder[M], error)) *DateFilter {
+	f.query = bind.ValuedQueryOf(narrow)
+
+	return f
 }
 
 // Name sets the filter's key in the query string, ?filter[name]=, in place
@@ -98,6 +128,12 @@ func (f *DateFilter) Time() *DateFilter {
 }
 
 func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error) {
+	if f.ptr == nil {
+		return f.bindQuery()
+	}
+	if f.query != nil {
+		return schema.Filter{}, bind.Filter{}, errors.New("a date filter of a column compares it: drop QueryFunc, or name a filter of a query with NewQueryDateFilter")
+	}
 	field, err := probe.Resolve(f.ptr)
 	if err != nil {
 		return schema.Filter{}, bind.Filter{}, err
@@ -113,18 +149,10 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 	case days && f.time:
 		return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s date filter takes no time: its column holds dates, so drop Time", field.Column)
 	}
-	var opened *schema.FilterValue
-	if f.opened != "" {
-		if !isDateRange(string(f.opened)) {
-			return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s date filter opens on %q: give Default a range such as schema.DateRangeLast7Days", field.Column, f.opened)
-		}
-		opened = &schema.FilterValue{Value: string(f.opened)}
+	filter, opened, err := f.schema(field.Column, cmpLabel(f.label, field))
+	if err != nil {
+		return schema.Filter{}, bind.Filter{}, err
 	}
-	shown := schema.DateFilter{FilterBase: f.base(field.Column, cmpLabel(f.label, field)), Default: f.opened}
-	if f.time {
-		shown.Time = new(true)
-	}
-	filter, err := schema.FilterOf(schema.BuiltinFilter{DateFilter: &shown})
 	withTime := f.time
 	bound := bind.Filter{
 		Name:    field.Column,
@@ -142,7 +170,102 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 		},
 	}
 
+	return filter, bound, nil
+}
+
+func (f *DateFilter) bindQuery() (schema.Filter, bind.Filter, error) {
+	filter, opened, err := f.schema(f.name, cmp.Or(f.label, bind.Field{Column: f.name}.Label()))
+	narrow, withTime := f.query, f.time
+	bound := bind.Filter{
+		Name:         f.name,
+		Default:      opened,
+		Callbacks:    narrow.Callbacks(),
+		WithoutQuery: narrow == nil,
+		Constrain: func(ctx context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
+			first, last, ok := askedEnds(ctx, value.Value, withTime)
+			if !ok || first.open && last.open {
+				return nil, nil
+			}
+			period := ChosenPeriod{first: first, last: last, zone: i18n.Timezone(ctx)}
+			return []bind.Constraint{{Op: bind.ConstraintScope, Scope: func(ctx context.Context, query rows.Rows) rows.Rows {
+				return narrow.Apply(ctx, query, period)
+			}}}, nil
+		},
+	}
+	if f.name == "" {
+		err = errors.Join(err, errors.New("a date filter of a query has no name, its key in ?filter[name]="))
+	}
+
 	return filter, bound, err
+}
+
+func (f *DateFilter) schema(name, label string) (schema.Filter, *schema.FilterValue, error) {
+	if f.opened != "" && !isDateRange(string(f.opened)) {
+		return schema.Filter{}, nil, fmt.Errorf("the %s date filter opens on %q: give Default a range such as schema.DateRangeLast7Days", name, f.opened)
+	}
+	shown := schema.DateFilter{FilterBase: f.base(name, label), Default: f.opened}
+	if f.time {
+		shown.Time = new(true)
+	}
+	filter, err := schema.FilterOf(schema.BuiltinFilter{DateFilter: &shown})
+
+	return filter, defaultOf(string(f.opened)), err
+}
+
+// ChosenPeriod is the period that a user chose in a filter that
+// [NewQueryDateFilter] returns, one end of which may be open.
+type ChosenPeriod struct {
+	first, last end
+	zone        *time.Location
+}
+
+// Filter keeps the records of query whose column falls in the period, both
+// ends included, as a filter of that column keeps them:
+//
+//	period.Filter(model.Query[models.Customer](), "created_at")
+//
+// The days and times of an instant are those of the request's time zone.
+func (p ChosenPeriod) Filter[M any](query *model.Builder[M], column string) *model.Builder[M] {
+	days := holdsDays[M](column)
+	from, until := p.first.first(days, p.zone), p.last.last(days, p.zone)
+	if from != nil {
+		query = query.Where(column, ">=", from)
+	}
+	if until != nil {
+		query = query.Where(column, "<=", until)
+	}
+
+	return query
+}
+
+// First returns the period's first moment, and nil for an open end.
+func (p ChosenPeriod) First() *time.Time {
+	return momentOf(p.first.first(false, p.zone))
+}
+
+// Last returns the period's last moment, and nil for an open end.
+func (p ChosenPeriod) Last() *time.Time {
+	return momentOf(p.last.last(false, p.zone))
+}
+
+func momentOf(moment any) *time.Time {
+	if at, ok := moment.(time.Time); ok {
+		return &at
+	}
+
+	return nil
+}
+
+func holdsDays[M any](column string) bool {
+	t := reflect.TypeFor[M]()
+	for _, field := range db.Fields(t) {
+		if field.Column == column {
+			held := t.FieldByIndex(field.Index).Type
+			return held == reflect.TypeFor[date.Date]() || held == reflect.TypeFor[*date.Date]()
+		}
+	}
+
+	return false
 }
 
 // Period returns the first and the last moment that value, a DateFilter's,
@@ -158,15 +281,9 @@ func Period(ctx context.Context, value schema.FilterValue) (from, until *time.Ti
 	if !ok {
 		return nil, nil
 	}
-	zone := i18n.Timezone(ctx)
-	if at, ok := first.first(false, zone).(time.Time); ok {
-		from = &at
-	}
-	if at, ok := last.last(false, zone).(time.Time); ok {
-		until = &at
-	}
+	period := ChosenPeriod{first: first, last: last, zone: i18n.Timezone(ctx)}
 
-	return from, until
+	return period.First(), period.Last()
 }
 
 // askedEnds returns the ends of the range that a filter's value asks for, and

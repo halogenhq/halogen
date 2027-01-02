@@ -100,6 +100,7 @@ fn a_filter_or_a_named_sort_without_its_closure_is_a_boot_problem() {
         .filters((
             QueryFilter::new("mine"),
             TernaryFilter::query("has_comments"),
+            DateFilter::query("last_read"),
             TernaryFilter::new(Post::PUBLISHED),
         ))
         .default_sort_by([Sort::named("next", SortDirection::Asc)]);
@@ -108,6 +109,7 @@ fn a_filter_or_a_named_sort_without_its_closure_is_a_boot_problem() {
         [
             "Posts's `mine` filter keeps every record: give it its query with `query_with`",
             "Posts's `has_comments` filter keeps every record: give it its query with `query_with`",
+            "Posts's `last_read` filter keeps every record: give it its query with `query_with`",
             "Posts's `next` sort orders nothing: give `Sort::named(\"next\", ..)` its order with `order_with`",
         ]
     );

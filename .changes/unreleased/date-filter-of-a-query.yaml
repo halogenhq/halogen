@@ -1,0 +1,3 @@
+kind: Added
+body: '`DateFilter::query` in Rust and PHP, and `NewQueryDateFilter` in Go, which filter a list by the date of a related record, named ranges such as the last seven days included.'
+time: 2027-01-02T14:43:00+07:00

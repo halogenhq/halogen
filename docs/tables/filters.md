@@ -211,6 +211,20 @@ Days start and end in the user's time zone. To set it for the panel, use :rust[`
 A `civil::DateTime` column has no time zone, so its own times are used.
 :::
 
+### Filtering by a date elsewhere [#datefilterquery]
+
+If a related record holds the date, give the filter a name using :rust[`DateFilter::query`]:go[`table.NewQueryDateFilter`]:php[`DateFilter::query`]. Then write the query in the :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] method, which receives the period that the user chose. This one finds the orders of the customers who joined in that period:
+
+::include[../../rust/examples/shop/docs/tables-filters/src/filters/date_filter.rs#tables/filters/date-filter-customer-since]{meta='title="src/admin/resources/orders.rs"'}
+
+::include[../../go/examples/shop/docs/tables/filters/date-filter/admin/orders.go#tables/filters/date-filter-customer-since]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/date-filter-customer-since]{meta='title="app/Admin/QueryResource.php"'}
+
+The period's :rust[`filter`]:go[`Filter`]:php[`filter`] method compares a column the same way that a date filter of that column does. Both ends are included, and the days are those of the user's time zone.
+
+To write the comparison yourself, such as for bookings that overlap the period, read its two ends using :rust[`first` and `last`]:go[`First` and `Last`]:php[`first` and `last`]. An end that the user left open is :rust[`None`]:go[`nil`]:php[`null`].
+
 ## Query filter [#query-filter]
 
 A query filter is a checkbox for a condition you write. Give it a name and a function that narrows the query:
@@ -508,6 +522,8 @@ These methods go on a filter:
 | Answers | `true_label`, `false_label` | `TrueLabel`, `FalseLabel` | `trueLabel`, `falseLabel` | Rename **Yes** and **No** in a ternary filter. |
 | Your own question | `TernaryFilter::query` | `NewQueryTernaryFilter` | `TernaryFilter::query` | Ask a yes or no question with a query you write. |
 | Time | `time` | `Time` | `time` | Add hours and minutes to a date filter. |
+| Your own dates | `DateFilter::query` | `NewQueryDateFilter` | `DateFilter::query` | Filter by a date in a query you write. |
+| Chosen period | `filter`, `first`, `last` | `Filter`, `First`, `Last` | `filter`, `first`, `last` | Compare a column with the period, or read its ends. |
 | Ranges | `DateRange` | `schema.DateRange` | `DateRange` | Name the range that a date filter opens on. |
 | Query | `scope`, `query_with` | `Scope`, `QueryFunc` | `queryUsing` | Write the query, or narrow the related records on offer. |
 | Switch | `toggle` | `Toggle` | `toggle` | Show a switch in place of a checkbox. |

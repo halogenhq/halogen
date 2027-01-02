@@ -52,8 +52,8 @@ impl Filter {
     }
 
     /// Whether the filter keeps the records through its `scope` or `query_with` alone, as a
-    /// [`QueryFilter`](super::QueryFilter), a [`TernaryFilter::query`](super::TernaryFilter::query)
-    /// and a custom filter do.
+    /// [`QueryFilter`](super::QueryFilter), a [`TernaryFilter::query`](super::TernaryFilter::query),
+    /// a [`DateFilter::query`](super::DateFilter::query) and a custom filter do.
     pub fn is_query(&self) -> bool {
         self.query
     }

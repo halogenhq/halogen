@@ -16,7 +16,7 @@
 //     [NewRelatedCustomColumn].
 //   - Filters: [NewSelectFilter], [NewTernaryFilter], [NewDateFilter], [NewRelationshipSelectFilter],
 //     [NewTrashedFilter], [NewUntranslatedFilter], [NewFormQueryFilter] and [NewQueryBuilder], and [NewQueryFilter],
-//     [NewQuerySelectFilter] and [NewQueryTernaryFilter] over a query of the application's.
+//     [NewQuerySelectFilter], [NewQueryTernaryFilter] and [NewQueryDateFilter] over a query of the application's.
 //   - Tabs, sorts and groups of records: [NewTab], [NewNamedSort], [NewGroup] and [NewDateGroup].
 //   - Summaries: [NewSum], [NewAverage], [NewCount], [NewRange] and [NewCustomSummary].
 //   - Layout: [NewColumnGroup], [NewSplit], [NewStack], [NewPanel], [NewBoard] and [NewCalendar].

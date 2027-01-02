@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Halogen\Table;
 
 use Carbon\CarbonImmutable;
+use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ModelCast;
-use Halogen\Eloquent\Moments;
 use Halogen\Eloquent\ValueKind;
 use Halogen\I18n\FormattingLocale;
 use Halogen\I18n\Timezone;
@@ -24,6 +24,8 @@ use Illuminate\Database\Eloquent\Model;
 /** Keeps the records whose date falls in a range of days of the page's time zone, either end of which may be open, or in a named one. */
 final class DateFilter extends ValueFilter
 {
+    private ?Closure $query = null;
+
     private bool $hasTime = false;
 
     private ?DateRange $default = null;
@@ -32,6 +34,26 @@ final class DateFilter extends ValueFilter
     public static function make(ModelColumn $column): self
     {
         return new self($column);
+    }
+
+    /** Keeps the records of a query of the host's own for the chosen period. Give it `queryUsing()`. */
+    public static function query(string $name): self
+    {
+        return new self(null, $name);
+    }
+
+    /**
+     * Keeps the records that match the conditions which the closure adds for the chosen period.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(Builder<TModel>, ChosenPeriod): mixed  $query
+     */
+    public function queryUsing(Closure $query): self
+    {
+        $this->query = $query;
+
+        return $this;
     }
 
     /** Takes a time at either end, to the minute. */
@@ -83,16 +105,11 @@ final class DateFilter extends ValueFilter
     /** @internal */
     public function apply(Builder $query, string|array $value): void
     {
-        [$first, $end] = is_string($value) ? self::period($value, $this->hasTime) : [null, null];
-        $model = $query->getModel();
-        $column = $query->qualifyColumn((string) $this->column?->name());
-        $stored = fn (DateTimeImmutable $at): string => $this->isOfDays() ? $at->format('Y-m-d') : Moments::stored($model, $at);
-
-        if ($first !== null) {
-            $query->where($column, '>=', $stored($first));
-        }
-        if ($end !== null) {
-            $query->where($column, '<', $stored($end));
+        $period = new ChosenPeriod(...(is_string($value) ? self::period($value, $this->hasTime) : [null, null]));
+        if ($this->column === null) {
+            $query->where(fn (Builder $query) => $this->query === null ? null : ($this->query)($query, $period));
+        } else {
+            $period->filter($query, $this->column->name());
         }
     }
 
@@ -112,7 +129,11 @@ final class DateFilter extends ValueFilter
     /** @internal */
     public function problems(): array
     {
-        return $this->hasTime && $this->isOfDays() ? ['keeps a column of days, which has no time(). Remove it'] : [];
+        return array_keys(array_filter([
+            'has no query to keep: call queryUsing()' => $this->column === null && $this->query === null,
+            'keeps a column, so its queryUsing() never runs. Make it with query()' => $this->column !== null && $this->query !== null,
+            'keeps a column of days, which has no time(). Remove it' => $this->hasTime && $this->isOfDays(),
+        ]));
     }
 
     private function isOfDays(): bool

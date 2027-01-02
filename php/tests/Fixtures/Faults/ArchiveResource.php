@@ -46,6 +46,8 @@ final class ArchiveResource extends Resource
         ])->filters([
             DateFilter::make($post->title), // @phpstan-ignore argument.type
             DateFilter::make($post->published_at)->name(''),
+            DateFilter::query('joined'),
+            DateFilter::make($post->published_at)->name('read')->queryUsing(fn () => null),
             QueryFilter::make('mine'),
             TernaryFilter::query('long'),
             TernaryFilter::make($post->featured)->queryUsing(fn () => null),

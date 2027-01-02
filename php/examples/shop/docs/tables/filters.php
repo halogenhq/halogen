@@ -16,6 +16,7 @@ use Halogen\Form\TextInput;
 use Halogen\Schema\DateRange;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Width;
+use Halogen\Table\ChosenPeriod;
 use Halogen\Table\DateFilter;
 use Halogen\Table\FiltersGrid;
 use Halogen\Table\FiltersSection;
@@ -283,6 +284,15 @@ return [
         // #region tables/filters/date-filter-5
         DateFilter::make($order->placed_at)->label('Placed')->time(),
         // #endregion tables/filters/date-filter-5
+    ]),
+    'tables/filters/date-filter-customer-since' => Table::make([TextColumn::make($order->number)])->filters([
+        // #region tables/filters/date-filter-customer-since
+        DateFilter::query('customer_since')
+            ->queryUsing(fn (Builder $query, ChosenPeriod $period) => $query->whereHas(
+                'customer',
+                fn (Builder $customers) => $period->filter($customers, 'created_at'),
+            )),
+        // #endregion tables/filters/date-filter-customer-since
     ]),
     'tables/filters/date-filter-default' => Table::make([TextColumn::make($order->number)])->filters([
         // #region tables/filters/date-filter-default

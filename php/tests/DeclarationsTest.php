@@ -289,6 +289,8 @@ it('lists what contradicts in a list', function () {
         'table(): ImageColumn [photos] loads images with URLs of their own, which no disk() holds: leave out disk(), visibility() and openable().',
         'table(): ImageColumn [photos] has images that open over the page and link to a URL: drop openable() or urlUsing().',
         'table(): DateFilter [title] takes a date, and the column holds text. Take another column, or cast it in the model.',
+        'table(): DateFilter [joined] has no query to keep: call queryUsing().',
+        'table(): DateFilter [published_at] keeps a column, so its queryUsing() never runs. Make it with query().',
         'table(): QueryFilter [mine] has no query to keep: call queryUsing().',
         'table(): TernaryFilter [long] has no query to keep: call queryUsing().',
         'table(): TernaryFilter [featured] keeps a column, so its queryUsing() never runs. Make it with query().',
