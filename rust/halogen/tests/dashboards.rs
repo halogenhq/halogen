@@ -293,6 +293,13 @@ async fn a_widget_that_fails_says_why_in_debug_mode(app: Application) {
     );
 }
 
+#[laravel::test(app = failing_in_debug)]
+#[should_panic(expected = "expected the data of the widget in `widget:broken`, but it failed: no such column: views")]
+async fn a_test_that_reads_a_widget_that_fails_fails_with_its_error(app: Application) {
+    let page = app.halogen().page::<Failing>().acting_as(&USER).await.assert_halogen();
+    page.widget_data::<Broken>().await;
+}
+
 #[laravel::test(app = failing_in_production)]
 async fn a_widget_that_fails_keeps_its_error_to_the_log_elsewhere(app: Application) {
     let page = app.halogen().page::<Failing>().acting_as(&USER).await.assert_halogen();

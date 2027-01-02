@@ -3,7 +3,9 @@ package halogen_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -188,6 +190,18 @@ func (broken) Content(context.Context, *widgets.Context[staffer, struct{}]) (*wi
 	return nil, errors.New("no such column: views")
 }
 
+type fatalRecorder struct {
+	testing.TB
+	failure string
+}
+
+func (r *fatalRecorder) Helper() {}
+
+func (r *fatalRecorder) Fatalf(format string, args ...any) {
+	r.failure = fmt.Sprintf(format, args...)
+	runtime.Goexit()
+}
+
 func TestAWidgetThatFailsSaysWhyInDebugModeAlone(t *testing.T) {
 	for _, isDebug := range []bool{true, false} {
 		reports := halogen.For[staffer]().NewDashboard[struct{}]("reports").Title("Reports").Widgets(widgets.New(broken{}))
@@ -197,9 +211,20 @@ func TestAWidgetThatFailsSaysWhyInDebugModeAlone(t *testing.T) {
 			Configure: func(cfg *config.Config, _ *config.Env) { cfg.App.Debug = isDebug },
 		}).ActingAs(&staffer{ID: 1})
 
-		page := member.Get("/admin/reports").AssertOK().ReloadOnly("widget:broken").AssertOK()
+		shown := member.Get("/admin/reports").AssertOK()
+		page := shown.ReloadOnly("widget:broken").AssertOK()
 		if isDebug {
 			page.AssertProp("widget:broken", map[string]any{"widgetError": "no such column: views"})
+			recorded := &fatalRecorder{TB: t}
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				halogentest.StatsOverviewData[broken](recorded, shown)
+			}()
+			<-done
+			if want := "expected the broken widget's data, but it failed: no such column: views"; recorded.failure != want {
+				t.Errorf("a test that reads the widget fails with %q, not %q", recorded.failure, want)
+			}
 		} else {
 			page.AssertPropMissing("widget:broken")
 			if strings.Contains(page.Body, "no such column") {
