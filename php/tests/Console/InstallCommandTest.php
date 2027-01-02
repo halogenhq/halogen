@@ -25,6 +25,18 @@ use function Pest\Laravel\get;
 
 uses(ScratchTestCase::class);
 
+it('names the extension that the search needs on PostgreSQL', function () {
+    $extension = 'The search needs an extension of PostgreSQL: https://halogenhq.dev/php/docs/0.x/reference/databases#turning-on-accents-in-postgresql';
+    $default = config('database.default');
+    config()->set('database.connections.absent', ['driver' => 'pgsql', 'host' => '127.0.0.1', 'port' => 1, 'database' => 'absent', 'username' => 'absent', 'password' => '']);
+    config()->set('database.default', 'absent');
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->expectsOutputToContain($extension)->assertSuccessful();
+
+    config()->set('database.connections.absent.driver', 'sqlite');
+    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class])->doesntExpectOutputToContain($extension)->assertSuccessful();
+    config()->set('database.default', $default);
+});
+
 it('writes a panel that serves its login, and that every user enters in development alone', function () {
     /** @var ScratchTestCase $this */
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])

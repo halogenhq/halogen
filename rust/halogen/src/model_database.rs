@@ -94,6 +94,22 @@ pub fn quote_column(driver: Driver, column: &str) -> String {
     quote_identifier(column, mark)
 }
 
+/// Whether `connection` is one of PostgreSQL that can't call `unaccent`, since its database has no such
+/// extension, or has it in a schema outside the connection's search path.
+pub(crate) async fn lacks_unaccent(connection: &Connection) -> laravel::Result<bool> {
+    if connection.driver() != Driver::Postgres {
+        return Ok(false);
+    }
+    let found = connection
+        .query("select to_regprocedure('unaccent(text)')::text")
+        .select()
+        .await?;
+    match found.first() {
+        Some(row) => Ok(row.try_get::<Option<String>>(0)?.is_none()),
+        None => Ok(true),
+    }
+}
+
 // The condition that `text`, a column or a translation, holds `term` at `place`: ignoring case and accents when
 // `folded`, so that "pho" finds "Phở", or else the exact text (D41). Each driver gets there its own way, and a `%`, `_`
 // or `\` of the term matches only itself. In `Trigram` mode, Postgres folds accents through `immutable_unaccent`, which

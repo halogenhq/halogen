@@ -123,6 +123,9 @@ final class InstallCommand extends Command
         $this->newLine();
         $this->line('  Then open '.ServerAddress::opened($id));
         $this->line('  Docs: https://halogenhq.dev/php/docs/0.x/getting-started/quickstart');
+        if (config('database.connections.'.config()->string('database.default').'.driver') === 'pgsql') {
+            $this->line('  The search needs an extension of PostgreSQL: https://halogenhq.dev/php/docs/0.x/reference/databases#turning-on-accents-in-postgresql');
+        }
         // Boost installs the skill itself.
         if ($files->isDirectory($this->laravel->basePath('.agents/skills')) && ! $files->exists($this->laravel->basePath('.agents/'.self::SKILL)) && ! InstalledVersions::isInstalled('laravel/boost')) {
             $this->line('  For your coding agent: php artisan halogen:install'.($id === 'admin' ? '' : " {$id}").' --agents');
