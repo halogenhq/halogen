@@ -165,7 +165,7 @@ abstract class Field
     abstract public function validationRules(): array;
 
     /**
-     * The rules of a choice whose options depend on the form's values.
+     * The rules of a choice, whose options may depend on the form's values.
      *
      * @internal
      *

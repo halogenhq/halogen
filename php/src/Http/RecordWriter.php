@@ -212,7 +212,7 @@ final readonly class RecordWriter
             if ($cell !== null) {
                 // Whether the board takes a card depends on its value, and its refusal comes before the version's.
                 try {
-                    $cell->validate($fields, $values);
+                    $cell->validate($record, $fields, $values);
                     $attributes = $read();
                     $cell->refuse($record, $values, $attributes);
                 } catch (ValidationException $invalid) {

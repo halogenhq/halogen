@@ -23,6 +23,7 @@ use Halogen\Support\Name;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Translation\PotentiallyTranslatedString;
+use Illuminate\Validation\Rule;
 use Stringable;
 
 use function Illuminate\Support\enum_value;
@@ -91,7 +92,7 @@ trait TakesOptions
      */
     public function validationRules(): array
     {
-        return [...($this->isMultiple() ? [] : $this->presence()), ...$this->countRules(), ...($this->isBoolean ? ['boolean:strict'] : []), ...($this->findsOptions() ? [] : [$this->offered()])];
+        return [...($this->isMultiple() ? [] : $this->presence()), ...$this->countRules(), ...($this->isBoolean ? ['boolean:strict'] : []), ...$this->caseRules()];
     }
 
     /** @internal */
@@ -242,12 +243,30 @@ trait TakesOptions
         return [];
     }
 
-    /** @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void */
-    private function offered(): Closure
+    /** @return list<string> What the model's enum can hold, whatever the field offers. */
+    private function caseRules(): array
     {
-        return function (string $attribute, mixed $value, Closure $fail): void {
+        $enum = $this->isMultiple() ? null : ModelCast::enum($this->cast());
+
+        return $enum === null ? [] : [(string) Rule::in(array_column($enum::cases(), 'value'))];
+    }
+
+    /** Whether the options are records, which have a rule of their own. */
+    private function offersRecords(): bool
+    {
+        return false;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $kept  The stored values that the form may keep, whether the option of one is disabled or gone.
+     * @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void
+     */
+    private function offered(array $kept): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($kept): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */
-            $allowed = array_flip(array_diff(array_map(strval(...), $this->values()), $this->disabledValues()));
+            $held = array_merge(...array_map(fn (array $values): array => $this->chosen($values[$this->name()] ?? null), $kept));
+            $allowed = array_flip([...array_diff(array_map(strval(...), $this->values()), $this->disabledValues()), ...$held]);
             foreach ($this->isMultiple() && is_array($value) ? $value : [$value] as $one) {
                 $text = is_bool($one) && $this->isBoolean ? var_export($one, true) : $one;
                 if (! is_string($text) && ! is_int($text) || ! isset($allowed[$text])) {
@@ -257,6 +276,15 @@ trait TakesOptions
                 }
             }
         };
+    }
+
+    /** @return list<string> What a stored value chooses. */
+    private function chosen(mixed $value): array
+    {
+        return array_values(array_filter(
+            array_map(fn (mixed $one): string => is_bool($one) ? var_export($one, true) : self::text($one), is_array($value) ? $value : [$value]),
+            fn (string $one): bool => $one !== '',
+        ));
     }
 
     /** @return list<SelectOption>|Absent */

@@ -228,6 +228,20 @@ it('compares the end of a range that the record keeps', function () {
     expect(row())->toMatchArray(['starts_at' => null, 'ends_at' => null]);
 });
 
+it('keeps the choice that the record holds though its option is disabled or gone, and no other', function (string $field, mixed $held, mixed $kept, mixed $other) {
+    $meetup = stored();
+    DB::table('meetups')->update([$field => is_array($held) ? json_encode($held) : $held]);
+
+    patchJson("/community/meetups/{$meetup->id}", ['noise' => 4, $field => $kept])->assertValid()->assertRedirect();
+    patchJson("/community/meetups/{$meetup->id}", [$field => $other])->assertOnlyJsonValidationErrors($field);
+    postJson('/community/meetups', meetup([$field => $kept]))->assertOnlyJsonValidationErrors($field);
+})->with([
+    'a disabled option of a list' => ['topics', ['go'], ['rust', 'go'], ['go', 'cobol']],
+    'an option of a list that is gone' => ['topics', ['cobol'], ['rust', 'cobol'], ['cobol', 'go']],
+    'an option that is gone' => ['seats', 30, '30', '31'],
+    'a code that the field offers no more' => ['languages', ['vi'], ['en', 'vi'], ['vi', 'fr']],
+]);
+
 it('decides on each request which options are disabled', function () {
     config(['meetups.without_php' => true]);
     postJson('/community/meetups', meetup(['topics' => ['php']]))->assertOnlyJsonValidationErrors('topics');

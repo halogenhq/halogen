@@ -77,7 +77,11 @@ trait FollowsFields
     /** @internal */
     public function choiceRules(SubmittedForm $form): array
     {
-        return $this->findsOptions() ? [$this->found($form)] : [];
+        return match (true) {
+            $this->findsOptions() => [$this->found($form)],
+            $this->offersRecords() => [],
+            default => [$this->offered($form->kept)],
+        };
     }
 
     /** @return string|list<string>|Absent */

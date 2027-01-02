@@ -574,6 +574,11 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         };
     }
 
+    private function offersRecords(): bool
+    {
+        return $this->isRelationship();
+    }
+
     /** @return list<string|Closure> */
     private function countRules(): array
     {
