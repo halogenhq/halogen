@@ -199,6 +199,38 @@ func TestThePanelsItemOfAResourceShowsInItsPlaceWithItsOwnSettings(t *testing.T)
 	}
 }
 
+func TestAPagesItemTakesAParentAndAnActiveIcon(t *testing.T) {
+	as := sidebar(t, func(panel *halogen.Panel[staffer], page halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		count := 0
+		articles := lister("articles", admin)
+		own := halogen.NewPage[preferences]("Own", staffersOnly).NavigationIcon("star").NavigationActiveIcon("star-off").NavigationParentItem(articles)
+		tally := halogen.NewCustomPage(tallyPage{&count}).NavigationIcon("file").NavigationActiveIcon("file-text").NavigationParentItem(page)
+		reports := halogen.For[staffer]().NewDashboard[struct{}]("reports").Title("Reports").NavigationIcon("file").NavigationActiveIcon("file-text").NavigationParentItem(articles)
+
+		return panel.Resources(articles).Pages(page, own).CustomPages(tally).Dashboards(reports).AssetModules(testModule(halogentest.NewFixtureRenderer()).Pages("Tally"))
+	})
+
+	groups := as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")
+	if got, want := outline(groups), ": articles >own >reports preferences >tally"; got != want {
+		t.Errorf("the sidebar is %q, want %q", got, want)
+	}
+	icons := map[string]schema.Icon{}
+	for _, item := range groups[0].Items {
+		for _, child := range item.Children {
+			icons[child.URL] = child.ActiveIcon
+		}
+	}
+	for url, want := range map[string]schema.Icon{"/admin/own": "star-off", "/admin/tally": "file-text", "/admin/reports": "file-text"} {
+		if icons[url] != want {
+			t.Errorf("the active icon of %s is %q, want %q", url, icons[url], want)
+		}
+	}
+	// A user who doesn't see the parent sees its items in its place.
+	if got, want := outline(as(2).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")), ": preferences >tally own reports"; got != want {
+		t.Errorf("the sidebar is %q, want %q", got, want)
+	}
+}
+
 func TestThePanelsItemsOfResourcesAndPagesKeepToRegisteredTargetsAndOneLevel(t *testing.T) {
 	resource := func(slug string) *halogen.Resource[tag, user] {
 		return panels.NewResource[tag]().Slug(slug).
@@ -347,8 +379,11 @@ func TestTheBootRefusesWhatAClustersSubNavigationHasNoPlaceFor(t *testing.T) {
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	newPanel := func() *halogen.Panel[staffer] { return halogen.NewPanel("admin", allowed) }
 	desk := halogen.NewCluster("Desk")
-	queues := halogen.NewPage[preferences]("Queues", allowed).
-		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
+	newQueues := func() *halogen.Page[preferences, staffer] {
+		return halogen.NewPage[preferences]("Queues", allowed).
+			Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
+	}
+	queues, inDeskPage := newQueues(), func() *halogen.Page[preferences, staffer] { return newQueues().Cluster(desk) }
 	articles, inDesk := lister("articles", anyone), lister("articles", anyone).Cluster(desk)
 	for want, panel := range map[string]*halogen.Panel[staffer]{
 		`halogen: the desk/articles resource joins the admin panel's cluster "Desk" and the navigation group "Reading": a member of a cluster shows in the cluster's sub-navigation`: newPanel().
@@ -361,6 +396,10 @@ func TestTheBootRefusesWhatAClustersSubNavigationHasNoPlaceFor(t *testing.T) {
 			Resources(articles, lister("tags", anyone).Cluster(desk).NavigationParentItem(articles)),
 		`halogen: the desk/articles resource joins the admin panel's cluster "Desk", whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon`: newPanel().
 			Resources(lister("articles", anyone).Cluster(desk).NavigationActiveIcon("file-text")),
+		`halogen: the desk/queues page joins the admin panel's cluster "Desk", whose sub-navigation doesn't nest: drop its parent, the articles resource`: newPanel().
+			Resources(articles).Pages(inDeskPage().NavigationParentItem(articles)),
+		`halogen: the desk/queues page joins the admin panel's cluster "Desk", whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon`: newPanel().
+			Pages(inDeskPage().NavigationActiveIcon("file-text")),
 		`halogen: a navigation item names the desk/articles resource, which joins the cluster "Desk" and shows in its sub-navigation: name the cluster with navigation.NewClusterItem`: newPanel().
 			Resources(inDesk).NavigationItems(navigation.NewResourceItem(inDesk)),
 		`halogen: the tags resource's item is under the desk/articles resource's, which joins the cluster "Desk" and shows in its sub-navigation: nest it under another item`: newPanel().

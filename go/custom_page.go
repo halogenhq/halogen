@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/users"
+	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -105,23 +106,22 @@ type CustomPage[U auth.Authenticatable] struct {
 }
 
 type customPage struct {
-	site            callsite.Site
-	user            reflect.Type
-	component       string
-	slug            string
-	title           func(ctx context.Context) string
-	navigationLabel func(ctx context.Context) string
-	opens           *users.Named
-	authorize       users.Check
-	props           func(r *web.Request) (any, error)
-	navigation      resourceNavigation
-	badge           func(ctx context.Context) (*schema.NavigationBadge, error)
-	width           schema.Width
-	in              *Cluster
-	actions         []action.Item
-	bound           []bind.ActionItem
-	handlers        []pageHandler
-	problems        []error
+	site       callsite.Site
+	user       reflect.Type
+	component  string
+	slug       string
+	title      func(ctx context.Context) string
+	opens      *users.Named
+	authorize  users.Check
+	props      func(r *web.Request) (any, error)
+	navigation pageNavigation
+	badge      func(ctx context.Context) (*schema.NavigationBadge, error)
+	width      schema.Width
+	in         *Cluster
+	actions    []action.Item
+	bound      []bind.ActionItem
+	handlers   []pageHandler
+	problems   []error
 	// Nil follows the panel.
 	subscription *bool
 }
@@ -176,7 +176,7 @@ func (c *CustomPage[U]) Title[T i18n.Words](title T) *CustomPage[U] {
 // NavigationLabel sets the label of the page's item in the sidebar, its title
 // unless set.
 func (c *CustomPage[U]) NavigationLabel[T i18n.Words](label T) *CustomPage[U] {
-	c.engine.navigationLabel = i18n.LabelOf(label).Message
+	c.engine.navigation.label = i18n.LabelOf(label).Message
 
 	return c
 }
@@ -199,6 +199,23 @@ func (c *customPage) cluster() *Cluster { return c.in }
 // NavigationIcon sets the icon of the page's item in the sidebar.
 func (c *CustomPage[U]) NavigationIcon(icon schema.Icon) *CustomPage[U] {
 	c.engine.navigation.icon = icon
+
+	return c
+}
+
+// NavigationActiveIcon sets the icon of the page's item in place of its
+// NavigationIcon while the page is open, such as a filled shape of the same
+// picture.
+func (c *CustomPage[U]) NavigationActiveIcon(icon schema.Icon) *CustomPage[U] {
+	c.engine.navigation.active = icon
+
+	return c
+}
+
+// NavigationParentItem shows the page's item under the item of parent, a
+// resource or another page of the panel in the same group.
+func (c *CustomPage[U]) NavigationParentItem(parent navigation.Parent) *CustomPage[U] {
+	c.engine.navigation.parent = parentOf(parent)
 
 	return c
 }
@@ -231,7 +248,7 @@ func (c *CustomPage[U]) NavigationBadgeFunc(badge func(ctx context.Context, user
 // WithoutNavigation leaves the page's item out of the sidebar, while the
 // page stays open to the users whom its Authorize allows.
 func (c *CustomPage[U]) WithoutNavigation() *CustomPage[U] {
-	c.engine.navigation.hidden = true
+	c.engine.navigation.without = true
 
 	return c
 }
@@ -384,7 +401,7 @@ func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionIte
 }
 
 func (c *customPage) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
-	if c.navigation.hidden {
+	if c.navigation.without {
 		return navigationEntry{}, false, nil
 	}
 	allowed, err := isAllowed(c.authorize(ctx))
@@ -393,8 +410,8 @@ func (c *customPage) navigationEntry(ctx context.Context, base string) (navigati
 	}
 	url := base + "/" + c.slug
 	label := c.title
-	if c.navigationLabel != nil {
-		label = c.navigationLabel
+	if c.navigation.label != nil {
+		label = c.navigation.label
 	}
 
 	return navigationEntry{group: c.navigation.group, item: schema.NavigationItem{
@@ -402,16 +419,17 @@ func (c *customPage) navigationEntry(ctx context.Context, base string) (navigati
 		URL:           url,
 		ActivePattern: url,
 		Icon:          c.navigation.icon,
+		ActiveIcon:    c.navigation.active,
 		Sort:          c.navigation.sort,
 	}}, true, nil
 }
 
-func (c *customPage) sidebarPlace() (name string, group i18n.Label) {
-	return "the " + c.slug + " page", c.navigation.group
+func (c *customPage) sidebarPlace() (name string, place pagePlacement) {
+	return "the " + c.slug + " page", pagePlacement{c.site, c.navigation.group, c.navigation.parent, c.navigation.active}
 }
 
 func (c *customPage) navigationBadge(ctx context.Context, base string) (string, *schema.NavigationBadge, error) {
-	if c.badge == nil || c.navigation.hidden {
+	if c.badge == nil || c.navigation.without {
 		return "", nil, nil
 	}
 	allowed, err := isAllowed(c.authorize(ctx))

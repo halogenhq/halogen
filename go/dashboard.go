@@ -30,6 +30,7 @@ import (
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -55,6 +56,8 @@ type dashboard struct {
 	// The labels of the title and the navigation label.
 	titleKey, navigationLabelKey *i18n.Label
 	navigationIcon               schema.Icon
+	navigationActiveIcon         schema.Icon
+	navigationParent             any
 	navigationGroup              i18n.Label
 	navigationSort               *int64
 	withoutNavigation            bool
@@ -111,6 +114,23 @@ func (d *Dashboard[U, F]) NavigationLabel[T i18n.Words](label T) *Dashboard[U, F
 // NavigationIcon sets the icon of the dashboard's sidebar item.
 func (d *Dashboard[U, F]) NavigationIcon(icon schema.Icon) *Dashboard[U, F] {
 	d.engine.navigationIcon = icon
+
+	return d
+}
+
+// NavigationActiveIcon sets the icon of the dashboard's item in place of its
+// NavigationIcon while the dashboard is open, such as a filled shape of the
+// same picture.
+func (d *Dashboard[U, F]) NavigationActiveIcon(icon schema.Icon) *Dashboard[U, F] {
+	d.engine.navigationActiveIcon = icon
+
+	return d
+}
+
+// NavigationParentItem shows the dashboard's item under the item of parent, a
+// resource or another page of the panel in the same group.
+func (d *Dashboard[U, F]) NavigationParentItem(parent navigation.Parent) *Dashboard[U, F] {
+	d.engine.navigationParent = parentOf(parent)
 
 	return d
 }
@@ -677,6 +697,7 @@ func (d *dashboard) navigationEntry(ctx context.Context, base string) (navigatio
 		URL:           url,
 		ActivePattern: url + "*",
 		Icon:          d.navigationIcon,
+		ActiveIcon:    d.navigationActiveIcon,
 		Sort:          d.navigationSort,
 	}}, true, nil
 }
@@ -720,17 +741,26 @@ func (p *panel) base(r *web.Request) string {
 	return p.basePath() + p.tenantPath(r)
 }
 
-func (d *dashboard) sidebarPlace() (name string, group i18n.Label) {
+func (d *dashboard) sidebarPlace() (name string, place pagePlacement) {
+	place = pagePlacement{d.site, d.navigationGroup, d.navigationParent, d.navigationActiveIcon}
 	if d.isHome() {
-		return "the home dashboard", d.navigationGroup
+		return "the home dashboard", place
 	}
 
-	return "the " + d.slug + " dashboard", d.navigationGroup
+	return "the " + d.slug + " dashboard", place
 }
 
 type navigationPage interface {
 	navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error)
-	sidebarPlace() (name string, group i18n.Label)
+	sidebarPlace() (name string, place pagePlacement)
+}
+
+type pagePlacement struct {
+	site  callsite.Site
+	group i18n.Label
+	// The engine of the resource or the page whose item holds the page's, or nil.
+	parent any
+	active schema.Icon
 }
 
 func (p *panel) dashboardRoutes(route *routing.Router) {
