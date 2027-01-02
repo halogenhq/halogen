@@ -239,6 +239,7 @@ it('keeps the choice that the record holds though its option is disabled or gone
     'a disabled option of a list' => ['topics', ['go'], ['rust', 'go'], ['go', 'cobol']],
     'an option of a list that is gone' => ['topics', ['cobol'], ['rust', 'cobol'], ['cobol', 'go']],
     'an option that is gone' => ['seats', 30, '30', '31'],
+    'an icon that is gone' => ['icon', 'newspaper', 'newspaper', 'bell'],
     'a code that the field offers no more' => ['languages', ['vi'], ['en', 'vi'], ['vi', 'fr']],
 ]);
 

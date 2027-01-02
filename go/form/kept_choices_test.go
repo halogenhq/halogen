@@ -60,6 +60,9 @@ func TestAnEditKeepsTheChoiceThatItsRecordHolds(t *testing.T) {
 		"an option that is gone": {func(m *mailing) form.Component {
 			return form.NewRadio(&m.Status).Options(draft)
 		}, "status", `"gone"`, `"gone"`, `"lost"`},
+		"an icon that is gone": {func(m *mailing) form.Component {
+			return form.NewIconPicker(&m.Status).Only(schema.IconMic)
+		}, "status", `"newspaper"`, `"newspaper"`, `"coffee"`},
 		"a checkbox list": {func(m *mailing) form.Component {
 			return form.NewCheckboxList(&m.Channels).Options(draft, sent, lost).DisabledOptionsFunc(disabled)
 		}, "channels", `["sent", "gone"]`, `["draft", "gone", "sent"]`, `["sent", "lost"]`},

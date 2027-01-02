@@ -15,6 +15,7 @@ use crate::form::Operation;
 use crate::form::fields::date_range_picker::Moment;
 use crate::form::json_schema::{ULID, anchored, array_of, one_of, schema, type_of, typed};
 use crate::i18n::Label;
+use crate::icon_nodes;
 use crate::schema::InputMode;
 
 // `Rules` can't be read back or serialized (laravel/rust-framework#369), so the hints are kept beside the rules they
@@ -392,9 +393,14 @@ impl FieldRules {
         self.one_of(Choices::Codes(codes.clone()), Allowed::Codes(codes), list);
     }
 
-    /// Whether the field chooses among fixed options or codes.
+    /// Takes the names of `only`, or of every icon that something draws where it is empty.
+    pub(crate) fn one_of_icons(&mut self, only: Vec<String>) {
+        self.allow(Allowed::Icons(only), false);
+    }
+
+    /// Whether the field chooses among fixed options, codes or icons.
     pub(crate) fn is_choice(&self) -> bool {
-        self.choices.is_some()
+        self.options.is_some()
     }
 
     /// Whether the field chooses one of fixed options or codes, none of which is an empty text.
@@ -483,6 +489,10 @@ impl FieldRules {
 
     fn one_of(&mut self, choices: Choices, allowed: Allowed, list: bool) {
         self.choices = Some((choices, list));
+        self.allow(allowed, list);
+    }
+
+    fn allow(&mut self, allowed: Allowed, list: bool) {
         let rule = (
             Some(RuleKind::OneOf),
             key_of(RuleKind::OneOf),
@@ -769,6 +779,7 @@ pub(crate) struct OneOf {
 enum Allowed {
     Values(Vec<String>),
     Codes(CodeOptions),
+    Icons(Vec<String>),
 }
 
 impl OneOf {
@@ -783,6 +794,8 @@ impl OneOf {
             || match &self.allowed {
                 Allowed::Values(values) => values.contains(&text),
                 Allowed::Codes(codes) => codes.accepts(&text),
+                Allowed::Icons(only) if only.is_empty() => icon_nodes::is_drawn(&text),
+                Allowed::Icons(only) => only.contains(&text),
             }
     }
 }
