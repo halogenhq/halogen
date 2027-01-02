@@ -253,12 +253,26 @@ pub(super) async fn related_to<'p, U: PanelUser>(
     Ok(&**related)
 }
 
+// As `related_to`, for a form that writes a record: a nested resource's are written under the parent in the URL alone.
+async fn written_to<'p, U: PanelUser>(
+    panel: &'p AnyPanel<U>,
+    user: &U,
+    options: &RecordOptions,
+    is_declared: bool,
+) -> laravel::Result<&'p dyn Resource<U>> {
+    let related = related_to(panel, user, options, is_declared).await?;
+    if related.identity().parent_model().is_some() {
+        return Err(laravel::abort(403));
+    }
+    Ok(related)
+}
+
 async fn creates<'p, U: PanelUser>(
     panel: &'p AnyPanel<U>,
     user: &U,
     options: &RecordOptions,
 ) -> laravel::Result<&'p dyn Resource<U>> {
-    let related = related_to(panel, user, options, options.has_create_option_form()).await?;
+    let related = written_to(panel, user, options, options.has_create_option_form()).await?;
     if !related.authorization().can_create(user).await? {
         return Err(laravel::abort(403));
     }
@@ -271,7 +285,7 @@ async fn edits<'p, U: PanelUser>(
     options: &RecordOptions,
     key: &str,
 ) -> laravel::Result<(&'p dyn Resource<U>, String)> {
-    let related = related_to(panel, user, options, options.has_edit_option_form()).await?;
+    let related = written_to(panel, user, options, options.has_edit_option_form()).await?;
     let key = related.reads().route_key_of(user, key).await?;
     Ok((related, key.ok_or_else(|| laravel::abort(404))?))
 }

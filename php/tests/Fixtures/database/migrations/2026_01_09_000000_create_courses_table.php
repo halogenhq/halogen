@@ -33,6 +33,11 @@ return new class extends Migration
             $table->timestamps();
             $table->unique(['course_id', 'slug']);
         });
+        Schema::create('recordings', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('lesson_id')->constrained();
+            $table->timestamps();
+        });
         Schema::create('exercises', function (Blueprint $table) {
             $table->id();
             $table->foreignId('course_id')->constrained();
@@ -45,6 +50,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('exercises');
+        Schema::dropIfExists('recordings');
         Schema::dropIfExists('lessons');
         Schema::dropIfExists('courses');
     }

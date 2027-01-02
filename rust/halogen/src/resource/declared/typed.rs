@@ -265,4 +265,11 @@ pub trait TypedResource<U>: Send + Sync {
         let _ = parent;
         Err(laravel::abort(404))
     }
+
+    /// The same resource under each record that the user reaches through `parents`, the resource that it nests under.
+    /// None for one that isn't nested.
+    fn under_any(&self, parents: &Arc<dyn Resource<U>>) -> Option<Arc<dyn TypedResource<U>>> {
+        let _ = parents;
+        None
+    }
 }

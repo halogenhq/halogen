@@ -154,6 +154,11 @@ impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
                         resource.identity().translate_with(driver);
                     }
                 }
+                for resource in &panel.resources {
+                    if let Some(parents) = panel.parent_of(&**resource) {
+                        resource.identity().reach_through(parents);
+                    }
+                }
                 return panel;
             }
             for plugin in plugins {
