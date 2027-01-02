@@ -320,7 +320,7 @@ pub async fn opened_pages<U: PanelUser>(
     user: &U,
     record: &ErasedRecord<'_>,
 ) -> laravel::Result<Vec<String>> {
-    let mut opened = links::visible_managers(resource, record).await?;
+    let mut opened = links::visible_managers(resource, user, record).await?;
     for page in resource.navigation().sub_navigation() {
         if let SubPage::Page(page) = page.kind()
             && page.allows(user, record).await?

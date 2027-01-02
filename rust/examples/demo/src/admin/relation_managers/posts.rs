@@ -26,7 +26,7 @@ impl halogen::RelationManagerHooks for PostsRelationManager {
         Ok((posts > 0).then(|| Badge::new(posts)))
     }
 
-    fn is_visible(owner: &User) -> bool {
+    fn is_visible(owner: &User, _user: &User) -> bool {
         owner.role.can_edit() || owner.role.is_writer()
     }
 

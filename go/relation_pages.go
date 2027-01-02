@@ -111,7 +111,7 @@ func (pg *resourcePages) bindManagerNamed(r *web.Request, name string, page owne
 		return nil, err
 	}
 
-	return pg.boundTo(manager, related, owner, page == recordView && pg.relationPage(name) == nil)
+	return pg.boundTo(r, manager, related, owner, page == recordView && pg.relationPage(name) == nil)
 }
 
 // bindOffering binds the manager as the record's Edit page has it, or as its View page does where that page alone offers
@@ -154,8 +154,8 @@ func offersTransfer(builtin bind.Builtin) func(mp *managed) bool {
 	}
 }
 
-func (pg *resourcePages) boundTo(manager *relationManager, related *resource, owner any, viewing bool) (*managed, error) {
-	if !manager.isVisibleFor(owner) {
+func (pg *resourcePages) boundTo(ctx context.Context, manager *relationManager, related *resource, owner any, viewing bool) (*managed, error) {
+	if !manager.isVisibleFor(ctx, owner) {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	bound, err := manager.bind(related, owner)
@@ -185,7 +185,7 @@ func (pg *resourcePages) managerProps(r *web.Request, record any, page ownerPage
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		if !allowed || !manager.isVisibleFor(record) {
+		if !allowed || !manager.isVisibleFor(r, record) {
 			continue
 		}
 		tabs = addTab(r.Context(), tabs, entry)
@@ -194,7 +194,7 @@ func (pg *resourcePages) managerProps(r *web.Request, record any, page ownerPage
 		}
 		name := manager.name()
 		table := func(context.Context) (schema.RelationManagerTable, error) {
-			mp, err := pg.boundTo(manager, related, record, page == recordView)
+			mp, err := pg.boundTo(r, manager, related, record, page == recordView)
 			if err != nil {
 				return schema.RelationManagerTable{}, err
 			}

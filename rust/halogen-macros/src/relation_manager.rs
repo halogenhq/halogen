@@ -1099,8 +1099,11 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
     });
     let visible_call = match &manager.is_visible {
-        Some(name) => quote!(<#resource as ::halogen::RelationManagerHooks>::#name(&self.typed.owner)),
-        None => quote!(true),
+        Some(name) => quote!(<#resource as ::halogen::RelationManagerHooks>::#name(&self.typed.owner, user)),
+        None => quote!({
+            let _ = user;
+            true
+        }),
     };
     let owner_checks = quote_spanned!(relation.span()=>
         const _: () = {
@@ -1593,7 +1596,7 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 #badge_call
             }
 
-            fn is_visible(&self) -> bool {
+            fn is_visible(&self, user: &#user) -> bool {
                 #visible_call
             }
 

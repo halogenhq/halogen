@@ -194,9 +194,9 @@ pub trait BoundRelation<U>: Resource<U> {
     /// without one.
     fn badge(&self) -> BoxFuture<'_, Option<Badge>>;
 
-    /// Whether the owner has the manager's tab, as the manager's `is_visible` function decides:
-    /// always without one. The endpoints of a hidden manager are a `404`.
-    fn is_visible(&self) -> bool;
+    /// Whether `user` has the manager's tab for the owner, as the manager's `is_visible` function
+    /// decides: always without one. The endpoints of a hidden manager are a `404`.
+    fn is_visible(&self, user: &U) -> bool;
 
     /// The table's header actions that `user` may run: `CreateAction` when the related resource lets
     /// them create, and `AttachAction` and `AssociateAction` when it lets them list its records.

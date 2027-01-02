@@ -166,7 +166,7 @@ func (pg *resourcePages) recordSubNavigation(r *web.Request, record any, key, ac
 			sub.key = relationSlug(tab.Name)
 			if allowed, err = can(schema.RecordAbilityView); allowed && err == nil {
 				related, ok := pg.panel.resourceOf(sub.relation.relatedModel())
-				allowed = ok && sub.relation.isVisibleFor(record)
+				allowed = ok && sub.relation.isVisibleFor(r, record)
 				if allowed {
 					allowed, err = isAllowed(related.authorizeViewAny(r))
 				}

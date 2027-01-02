@@ -28,8 +28,8 @@ impl halogen::ResourceHooks for EveningResource {
 
 #[halogen::relation_manager(relationship = Meetup::agenda_items, user = User)]
 impl halogen::RelationManagerHooks for SlotsRelationManager {
-    fn is_visible(owner: &Meetup) -> bool {
-        owner.kind != MeetupKind::Social
+    fn is_visible(owner: &Meetup, user: &User) -> bool {
+        owner.kind != MeetupKind::Social && user.role != Role::Moderator
     }
 
     fn form(form: Form<AgendaItem>) -> Form<AgendaItem> {
@@ -52,7 +52,9 @@ fn with_evenings() -> Application {
 }
 
 #[laravel::test(app = with_evenings)]
-async fn a_relation_page_shows_for_the_owners_that_its_manager_shows_for(app: Application) -> laravel::Result<()> {
+async fn a_relation_page_shows_for_the_owners_and_to_the_users_that_its_manager_shows_for(
+    app: Application,
+) -> laravel::Result<()> {
     forge().await?;
     let editor = staff(Role::Editor).await?;
     let talk = meetup("Rust Hanoi").await?;
@@ -73,6 +75,17 @@ async fn a_relation_page_shows_for_the_owners_that_its_manager_shows_for(app: Ap
         .has_count("subNavigation", 1);
     app.get(format!("{base}/{}/agenda-items", social.id))
         .acting_as_past_challenge(&editor)
+        .await
+        .assert_not_found();
+
+    let moderator = staff(Role::Moderator).await?;
+    app.get(format!("{base}/{}/edit", talk.id))
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_halogen()
+        .has_count("subNavigation", 1);
+    app.get(format!("{base}/{}/agenda-items", talk.id))
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
     Ok(())

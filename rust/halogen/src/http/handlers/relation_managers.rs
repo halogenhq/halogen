@@ -75,7 +75,7 @@ pub(super) async fn manager_props<U: PanelUser>(
         if !related.resource.authorization().can_view_any(Some(user)).await? {
             continue;
         }
-        if manager.has_visibility() && !manager.bind(owner.record(), related)?.is_visible() {
+        if manager.has_visibility() && !manager.bind(owner.record(), related)?.is_visible(user) {
             continue;
         }
         combined |= registered.is_combined_with_form_tabs();
