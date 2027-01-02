@@ -47,7 +47,7 @@ async fn hand_back(app: &Application, user: &User, meetup: &Meetup) -> laravel::
         .acting_as_past_challenge(user)
         .await;
     let room_return = SignatureValue {
-        signer: "Quang Dinh".to_owned(),
+        signer: "Quoc Dat".to_owned(),
         method: Some(SigningMethod::Drawn),
         upload: Some(uploaded.assert_upload_token()),
         ..SignatureValue::default()
@@ -69,7 +69,7 @@ async fn the_caretaker_signs_that_the_room_is_back(app: Application) -> laravel:
     hand_back(&app, &moderator, &meetup).await?.assert_redirect();
 
     let signed = room_return().find(&meetup).await?.expect("the caretaker's signature");
-    assert_eq!(signed.signer, "Quang Dinh");
+    assert_eq!(signed.signer, "Quoc Dat");
     assert_eq!(signed.statement.as_deref(), Some(STATEMENT));
     assert_eq!(signed.collected_by, Some(moderator.id.to_string()));
     assert!(signed.picture().await?.starts_with(b"\x89PNG"));

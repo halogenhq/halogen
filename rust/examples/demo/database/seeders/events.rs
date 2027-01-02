@@ -210,10 +210,10 @@ const PHOTOS: [(usize, &[Photo]); 2] = [
     ),
 ];
 
-/// The signature of The Forge Loft's caretaker, Quang Dinh, on the organiser's tablet.
+/// The signature of The Forge Loft's caretaker, Quoc Dat, on the organiser's tablet.
 const ROOM_RETURN: (&str, &[u8]) = (
-    "signatures/quang-dinh.png",
-    include_bytes!("../../../../../examples/forge/media/signatures/quang-dinh.png"),
+    "signatures/quoc-dat.png",
+    include_bytes!("../../../../../examples/forge/media/signatures/quoc-dat.png"),
 );
 
 const MEETUPS: [Event; 8] = [
@@ -601,7 +601,7 @@ async fn room_return(meetup: &Meetup) -> laravel::Result<()> {
             record_type: Meetup::META.morph,
             record_id: meetup.id,
             name: "room_return",
-            signer: "Quang Dinh",
+            signer: "Quoc Dat",
             method: "drawn",
             statement: STATEMENT,
             disk: "local",

@@ -324,9 +324,9 @@ var meetupPhotos = map[int][]photo{
 	1: {{"Tuning at the tables", "workshop.jpg", map[string]any{"alt": "Three people tune a database on their laptops", "credit": "An Pham"}}},
 }
 
-// roomReturn is the signature of The Forge Loft's caretaker, Quang Dinh, on
+// roomReturn is the signature of The Forge Loft's caretaker, Quoc Dat, on
 // the organiser's tablet.
-const roomReturn = "signatures/quang-dinh.png"
+const roomReturn = "signatures/quoc-dat.png"
 
 // EventFiles puts the venues' photos and the past meetup's slides on the
 // public disk, and its caretaker's signature on the private one.
@@ -460,7 +460,7 @@ func handBack(ctx context.Context, meetup *models.Meetup) error {
 		RecordType:  model.MorphName[models.Meetup](),
 		RecordID:    fmt.Sprint(meetup.ID),
 		Name:        "room_return",
-		Signer:      "Quang Dinh",
+		Signer:      "Quoc Dat",
 		Method:      signature.Drawn,
 		Statement:   new("The room was returned in good order."),
 		Disk:        "local",
