@@ -215,7 +215,7 @@ This condition reads the saved record, not what someone types, and only on the e
 
 ## Options that depend on another field [#dependent-options]
 
-A select may load its options from the value of another field, using :rust[`options_with`]:go[`OptionsFunc`]:php[`optionsUsing`] as shown on the [select page](select.md#options-that-depend-on-another-field). If the options are records, your function may query them. This one returns the categories under another category:
+A [select](select.md#options-that-depend-on-another-field), a [radio](radio.md#options-that-depend-on-another-field), a [checkbox list](checkbox-list.md#options-that-depend-on-another-field) and [toggle buttons](toggle-buttons.md#options-that-depend-on-another-field) may load their options from the value of another field, using :rust[`options_with`]:go[`OptionsFunc`]:php[`optionsUsing`]. If the options are records, your function may query them. This one returns the categories under another category:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/dependent_options.rs#forms/expressions/dependent-options-2]{meta='title="src/admin/resources/categories.rs"'}
 

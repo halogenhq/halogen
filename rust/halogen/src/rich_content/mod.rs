@@ -171,7 +171,10 @@ impl<B: CustomBlock> BlockType for Block<B> {
     }
 
     fn form(&self) -> BoxFuture<'_, schema::Form> {
-        Box::pin(async { Ok(Self::form().await?.to_schema()) })
+        Box::pin(async {
+            let form = Self::form().await?;
+            Ok(form.to_schema_for(&form.guest_access().await?))
+        })
     }
 
     fn preview(&self, values: Map<String, Value>) -> BoxFuture<'_, schema::RichEditorBlockPreview> {

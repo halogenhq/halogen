@@ -381,15 +381,12 @@ func (p *panel) discussionOf(ctx context.Context, discussion *discussionContext)
 	if err != nil {
 		return nil, err
 	}
-	shown := &schema.Discussion{URL: discussion.url}
+	shown := &schema.Discussion{URL: discussion.url, PollingInterval: new(int64(discussionPolling))}
 	if latest != "" {
 		shown.Latest = &latest
 	}
 	if discussion.canPost {
 		shown.CanPost = new(true)
-	}
-	if !p.broadcasting.isConnected() {
-		shown.PollingInterval = new(int64(discussionPolling))
 	}
 
 	return shown, nil

@@ -18,6 +18,7 @@ final readonly class CheckboxList extends WireObject implements BuiltinComponent
      * @param  Map<CustomIcon|Icon>|Absent  $icons
      * @param  list<OptionGroup>|Absent  $optionGroups
      * @param  list<SelectOption>|Absent  $options
+     * @param  list<string>|string|Absent  $optionsFrom
      */
     public function __construct(
         public FieldBase $fieldBase,
@@ -32,6 +33,7 @@ final readonly class CheckboxList extends WireObject implements BuiltinComponent
         public int|Absent $minItems = Absent::Property,
         public array|Absent $optionGroups = Absent::Property,
         public array|Absent $options = Absent::Property,
+        public array|string|Absent $optionsFrom = Absent::Property,
         public bool|Absent $recordOptions = Absent::Property,
         public Relationship|Absent $relationship = Absent::Property,
         public bool|Absent $searchable = Absent::Property,

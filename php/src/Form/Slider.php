@@ -95,6 +95,12 @@ final class Slider extends Field
     }
 
     /** @internal */
+    public function isEmptyOnPage(mixed $value): bool
+    {
+        return parent::isEmptyOnPage($value) || $value == ($this->isRange ? [$this->minValue, $this->maxValue] : $this->minValue);
+    }
+
+    /** @internal */
     public function isNumber(): bool
     {
         return ! $this->isRange;

@@ -260,27 +260,31 @@ func TestASelectFindsItsOptionsAsTheUserTypesAndLabelsItsValues(t *testing.T) {
 	}
 }
 
-func TestADependentSelectOffersNothingWhileAParentHasNoValue(t *testing.T) {
+func TestAChoiceOfAnotherFieldsOptionsOffersNothingWhileThatHasNoValue(t *testing.T) {
 	called := false
-	bound, err := bindForm(t, func(s *story) *form.Form {
-		return form.New(
-			form.NewTextInput(&s.Title),
-			form.NewSelect(&s.Status).OptionsFunc(func(context.Context, []string) ([]schema.SelectOption, error) {
-				called = true
-				return []schema.SelectOption{{Value: "draft", Label: "Draft"}}, nil
-			}, &s.Title),
-		)
-	})
-	if err != nil {
-		t.Fatal(err)
+	draft := func(context.Context, []string) ([]schema.SelectOption, error) {
+		called = true
+		return []schema.SelectOption{{Value: "draft", Label: "Draft"}}, nil
 	}
-	for _, parents := range [][]string{nil, {""}} {
-		found, err := bound.Inputs[1].Options(t.Context(), bind.OptionsQuery{Parents: parents})
-		if err != nil || len(found) > 0 || called {
-			t.Errorf("a parent of %q offers %v, %v, and calls the function: %v", parents, found, err, called)
+	for name, field := range map[string]func(s *story) form.Component{
+		"a select":       func(s *story) form.Component { return form.NewSelect(&s.Status).OptionsFunc(draft, &s.Title) },
+		"a radio":        func(s *story) form.Component { return form.NewRadio(&s.Status).OptionsFunc(draft, &s.Title) },
+		"toggle buttons": func(s *story) form.Component { return form.NewToggleButtons(&s.Status).OptionsFunc(draft, &s.Title) },
+	} {
+		bound, err := bindForm(t, func(s *story) *form.Form { return form.New(form.NewTextInput(&s.Title), field(s)) })
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if found, _ := bound.Inputs[1].Options(t.Context(), bind.OptionsQuery{Parents: []string{"Rust"}}); len(found) != 1 {
-		t.Errorf("a parent with a value offers %v", found)
+		input := bound.Inputs[1]
+		called = false
+		for _, parents := range [][]string{nil, {""}} {
+			found, err := input.Options(t.Context(), bind.OptionsQuery{Parents: parents})
+			if err != nil || len(found) > 0 || called {
+				t.Errorf("a parent of %q offers %s %v, %v, and calls the function: %v", parents, name, found, err, called)
+			}
+		}
+		if found, _ := input.Options(t.Context(), bind.OptionsQuery{Parents: []string{"Rust"}}); len(found) != 1 {
+			t.Errorf("a parent with a value offers %s %v", name, found)
+		}
 	}
 }

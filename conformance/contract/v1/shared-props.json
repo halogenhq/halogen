@@ -70,6 +70,7 @@
                     "records": 150,
                     "progress": 26,
                     "isCancelled": false,
+                    "isWaiting": false,
                     "cancelUrl": "/admin/forge/queued-runs/01JQ0000000000000000000000"
                 },
                 {
@@ -77,7 +78,17 @@
                     "label": "Back up now",
                     "records": 0,
                     "isCancelled": false,
+                    "isWaiting": false,
                     "notification": { "status": "danger", "title": "Back up now didn't finish" }
+                },
+                {
+                    "id": "01JQ0000000000000000000002",
+                    "label": "Unsubscribe",
+                    "records": 250,
+                    "isCancelled": false,
+                    "isWaiting": true,
+                    "cancelUrl": "/admin/forge/queued-runs/01JQ0000000000000000000002",
+                    "workerCommand": "queue:work --queue=mail"
                 }
             ]
         },

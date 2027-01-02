@@ -138,7 +138,7 @@ final class Placement
 
     /**
      * Reads the data again as the panel, or an event that the model's list follows, changes records of the model, on a panel
-     * with `broadcasting()`. It then needs no `poll()`, which stays for a panel that no Reverb server reaches.
+     * with `broadcasting()`. It then polls only while the panel's socket isn't open.
      *
      * @param  class-string<Model>  $model  Of one of the panel's resources. A table widget follows its own without it.
      * @param  class-string<Model>  ...$others

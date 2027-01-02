@@ -11,6 +11,7 @@ use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
 use Halogen\Http\Catalog;
 use Halogen\Http\ResourceAccess;
+use Halogen\I18n\Catalogs;
 use Halogen\Notification;
 use Halogen\NotificationAction;
 use Halogen\PanelDefinition;
@@ -129,6 +130,7 @@ final readonly class ImportQueue
 
     public function write(ImportRun $run, int $at): void
     {
+        $this->app->make(UserRuns::class)->begin($run->origin, $run->id);
         $this->resume($run, fn (Resource $resource, Importer $importer) => $this->app->make(WriteAnnouncer::class)->gather(function () use ($resource, $importer, $run, $at): void {
             /** @var list<list<string>> $rows */
             $rows = json_decode((string) stream_get_contents($this->files($run)->read($run->chunk($at))), true, flags: JSON_THROW_ON_ERROR);
@@ -259,10 +261,11 @@ final readonly class ImportQueue
     private function failures(ImportRun $run, TransferFiles $files, array $errors): string
     {
         $reason = Catalog::current()->message('imports.failures.error');
-        // A file of failed rows that comes back has their old reasons.
+        // A file of failed rows that comes back has their old reasons, in the language that it was made in.
+        $reasons = array_map(fn (Catalog $catalog): string => $catalog->message('imports.failures.error'), $this->app->make(Catalogs::class)->all($this->panels->get($run->origin->panel)));
         $kept = array_filter(
             $run->header,
-            fn (string $header, int $column): bool => ! in_array($column, $run->sensitive, true) && (trim($header) !== $reason || in_array($column, $run->positions, true)),
+            fn (string $header, int $column): bool => ! in_array($column, $run->sensitive, true) && (! in_array(trim($header), $reasons, true) || in_array($column, $run->positions, true)),
             ARRAY_FILTER_USE_BOTH,
         );
         $rows = [[...array_values($kept), $reason]];

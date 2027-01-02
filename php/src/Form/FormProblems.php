@@ -221,7 +221,7 @@ final readonly class FormProblems
         foreach (array_filter($form->fields, DeclarationCheck::isNamed(...)) as $field) {
             $base = $field->base();
             $conditions = array_filter([$base->visibleWhen, $base->hiddenWhen, $base->disabledWhen, $base->requiredWhen], fn (mixed $condition): bool => $condition instanceof Expr);
-            $names = array_merge($field instanceof Select ? $field->parentsOfOptions() : [], ...array_map(Condition::fields(...), array_values($conditions)));
+            $names = array_merge($field->parentsOfOptions(), ...array_map(Condition::fields(...), array_values($conditions)));
             foreach (array_unique($names) as $name) {
                 $outer = (string) preg_replace('~^(\.\./)+~', '', $name);
                 $forms = intdiv(strlen($name) - strlen($outer), strlen(FieldValue::OUTER));

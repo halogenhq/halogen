@@ -1,14 +1,12 @@
 <script lang="ts">
 import type { Component } from 'vue';
 import CheckboxField from '@/components/fields/checkbox.vue';
-import CheckboxListField from '@/components/fields/checkbox-list.vue';
-import RadioField from '@/components/fields/radio.vue';
 import TextInputField from '@/components/fields/text-input.vue';
 import TextareaField from '@/components/fields/textarea.vue';
 import { ToggleField } from '@/components/fields/toggle';
-import ToggleButtonsField from '@/components/fields/toggle-buttons.vue';
 import { chunks } from '@/components/form/form-chunks';
 import { lazyPart } from '@/lib/lazy';
+import ChoiceControl from './choice-control.vue';
 import type { BuiltinControl } from './context';
 import FileUploadControl from './file-upload-control.vue';
 import SelectControl from './select-control.vue';
@@ -25,9 +23,9 @@ const CONTROLS: Record<BuiltinControl['component'], Component> = {
     TreeSelect: lazyPart(chunks.TreeSelect),
     DateTimePicker: lazyPart(chunks.DateTimePicker),
     TimePicker: lazyPart(chunks.TimePicker),
-    CheckboxList: CheckboxListField,
-    Radio: RadioField,
-    ToggleButtons: ToggleButtonsField,
+    CheckboxList: ChoiceControl,
+    Radio: ChoiceControl,
+    ToggleButtons: ChoiceControl,
     TagsInput: lazyPart(chunks.TagsInput),
     KeyValue: lazyPart(chunks.KeyValue),
     ColorPicker: lazyPart(chunks.ColorPicker),
@@ -75,13 +73,14 @@ const own = computed(() => {
         case 'Select':
             return { patched: field.patch?.options, path: path.value, optionLabel: optionLabel.value, context };
         case 'FileUpload':
+        case 'CheckboxList':
+        case 'Radio':
+        case 'ToggleButtons':
             return { path: path.value, context };
         case 'TreeSelect': {
             const label = optionLabels[component.name];
             return { optionsUrl, optionLabel: typeof label === 'string' ? label : undefined, recordKey };
         }
-        case 'CheckboxList':
-            return { optionsUrl, recordKey };
         case 'IconPicker':
         case 'TagsInput':
             return { optionsUrl, path: path.value, recordKey };

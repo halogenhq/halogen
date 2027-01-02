@@ -89,8 +89,12 @@ type CheckboxList struct {
 	// OptionGroups is the options shown under a heading, after Options, in the order they are shown.
 	OptionGroups []OptionGroup `json:"optionGroups,omitzero"`
 	// Options is the options, in the order they are shown, before those of the groups. A
-	// relationship's, and those of RecordOptions, are loaded from the field-options endpoint instead.
+	// relationship's, and those of RecordOptions and OptionsFrom, are loaded from the field-options
+	// endpoint instead.
 	Options []SelectOption `json:"options,omitzero"`
+	// OptionsFrom is the fields whose values the options depend on, which the renderer loads them for
+	// from the field-options endpoint.
+	OptionsFrom *OptionsFrom `json:"optionsFrom,omitzero"`
 	// RecordOptions is whether the options are those of a related value, which the server decides for
 	// each record and request: the field-options endpoint answers them as [CheckboxListOptions], for
 	// the record that `?record=` names, or for a new one without it.
@@ -523,7 +527,7 @@ type OptionGroup struct {
 	Options []SelectOption `json:"options"`
 }
 
-// OptionsFrom is the fields whose values the options of a [Select] depend on: one field, sent to
+// OptionsFrom is the fields whose values the options of a choice field depend on: one field, sent to
 // the field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
 // order. One field writes its name; several, the list of their names.
 type OptionsFrom struct {
@@ -684,6 +688,9 @@ type Radio struct {
 	// Options is the options, in the order they are shown. A Boolean radio without options offers
 	// `true` and `false`.
 	Options []SelectOption `json:"options,omitzero"`
+	// OptionsFrom is the fields whose values the options depend on, which the renderer loads them for
+	// from the field-options endpoint.
+	OptionsFrom *OptionsFrom `json:"optionsFrom,omitzero"`
 }
 
 // Relationship is the related model that a [Select] chooses a record of.
@@ -959,6 +966,9 @@ type ToggleButtons struct {
 	// Options is the options, in the order they are shown. A Boolean field without options offers
 	// `true` and `false`.
 	Options []SelectOption `json:"options,omitzero"`
+	// OptionsFrom is the fields whose values the options depend on, which the renderer loads them for
+	// from the field-options endpoint.
+	OptionsFrom *OptionsFrom `json:"optionsFrom,omitzero"`
 	// Size is the buttons' size. It defaults to a form control's, `md`.
 	Size ActionSize `json:"size,omitzero"`
 	// Tooltips is the tooltip of an option's button, keyed by the option's value.

@@ -9,7 +9,6 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
 use Halogen\Ai\ProgramOperation;
-use Halogen\Broadcasting\LivePages;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
 use Halogen\Form\OfferedRecords;
@@ -60,7 +59,7 @@ final readonly class ResourceSchema
     // What a card shows under its title.
     private const int CARD_META = 2;
 
-    public function __construct(private ResourceActions $actions, private ActionSchema $actionSchema, private ResourceAccess $access, private TransferSchema $transfers, private PanelDefinition $panel, private LivePages $live) {}
+    public function __construct(private ResourceActions $actions, private ActionSchema $actionSchema, private ResourceAccess $access, private TransferSchema $transfers, private PanelDefinition $panel) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
@@ -238,7 +237,7 @@ final readonly class ResourceSchema
             infiniteScroll: $declared->pagination === Pagination::Scroll ?: Absent::Property,
             lazyLoaded: $declared->isDeferred() && ! $isChoosing ?: Absent::Property,
             live: $isPage && $this->panel->isBroadcasting ? new Live($declared->refreshesAlone ?: Absent::Property) : Absent::Property,
-            pollingInterval: $isChoosing || $isPage && $this->live->isConnected() || $declared->pollingSeconds === null ? Absent::Property : $declared->pollingSeconds * 1000,
+            pollingInterval: $isChoosing || $declared->pollingSeconds === null ? Absent::Property : $declared->pollingSeconds * 1000,
             pollingToggle: $declared->pausesPolling && $declared->pollingSeconds !== null && ! $isChoosing ?: Absent::Property,
             readOnly: $declared->isReadOnly && $declared->readOnlyAbility !== null ?: Absent::Property,
             recordActionsPosition: $declared->recordActionsPosition ?? Absent::Property,

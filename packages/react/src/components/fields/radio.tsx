@@ -1,5 +1,5 @@
 import { descriptionId, errorId, titleId, type FieldProps, type Radio } from '@halogenhq/core';
-import { toKey } from '@halogenhq/core/choices';
+import { toKey, type OptionsNotice } from '@halogenhq/core/choices';
 import { gridColumns } from '@halogenhq/core/grid';
 import { ChoiceCard } from '@/components/fields/choice-card';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
@@ -10,8 +10,8 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The value is the checked option's, a boolean for a `boolean` radio, or `null`, as a select with no choice has.
-export function RadioField(props: FieldProps<Radio>) {
-    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
+export function RadioField(props: FieldProps<Radio> & { notice?: OptionsNotice | null }) {
+    const { notice, component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, inline, boolean, cards, columns, gridDirection } = component;
     const t = useTranslator();
     const options =
@@ -82,7 +82,12 @@ export function RadioField(props: FieldProps<Radio>) {
                 aria-labelledby={`${id}-legend`}
                 aria-invalid={!!error}
                 aria-describedby={ariaDescribedBy}
-                className={cn(cards && 'gap-3', inline && ['flex flex-wrap', !cards && 'gap-x-6 gap-y-3'])}
+                className={cn(
+                    cards && 'gap-3',
+                    inline && ['flex flex-wrap', !cards && 'gap-x-6 gap-y-3'],
+                    // Without options it takes no gap above the text that says why.
+                    items.length === 0 && 'absolute',
+                )}
             >
                 {columns && !inline ? (
                     <ChoiceGrid columns={gridColumns(columns)} direction={gridDirection} className="gap-3">
@@ -92,6 +97,7 @@ export function RadioField(props: FieldProps<Radio>) {
                     items
                 )}
             </RadioGroup>
+            {notice && <FieldDescription role={notice.role}>{notice.text}</FieldDescription>}
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>

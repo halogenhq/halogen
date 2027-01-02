@@ -17,7 +17,7 @@ use Halogen\Schema\Discussion;
  */
 final readonly class DiscussionProp
 {
-    // In seconds, for a page that no server tells of a message.
+    // In seconds, while no socket tells the page of a message.
     private const int POLLING = 10;
 
     public function __construct(private Messages $messages, private LivePages $live) {}
@@ -33,7 +33,7 @@ final readonly class DiscussionProp
             $context->url,
             canPost: $context->canPost ?: Absent::Property,
             latest: $this->messages->latest($context) ?? Absent::Property,
-            pollingInterval: $isLive ? Absent::Property : self::POLLING,
+            pollingInterval: self::POLLING,
         );
 
         return ['discussion' => $isLive ? LivePages::live($prop, [new LiveListener($context->channel, BroadcastEvent::DiscussionChanged->value)], null) : $prop];

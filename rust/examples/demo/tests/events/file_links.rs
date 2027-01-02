@@ -1,10 +1,11 @@
 //! A script reads a file as an address, and sends it back in a list to keep the file. The Forge has no private file in
-//! a list, so the panel, its resources and the policy are this test's.
+//! a list, so the panel, its resources and the policy are this test's. A level that the form lets nobody choose comes back
+//! the same way.
 
-use app::models::{AccessToken, Meetup, Role, Speaker, User, Venue};
+use app::models::{AccessToken, Level, Meetup, Role, Speaker, User, Venue};
 use halogen::ai::Scope;
 use halogen::api::{Api, ApiAccess};
-use halogen::form::{FileUpload, Form, Repeater, TextInput};
+use halogen::form::{FileUpload, Form, Repeater, Select, TextInput};
 use halogen::table::{ImageColumn, Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Panel, PanelId, any_user};
@@ -73,6 +74,9 @@ impl halogen::ResourceHooks for RehearsalResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((
             TextInput::new(Meetup::title),
+            Select::new(Meetup::level)
+                .enum_options()
+                .disabled_options_with(|level, _| level == "masterclass"),
             FileUpload::new(Meetup::stream_url).disk("local"),
             Repeater::new(Meetup::speakers).schema(|speaker: Form<Speaker>| {
                 speaker.components((
@@ -285,5 +289,26 @@ async fn a_script_reads_a_file_as_an_address_and_sends_it_back(app: Application)
     ] {
         assert_eq!(schemas[of]["properties"][field]["format"], "uri", "{of} {field}");
     }
+    Ok(())
+}
+
+#[laravel::test(app = with_stages)]
+async fn a_script_keeps_the_level_that_nobody_may_choose(app: Application) -> laravel::Result<()> {
+    let masterclass = create!(Meetup::factory() { title: "Internals", level: Level::Masterclass }).await?;
+    let open = create!(Meetup::factory() { title: "Social", level: Level::Open }).await?;
+    let panel = app.halogen::<User>().panel::<Stages>();
+    let script = panel
+        .api(&staff(Role::Editor).await?)
+        .scopes([Scope::Read, Scope::Write]);
+    let save = async |meetup: &Meetup| {
+        script
+            .patch::<RehearsalResource>(meetup.id, json!({ "title": "Moved", "level": "masterclass" }))
+            .header("if-match", "*")
+            .await
+    };
+    save(&masterclass).await.assert_ok();
+    save(&open).await.assert_problem(422, "/level");
+    let saved = Meetup::find(masterclass.id).await?.expect("the meetup is there");
+    assert_eq!((saved.title.as_str(), saved.level), ("Moved", Level::Masterclass));
     Ok(())
 }

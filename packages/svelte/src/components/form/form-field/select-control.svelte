@@ -7,7 +7,6 @@
 
 <script lang="ts">
     import {
-        optionParent,
         siblingChoices,
         type FieldComponent,
         type FieldProps,
@@ -16,6 +15,7 @@
     } from '@halogenhq/core';
     import { untrack } from 'svelte';
     import { useFormSelector } from '@/lib/use-form-store.svelte';
+    import { useOptionParents } from '@/lib/use-option-parents.svelte';
     import type { FormContext } from './context';
 
     type Select = Extract<FieldComponent, { component: 'Select' }>;
@@ -35,18 +35,7 @@
     } = $props();
     const store = untrack(() => context.store);
 
-    const from = $derived.by(() => {
-        const { optionsFrom } = component;
-        return typeof optionsFrom === 'string' ? [optionsFrom] : (optionsFrom ?? []);
-    });
-    const parents = useFormSelector(store, (form) => from.map((parent) => optionParent(form, parent).value));
-    const parentValue = $derived.by(() => {
-        if (typeof component.optionsFrom === 'string') return parents.current[0];
-        return component.optionsFrom ? parents.current : undefined;
-    });
-    const parentLabel = useFormSelector(store, (form) =>
-        from[0] === undefined ? undefined : optionParent(form, from[0]).label,
-    );
+    const parent = useOptionParents(store, () => component.optionsFrom);
     const taken = useFormSelector(store, (form) =>
         component.distinctSiblingOptions
             ? siblingChoices(
@@ -74,7 +63,7 @@
     {...control}
     component={shown}
     optionsUrl={context.optionsUrl}
-    {parentValue}
-    parentLabel={parentLabel.current}
+    parentValue={parent.value}
+    parentLabel={parent.label}
     recordKey={context.recordKey}
 />

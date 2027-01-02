@@ -133,11 +133,13 @@ A queued action sends the same [events](../reference/events.md) as one that runs
 
 ## Following and cancelling a run
 
-The person who started a run keeps its toast on every page of the same panel and tenant. A selection that takes several jobs shows a percentage. A run with one job, such as a backup, says **Running in the background** instead.
+The person who started a run keeps its toast on every page of the same panel and tenant. The toast says **Waiting in the queue** until a worker takes the first job. A selection that takes several jobs then shows a percentage. A run with one job, such as a backup, says **Running in the background** instead.
 
 The toast may be closed without stopping the run. The bell's panel lists each run that is still going, above the notifications.
 
 If you set up [broadcasting](../panels/realtime.md), the progress moves as each job ends. Otherwise the page asks every three seconds.
+
+A toast that keeps waiting often means that no worker runs for its queue. While `APP_DEBUG` is on, a run that has waited for ten seconds shows the command that starts one, with the action's [queue](#queue-and-timeout) in it. Exports and imports do the same.
 
 They may press **Cancel**, in the toast or in the bell's panel, to skip the jobs that haven't started. What has already been saved stays saved.
 

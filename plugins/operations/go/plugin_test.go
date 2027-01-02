@@ -530,11 +530,11 @@ func TestAScheduledTaskListsItsNewestRuns(t *testing.T) {
 	client.ActingAs(&viewer).Get("/admin/schedule/newsletter").AssertOK().
 		AssertDontSee("s3cret").
 		AssertProp("record.runs.0.values.outcome", "failed").
-		AssertProp("record.runs.0.values.took", "1.5 s").
+		AssertProp("record.runs.0.values.took", "1.5\u00a0s").
 		AssertProp("record.runs.0.values.exit_code", 1).
 		AssertProp("record.runs.0.values.error", "The mail server refused the message.").
 		AssertProp("record.runs.1.values.outcome", "succeeded").
-		AssertProp("record.runs.1.values.took", "1 min 0 s").
+		AssertProp("record.runs.1.values.took", "1\u00a0min 0\u00a0s").
 		AssertPropMissing("record.runs.2")
 	client.ActingAs(&writer).Get("/admin/schedule/newsletter").AssertForbidden()
 	client.ActingAs(&viewer).Get("/admin/schedule/unknown").AssertNotFound()

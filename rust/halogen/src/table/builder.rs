@@ -19,6 +19,7 @@ use crate::ModelColumn;
 use crate::action::ActionName;
 use crate::broadcast::LiveEvent;
 use crate::entries::{Infolist, InfolistSpec};
+use crate::form::FieldAccess;
 use crate::i18n::Label;
 use crate::model_column::RelationKey;
 use crate::render_hook::HookComponent;
@@ -617,10 +618,19 @@ impl TableSpec {
     pub async fn access<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<TableAccess> {
         let (mut hidden, mut filters) = (Vec::new(), Vec::new());
         let (mut hidden_filters, mut hidden_tabs) = (Vec::new(), Vec::new());
+        let mut disabled_options = self.disabled_options.clone();
         if !self.visibility_checked {
             for (position, column) in self.columns.iter().chain(&self.unshown).enumerate() {
                 if !column.column().is_visible_for(user).await? {
                     hidden.push(position);
+                    continue;
+                }
+                let disabled = column.disabled_options_for(match user {
+                    Some(user) => user,
+                    None => &(),
+                });
+                if !disabled.is_empty() {
+                    disabled_options.insert(column.column().name(), disabled);
                 }
             }
             for (position, tab) in self.tabs.iter().enumerate() {
@@ -639,7 +649,7 @@ impl TableSpec {
                 let access = form
                     .access_of(user.map(|user| user as &(dyn Any + Send + Sync)))
                     .await?;
-                if access.is_restricted() {
+                if access != FieldAccess::default() {
                     filters.push((position, access));
                 }
             }
@@ -676,6 +686,7 @@ impl TableSpec {
             shows_related_translations,
             read_only,
             expansion,
+            disabled_options,
         })
     }
 
@@ -687,6 +698,7 @@ impl TableSpec {
             shows_related_translations: access.shows_related_translations,
             read_only: ReadOnly::Checked(access.read_only),
             expansion_access: access.expansion.clone(),
+            disabled_options: access.disabled_options.clone(),
             ..self.clone()
         };
         for (position, column) in self.columns.iter().chain(&self.unshown).enumerate() {

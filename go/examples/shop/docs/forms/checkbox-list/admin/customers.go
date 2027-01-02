@@ -42,6 +42,35 @@ func EnumNewslettersForm(c *models.Customer) *form.Form {
 
 //#endregion forms/checkbox-list/4
 
+//#region forms/checkbox-list/dependent
+
+// newslettersFor returns the newsletters for the customer's country. The
+// coupons are for orders that ship in the United States.
+func newslettersFor(_ context.Context, parents []string) ([]schema.SelectOption, error) {
+	newsletters := []schema.SelectOption{
+		{Value: "new_arrivals", Label: "New arrivals"},
+		{Value: "back_in_stock", Label: "Back in stock"},
+	}
+	if parents[0] == "United States" {
+		newsletters = append(newsletters, schema.SelectOption{Value: "offers", Label: "Offers"})
+	}
+
+	return newsletters, nil
+}
+
+// CountryNewslettersForm offers the newsletters for the chosen country.
+func CountryNewslettersForm(c *models.Customer) *form.Form {
+	return form.New(
+		form.NewSelect(&c.Country).Options(
+			form.Option("Canada", "Canada"),
+			form.Option("United States", "United States"),
+		),
+		form.NewCheckboxList(&c.Newsletters).OptionsFunc(newslettersFor, &c.Country),
+	)
+}
+
+//#endregion forms/checkbox-list/dependent
+
 //#region forms/checkbox-list/5
 
 // SignedUpForm signs a new customer up for the new arrivals and the

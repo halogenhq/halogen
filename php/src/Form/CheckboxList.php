@@ -23,7 +23,7 @@ use Illuminate\Support\Collection;
 /** Checks several options, which a list of the model holds, or several related records. */
 final class CheckboxList extends Field implements ChoosesRecords
 {
-    use TakesCards, TakesColumns, TakesOptionGroups, TakesOptions, TakesSeveral {
+    use FollowsFields, TakesCards, TakesColumns, TakesOptionGroups, TakesOptions, TakesSeveral {
         TakesOptions::validationRules as private optionRules;
         TakesOptions::dehydrate as private dehydrateOptions;
     }
@@ -170,6 +170,7 @@ final class CheckboxList extends Field implements ChoosesRecords
             minItems: $this->minItems ?? Absent::Property,
             optionGroups: $this->shownGroups(),
             options: $this->shownOptions(),
+            optionsFrom: $this->parentNames(),
             recordOptions: $this->related !== null ?: Absent::Property,
             relationship: $this->column instanceof RelatedColumn ? new Relationship($this->column->name()) : Absent::Property,
             searchable: $this->isSearchable ?: Absent::Property,
@@ -184,12 +185,12 @@ final class CheckboxList extends Field implements ChoosesRecords
             'loads no options: give `optionsLimit()` one at least.' => $this->optionsLimit !== null && $this->optionsLimit < 1,
         ]));
         if ($this->offersRecords()) {
-            $isFixed = $this->options !== null || $this->optionGroups !== [] || $this->descriptions !== [] || $this->icons !== [] || $this->disabledOptions !== [] || $this->disabledOptionsUsing !== null;
+            $isFixed = $this->options !== null || $this->optionGroups !== [] || $this->descriptions !== [] || $this->icons !== [] || $this->disabledOptions !== [] || $this->disabledOptionsUsing !== null || $this->findsOptions();
 
             $offers = $this->related === null ? 'its relationship\'s records' : 'what its related value does';
 
             return [...$limit, ...array_keys(array_filter([
-                "offers {$offers}: drop `options()`, `optionGroups()`, `descriptions()`, `icons()` and what disables one." => $isFixed,
+                "offers {$offers}: drop `options()`, `optionGroups()`, `descriptions()`, `icons()` and what disables one or finds others." => $isFixed,
                 "keeps a list: cast its related value to 'array'." => $this->related !== null && ! ModelCast::isJson($this->cast()),
             ]))];
         }

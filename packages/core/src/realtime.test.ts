@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { http, router } from '@inertiajs/core';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOTIFICATION } from './broadcast-events';
 import type { Broadcasting } from './contract.gen';
 import { memberSignal } from './member-signal';
 import { createRealtime } from './realtime';
 import { followSession } from './session-ended';
+import { isSocketLost, setSocketLost } from './socket';
 import { trackVisits } from './writes';
 
 type Authorize = (
@@ -13,11 +14,24 @@ type Authorize = (
     callback: (error: Error | null, data: unknown) => void,
 ) => void;
 
-const settings = vi.hoisted(() => ({ authorize: undefined as Authorize | undefined }));
+type Connection = { previous: string; current: string };
+type OnStatusChange = (refresh: (isConnected: boolean) => void) => () => void;
+
+const settings = vi.hoisted(() => ({
+    authorize: undefined as Authorize | undefined,
+    connection: undefined as ((states: Connection) => void) | undefined,
+    onStatusChange: undefined as OnStatusChange | undefined,
+}));
 
 vi.mock('pusher-js', () => ({
     default: class {
-        connection = { socket_id: '1.2', bind: () => {}, unbind: () => {} };
+        connection = {
+            socket_id: '1.2',
+            bind: (event: string, follow: (states: Connection) => void) => {
+                if (event === 'state_change') settings.connection = follow;
+            },
+            unbind: () => {},
+        };
 
         constructor(_key: string, options: { channelAuthorization: { customHandler: Authorize } }) {
             settings.authorize = options.channelAuthorization.customHandler;
@@ -33,7 +47,9 @@ vi.mock('pusher-js', () => ({
 
 vi.mock('@inertiajs/core', async (original) => ({
     ...(await original<typeof import('@inertiajs/core')>()),
-    configureLive: () => {},
+    configureLive: ({ onStatusChange }: { onStatusChange: OnStatusChange }) => {
+        settings.onStatusChange = onStatusChange;
+    },
 }));
 
 // One connection, as a renderer keeps it.
@@ -202,5 +218,64 @@ describe('createRealtime', () => {
         visit('finish', 'post');
         await new Promise((resolve) => setTimeout(resolve));
         expect(reload, 'a whole page').toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("the socket's state", () => {
+    const refresh = vi.fn();
+    const move = (...states: string[]) => {
+        for (let i = 1; i < states.length; i++) {
+            settings.connection?.({ previous: states[i - 1], current: states[i] });
+        }
+    };
+
+    beforeEach(async () => {
+        await realtime.connect(broadcasting('/admin/broadcasting/auth'));
+        vi.useFakeTimers();
+        vi.spyOn(Math, 'random').mockReturnValue(0.5);
+        refresh.mockClear();
+        settings.onStatusChange?.(refresh);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        setSocketLost(false);
+    });
+
+    it('refreshes nothing as the first connection opens', () => {
+        move('initialized', 'connecting', 'connected');
+        vi.runAllTimers();
+        expect(refresh.mock.calls).toEqual([[true]]);
+        expect(isSocketLost()).toBe(false);
+    });
+
+    it('is lost at once where nothing answers, whatever it tries next', () => {
+        move('initialized', 'connecting', 'unavailable', 'connecting');
+        vi.advanceTimersByTime(0);
+        expect(isSocketLost()).toBe(true);
+    });
+
+    it('is lost and back at a moment of its own, and refreshes once', () => {
+        move('connecting', 'connected', 'connecting', 'unavailable');
+        expect(refresh).toHaveBeenLastCalledWith(false);
+        vi.advanceTimersByTime(7000);
+        expect(isSocketLost()).toBe(false);
+        vi.advanceTimersByTime(500);
+        expect(isSocketLost()).toBe(true);
+
+        move('unavailable', 'connected');
+        vi.advanceTimersByTime(7000);
+        expect(isSocketLost()).toBe(true);
+        expect(refresh).toHaveBeenLastCalledWith(false);
+        vi.advanceTimersByTime(500);
+        expect(isSocketLost()).toBe(false);
+        expect(refresh.mock.calls).toEqual([[true], [false], [true]]);
+    });
+
+    it('starts no poll for a break shorter than that, whose changes it still fetches', () => {
+        move('connecting', 'connected', 'connecting', 'connected');
+        vi.advanceTimersByTime(7500);
+        expect(isSocketLost()).toBe(false);
+        expect(refresh.mock.calls).toEqual([[true], [false], [true]]);
     });
 });

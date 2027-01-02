@@ -1,0 +1,42 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator takes a deck off a meetup. Halogen didn't give the deck its name, so the save leaves its file on the disk, where another part of the application may use it.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues/1/relations/meetups/1", "headers": { "accept": "application/json" } },
+            "response": {
+                "status": 200,
+                "json": {
+                    "fileDetails": {
+                        "slides": { "slides/shipping-rust.pdf": { "url": { "$capture": "deck" }, "$etc": true } }
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/venues/1/relations/meetups/1",
+                "headers": { "if-match": "*" },
+                "from": "/admin/forge/venues/1/edit",
+                "json": {
+                    "title": "Rust in production",
+                    "kind": "talk",
+                    "starts_at": "2026-08-20T18:30:00+07:00",
+                    "slides": []
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/venues/1/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/venues/1/relations/meetups/1", "headers": { "accept": "application/json" } },
+            "response": { "status": 200, "json": { "record": { "id": 1, "slides": [], "$etc": true }, "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "{deck}" },
+            "response": { "status": 200, "headers": { "content-type": "application/pdf" } }
+        }
+    ]
+}

@@ -133,6 +133,7 @@ func (p *panel) doctorFindings(ctx context.Context, counts bool) ([]doctor.Findi
 	if p.ai.screens != nil {
 		findings = append(findings, tableFinding(ctx, p.ai.screens.HasTable, "screens", "the assistant's saved screens are kept in")...)
 	}
+	findings = append(findings, p.searchFindings(ctx)...)
 	findings = append(findings, p.importFindings(ctx)...)
 	if err := probeFilesDisk(ctx, p.files()); err != nil {
 		findings = append(findings, failedFinding(ctx, fmt.Sprintf("The panel's files disk `%s` can't be written to", cmp.Or(p.filesDisk, cfg.Filesystems.Default)), err))
@@ -329,6 +330,34 @@ func (p *panel) importFindings(ctx context.Context) []doctor.Finding {
 	}
 
 	return findings
+}
+
+// PostgreSQL's unaccent extension, which a search that leaves accents aside calls.
+func (p *panel) searchFindings(ctx context.Context) []doctor.Finding {
+	at := slices.IndexFunc(p.resources, (*resource).searchesWithoutAccents)
+	if at < 0 || db.From(ctx).Dialect() != db.Postgres {
+		return nil
+	}
+	// False too where the extension lies in a schema outside the connection's search path.
+	exists, err := db.SelectOne[bool](ctx, "select to_regprocedure('unaccent(text)') is not null")
+	switch {
+	case err != nil:
+		return []doctor.Finding{failedFinding(ctx, "PostgreSQL's extensions can't be read", err)}
+	case !exists:
+		return []doctor.Finding{doctor.Advice(fmt.Sprintf("The search of the `%s` list needs PostgreSQL's `unaccent` extension, which the database lacks: run `CREATE EXTENSION unaccent` in a migration, or ask whoever runs the database to. If it is there in another schema, add that schema to the connection's `search_path`.", p.resources[at].Labels().Slug))}
+	}
+
+	return nil
+}
+
+func (r *resource) searchesWithoutAccents() bool {
+	list := r.resolved.list
+	// An engine searches nothing in the database, and the application's own function folds the text of a trigram index.
+	if !r.records.inDatabase() || list.SearchMode == schema.SearchModeEngine || list.SearchMode == schema.SearchModeTrigram {
+		return false
+	}
+
+	return slices.ContainsFunc(list.Searchable, func(column string) bool { return !slices.Contains(list.Exact, column) })
 }
 
 func (r *resource) doctorImports() []string {

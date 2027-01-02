@@ -19,7 +19,7 @@ Start a page read with `pg.reading()`. Then `pg.authorize` can reuse its answer 
 Follow `schema_answer.go` when adding anything that changes what the viewer sees.
 
 1. Start with the booted declaration. `userTables` resolves the table for this viewer. Use that view for rows, counts, exports, actions, the HTTP API and MCP. Collect request-dependent labels, policies, field adjustments and action settings in `schemaAnswer`.
-2. In `schemaProp` collect page-specific `schemaChanges`. `schemaKey` uses `onceKey` to hash the revision, answer, changes and broadcasting state. Instances of one deployment must agree on the hash. Navigation and user menu keys also depend on content.
+2. In `schemaProp` collect page-specific `schemaChanges`. `schemaKey` uses `onceKey` to hash the revision, answer, changes and whether the panel broadcasts. Instances of one deployment must agree on the hash. Navigation and user menu keys also depend on content.
 3. Build the schema inside the once prop when the client lacks that key. Derive its icon drawings from the result. If a callback here could return different answers for two users, evaluate it before computing the key. Cover personas and locales in `examples/demo/tests/panel/schema_keys_test.go`.
 
 ## Send the page

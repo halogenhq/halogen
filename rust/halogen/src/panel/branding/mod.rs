@@ -10,6 +10,7 @@ use laravel::config::Config;
 use laravel::config::app::App;
 use laravel::view::Html;
 use serde_json::{Value, json};
+use unicode_segmentation::UnicodeSegmentation;
 
 use self::palette::{Palette, Rgb, Shades};
 use super::{AnyPanel, Panel};
@@ -427,8 +428,8 @@ fn brand_icon(brand_name: &str) -> String {
     let initials: String = brand_name
         .split_whitespace()
         .take(2)
-        .filter_map(|word| word.chars().next())
-        .flat_map(char::to_uppercase)
+        .filter_map(|word| word.graphemes(true).next())
+        .map(str::to_uppercase)
         .collect();
     let svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#151713"/><text x="16" y="16" dy=".35em" fill="#ffffff" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="600" text-anchor="middle">{}</text></svg>"##,

@@ -7,7 +7,7 @@
         type FieldProps,
         type SelectOption,
     } from '@halogenhq/core';
-    import { findOptions, toggleKeys } from '@halogenhq/core/choices';
+    import { findOptions, optionsNotice, toggleKeys, type OptionsNotice } from '@halogenhq/core/choices';
     import type { ComponentProps } from 'svelte';
     import { FieldHeading, FieldHelperText, LEGEND_ROW } from '@/components/fields/field-label';
     import { Button } from '@/components/patterns/button';
@@ -20,7 +20,8 @@
 
     // A value that no option shows, such as a related record that the user can't see, stays in the list. A disabled
     // option keeps its state, checked or not. A relationship's options, and a related value's for the record that
-    // `recordKey` names, load under the resource's URL.
+    // `recordKey` names, load under the resource's URL. `notice` stands for the options that the form around the list
+    // found for it and that are none.
     let {
         id,
         component,
@@ -32,7 +33,12 @@
         ariaDescribedBy,
         optionsUrl,
         recordKey,
-    }: FieldProps<CheckboxList> & { optionsUrl: string; recordKey?: string } = $props();
+        notice,
+    }: FieldProps<CheckboxList> & {
+        optionsUrl: string;
+        recordKey?: string;
+        notice?: OptionsNotice | null;
+    } = $props();
     const t = useTranslator();
 
     // A relationship answers its records as options, and a related value the options of the record with their groups and
@@ -41,10 +47,16 @@
     const loaded = useJson<SelectOption[] | CheckboxListOptions>(() =>
         loads ? fieldUrl(optionsUrl, component.name, 'options', recordKey) : null,
     );
-    const failed = $derived(loads && loaded.error !== undefined);
     const source = $derived.by((): Partial<CheckboxListOptions> => {
         if (!loads) return component;
         return Array.isArray(loaded.data) ? { options: loaded.data } : (loaded.data ?? {});
+    });
+
+    const missing = $derived.by(() => {
+        if (notice || !loads) return notice;
+        const { options = [], optionGroups = [] } = source;
+        const offered = [...options, ...optionGroups.flatMap((group) => group.options)];
+        return optionsNotice({ options: offered, loaded: !loaded.loading, failed: loaded.error !== undefined }, t);
     });
 
     let search = $state('');
@@ -105,7 +117,7 @@
         role="group"
         aria-labelledby={`${id}-legend`}
         aria-describedby={ariaDescribedBy}
-        class="flex flex-col gap-4"
+        class={cn('flex flex-col gap-4', shown.length === 0 && 'absolute')}
     >
         {#if options.length > 0}<CheckboxOptions {...list} {options} from={0} />{/if}
         {#each groups as group, index (index)}
@@ -129,13 +141,10 @@
             </div>
         {/each}
     </div>
-    {#if search.trim() && shown.length === 0}
+    {#if missing}
+        <FieldDescription role={missing.role}>{missing.text}</FieldDescription>
+    {:else if search.trim() && shown.length === 0}
         <FieldDescription role="status">{t('forms.fields.checkbox_list.empty')}</FieldDescription>
-    {/if}
-    {#if failed}
-        <FieldDescription role="alert">{t('forms.fields.select.failed')}</FieldDescription>
-    {:else if loads && !loaded.loading && !search.trim() && shown.length === 0}
-        <FieldDescription>{t('forms.fields.select.empty')}</FieldDescription>
     {/if}
     <FieldHelperText {id} {component} {value} />
     {#if error}<FieldError id={errorId(id)}>{error}</FieldError>{/if}

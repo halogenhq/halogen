@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { Widget } from '@halogenhq/core';
+    import { widgetError, type Widget } from '@halogenhq/core';
     import type { ChartSize } from '@halogenhq/core/chart';
     import { Deferred, usePage } from '@inertiajs/svelte';
     import { SectionBody, SectionCard } from '@/components/patterns/section';
@@ -21,20 +21,29 @@
         framed?: boolean;
     } = $props();
     const page = usePage();
+    const error = $derived(widgetError(page.props[prop]));
 </script>
 
+{#snippet failed(error?: string)}
+    {#if framed}
+        <Failed {prop} {error} />
+    {:else}
+        <SectionCard>
+            <SectionBody><Failed {prop} {error} heading={widget.heading} /></SectionBody>
+        </SectionCard>
+    {/if}
+{/snippet}
+
 <Deferred data={prop}>
-    <WidgetContent {widget} {prop} data={page.props[prop]} {chartSize} {withData} />
+    {#if error === undefined}
+        <WidgetContent {widget} {prop} data={page.props[prop]} {chartSize} {withData} />
+    {:else}
+        {@render failed(error)}
+    {/if}
     {#snippet fallback()}
         <Loading {widget} {chartSize} />
     {/snippet}
     {#snippet rescue()}
-        {#if framed}
-            <Failed {prop} />
-        {:else}
-            <SectionCard>
-                <SectionBody><Failed {prop} heading={widget.heading} /></SectionBody>
-            </SectionCard>
-        {/if}
+        {@render failed()}
     {/snippet}
 </Deferred>

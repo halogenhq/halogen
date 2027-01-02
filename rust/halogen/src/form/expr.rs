@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::marker::PhantomData;
 use std::ops::Not;
@@ -400,6 +400,8 @@ pub(crate) struct FieldStates {
     required: HashSet<&'static str>,
     // What the items of the form's lists read of it, by the name that they read it with.
     pub(crate) around: Map<String, Value>,
+    // What the edited record holds of each choice field.
+    pub(crate) kept: BTreeMap<&'static str, Vec<String>>,
 }
 
 impl FieldStates {
@@ -477,6 +479,10 @@ impl FieldStates {
     /// Keeps `fields` out of the write too.
     pub(crate) fn exclude(&mut self, fields: &[&'static str]) {
         self.excluded.extend(fields);
+    }
+
+    pub(crate) fn kept(&self, name: &str) -> &[String] {
+        self.kept.get(name).map(Vec::as_slice).unwrap_or_default()
     }
 
     pub(crate) fn is_excluded(&self, name: &str) -> bool {

@@ -354,7 +354,7 @@ impl halogen::ResourceHooks for MeetupResource {
                                 ("Hands-on", levels([Level::Beginner, Level::Intermediate])),
                                 ("Deep dives", levels([Level::Advanced, Level::Masterclass])),
                             ])
-                            .disabled_options_with(|level| level == "masterclass")
+                            .disabled_options_with(|level, _| level == "masterclass")
                             .default(Level::Open),
                         Select::new(Meetup::languages)
                             .options(LANGUAGES)

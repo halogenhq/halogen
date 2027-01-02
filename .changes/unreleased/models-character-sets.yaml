@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust and Go, a search and a binary sort read a MySQL or MariaDB column in `latin1` or `utf8mb3`. They answered an error.
+time: 2027-01-02T13:47:00.000000+07:00

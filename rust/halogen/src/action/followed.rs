@@ -52,7 +52,18 @@ struct Followed {
     id: String,
     label: String,
     records: u64,
+    // The queue that the run names, or none for the connection's default.
+    queue: Option<String>,
+    // When its first job began, and none while it waits for a worker.
+    started_at: Option<Timestamp>,
     state: State,
+}
+
+/// What the pages say of a run as the queue takes it.
+pub(crate) struct Queued {
+    pub(crate) label: String,
+    pub(crate) records: u64,
+    pub(crate) queue: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -90,14 +101,29 @@ impl Followed {
         matches!(self.state, State::Ended { at, .. } if is_past(at, ENDED))
     }
 
+    fn is_waiting(&self) -> bool {
+        self.started_at.is_none() && !matches!(self.state, State::Ended { .. })
+    }
+
+    // The command of a worker that takes the run.
+    fn worker_command(&self) -> String {
+        match &self.queue {
+            Some(queue) => format!("laravel queue:work --queue={queue}"),
+            None => "laravel queue:work".to_owned(),
+        }
+    }
+
     // None once the run has left the pages.
     async fn to_props<U: PanelUser>(&self, panel: &AnyPanel<U>) -> laravel::Result<Option<props::QueuedRun>> {
+        let is_waiting = self.is_waiting();
         let shown = |progress: Option<u8>, is_cancelled: bool| props::QueuedRun {
             id: self.id.clone(),
             label: self.label.clone(),
             records: self.records,
-            progress,
+            progress: progress.filter(|_| !is_waiting),
             is_cancelled,
+            is_waiting,
+            worker_command: (is_waiting && laravel::config().app.debug).then(|| self.worker_command()),
             cancel_url: None,
             notification: None,
         };
@@ -170,8 +196,7 @@ where
 /// Follows `run` before `start` dispatches it, since the `sync` queue ends it before the dispatch answers.
 pub(crate) async fn start<U: 'static, T>(
     run: &FollowedRun,
-    label: String,
-    records: u64,
+    Queued { label, records, queue }: Queued,
     start: impl Future<Output = laravel::Result<T>>,
     state: impl FnOnce(&T) -> Option<State>,
 ) -> laravel::Result<T> {
@@ -180,6 +205,8 @@ pub(crate) async fn start<U: 'static, T>(
         id: run.id.clone(),
         label,
         records,
+        queue,
+        started_at: None,
         state: State::Waiting {
             since: laravel::now().timestamp(),
         },
@@ -224,6 +251,32 @@ pub(crate) async fn enter<U: 'static>(run: &FollowedRun, state: State) -> larave
         },
     )
     .await
+}
+
+/// Tells the pages of the first of `run`'s jobs to begin. Each later job finds that it has. The jobs go on without it, so
+/// an error is only reported.
+pub(crate) async fn begin<U: PanelUser>(panel: &AnyPanel<U>, run: &FollowedRun) {
+    let key = runs_key::<U>(&run.owner, &run.workplace).await;
+    let runs: Vec<Followed> = match cache::get(&key).await {
+        Ok(runs) => runs.unwrap_or_default(),
+        Err(error) => return laravel::report(error),
+    };
+    if !runs
+        .iter()
+        .any(|followed| followed.id == run.id && followed.is_waiting())
+    {
+        return;
+    }
+    let began = change_runs(&key, |mut runs| async move {
+        for followed in runs.iter_mut().filter(|followed| followed.id == run.id) {
+            followed.started_at = Some(laravel::now().timestamp());
+        }
+        Ok(runs)
+    });
+    if let Err(error) = began.await {
+        laravel::report(error);
+    }
+    progressed(panel, &run.owner, &run.id).await;
 }
 
 /// Whether `run` has a batch, or has ended.
@@ -361,6 +414,10 @@ mod tests {
             .create()
     }
 
+    fn panel() -> crate::Panel<FixtureUser> {
+        crate::Panel::new(crate::any_user::<FixtureUser>).renderer::<Fixture>()
+    }
+
     fn run() -> FollowedRun {
         FollowedRun {
             id: "01JA".to_owned(),
@@ -373,7 +430,15 @@ mod tests {
 
     async fn started(start: impl Future<Output = laravel::Result<BatchId>>) -> laravel::Result<BatchId> {
         let state = |batch: &BatchId| Some(State::Export { batch: *batch });
-        super::start::<FixtureUser, _>(&run(), "Export Subscribers".to_owned(), 0, start, state).await
+        super::start::<FixtureUser, _>(&run(), queued(), start, state).await
+    }
+
+    fn queued() -> Queued {
+        Queued {
+            label: "Export Subscribers".to_owned(),
+            records: 0,
+            queue: Some("exports".to_owned()),
+        }
     }
 
     async fn followed() -> laravel::Result<Vec<Followed>> {
@@ -418,8 +483,29 @@ mod tests {
     }
 
     #[laravel::test(app = application)]
+    async fn a_run_waits_for_a_worker_of_its_queue_until_its_first_job_begins(
+        _app: laravel::Application,
+    ) -> laravel::Result<()> {
+        let (panel, user) = (panel(), FixtureUser::new(31, "Linh"));
+        super::start::<FixtureUser, _>(&run(), queued(), async { Ok(()) }, |()| None).await?;
+        assert!(runs(&panel, &user).await?[0].is_waiting);
+        let mut waiting = followed().await?.remove(0);
+        assert_eq!(waiting.worker_command(), "laravel queue:work --queue=exports");
+        waiting.queue = None;
+        assert_eq!(waiting.worker_command(), "laravel queue:work");
+
+        begin(&panel, &run()).await;
+        let shown = runs(&panel, &user).await?.remove(0);
+        assert_eq!((shown.is_waiting, shown.worker_command), (false, None));
+        let began = followed().await?;
+        begin(&panel, &run()).await;
+        assert_eq!(followed().await?, began);
+        Ok(())
+    }
+
+    #[laravel::test(app = application)]
     async fn an_ended_run_stays_for_a_minute_with_its_icons_drawing(app: laravel::Application) -> laravel::Result<()> {
-        let panel = crate::Panel::new(crate::any_user::<FixtureUser>).renderer::<Fixture>();
+        let panel = panel();
         let user = FixtureUser::new(31, "Linh");
         started(async { batch() }).await?;
         end::<FixtureUser>(run(), told("Export ready")).await;

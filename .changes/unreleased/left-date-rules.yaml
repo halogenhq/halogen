@@ -1,0 +1,3 @@
+kind: Fixed
+body: "**Laravel Rust:** `after_date` and `before_date` of a picker without a time compare the day that the user picked. West of UTC, they compared the day before it."
+time: 2027-01-02T12:29:00+07:00

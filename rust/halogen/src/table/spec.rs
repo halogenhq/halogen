@@ -1,4 +1,5 @@
 use std::any::{Any, TypeId};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -95,6 +96,12 @@ pub trait ColumnSpec: Send + Sync + 'static {
     /// The related records that a relationship select column offers, none for any other column.
     fn relationship(&self) -> Option<&RecordOptions> {
         None
+    }
+
+    /// The values of the options of a select column that `user`, or `()` for a guest, may see but not choose, as its
+    /// `disabled_options_with` decides; none for any other column.
+    fn disabled_options_for(&self, _user: &(dyn Any + Send + Sync)) -> Vec<String> {
+        Vec::new()
     }
 
     /// The values of a column that one call reads for all of `records`, in their order, as a
@@ -270,6 +277,8 @@ pub struct TableSpec {
     pub(super) calendar_color: Option<RecordFn<Option<Color>>>,
     pub(super) expansion: Option<Arc<InfolistSpec>>,
     pub(super) expansion_access: Option<InfolistAccess>,
+    // The options that the request's user may see but not choose, by the select column's name.
+    pub(super) disabled_options: BTreeMap<&'static str, Vec<String>>,
     pub(super) expand_single: bool,
 }
 
@@ -342,6 +351,7 @@ impl Default for TableSpec {
             calendar_color: None,
             expansion: None,
             expansion_access: None,
+            disabled_options: BTreeMap::new(),
             expand_single: false,
         }
     }
@@ -417,6 +427,7 @@ impl Clone for TableSpec {
             calendar_color: self.calendar_color.clone(),
             expansion: self.expansion.clone(),
             expansion_access: self.expansion_access.clone(),
+            disabled_options: self.disabled_options.clone(),
             expand_single: self.expand_single,
         }
     }
@@ -501,6 +512,9 @@ pub struct TableAccess {
     pub(super) read_only: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) expansion: Option<InfolistAccess>,
+    // The options that `disabled_options_with` keeps the user from choosing, by the select column's name.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) disabled_options: BTreeMap<&'static str, Vec<String>>,
 }
 
 impl TableAccess {

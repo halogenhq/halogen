@@ -7,7 +7,7 @@
         type Select,
         type SelectOption,
     } from '@halogenhq/core';
-    import { toKey, toKeys, toList, type SelectChoice } from '@halogenhq/core/choices';
+    import { parentKeys, toKey, toList, type SelectChoice } from '@halogenhq/core/choices';
     import { codeName, codeOptions } from '@halogenhq/core/codes';
     import { hasRoomForLabel } from '@halogenhq/core/form-control';
     import type { FormDataConvertible } from '@inertiajs/core';
@@ -16,11 +16,11 @@
     import { RelationshipMultiple, RelationshipSingle, type Related } from '@/components/fields/select-relationship';
     import { FieldDescription } from '@/components/ui/field';
     import { useLanguage, useTranslator } from '@/lib/i18n';
+    import { useDependentOptions } from '@/lib/use-dependent-options.svelte';
     import PlainMultiple from './plain-multiple.svelte';
     import PlainSingle from './plain-single.svelte';
     import SearchableMultiple from './searchable-multiple.svelte';
     import SearchableSingle from './searchable-single.svelte';
-    import { useDependentOptions } from './use-dependent-options.svelte';
 
     // `null` stands for no choice, and a multiple select writes `[]` once it is cleared.
     let {
@@ -65,7 +65,7 @@
     const change = (next: FormDataConvertible) =>
         onChange(component.boolean && typeof next === 'string' ? next === 'true' : next);
 
-    const parents = $derived(typeof component.optionsFrom === 'string' ? toKey(parentValue) : toKeys(parentValue));
+    const parents = $derived(parentKeys(component.optionsFrom, parentValue));
     const dependent = useDependentOptions(
         () => (component.optionsFrom && !remote ? url : null),
         () => parents,

@@ -8,9 +8,8 @@ use super::{RuleKind, Wording};
 use crate::form::expr::FieldStates;
 use crate::form::translatable;
 use crate::form::with_attribute;
-use crate::form::{Field, FieldAccess, FormSpec, OUTER, Operation};
+use crate::form::{Field, FieldAccess, FormSpec, OUTER, Operation, texts};
 use crate::schema::ContentLocale;
-use crate::table::option_text;
 
 impl FormSpec {
     #[cfg(test)]
@@ -66,7 +65,10 @@ impl FormSpec {
                     rules
                 };
                 let rules = rules
-                    .field(name, field_rules.rules(required, Some(wording), Some(&others)))
+                    .field(
+                        name,
+                        field_rules.rules(required, Some(wording), Some(&others), states.kept(name)),
+                    )
                     .label(name, field_rules.attribute(&field.label()));
                 let rules = if field_rules.each.is_empty() {
                     rules
@@ -179,7 +181,7 @@ pub(crate) fn locale_rules_in(
         rules
             .field(
                 path.clone(),
-                field_rules.rules(required.contains(&locale.code), Some(wording), None),
+                field_rules.rules(required.contains(&locale.code), Some(wording), None, &[]),
             )
             .label(path.clone(), format!("{attribute} ({})", locale.label))
             .nullable(path)
@@ -187,7 +189,8 @@ pub(crate) fn locale_rules_in(
 }
 
 impl FormSpec {
-    // The options that `disabled_options_with` keeps the user from choosing, which the field's own rules allow.
+    // The options that `disabled_options_with` keeps the user from choosing, which the field's own rules allow, but
+    // for those that the record holds.
     pub(crate) fn check_disabled_options(
         &self,
         input: &Map<String, Value>,
@@ -200,11 +203,11 @@ impl FormSpec {
             else {
                 continue;
             };
-            let chosen = match value {
-                Value::Array(values) => values.iter().filter_map(option_text).collect(),
-                value => option_text(value).into_iter().collect::<Vec<_>>(),
-            };
-            if chosen.iter().any(|value| disabled.contains(value)) {
+            let kept = access.kept_choices(field.name());
+            if texts(value)
+                .iter()
+                .any(|value| disabled.contains(value) && !kept.contains(value))
+            {
                 let label = field.field_rules().attribute(&field.label());
                 errors.add(field.name(), with_attribute(&wording.message("validation.in"), &label));
             }
@@ -290,6 +293,7 @@ impl FormSpec {
         })?;
         states.around = self.values_around(&fields, &values, &states);
         states.exclude(access.left_out());
+        states.kept = access.kept.clone();
         Ok((states, values))
     }
 

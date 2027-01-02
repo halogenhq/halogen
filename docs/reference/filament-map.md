@@ -212,7 +212,7 @@ These names belong to the pages you add beside your resources:
 | `searchable`, `preload` | :rust[`searchable`, `preload`]:go[`Searchable`, `Preload`]:php[`searchable`, `preload`] |
 | `createOptionForm`, `editOptionForm` | :rust[`create_option_form`, `create_option_form_with`, `edit_option_form`]:go[`CreateOptionForm`, `CreateOptionFormWith`, `EditOptionForm`]:php[`createOptionForm`, `createOptionFormUsing`, `editOptionForm`] |
 | `Select`, `options` | :rust[`Select::new`, `options`, `enum_options`]:go[`NewSelect`, `Options`, `EnumOptions`]:php[`Select::make`, `options`, `Select::enum`] |
-| `options` with a closure that reads `$get` | :rust[`options_with`]:go[`OptionsFunc`]:php[`optionsUsing`], which loads them again when [the other field](../forms/select.md#options-that-depend-on-another-field) changes |
+| `options` with a closure that reads `$get` | :rust[`options_with`]:go[`OptionsFunc`]:php[`optionsUsing`], which loads them again when [the other field](../forms/conditional-fields.md#dependent-options) changes |
 | `selectablePlaceholder(false)` | :rust[`without_selectable_placeholder`]:go[`WithoutSelectablePlaceholder`]:php[`withoutSelectablePlaceholder`] |
 | `HasLabel`, `HasColor`, `HasIcon`, `HasDescription` | :rust[The same names, which you derive on an [enum](../resources/enums.md)]:go[The methods `Label`, `Color` and `Icon` of an [enum](../resources/enums.md)]:php[`HasLabel`, `HasColor` and `HasIcon` on an [enum](../resources/enums.md), and `descriptions` on the field] |
 | A tree of categories | :rust[`Select::tree`]:go[`NewTreeSelect`]:php[`TreeSelect::relationship`] |

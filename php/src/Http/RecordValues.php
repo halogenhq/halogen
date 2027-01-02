@@ -164,6 +164,41 @@ final readonly class RecordValues
     }
 
     /**
+     * The fields whose value the record has and the form doesn't get, since the model hides it and no hook gives it.
+     *
+     * @template TModel of Model
+     *
+     * @param  \Halogen\Resource<TModel>  $resource
+     * @param  TModel  $record
+     * @param  list<Field>  $fields
+     * @return list<string>
+     */
+    public function withheld(Resource $resource, Model $record, array $fields): array
+    {
+        $hidden = array_values(array_filter(self::hidden($fields, $record), fn (string $name): bool => ! in_array($record->getAttributes()[$name] ?? null, [null, ''], true)));
+        if ($hidden === []) {
+            return [];
+        }
+        $filled = $resource->mutateBeforeFill($record, $this->held($record, $fields));
+
+        return array_values(array_filter($hidden, fn (string $name): bool => in_array($filled[$name] ?? null, [null, []], true)));
+    }
+
+    /**
+     * The fields of columns that the model hides, but the passwords, which no page gets.
+     *
+     * @param  array<Field>  $fields
+     * @return list<string>
+     */
+    public static function hidden(array $fields, ?Model $record = null): array
+    {
+        $fields = array_filter($fields, fn (Field $field): bool => $field->column instanceof ModelColumn && ! $field->isInput() && ! $field->isWriteOnly() && $field->related === null
+            && in_array($field->name(), ($record ?? $field->column->holder())->getHidden(), true));
+
+        return array_values(array_map(fn (Field $field): string => $field->name(), $fields));
+    }
+
+    /**
      * @param  list<Field>  $fields
      * @return array<string, mixed>
      */

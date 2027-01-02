@@ -53,7 +53,7 @@ fn fields_take_columns_of_their_types() {
         Select::new(Post::status)
             .options([("draft", "Draft")])
             .option_groups([("Done", [("published", "Published")])])
-            .disabled_options_with(|status| status == "published"),
+            .disabled_options_with(|status, _| status == "published"),
         Select::new(Post::tags)
             .options([("rust", "Rust")])
             .min_items(1)

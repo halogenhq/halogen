@@ -47,6 +47,7 @@ Neither runs for the links of uploaded files, the [HTTP API](../ai-and-api/http-
 
 A resource works on an Eloquent model, so the panel follows what the model says:
 
+- **Relations.** Halogen finds a relation by the return type of its method, such as `BelongsTo`. Add it where your model has none.
 - **Casts.** A field reads and writes the value through your cast. An enum gives a select its options. If a row holds a value that the enum has no case for, the list answers `500`, so [find those rows first](../resources/enums.md#unknown-values).
 - **Encrypted columns.** The panel shows the decrypted value and saves it encrypted. The database can't search or sort such a column.
 - **Soft deletes.** If the model uses the `SoftDeletes` trait, **Delete** moves the record to the trash. [Add the filter and the actions](../resources/deleting-records.md) to show the trash in the panel.

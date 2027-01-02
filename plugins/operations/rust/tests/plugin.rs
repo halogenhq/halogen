@@ -901,10 +901,10 @@ async fn a_scheduled_task_lists_its_newest_runs(app: Application) -> laravel::Re
         .assert_ok()
         .assert_halogen()
         .equals("record.runs.0.values.outcome", "failed")
-        .equals("record.runs.0.values.took", "1.5 s")
+        .equals("record.runs.0.values.took", "1.5\u{a0}s")
         .equals("record.runs.0.values.error", "The mail server refused the message.")
         .equals("record.runs.1.values.outcome", "succeeded")
-        .equals("record.runs.1.values.took", "1 min 0 s")
+        .equals("record.runs.1.values.took", "1\u{a0}min 0\u{a0}s")
         .missing("record.runs.2");
     app.get("/admin/schedule/newsletter")
         .acting_as(&eve())

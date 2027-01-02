@@ -520,8 +520,8 @@ type Discussion struct {
 	// Latest is the ID of the newest message that the user may read, a ULID, which orders the
 	// messages: none before the first message.
 	Latest *string `json:"latest,omitzero"`
-	// PollingInterval is how often the open sheet asks for new messages, in seconds, in a panel that
-	// doesn't broadcast: none when the prop is live.
+	// PollingInterval is how often the open sheet asks for new messages, in seconds. A panel that
+	// broadcasts needs it only while its socket isn't open.
 	PollingInterval *int64 `json:"pollingInterval,omitzero"`
 	// URL is the discussion's URL: `{panel}/{resource}/{key}/discussion`, or
 	// `{panel}/{page}/discussion`.
@@ -1489,4 +1489,12 @@ type ScreensShowProps struct {
 	Source *ScreenSource `json:"source,omitzero"`
 	// View is the screen, as the viewer sees it.
 	View ScreenView `json:"view"`
+}
+
+// WidgetFailure is what the prop of a widget holds in place of its data where that failed, for the
+// developer: only while the application runs in its framework's debug mode. Everywhere else,
+// Inertia's `rescuedProps` names the prop and no error is sent.
+type WidgetFailure struct {
+	// WidgetError is the error's message.
+	WidgetError string `json:"widgetError"`
 }

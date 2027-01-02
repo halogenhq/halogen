@@ -107,6 +107,11 @@ func loadedWidget[W any](t testing.TB, response *webtest.Response) jsontext.Valu
 			t.Fatalf("expected the reload to load the %s widget's data, but it holds none", name)
 		}
 	}
+	// In debug mode the page says why, in place of the data.
+	var failure schema.WidgetFailure
+	if err := json.Unmarshal(data, &failure, json.RejectUnknownMembers(false)); err == nil && failure.WidgetError != "" {
+		t.Fatalf("expected the %s widget's data, but it failed: %s", name, failure.WidgetError)
+	}
 
 	return data
 }

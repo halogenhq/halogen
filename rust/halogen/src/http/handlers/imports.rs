@@ -7,7 +7,7 @@ use laravel::validation::{InvalidInput, Rule, Rules};
 use laravel::workflow::{RunId, Status as RunStatus};
 use serde_json::{Map, Value};
 
-use crate::action::followed::{self, FollowedRun, State};
+use crate::action::followed::{self, FollowedRun, Queued, State};
 use crate::dialog_options::choose;
 use crate::events::{ImportStarted, dispatch_security};
 use crate::export::{owner, place};
@@ -192,7 +192,12 @@ async fn start<U: PanelUser>(
         }
         let run = import.followed().await?;
         let state = |run: &RunId| Some(State::Import { run: *run });
-        followed::start::<U, _>(&run, label, count as u64, imports.queue_import(user, import), state).await
+        let shown = Queued {
+            label,
+            records: count as u64,
+            queue: None,
+        };
+        followed::start::<U, _>(&run, shown, imports.queue_import(user, import), state).await
     })
     .await?;
     dispatch_security(ImportStarted {
@@ -289,7 +294,12 @@ async fn resume<U: PanelUser>(
                 }
                 let retried = enqueue(laravel::workflow::retry(run.id));
                 let state = |_: &bool| Some(State::Import { run: run.id });
-                followed::start::<U, _>(&followed, label, run.rows, retried, state).await
+                let shown = Queued {
+                    label,
+                    records: run.rows,
+                    queue: None,
+                };
+                followed::start::<U, _>(&followed, shown, retried, state).await
             })
             .await?
         }

@@ -43,7 +43,7 @@ If your store only uses a few icons, pass them to the :rust[`only`]:go[`Only`]:p
 
 ::include[../../php/examples/shop/docs/forms/icon-picker.php#forms/icon-picker/only]{meta='title="app/Admin/CategoryResource.php"'}
 
-The picker shows them in this order, and the server refuses any other icon.
+The picker shows them in this order, and the server refuses any other icon. A record keeps the icon it has, even one that you leave out here.
 
 :::rust
 You may also list an icon that your own [frontend code registers](../panels/appearance.md#icon-sets). The server doesn't know these icons, so the picker only offers them when you name them here.

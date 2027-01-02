@@ -672,7 +672,8 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
         .assert_not_notified()
         .equals("queuedRuns.0.label", "Unsubscribe")
         .equals("queuedRuns.0.records", 250)
-        .equals("queuedRuns.0.progress", 0)
+        .equals("queuedRuns.0.isWaiting", true)
+        .missing("queuedRuns.0.progress")
         .missing("queuedRuns.0.notification");
     queue.assert_action_queued::<UnsubscribeSelected>().assert_bulk_batch(3);
     assert_eq!(unsubscribed().await?, 0, "the request unsubscribes no one");

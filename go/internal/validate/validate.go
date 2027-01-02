@@ -199,7 +199,7 @@ func Check(ctx context.Context, form Form) (Checked, error) {
 	if form.Operation == schema.OperationCreate {
 		chosen = values
 	}
-	checked, failed := form.bound(withAround(ctx, around), body, chosen, states, defaults, asked)
+	checked, failed := form.bound(withKept(withAround(ctx, around), form), body, chosen, states, defaults, asked)
 	checked.Sent = sent
 	// The binder reports a value of the wrong type whatever the rules, and
 	// binds every field, which the rules of the named fields may read.

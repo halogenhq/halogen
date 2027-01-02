@@ -1,20 +1,19 @@
 <script lang="ts">
-    import { cancelRun, isGoing, runTitle } from '@halogenhq/core';
-    import { usePage } from '@inertiajs/svelte';
+    import { cancelRun, isGoing, queuedRuns, runTitle } from '@halogenhq/core';
     import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle';
     import { Button } from '@/components/patterns/button';
     import { useTranslator } from '@/lib/i18n';
+    import { useSnapshot } from '@/lib/use-snapshot.svelte';
     import RunProgress from './run-progress.svelte';
 
     // Those that go on, above the notifications that those that ended left.
     const t = useTranslator();
-    const page = usePage();
-    const going = $derived(page.props.queuedRuns?.filter(isGoing) ?? []);
+    const going = useSnapshot(queuedRuns, (runs) => runs.filter(isGoing));
 </script>
 
-{#if going.length}
+{#if going.current.length}
     <ul aria-label={t('actions.queued.running')}>
-        {#each going as run (run.id)}
+        {#each going.current as run (run.id)}
             <li class="flex gap-3 border-b px-4 py-3">
                 <LoaderCircleIcon
                     aria-hidden="true"

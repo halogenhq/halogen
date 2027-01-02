@@ -49,6 +49,20 @@ For a boolean column, the :rust[`boolean`]:go[`Boolean`]:php[`Radio::boolean`] m
 For other words, such as "Open" and "Closed", pass `true` and `false` to the `options` method with your own labels.
 :::
 
+### Options that depend on another field
+
+Sometimes the options depend on another field. You may load them using the :rust[`options_with`]:go[`OptionsFunc`]:php[`optionsUsing`] method. In this example, only orders that ship to the United States may be picked up:
+
+::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/radio.rs#forms/checkbox-list/radio-dependent]{meta='title="src/admin/resources/orders.rs" preview="An order to the United States, with Standard, Express and Pickup under Shipping method, and Express chosen."'}
+
+::include[../../go/examples/shop/docs/forms/checkbox-list/radio/admin/orders.go#forms/checkbox-list/radio-dependent]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-dependent]{meta='title="app/Admin/OrderResource.php"'}
+
+Until the user chooses a country, the radio asks them to choose one. When they change the country, Halogen loads the options again and clears the choice if it isn't among them. When the form is saved, the server checks the choice against the options for that country.
+
+You may also depend on [several fields](conditional-fields.md#dependent-options), or on a field of the [form around an item](select.md#depending-on-the-form-around-an-item) of a repeater.
+
 ## Setting a default option
 
 You may choose an option in advance on the create page using the :rust[`default`]:go[`Default`]:php[`default`] method:
@@ -115,10 +129,10 @@ Sometimes you want to show an option without letting anyone choose it. You may d
 
 ::include[../../php/examples/shop/docs/forms/radio.php#forms/checkbox-list/radio-8]{meta='title="app/Admin/OrderResource.php"'}
 
-The server refuses a disabled option too.
+The server refuses a disabled option too. A record that already has the option keeps it until someone chooses another. The same is true of an option that you remove from the list, which the field then shows by its value.
 
 :::rust
-Your function receives each value as text. It doesn't receive the user or the request, so it should always give the same answer for the same value.
+Your function runs for each request and receives each value as text. Its second argument gives you the user and their language, so you may disable an option for some people only.
 :::
 
 :::go
@@ -170,6 +184,7 @@ A radio also has the [methods that all fields share](fields.md).
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Choices | `options`, `enum_options` | `Options`, `EnumOptions` | `options`, `Radio::enum` | Supply value and label pairs or enum choices. |
+| Dependent choices | `options_with` | `OptionsFunc` | `optionsUsing` | Load the options from the values of other fields. |
 | Yes and no | `boolean` | `Boolean` | `Radio::boolean` | Offer both states of a boolean. |
 | Starting option | `default`, `default_with` | `Default`, `DefaultFunc` | `default`, `defaultUsing` | Choose an option in advance on the create page. |
 | Details | `descriptions` | `Descriptions` | `descriptions` | Explain each option under its label. |

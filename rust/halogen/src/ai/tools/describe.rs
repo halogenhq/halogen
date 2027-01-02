@@ -255,7 +255,7 @@ async fn relationships<U: PanelUser>(
             "label": manager.title(),
             "relatedResource": related,
             "actions": manager.link_actions(),
-            "input": manager.join_row_schema(),
+            "input": manager.join_row_schema(toolbox.user).await?,
         }));
     }
     Ok(relationships)

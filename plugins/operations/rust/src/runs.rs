@@ -341,7 +341,7 @@ pub(crate) async fn prune() -> laravel::Result<u64> {
 
 /// How long a run took, such as `340 ms`, `12.3 s` or `3 min 12 s`.
 pub(crate) fn took(milliseconds: i64) -> String {
-    match milliseconds {
+    unbroken(&match milliseconds {
         ..1_000 => lang::get!(":count ms", count = milliseconds),
         1_000..60_000 => {
             let tenths = milliseconds / 100;
@@ -352,7 +352,23 @@ pub(crate) fn took(milliseconds: i64) -> String {
             minutes = milliseconds / 60_000,
             seconds = milliseconds / 1_000 % 60
         ),
+    })
+}
+
+// A line breaks before a number alone, so that none parts a number from its unit.
+fn unbroken(length: &str) -> String {
+    let mut joined = String::with_capacity(length.len());
+    for part in length.split(' ') {
+        if !joined.is_empty() {
+            joined.push(if part.starts_with(|first: char| first.is_ascii_digit()) {
+                ' '
+            } else {
+                '\u{a0}'
+            });
+        }
+        joined.push_str(part);
     }
+    joined
 }
 
 /// The names of the users whose keys are `keys`, by key. One whom the application doesn't find goes by the key.

@@ -26,7 +26,7 @@ func days(f *widgets.DashboardFilters) *form.DateRangePicker {
 		EndLabel("To")
 }
 
-// The widgets follow the moderators' work, and poll where no Reverb server reaches the panel.
+// The widgets follow the moderators' work, and poll while the panel's socket isn't open.
 func dashboards(posts *Resource[models.Post], comments *Resource[models.Comment], subscribers *Resource[models.Subscriber], meetups *Resource[models.Meetup]) []halogen.DashboardPage[models.User] {
 	home := panels.NewDashboard[widgets.DashboardFilters]("").
 		PersistFilters().

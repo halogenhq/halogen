@@ -496,6 +496,31 @@ fn view_title(_viewer: Option<&Viewer>) -> bool {
 }
 
 #[test]
+fn a_select_columns_disabled_options_are_the_users() {
+    let table = Table::<Post>::new().columns((SelectColumn::new(Post::TITLE)
+        .options([("draft", "Draft"), ("sent", "Sent")])
+        .disabled_options_with(|value, offer| {
+            assert_eq!(offer.field(), "title");
+            value == "sent" && !offer.user::<Viewer>().is_some_and(|viewer| viewer.is_admin)
+        }),));
+    let disabled = |user: Option<Viewer>| {
+        let seen = ready(table.spec.for_user(user.as_ref())).unwrap();
+        let again = ready(seen.for_user(user.as_ref())).unwrap();
+        assert_eq!(seen.to_schema(), again.to_schema());
+        seen.to_schema().columns[0].props.get("disabledOptions").cloned()
+    };
+    assert_eq!(disabled(Some(Viewer { is_admin: false })), Some(json!(["sent"])));
+    assert_eq!(disabled(None), Some(json!(["sent"])));
+    assert_eq!(disabled(Some(Viewer { is_admin: true })), None);
+    let access = ready(table.spec.access(Some(&Viewer { is_admin: false }))).unwrap();
+    assert_eq!(
+        serde_json::to_value(access).unwrap()["disabled_options"],
+        json!({ "title": ["sent"] }),
+        "the schema's key tells the users apart"
+    );
+}
+
+#[test]
 fn a_guest_sees_the_columns_whose_ability_takes_one_and_writes_nothing() {
     let table = rated().columns((TextColumn::new(Post::BODY).visible_for(view_title),));
     let guest = ready(table.spec.for_user(None::<&Viewer>)).unwrap();

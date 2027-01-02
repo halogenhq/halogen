@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 
 final class Radio extends Field
 {
-    use TakesCards, TakesColumns, TakesOptions;
+    use FollowsFields, TakesCards, TakesColumns, TakesOptions;
 
     /** @var array<string> */
     private array $descriptions = [];
@@ -86,6 +86,7 @@ final class Radio extends Field
             inline: $this->isInline ?: Absent::Property,
             nullable: $this->isNullable ?: Absent::Property,
             options: $this->shownOptions(),
+            optionsFrom: $this->parentNames(),
         );
     }
 

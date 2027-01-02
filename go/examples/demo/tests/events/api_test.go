@@ -1,12 +1,15 @@
 package events
 
 import (
+	"net/http"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
@@ -79,4 +82,36 @@ func TestAMeetupsETagFollowsItsAgenda(t *testing.T) {
 		t.Errorf("the meetup is %s", title)
 	}
 	assertAgenda(t, ctx, meetup, "1 Keynote 15")
+}
+
+func TestAScriptKeepsTheLevelThatNobodyMayChoose(t *testing.T) {
+	client := feed(t, panels.NewResource[models.Meetup]().WithoutCreatePage().
+		Policy(Policy[models.Meetup]{
+			ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: policies.UpdateMeetup, Delete: policies.DeleteMeetup,
+		}).
+		Form(func(m *models.Meetup) *form.Form {
+			return form.New(
+				form.NewTextInput(&m.Title).Required(),
+				form.NewSelect(&m.Level).EnumOptions(models.Levels...).DisabledOptions(string(models.LevelMasterclass)),
+			)
+		}).
+		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) }).
+		API(func(*models.Meetup) *api.Access { return api.NewReadAccess().Update() }))
+	ctx := client.Context()
+	script := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, ctx, models.RoleEditor)).Scopes(ai.ScopeRead, ai.ScopeWrite).WithHeader("If-Match", "*")
+	save := func(level models.Level) (*webtest.Response, int64) {
+		meetup := &models.Meetup{Title: "Internals", Level: level, StartsAt: time.Now().Add(time.Hour)}
+		if err := model.Create(ctx, meetup); err != nil {
+			t.Fatal(err)
+		}
+		return script.Patch("meetups", meetup.ID, map[string]any{"title": "Moved", "level": models.LevelMasterclass}), meetup.ID
+	}
+
+	kept, id := save(models.LevelMasterclass)
+	kept.AssertOK()
+	if saved := client.Find[models.Meetup](id); saved.Title != "Moved" || saved.Level != models.LevelMasterclass {
+		t.Errorf("the meetup holds %q at the level %s", saved.Title, saved.Level)
+	}
+	refused, _ := save(models.LevelOpen)
+	halogentest.AssertProblem(t, refused, http.StatusUnprocessableEntity, "/level")
 }

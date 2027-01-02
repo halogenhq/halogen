@@ -1,7 +1,8 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An import is a POST to `imports` under its resource, with the collection's plural as Laravel's resource routes name it: an admin imports a sheet of readers into the subscribers, mapping each of the import's columns to a header of the sheet, and goes back to the list, which follows the import among the user's runs.",
+    "description": "An import is a POST to `imports` under its resource, with the collection's plural as Laravel's resource routes name it: an admin imports a sheet of readers into the subscribers, mapping each of the import's columns to a header of the sheet, and goes back to the list, which follows the import among the user's runs. No worker runs in this case, so it waits.",
     "persona": "admin",
+    "env": { "QUEUE_CONNECTION": "database" },
     "steps": [
         {
             "request": { "method": "GET", "path": "/admin/forge/subscribers" },
@@ -25,7 +26,7 @@
                 "component": "Halogen/Resources/Index",
                 "props": {
                     "queuedRuns": [
-                        { "label": "Import Subscribers", "records": 1, "isCancelled": false, "$etc": true }
+                        { "label": "Import Subscribers", "records": 1, "isCancelled": false, "isWaiting": true, "$etc": true }
                     ],
                     "$etc": true
                 }

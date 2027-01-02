@@ -66,6 +66,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                     joined && 'max-sm:w-full',
                     layout?.className,
                     layout && 'gap-2',
+                    options.length === 0 && 'absolute',
                 )}
                 // The registry's group sets its gap through a style that one of its own replaces whole.
                 {...(layout && { style: { ...layout.style, '--gap': spacing } as CSSProperties })}
